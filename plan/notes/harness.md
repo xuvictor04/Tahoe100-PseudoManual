@@ -7,6 +7,9 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/harness
 - 2026-12-06 22:47 started; worktree created; spec read (plan/spec/read/harness.md, 3590 lines).
 - 2026-12-06 23:02 commit c5558a58: tests/_helpers.py, tests/synth_plants/, generator options (GENERATOR_VERSION 2).
 
+- 2026-12-06 23:19 commit 762ae453: relabel_synthetic.py (7 variants verified on gen_new), compare_outputs.py
+  (20 negative controls pass in a draft kept at work/harness/controls_draft.py; p99 exact on 30 arrays).
+
 ## Decisions
 - contract is not landed (round 1, parallel build): harness imports contract modules lazily; missing ->
   SKIP "contract module missing" (80-harness-docs 18.1).
@@ -22,7 +25,7 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/harness
   added_tokens, cell_number_drop_drug_doses, generator dict. Byte-identical data at defaults vs e1e107c.
 
 ## Left
-- relabel_synthetic.py, compare_outputs.py, run_tests.py rewrite + blocks.tsv, legacy file conversions,
+- run_tests.py rewrite + blocks.tsv, legacy file conversions,
   test_invariance/inert/scale/harness, docs/testing.md, cut_reference_fixture.py, requests, delivery.
 
 ## Commands that pass (with counts)
