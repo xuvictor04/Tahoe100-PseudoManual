@@ -8,27 +8,55 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/contract
 - No open requests addressed to contract.
 - 23:05 milestones 1, 2, 4 written (common.py, flags.py + registry header, schema.py, keys.py); keys checked
   bit-exact against a brute-force digest; committed and saved.
-
-## Plan (milestones)
-1. common.py (constants, stages, Dims, vehicle, chunks/Need, writers, stamps, q/p, caps, parameters; deprecated kept)
-2. flags.py + data/flags_registry.json
-3. schema.py + schema_parts/__init__.py + schema_parts/contract.py
-4. keys.py
-5. xref_registry.py
-6. cli.py (options as lists, active_stages, preflight, converted dispatch, status, review removed)
-7. tahoe launcher, __init__, requirements, .gitignore, .gitattributes
-8. tests/test_contract.py (static + output), tests/retire/contract.txt
-9. docs/flags.md, docs/contract.md
-10. acceptance runs, delivery
+- 23:15 milestones 3, 5, 6, 7 (schema parts, xref_registry, cli, launcher, __init__, requirements, .gitignore,
+  .gitattributes); committed a23f90a9, saved.
+- 23:37 milestones 8, 9 (tests/test_contract.py, tests/retire/contract.txt, docs/flags.md, docs/contract.md,
+  plan/requests/contract--final.md); committed f0135bc9, saved (c71f28f5).
+- 23:38 acceptance runs started in the background: test_contract fresh fixture run (W/tc_fresh, log
+  W/logs/tc_fresh.log), then run_tests --seed 0 (W/run2, log W/logs/run2_tests.log).
 
 ## Decisions
 - common.write_json is strict (NaN/inf -> null, TypeError names the key path); watch legacy stages.
 - CERT_HINT keeps the word 'truststore' (package name): listed in contract SOURCE_IDENTIFIERS.
 - Deprecated names kept in common.DEPRECATED (all -> explorer-app).
 - STAGES = new list (2.1); legacy consumers that test the old order are retired (contract.txt).
+- SIGNATURES pins str(inspect.signature) of the implementation; keys.line_keys/well_keys/dd_keys/vp_keys carry
+  optional trailing parameters (n_cells, plate_tie_size, drug_tie_first) beyond the spec's list.
+- ft_scan allow list: cli._run_converted (configure) and schema.readme (thresholds in effect, 5.8 README section).
+- Legacy effects: the stamp's vehicle record is the rule that module applies (prefix DMSO over sample_map labels);
+  --vehicle with legacy effects logs that it is applied once core converts effects.
+- stamp_stage inputs: a STAGE_READS stage replaced by its legacy stage (comparisons -> direction) reads that stamp.
+- abs_paths removed from the launcher: its only caller was cmd_review; duplicate --repo is made absolute by
+  cmd_duplicate's own loop (as at e1e107c), which CORE-139 keeps.
+- docs/flags.md names the part docs by the rule docs/flags/<package>.md (flags_doc accepts the rule), so packages
+  adding parts need no request to edit a contract file.
+- lookups_write_nothing read-only pass: not informative as root (permissions do not bind); the manifest of OUT and
+  of an empty working folder is compared instead.
+- tahoemap/__init__.py and __main__.py define CONTRACT (contract-owned; strict checks apply to them).
+
+## Retire entries (tests/retire/contract.txt)
+- checks::stage order ... -> test_contract::stage_order, until -, TESTS-67
+- test_export::basic -> test_contract::stage_order, until explorer-data, TESTS-202 (README rows from STAGES)
+- test_windows::files -> test_contract::in_use_text, until harness, CORE-11 ("review run" in FileInUse text)
 
 ## Done (item ids)
+CORE-01 02 03 06 07 10 11 13 14 16 17 107 123 124 125 126 131 133 134 138 139 140 141 142 144 145;
+TABLES-112 113 114; DIRECTION-109; VALIDATE-REFERENCE-04 105; VAULT-30; MAP-119; LOOKUPS-EXPLORER-04 38 78 102
+114 122 154 214 (SKIP until explorer-data); REVIEW-DATA-DOCS-147 160 180 302 376 380; TESTS-25 49 50 67 139 145
+157 202; REFERENCE-XREF-N01 N15; HARNESS-DOCS-N09.
 
-## Commands that pass
+- 23:50 acceptance done; delivery written (plan/deliveries/contract.md); committed 7ff00d84.
+
+## Commands that pass (TAHOEMAP_TEST_MEMORY_GB=6)
+- python3 tests/test_contract.py --static: 25 checks, PASS 17, LEGACY 8, FAIL 0 (23:49)
+- python3 tests/test_contract.py --workdir W/tc_fresh (fresh fixture run, pipeline 0.8 min): 39 checks, PASS 21,
+  SKIP 6, LEGACY 12, FAIL 0
+- python3 tests/test_contract.py --out W/run2/out_seed0: 39 checks, PASS 21, SKIP 6, LEGACY 12, FAIL 0
+- python3 tests/run_tests.py --seed 0 (W/run2): 167 passed, 9 warnings, 1 failed (checks stage-order block, retired
+  in tests/retire/contract.txt; baseline cfecd526: 168 passed, 9 warnings)
+- test_windows.py: 48 checks, 1 failed (files, retired); test_export.py: 71 checks, 2 failed (basic, retired);
+  test_port.py: PASS; test_direction.py --no-scale: 58 passed; test_review.py: fails (API client absent; D3)
+- invariance / inert / scale: DEFERRED (harness files absent; contract owns no stage)
 
 ## Left
+- nothing for round 1; contract--final.md stays open until round 9.
