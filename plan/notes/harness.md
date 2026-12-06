@@ -1,0 +1,29 @@
+# Notes: package harness (round 1)
+
+Worktree: /tmp/claude-0/s/755430931814/scratchpad/wt/harness (branch obj/harness, from finalized cfecd526)
+Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/harness
+
+## Status log
+- 2026-12-06 22:47 started; worktree created; spec read (plan/spec/read/harness.md, 3590 lines).
+- 2026-12-06 23:02 commit c5558a58: tests/_helpers.py, tests/synth_plants/, generator options (GENERATOR_VERSION 2).
+
+## Decisions
+- contract is not landed (round 1, parallel build): harness imports contract modules lazily; missing ->
+  SKIP "contract module missing" (80-harness-docs 18.1).
+- Options the legacy cli lacks (--memory-gb, --vehicle, --with-suite-lists, --with-tahoe-de, --exclude-plates)
+  are detected via cli.make_parser() and dropped; variants needing them (D, X, K:options) -> SKIP, request-caused.
+- Baseline must use the short default workdir (/tmp/tahoemap_test_<hash8>): a long path wraps the explorer URL in
+  look-up text and fails "no similarity ranking" (not a code bug).
+
+## Done (item ids)
+- _helpers (statuses, run_block, run_streamed, workdir, heavy lock, options, Planted, toy tables, e1e107c tree)
+- synth_plants API v1
+- generator: --plants, --extra-tokens, --zero-read-tokens, --low-read-tokens, --print-need; truth entities,
+  added_tokens, cell_number_drop_drug_doses, generator dict. Byte-identical data at defaults vs e1e107c.
+
+## Left
+- relabel_synthetic.py, compare_outputs.py, run_tests.py rewrite + blocks.tsv, legacy file conversions,
+  test_invariance/inert/scale/harness, docs/testing.md, cut_reference_fixture.py, requests, delivery.
+
+## Commands that pass (with counts)
+- baseline old runner (short workdir): 168 PASS / 9 WARN / 0 FAIL (177 checks), ~4 min.
