@@ -830,7 +830,7 @@ method parameter chose a fallback value) has no threshold and carries the parame
   "function": "tahoemap.atlas_core.flag_genes", "rule": "reads_total == 0",
   "definition": "the token has no read in any profile of the source",
   "inputs": ["atlas/effects/keys/genes.parquet:reads_total"], "thresholds": {}, "fields": {},
-  "template": "0 reads in every profile of the source (reads_total == 0)"},
+  "template": "no reads in the source (reads_total == 0: 0 reads in every profile)"},
  {"id": "gene_pooled_cpm_lt_min", "level": ["gene"], "stage": "effects", "source": "numeric",
   "function": "tahoemap.atlas_core.flag_genes", "rule": "pooled_cpm < {min_cpm}",
   "definition": "counts per million of the token over every profile pooled are below min_cpm",

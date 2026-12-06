@@ -1551,7 +1551,7 @@ carried by the spec inputs of 9.3 or the requests of 9.2. New items follow in 11
 The cell-line metadata is read only by the genotype xref part (3.1-3.3); core's `lines.csv` carries no metadata
 column. Records are rows of `xref/genotype/records.parquet`, joined to lines by the listed rule `line_metadata_join`.
 
-#### CORE-91 — XREF+UNCAP — package `validate-genotype`
+#### CORE-91 — XREF + UNCAP — package `validate-genotype`
 Every metadata row is a record, nothing filtered or rewritten (3.2); every recorded value of every field is a
 definition (3.4). Check `test_xref_genotype::records_verbatim`.
 
@@ -1824,7 +1824,7 @@ modules.csv holds numbers.
 #### VALIDATE-REFERENCE-60 — DELETE — package `validate-genotype`
 `RULE_CHANGE` text and constant are gone.
 
-#### VALIDATE-REFERENCE-61 — XREF+NUMBERS-ONLY — package `validate-genotype`
+#### VALIDATE-REFERENCE-61 — XREF + NUMBERS-ONLY — package `validate-genotype`
 No "novel" file, column or count: report section 6 lists relations pairs with xref listed-link counts from
 `xref/crossref/gene_pairs.parquet` and counts pairs by number of listed links (2.14, 2.15); `novel_edges.csv` is a
 header-only legacy unit.
@@ -2030,7 +2030,7 @@ A suite list appears only with `--with-suite-lists`, marked `suite_list:control_
 Module flags V1-V3 are shown as ids with their numbers through `flags.render`; no tag glued to a name (spec input
 9.3).
 
-#### MAP-112 — XREF+NUMBERS-ONLY — package `map`
+#### MAP-112 — XREF + NUMBERS-ONLY — package `map`
 Genotype is shown as recorded from `xref/genotype/records.parquet`, "no record" otherwise, under a cross-reference
 mark (spec input 9.3).
 

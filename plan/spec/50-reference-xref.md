@@ -1090,7 +1090,8 @@ spec); `PARAMS` (2.3); `COMMANDS = [Command("sources", ...)]` (2.8); `LABEL_RULE
 
 ### 8.2 `tahoemap/schema_parts/xref.py` (round 5)
 `PACKAGE = "xref"`; `FILESPECS` (4.3, 5.6, `xref/info.json`, `xref/README.md` text_rule exact); `AXES` (`xmodule`,
-`dt_test`, and `drug` if no landed part declares it); `ENTITIES` (`xmodule`, `dt_class`, `dt_test`); `PARAMS` (3.3);
+`dt_test`; `drug` is the contract's axis, 5.4, and is not declared again); `ENTITIES` (`xmodule`,
+`dt_class`, `dt_test`); `PARAMS` (3.3);
 `XREF_PARTS = [XrefPart("effects", "xref", "tahoemap.xref_parts.effects", 1, reads=(...3.2...), writes=("xref/effects/*",),
 options=("with_suite_lists", "with_tahoe_de", "memory_gb")), XrefPart("crossref", "xref", "tahoemap.xref_parts.crossref",
 2, reads=(...), writes=("xref/crossref/*",), options=("with_suite_lists", "memory_gb"))]`; `XREF_USES = [XrefUse(

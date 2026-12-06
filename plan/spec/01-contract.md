@@ -111,8 +111,9 @@ those of section 7. "Numeric outputs" = every file under `atlas/`, `tensor/`, `t
 - Identifiers are checked by `test_contract.identifiers` instead: every `Col.name`, JSON key path segment, FileSpec
   path segment, Param name, Option flag and dest, registry id, and every column name found in an output file is split
   at `_`, `.`, `-`, `/` and at lower-to-upper case changes; each part, and each pair of adjacent parts joined by a
-  space, is matched against `BANNED_WORDS`. A hit on a unit whose definition starts `legacy:` is LEGACY (FAIL in
-  integration mode); a hit on a name listed in a part's `SOURCE_IDENTIFIERS` is allowed; every other hit is a FAIL.
+  space, is matched against `BANNED_WORDS`. A hit on a unit whose definition starts `legacy:`, or on the option alias
+  `--unreliable-plates` (removed by `contract--final`, 2.7), is LEGACY (FAIL in integration mode); a hit on a name
+  listed in a part's `SOURCE_IDENTIFIERS` is allowed; every other hit is a FAIL.
 
 ### 1.7 A6 - label-free seeds, orders and ties
 
@@ -367,7 +368,8 @@ Global options of the contract (new or changed at 2.0.0 in bold):
   plate excluded (CORE-126). Help text: "effects: plates whose wells are left out of the reference spread, the plate
   factor peers and the pooled drug-dose values, written beside the values with every plate (default: none)". The
   alias `--unreliable-plates` is listed in `plan/requests/contract--final.md` and removed in round 9; until then its
-  help line reads "alias of --exclude-plates" (OBJECTIVITY-14).
+  help line reads "alias of --exclude-plates" (OBJECTIVITY-14) and `test_contract.identifiers` reports it as LEGACY
+  (1.6).
 - `--min-cells`: the flag threshold `min_cells` of the core flags (`flags.threshold`, 4.5); it changes no value once
   core is converted (inert mode `min_cells`).
 - `--memory-gb`: the memory the stages may use; `common.chunk_size` and the preflight read it (3.1.5). Default:
@@ -1542,7 +1544,8 @@ its `plan/` files (spec input, notes, delivery, wip bundle, requests it files).
   (new: block inventory; HD-C1, HD-C6), `tests/requirements-test.txt` (new: Playwright, psutil; HD-C1),
   `tests/synth_plants/__init__.py` (new: plug-in API), `tests/retire/README.md` (new: format), `tests/retire/harness.txt`
   (new), `tahoemap/schema_parts/harness.py` (new, marker), `docs/testing.md` (new: test protocol, statuses, the Windows
-  file-in-use lesson moved from `docs/review.md`), `tools/cut_reference_fixture.py` (new, TESTS-233)
+  file-in-use lesson moved from `docs/review.md`), `tools/cut_reference_fixture.py` (new, TESTS-233),
+  `tests/fixtures/reference_cache/README.md` (new: how the fixture was cut; request reference--2, 80-harness-docs 10.2)
 - changed: `tests/__init__.py`, `tests/run_tests.py`, `tests/pipeline_with_fixtures.py`, `tests/checks.py`,
   `tests/make_synthetic_tahoe.py`, `tests/tahoe_meta_snapshot.py`, `tests/test_fix_back.py`, `tests/test_surfaces.py`,
   `tests/test_explorer.py`, `tests/test_explorer_browser.py`, `tests/test_export.py`, `tests/test_windows.py`,
@@ -1862,7 +1865,7 @@ Test: `test_contract.write_json` (a set, an object and a NaN case).
 `write_table`, `PartWriter`, `read_rows`, the vehicle rule, key and registry helpers in `keys.py`, `flags.py`,
 `schema.py` (section 3). Converted stages use them; `test_scale` measures them.
 
-#### CORE-16 — KEEP+SCHEMA — package `contract`
+#### CORE-16 — KEEP + SCHEMA — package `contract`
 The 'DMSO' prefix stays the default rule; `--vehicle LABEL` names the vehicle; one implementation
 (`common.vehicle_rule`, `is_vehicle`, `vehicle_record`, 3.1.4); recorded in `build_info.json` (by core) and every stamp
 (`vehicle`, 2.5). Tests: variant D, `test_contract.vehicle`.
@@ -1885,7 +1888,7 @@ neutral wording. Test: `test_contract.deleted` (parser has no `review`).
 #### CORE-124 — DELETE — package `contract`
 The vault/map stale rule through `vault.review_fingerprint` is removed from `cli.stage_state`.
 
-#### CORE-126 — FLAG / OPTION-OFF — package `contract`
+#### CORE-126 — FLAG + OPTION-OFF — package `contract`
 `--min-cells` stays a RESULT option of effects whose value is the flag threshold `min_cells` (4.5; inert mode
 `min_cells`); `--exclude-plates` (alias `--unreliable-plates`) defaults to no plate once effects is converted, help text
 without "unreliable" (2.7).
@@ -1899,7 +1902,7 @@ follow `STAGES` plus legacy `direction`.
 Remembered options stay; every stamp records the options in force (2.5 `options`); the explorer header (explorer-data)
 and `docs/method.md` (docs) list them from the stamps.
 
-#### CORE-134 — KEEP+TEST — package `contract`
+#### CORE-134 — KEEP + TEST — package `contract`
 `os._exit(0)` after a look-up stays; `test_contract.lookups_write_nothing` runs every look-up and `dossier` (every
 KIND, with and without `--json`; S5) on the fixture run and checks that no file under OUT or the working folder is
 created or changed (path, size, mtime listing; the OUT-top run-fact files included: look-ups take no pipeline lock and
