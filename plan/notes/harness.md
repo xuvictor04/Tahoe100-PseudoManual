@@ -25,8 +25,14 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/harness
   added_tokens, cell_number_drop_drug_doses, generator dict. Byte-identical data at defaults vs e1e107c.
 
 ## Left
-- run_tests.py rewrite + blocks.tsv, legacy file conversions,
-  test_invariance/inert/scale/harness, docs/testing.md, cut_reference_fixture.py, requests, delivery.
+- (done a8f1fc7e) legacy files as blocks: run_tests rewrite, checks.py block ids + Planted, test_surfaces per-function
+  blocks (worst status), test_explorer/_browser block ids + skips + ANN_FIXTURE placeholders, test_export blocks
+  (review_copy, duplicate, publish_ps1_end_to_end windows), test_windows (keys/review_bits deleted, lock subprocess
+  refusal, launcher_stop, real_os, block_session). test_windows standalone: 44 checks, 44 PASS.
+- next: docstrings numbers-only/banned words, test_fix_back toy import, pipeline_with_fixtures STAGES/remove_tree,
+  tests/__init__.py, blocks.tsv --write, retire README + harness.txt, test_harness.py, test_invariance/inert/scale,
+  requirements-test.txt, schema_parts/harness.py, docs/testing.md, cut_reference_fixture.py + fixture README,
+  requests, full run_tests --seed 0, delivery.
 
 ## Commands that pass (with counts)
 - baseline old runner (short workdir): 168 PASS / 9 WARN / 0 FAIL (177 checks), ~4 min.
