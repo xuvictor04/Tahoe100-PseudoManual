@@ -4,26 +4,29 @@ This file is the specification of two packages. `reference` converts the referen
 records, the match of source records to Tahoe tokens and drugs). `xref` adds the xref stage (parts `effects` and
 `crossref`; part `genotype` belongs to validate-genotype, round 6), converts `tahoemap/mechanisms.py` and labels the
 two suite-list data files in place. Every rule of `plan/spec/01-contract.md` (contract 2.0.0) applies; where this
-spec needs a contract change it is listed in section 13 and not assumed silently. Words in quotes from e1e107c code
+spec needed a contract change it is listed in section 13, now with the contract section that holds it (critique
+revision; changes in `90-critique-changes.md`). Words in quotes from e1e107c code
 appear only in the disposition entries (section 14), never in a definition.
 
 Item map: section 14 holds one entry per routed item (174) and the new items REFERENCE-XREF-N01..N15. Section 2
 is the reference stage, sections 3-5 the xref stage, section 6 the `mechanisms` module and the data files, section 7
 the flag registry parts, section 8 schema parts, legacy units, deprecated names and requests, section 9 the analysis
 description for the docs, section 10 tests and acceptance, section 11 dependencies, section 12 retire files and
-plants, section 13 contract changes.
+plants, section 13 contract changes (applied), section 8.7 surface parts.
 
 ---------------------------------------------------------------------------------------------------------------------
 
 ## 0. Scope
 
-### 0.1 Owned files (contract 7.3, plus the files requested in section 13)
+### 0.1 Owned files (contract 7.3, including the contract changes of section 13)
 
 **reference** (round 3)
 - changed: `tahoemap/reference.py`
 - new: `tahoemap/schema_parts/reference.py` (with the `sources` command), `tests/test_reference.py`,
   `tests/retire/reference.txt`, `docs/reference.md`
 - new by contract change RX-C1: `tahoemap/data/flags/reference.json`, `docs/flags/reference.md`
+- new by FEASIBILITY-3: `tahoemap/surface_parts/reference.py` (`SECTIONS` for dossier section X1 of 70-surfaces 2.2;
+  8.7)
 
 **xref** (round 5)
 - changed: `tahoemap/mechanisms.py`, `tahoemap/data/control_sets.json`, `tahoemap/data/drug_classes.json` (labelled
@@ -33,6 +36,8 @@ plants, section 13 contract changes.
   `tahoemap/data/flags/xref.json`, `docs/flags/xref.md`, `docs/xref.md`, `tests/test_xref.py`,
   `tests/retire/xref.txt`, `tests/synth_plants/xref.py`
 - new by contract change RX-C2: `tahoemap/mechanisms_legacy.py` (deleted by `xref--final`, round 9)
+- new by FEASIBILITY-3: `tahoemap/surface_parts/xref.py` (`SECTIONS` for dossier sections X2, X3, X5, X6, X7 of
+  70-surfaces 2.2-2.4; 8.7)
 - deleted: `tests/test_mechanisms.py` (replaced by `tests/test_xref.py`)
 - not owned: `tahoemap/xref_parts/genotype.py` (validate-genotype, round 6), `tahoemap/xref_registry.py` (contract).
 
@@ -110,14 +115,31 @@ them names it in `Col.label_rule`.
 | `symbol_match_published_list` | xref | `xref_parts.effects.match_list` | a listed symbol to every token of `symbol_tokens` (4.2.1) |
 | `proteasome_name_pattern` | xref | `xref_parts.effects.match_pattern` | suite list: Tahoe symbol matching the `name_patterns.proteasome` regular expression of `control_sets.json`, minus its `exclude` list |
 | `noise_rna_name_pattern` | xref | `xref_parts.effects.match_pattern` | suite list: Tahoe symbol matching `name_patterns.noise_rna` of `control_sets.json` |
-| `pseudogene_name_stem` | xref | `xref_parts.crossref.pseudogene_pairs` | 5.1 rules 1-3 on HGNC symbol, name and locus type |
-| `readthrough_name_parts` | xref | `xref_parts.crossref.readthrough_pairs` | 5.1 read-through rule on HGNC locus type and the "-" parts of the symbol |
-| `read_sharing_name_rules` | xref | `xref_parts.crossref.read_sharing_pairs` | the union of `pseudogene_name_stem` and `readthrough_name_parts`, with Compara pairs: the row set of `read_sharing_pairs.parquet` |
+| `pseudogene_name_stem` | xref | `xref_parts.crossref.pseudogene_pairs` | 5.1 rules 1 and 3 on the HGNC symbol and the HGNC name text "pseudogene" (default on) |
+| `pseudogene_one_digit_stem` | xref | `xref_parts.crossref.suite_name_rule_pairs` | suite list (`suite_list:name_rules`, only with `--with-suite-lists`): 5.1 rule 2, the e1e107c one-digit stem `^(.{5,}?)([0-9])$` |
+| `readthrough_name_parts` | xref | `xref_parts.crossref.suite_name_rule_pairs` | suite list (`suite_list:name_rules`, only with `--with-suite-lists`): 5.1 read-through rule on HGNC locus type and the "-" parts of the symbol |
+| `read_sharing_name_rules` | xref | `xref_parts.crossref.read_sharing_pairs` | Compara pairs plus the pairs of `pseudogene_name_stem` (rules 1 and 3): the row set of `read_sharing_pairs.parquet` |
+| `same_name_rule_drug_pair` | xref | `xref_parts.crossref.suite_name_rule_pairs` | suite list (`suite_list:name_rules`, only with `--with-suite-lists`): two drug-doses whose drugs have equal `name_without_bracket_suffix` (resp. `salt_words_removed`) values; the pair columns of `suite_drug_pairs.parquet` and `same_molecule` code 1 |
 | `target_text_split` | xref | `mechanisms.target_text_split` | Tahoe `targets` text split at ",", ";", "|", stripped, upper-cased, without "", "NAN", "NONE", "NA", "-" |
 | `drug_name_keys` | xref | `mechanisms.drug_name_keys` | the keys a surface finds a drug by: the label and `name_without_bracket_suffix`, lower case |
 
 `SALT_WORDS` (34 words), `CATIONS` (6) and `GREEK` (7 letters) move from `mechanisms.py` to `reference.py` with
 their e1e107c values (round 3); from round 5 `mechanisms.py` imports them from `reference` (the same objects).
+
+Default-on and suite name rules (OBJECTIVITY-15; brief 3.6). Rules written for this suite are of two kinds:
+- Matching rules for source records stay on by default: `name_without_bracket_suffix`, `salt_words_removed`,
+  `cation_first`, `greek_spelt`, `combination_parts` and `chembl_name_lookup` only add ChEMBL candidate rows, each
+  row labelled with its rule in `reference/chembl_candidates.parquet` (`route`), and the choice of 2.4.7 ranks the
+  structure routes first; `pseudogene_name_stem` (rules 1 and 3) reads the HGNC symbol and the HGNC name text. Each
+  of them is listed in `reference/sources.json["suite_rules"]` (2.5): one record per rule with `name`, `kind`
+  ("regex" or "word_list"), `value` (the regular expression text, or the word list as a JSON list, verbatim) and
+  `e1e107c_source` (`<file>:<line>` of the e1e107c text, e.g. `tlib.py:<line of salt_base>`,
+  `mechanisms.py:43-49`). The README of `reference/` names them in its "## Parameters" section.
+- Pair rules from name heuristics are suite lists, read only with `--with-suite-lists`, source
+  `suite_list:name_rules`: `pseudogene_one_digit_stem`, `readthrough_name_parts`, `same_name_rule_drug_pair`, and
+  the three flags `pair_pseudogene_or_readthrough_name_rule`, `dd_pair_same_bracket_base_cos_lt_nsig_ge`,
+  `dd_pair_same_bracket_base_nsig_ratio_ge` (7.2). With the option off no unit or flag of source
+  `suite_list:name_rules` exists (`test_contract.lists_off_on`, `test_xref::suite_off`).
 
 ### 1.3 Suite lists
 - Suite lists (brief 3.6): the 19 sets, 2 opposite pairs and 5 line controls of `control_sets.json`, the two name
@@ -130,7 +152,8 @@ their e1e107c values (round 3); from round 5 `mechanisms.py` imports them from `
 - A converted module reads them only through `mechanisms.suite_rules(opts)` and `xref_parts.effects.suite_sets(opts)`,
   which return `None` unless `opts.with_suite_lists` is True. Every file written from them has
   `FileSpec.when = "with_suite_lists"`; every flag computed from them has `source = "suite_list:<list>"`
-  (`suite_list:control_sets`, `suite_list:name_patterns`, `suite_list:drug_classes`).
+  (`suite_list:control_sets`, `suite_list:name_patterns`, `suite_list:drug_classes`, `suite_list:name_rules` for the
+  pair rules of 1.2).
 - With the option off, no suite-list file exists under `xref/` (`test_contract.lists_off_on`).
 
 ### 1.4 Source text
@@ -302,7 +325,7 @@ Tahoe symbol.
   HGNC approved symbols of those accessions (HGNC `uniprot_ids` -> symbol, every symbol of a shared accession kept),
   the tokens of those symbols (`symbol_tokens`), every reference (`refs`, "type:id" joined with "|") and `n_refs`.
 - The drug name rules are module functions of `reference.py` (1.2); `tlib.salt_base` is not called (core deprecates
-  it until explorer-export); `mechanisms` is not imported at module level (2.6).
+  it until explorer-app); `mechanisms` is not imported at module level (2.6).
 
 #### 2.4.8 Gene sets (VALIDATE-REFERENCE-127..129)
 Sources in this order: hallmark GMT, Reactome GMT (zip member), HGNC groups (records' `gene_group_id` / `gene_group`,
@@ -365,7 +388,7 @@ n_rows_same_gene_id int16 X; cols list<int32> X (entity gene; tokens with the ge
 
 **`reference/gene_set_members.parquet`** (rows = listed members; keys (`set_id`, `member_index`); order set_id,
 member_index): set_id int32 X; member_index int32 X; listed_symbol string X; cols list<int32> X (entity gene; rule
-symbol_tokens); cols_matched_by list<int8> X (parallel to cols); placed bool X.
+symbol_tokens); cols_matched_by list<int32> X (parallel to cols; contract DTYPES has no list<int8>, COMPLETENESS-7); placed bool X.
 
 **`reference/hgnc_symbols.parquet`** (rows = symbols of approved HGNC records; keys (`hgnc_id`, `kind`,
 `position`); order hgnc_id numeric, kind, position): hgnc_id string X; kind int8 X (0 approved, 1 previous, 2 alias);
@@ -420,7 +443,9 @@ binding_site string X; refs string X ("|"); n_refs int16 X.
 `last_modified` X, `n_rows` X, `rows_skipped` X, `skipped_ids` X (list); `hgnc.records_read`, `.approved`,
 `.not_approved`, `.group_records_skipped`, `.group_records_skipped_ids` X; `matched.<table>.<code>` X (rows per
 matched_by code: hgnc, coords, uniprot, sets, string, compara); `tahoe_annotation` with `files` RF, `status` X,
-`columns_read` X, `columns_absent` X, `columns_not_read` X; `chembl.release` X; `summary` X (counts per table). The
+`columns_read` X, `columns_absent` X, `columns_not_read` X; `chembl.release` X; `suite_rules` X (list of records
+`name`, `kind`, `value`, `e1e107c_source` for the default-on matching rules of 1.2; OBJECTIVITY-15); `summary` X
+(counts per table). The
 e1e107c keys `sources`, `tahoe_annotation`, `summary` keep their names (cli `reference_missing` reads
 `sources.<key>.status`).
 
@@ -445,7 +470,11 @@ RF, `required=False`); a cache folder outside OUT has no FileSpec.
 "atc_rules": [], "molecule_classes": {}, "not_members": {}, "tahoe_moa_classes": {}, "linked_targets": []}` (a
 non-empty dict, so `rules or load_rules()` does not load `drug_classes.json`): the legacy drug files hold no suite
 class and no generated text; their role is xref; the import `from . import mechanisms as MECH` sits inside
-`_write_legacy_drug_files` (TABLES-134; no import cycle at module level).
+`_write_legacy_drug_files` (TABLES-134; no import cycle at module level). `reference.LEGACY_WRITERS =
+("_write_legacy_drug_files",)` (contract 3.7, FEASIBILITY-8): `test_contract.deprecated_unused` accepts the use of
+the deprecated `mechanisms.assign_classes` inside that function from round 5 on (the name is then served from
+`mechanisms_legacy`); no request to reference is needed. `reference--final` deletes the function and
+`LEGACY_WRITERS`.
 
 ### 2.7 Memory, disk and `reference.need` (VALIDATE-REFERENCE-142)
 Holds (bytes; `mem_gb = 0.08 + sum / 1e9`, the largest phase):
@@ -599,8 +628,10 @@ modules `S_PHASE`, `G2M_PHASE`. Per block of `CC_GENE_BLOCK` tokens (float64 ari
    downdate (`test_xref::loo_equals_refit`: within 1e-6 of a direct weighted solve without row k).
 5. Share (e1e107c `cc_rule`): `share = NaN` where y or pred is not finite; `0` where `y == 0` or `sign(pred) !=
    sign(y)`; else `min(abs(pred) / abs(y), 1)`.
-6. The W0 pass repeats 1-5 on `DD_lfc_W0` and the modules' `DD_lfc_W0` (`cc_slope_*_W0`, `cc_share_W0`).
-Written: `cc_pred.npy`, `cc_share.npy`, `cc_share_W0.npy` (dd, gene) float32 through `common.open_array` per block;
+6. The W0 pass repeats 1-5 on `DD_lfc_W0` and the modules' `DD_lfc_W0` (`cc_slope_*_W0`, `cc_pred_W0`,
+   `cc_share_W0`).
+Written: `cc_pred.npy`, `cc_share.npy`, `cc_pred_W0.npy`, `cc_share_W0.npy` (dd, gene) float32 through
+`common.open_array(..., blocks=True)` per block;
 per-token columns in `xref/effects/genes.parquet`.
 
 #### 4.2.4 Correlation with the modules (TABLES-59)
@@ -636,7 +667,7 @@ of the list: published lists, then suite sets, then patterns); member_index int3
 `published` then `additions`; pattern lists: token order, row_rule); list_name string X; list_kind int8 X (0
 published, 1 suite list, 2 suite name pattern); listed_symbol string X; is_addition bool X; addition_for string X;
 cols list<int32> X (entity gene; rule symbol_match_published_list, pattern lists rule proteasome_name_pattern);
-cols_matched_by list<int8> X.
+cols_matched_by list<int32> X (COMPLETENESS-7).
 
 **`modules.parquet`** (rows = modules; keys `module_x`; order module_x): module_x int16 K (entity xmodule);
 list_id int16 X; list_name string X; list_kind int8 X; source string X (the list's `source` or the suite-list label);
@@ -656,6 +687,11 @@ cc_n_fit int32 X; cc_solved bool X; cc_cond float32 X; cc_huber_scale float32 X;
 
 **`cc_pred.npy`**, **`cc_share.npy`**, **`cc_share_W0.npy`** (axes dd, gene; float32; role X): 4.2.3 steps 4-6.
 
+**`cc_pred_W0.npy`** (axes dd, gene; float32; role X; `twin_of = "cc_pred"`): the prediction of 4.2.3 step 4 from
+the W0 pass (step 6); 283,956,364 B at REAL_DIMS. Request `validate-genotype--1` folded in as spec input
+(COMPLETENESS-4, FEASIBILITY-9): validate-genotype reads it for `set_dd_cc_share_w0` (60-validate-genotype 2.5).
+Test `test_xref::cc_pred_w0`.
+
 **`module_covariates.parquet`** (keys (`module`, `module_x`); order module, module_x): module int32 KR (graph
 module); module_x int16 KR; r, rho float32 X; n_dd int32 X; null_max_r float32 X.
 
@@ -665,14 +701,15 @@ change RX-C6) and **`tahoe_pseudobulk_de/manifest.json`** (`when = "with_tahoe_d
 **`info.json`** (the part's dict, also merged into `xref/info.json`).
 
 ### 4.4 Memory, disk and `need_part` (effects)
-Holds (phases one after the other): E1 `token_set_effects` = TSE_PLAN_GB (0.30 GB; `atlas_core.token_set_need(dims,
-n_sets)` once request `xref--1` is applied); E2 fit block = CC_GENE_BLOCK x D x 80 B (y, ok, W, R in float64; v in 3 x
-float64; pred, share, share_W0 in float32: 0.185 GB at REAL_DIMS) + correlation block CC_GENE_BLOCK x N x 8 B
+Holds (phases one after the other): E1 `token_set_effects` = `sum(atlas_core.token_set_need(dims, n_sets,
+memory_gb).values())` (10-core 3.12; request `xref--1` folded in as spec input; 0.30 GB at REAL_DIMS); E2 fit block = CC_GENE_BLOCK x D x 80 B (y, ok, W, R in float64; v in 3 x
+float64; pred, share, pred_W0, share_W0 in float32: 0.190 GB at REAL_DIMS) + correlation block CC_GENE_BLOCK x N x 8 B
 (0.022 GB); E3 covariates = nm x D x 8 x 2 (graph module count from `graph/modules.parquet` rows, else G / 30:
 0.04 GB). `mem_gb` at REAL_DIMS: 0.08 + 0.30 = 0.38 GB.
-Disk: `cc_pred.npy`, `cc_share.npy`, `cc_share_W0.npy` 283,956,364 B each (851,869,092 B); flag mask
+Disk: `cc_pred.npy`, `cc_share.npy`, `cc_pred_W0.npy`, `cc_share_W0.npy` 283,956,364 B each (1,135,825,456 B);
+flag mask
 `dd_gene_cc_share_le_lfc_left_ge.npy` 70,991,116 B; `module_drugdoses.parquet` n_xmodule x D x 60 B; `module_wells`
-n_xmodule x N x 20 B; `genes.parquet` G x 70 B (4.4 MB); `module_covariates` nm x n_xmodule x 20 B: 0.93 GB at
+n_xmodule x N x 20 B; `genes.parquet` G x 70 B (4.4 MB); `module_covariates` nm x n_xmodule x 20 B: 1.21 GB at
 REAL_DIMS (2 modules; 21 modules with the suite lists add 2 MB). With `--with-tahoe-de`: plus the bytes of the listed
 files (`os.path.getsize`). No temporaries.
 
@@ -701,14 +738,19 @@ files (`os.path.getsize`). No temporaries.
   `both_hgnc_matched` = both tokens have `hgnc_matched_by >= 0`.
 - Read sharing (rules moved from e1e107c `relations.py:374-474`, every match kept; SPACE-74, -75): `paralogue_identity_max`
   = max over Compara pairs linking the two tokens of max(identity_ab, identity_ba) (NaN none); `pseudogene_name_rule`
-  int8: 1 the HGNC symbol of one token is `<stem>P<digits>` (`^(.+?)P[0-9]*$`) and the other's symbol is the stem, 2 the
-  e1e107c one-digit stem rule `^(.{5,}?)([0-9])$`, 3 the HGNC name is "`<symbol>` pseudogene ..." (`^(\S+)
-  pseudogene\b`) and names the other token's symbol; 0 none (lowest code when several); `readthrough_name_rule`: one
-  token's HGNC locus type is readthrough and its symbol's "-" parts include the other's symbol. Symbols map to tokens
-  through `symbol_tokens` (every token of an ambiguous symbol; SPACE-75).
-- `read_sharing_pairs.parquet` (row_rule): every token pair linked by a Compara pair, rule 1-3 or the read-through
-  rule, whether or not it is a relations pair, with the same columns (validate-genotype computes
-  `independent_overlap` from it; VALIDATE-REFERENCE-44).
+  int8 (default on): 1 the HGNC symbol of one token is `<stem>P<digits>` (`^(.+?)P[0-9]*$`) and the other's symbol is
+  the stem, 3 the HGNC name is "`<symbol>` pseudogene ..." (`^(\S+) pseudogene\b`) and names the other token's
+  symbol; 0 none (lowest code when both). Code 2 is not used by default (OBJECTIVITY-15).
+- Suite name rules (only with `--with-suite-lists`, source `suite_list:name_rules`; OBJECTIVITY-15), written to
+  `suite_name_rule_gene_pairs.parquet`: `pseudogene_one_digit_stem` (the e1e107c one-digit stem rule
+  `^(.{5,}?)([0-9])$`, e1e107c code 2) and `readthrough_name_rule` (one token's HGNC locus type is readthrough and its
+  symbol's "-" parts include the other's symbol). Rows: every token pair for which either rule holds, whether or not
+  it is a relations pair. Symbols map to tokens through `symbol_tokens` (every token of an ambiguous symbol;
+  SPACE-75).
+- `read_sharing_pairs.parquet` (row_rule `read_sharing_name_rules`): every token pair linked by a Compara pair or by
+  rule 1 or 3, whether or not it is a relations pair, with the same columns (validate-genotype computes
+  `independent_overlap` from it; VALIDATE-REFERENCE-44). The suite name-rule pairs are not added to it with the
+  option on (the file is the same with and without `--with-suite-lists`).
 
 ### 5.2 Drugs and drug-doses (CORE-92, TABLES-83, -84, -128..130, -135, SPACE-27, -43, DIRECTION-88)
 - `drugs.parquet` (DR rows): Tahoe metadata verbatim (from `reference/drugs.parquet`); the ChEMBL parent and its
@@ -724,13 +766,17 @@ files (`os.path.getsize`). No temporaries.
 
 ### 5.3 Drug-dose pairs (SPACE-29, -38, -39, TABLES-17)
 Rows: every ordered pair (dd, dd_b), dd != dd_b: D x (D - 1) = 1,280,292 at REAL_DIMS; order dd, dd_b. Columns:
-`same_drug` (design: equal drug_rank), `same_name_without_bracket_suffix`, `same_salt_words_removed` (rules),
-`same_chembl_parent` (both have one and they are equal), `same_molecule` (the parents when both have one, else
-`same_salt_words_removed`) with `same_molecule_matched_by` (0 parent, 1 name rule), `same_tahoe_moa_fine`,
+`same_drug` (design: equal drug_rank), `same_chembl_parent` (both have one and they are equal), `same_molecule`
+(equal ChEMBL parents when both drugs have one; False otherwise) with `same_molecule_matched_by` (0 parent, -1 a
+drug without a parent), `same_tahoe_moa_fine`,
 `n_shared_tahoe_targets`, `n_shared_chembl_human_targets`, `same_conc` (design: equal conc and unit), `n_sig_a`,
 `n_sig_b` (`atlas/effects/drugdoses.parquet` n_sig_genes), `cos_pooled` (`embed/drug_similarity.parquet` at (dd,
 dd_b)), `nsig_ratio = (max(n_sig_a, n_sig_b) + 1) / (min(n_sig_a, n_sig_b) + 1)`. Pairs are keyed and ordered by dd
 (SPACE-39); no name order.
+With `--with-suite-lists` (source `suite_list:name_rules`, OBJECTIVITY-15) `suite_drug_pairs.parquet` adds, for the
+same rows: `same_name_without_bracket_suffix`, `same_salt_words_removed` (rule `same_name_rule_drug_pair`) and
+`same_molecule_name_rule` (the e1e107c `same_molecule` with its code-1 fallback: the parents when both have one, else
+`same_salt_words_removed`), with `same_molecule_name_rule_matched_by` (0 parent, 1 name rule).
 
 ### 5.4 Drug-target classes and their comparisons (D2; DIRECTION-07, -08, -21, -90..97, VAULT-45, REVIEW-DATA-DOCS-233)
 - Compound unit: the design drug (`drug_rank`), non-vehicle drugs only; `nC` = their number (DIRECTION-95: no name
@@ -788,12 +834,15 @@ strand_hi int8 X; pooled_cpm_lo, pooled_cpm_hi float32 St; same_chrom bool X; di
 X; five_prime_col int32 X (entity gene); five_prime_tied bool X; cpm_ratio_5p float32 X; shared_set_ids list<int32>
 X; n_shared_sets int16 X; min_shared_set_n_present int32 X; shared_hgnc_group bool X; string_score int16 X;
 string_n_protein_pairs int16 X; shared_set_or_string_link bool X; both_hgnc_matched bool X; paralogue_identity_max
-float32 X; pseudogene_name_rule int8 X (rule pseudogene_name_stem); readthrough_name_rule bool X (rule
-readthrough_name_parts).
+float32 X; pseudogene_name_rule int8 X (rule pseudogene_name_stem; codes 0, 1, 3).
 
 **`read_sharing_pairs.parquet`** (row_rule; keys (`col_lo`, `col_hi`); the same PairRule without sided columns):
-col_lo, col_hi int32 KR; paralogue_identity_max float32 X; homology_types string X; pseudogene_name_rule int8 X;
-readthrough_name_rule bool X (rule read_sharing_name_rules for the row set).
+col_lo, col_hi int32 KR; paralogue_identity_max float32 X; homology_types string X; pseudogene_name_rule int8 X
+(rule read_sharing_name_rules for the row set).
+
+**`suite_name_rule_gene_pairs.parquet`** (`when = "with_suite_lists"`; row_rule; keys (`col_lo`, `col_hi`); order
+col_lo, col_hi; the PairRule of read_sharing_pairs): col_lo, col_hi int32 KR; pseudogene_one_digit_stem bool X (rule
+pseudogene_one_digit_stem); readthrough_name_rule bool X (rule readthrough_name_parts); flag_ids string F.
 
 **`drugs.parquet`** (rows DR; keys `drug_rank`): drug_rank int32 K; drug string Lb; `targets`, `moa-broad`,
 `moa-fine`, `human-approved`, `clinical-trials`, `pubchem_cid` string X; chembl_parent, chembl_pref_name string X;
@@ -806,8 +855,7 @@ n_chembl_records_moa_unknown int16 X; name_without_bracket_suffix, salt_words_re
 for the drug-dose's drug (X); flag_ids F.
 
 **`drug_pairs.parquet`** (rows `D*(D-1)`; keys (`dd`, `dd_b`); order dd, dd_b; partition dd): dd int32 K; dd_b
-int32 KR; same_drug bool Ds; same_name_without_bracket_suffix bool X (rule); same_salt_words_removed bool X (rule);
-same_chembl_parent bool X; same_molecule bool X (rule salt_words_removed); same_molecule_matched_by int8 X;
+int32 KR; same_drug bool Ds; same_chembl_parent bool X; same_molecule bool X; same_molecule_matched_by int8 X;
 same_tahoe_moa_fine bool X; n_shared_tahoe_targets int16 X (rule target_text_split); n_shared_chembl_human_targets
 int16 X; same_conc bool Ds; n_sig_a, n_sig_b int32 St; cos_pooled float32 St; nsig_ratio float32 St.
 
@@ -823,6 +871,11 @@ salt_words_removed); target_cols list<int32> X (entity gene).
 test int32 X; col int32 KR (gene); class_id int32 X; direction int8 X (0 up, 1 down); n_class int16 X (N); n_compounds
 int16 X (nC); kk int16 X; n_screen_moving int16 X; j_best int16 X; m_best int16 X; m_tied int16 X; log10_p float32 X;
 log10_q float32 X.
+
+**`suite_drug_pairs.parquet`** (`when = "with_suite_lists"`; rows `D*(D-1)`; keys (`dd`, `dd_b`); order dd, dd_b;
+partition dd): dd int32 K; dd_b int32 KR; same_name_without_bracket_suffix bool X (rule same_name_rule_drug_pair);
+same_salt_words_removed bool X (rule same_name_rule_drug_pair); same_molecule_name_rule bool X (rule
+same_name_rule_drug_pair); same_molecule_name_rule_matched_by int8 X; flag_ids string F (5.3; OBJECTIVITY-15).
 
 **`suite_drug_classes.parquet`**, **`suite_class_index.parquet`**, **`line_controls.parquet`** (`when =
 "with_suite_lists"`; every unit X; row_rule for the first): as 5.5.
@@ -841,7 +894,7 @@ drug_target_comparisons n_rows x 12 B (0.75 GB at the plan) with `disk_bound` n_
 CS2 of 30-space.md); pair flag records (sparse) n_flagged x 12 B; dense dd-pair masks 5 x 1,281,424 B; dense
 `dt_gene_is_class_target` n_rows B (0.06 GB). `tmp_bytes`: `tmp:xref/crossref/.dt_p.tmp` n_rows x 8 and `.dt_stats.tmp`
 n_rows x 8: 1.0 GB at the plan.
-xref stage at REAL_DIMS (plan): `mem_gb` 0.61; `disk_bytes` 2.2 GB (bound 3.1 GB); `tmp_bytes` 1.0 GB.
+xref stage at REAL_DIMS (plan): `mem_gb` 0.61; `disk_bytes` 2.5 GB (bound 3.4 GB; `cc_pred_W0.npy` adds 0.28 GB); `tmp_bytes` 1.0 GB.
 
 ### 5.8 Windows hazards (xref)
 - Every memmap (`cc_*.npy`, `.dt_*.tmp`) is closed with `common.close_memmap` before `common.replace_file` or
@@ -903,12 +956,13 @@ def __getattr__(name)                               # serves DEPRECATED names fr
 | names | importers at e1e107c | until |
 |---|---|---|
 | `NOT_LOADED`, `drug_annotations` | query, tables (gone at round 3), validate, embed (gone at round 4), vault | lookups |
-| `assign_classes`, `known_mechanism`, `NO_MECH_UNKNOWN`, `members` | query, tables, tests/test_fix_back, tests/test_surfaces, validate | integration |
-| `class_info`, `classes_by_drug`, `drug_classes`, `drug_mechanisms`, `molecule_key`, `CLASS_COLUMNS`, `MECH_COLUMNS`, `DESTAB`, `action_direction`, `trap_class`, `_targets_match` | direction, validate, query, vault | explorer-export |
+| `assign_classes`, `known_mechanism`, `NO_MECH_UNKNOWN`, `members` | query, tables, tests/test_fix_back, tests/test_surfaces, validate, reference (`_write_legacy_drug_files`, a `LEGACY_WRITERS` function; FEASIBILITY-8) | integration |
+| `class_info`, `classes_by_drug`, `drug_classes`, `drug_mechanisms`, `molecule_key`, `CLASS_COLUMNS`, `MECH_COLUMNS`, `DESTAB`, `action_direction`, `trap_class`, `_targets_match` | direction, validate, query, vault | explorer-app |
 | `class_text` | tables, embed, html_map | map |
 | `class_order`, `load_rules` | validate, tables | validate-genotype |
 `SALT_WORDS` stays a real name (re-exported). `test_contract.imports_resolve` resolves every name above;
-`deprecated_unused` checks no converted module uses them.
+`deprecated_unused` checks no converted module uses them outside a function listed in its `LEGACY_WRITERS`
+(contract 3.7).
 
 ---------------------------------------------------------------------------------------------------------------------
 
@@ -995,7 +1049,7 @@ The remaining entries follow the same format (definition = the rule in words wit
 | `pair_within_bp` | gene, gene_b | flag_pairs | xref:crossref | `same_chrom and distance_bp <= {max_bp}` at gene_pairs rows | max_bp 50,000 (bp) | distance_bp int64 | `{distance_bp} bp apart on one chromosome; flag rule <= {max_bp}` |
 | `pair_same_strand_within_bp_cpm_ratio_ge` | gene, gene_b | flag_pairs | xref:crossref | `same_strand and distance_bp <= {max_bp} and cpm_ratio_5p >= {min_ratio} and not five_prime_tied` | max_bp 20,000; min_ratio 8.0 | distance_bp int64, cpm_ratio_5p float32, five_prime_col int32 | `same strand, {distance_bp} bp apart, 5' token {five_prime_col} pooled CPM ratio {cpm_ratio_5p:.1f}; flag rule <= {max_bp} bp and ratio >= {min_ratio}` |
 | `pair_paralogue_identity_ge` | gene, gene_b | flag_pairs | xref:crossref | `paralogue_identity_max >= {min_identity}` | min_identity 95.0 (percent) | paralogue_identity_max float32 | `Compara paralogue identity {paralogue_identity_max:.1f} %; flag rule >= {min_identity}` |
-| `pair_pseudogene_or_readthrough_name_rule` | gene, gene_b | flag_pairs | xref:crossref | `pseudogene_name_rule > 0 or readthrough_name_rule` | - | pseudogene_name_rule int8 | `HGNC name rule code {pseudogene_name_rule} (0: read-through rule only)` |
+| `pair_pseudogene_or_readthrough_name_rule` | gene, gene_b | flag_pairs | suite_list:name_rules | `pseudogene_name_rule > 0 or pseudogene_one_digit_stem or readthrough_name_rule` (gene_pairs joined with suite_name_rule_gene_pairs; only with `--with-suite-lists`, OBJECTIVITY-15) | - | pseudogene_name_rule int8 | `HGNC name rule code {pseudogene_name_rule} (0: read-through rule only)` |
 | `pair_shares_set_with_n_present_le` | gene, gene_b | flag_pairs | xref:crossref | `n_shared_sets > 0 and min_shared_set_n_present <= {max_n_present}` | max_n_present 300 (tokens) | n_shared_sets int16, min_shared_set_n_present int32 | `{n_shared_sets} shared gene sets, smallest with {min_shared_set_n_present} tokens; flag rule <= {max_n_present}` |
 | `pair_string_score_ge` | gene, gene_b | flag_pairs | xref:crossref | `string_score >= {min_score}` | min_score 700 (combined_score) | string_score int16 | `STRING combined_score {string_score}; flag rule >= {min_score}` |
 | `drug_targets_disjoint` | drug | flag_drugs | xref:crossref | `n_tahoe > 0 and n_chembl_human > 0 and n_targets_both == 0` | - | n_tahoe_only, n_chembl_only int16 | `{n_tahoe_only} Tahoe and {n_chembl_only} ChEMBL human targets, none in both` |
@@ -1005,8 +1059,8 @@ The remaining entries follow the same format (definition = the rule in words wit
 | `drug_tahoe_targets_strict_superset` | drug | flag_drugs | xref:crossref | `n_targets_both > 0 and n_chembl_only == 0 and n_tahoe_only > 0` | - | n_targets_both, n_tahoe_only int16 | `every ChEMBL human target in Tahoe's set; {n_tahoe_only} further Tahoe targets` |
 | `drug_targets_only_chembl` | drug | flag_drugs | xref:crossref | `n_tahoe == 0 and n_chembl_human > 0` | - | n_chembl_only int16 | `no Tahoe target; {n_chembl_only} ChEMBL human targets` |
 | `drug_targets_only_tahoe` | drug | flag_drugs | xref:crossref | `n_tahoe > 0 and n_chembl_human == 0` | - | n_tahoe_only int16 | `{n_tahoe_only} Tahoe targets; no ChEMBL human target` |
-| `dd_pair_same_bracket_base_cos_lt_nsig_ge` | dd, dd_b | flag_pairs | xref:crossref | `same_name_without_bracket_suffix and not same_drug and same_conc and min(n_sig_a, n_sig_b) >= {min_sig} and cos_pooled < {max_cos}` | min_sig 100 (tokens); max_cos 0.3 | n_sig_a, n_sig_b int32, cos_pooled float32 | `{n_sig_a} and {n_sig_b} called tokens, pooled cosine {cos_pooled:.2f}; flag rule both >= {min_sig}, cosine < {max_cos}` |
-| `dd_pair_same_bracket_base_nsig_ratio_ge` | dd, dd_b | flag_pairs | xref:crossref | `same_name_without_bracket_suffix and not same_drug and same_conc and nsig_ratio >= {min_ratio} and max(n_sig_a, n_sig_b) >= {max_sig_min}` | min_ratio 10.0; max_sig_min 30 | n_sig_a, n_sig_b int32, nsig_ratio float32 | `{n_sig_a} and {n_sig_b} called tokens, ratio {nsig_ratio:.1f}; flag rule ratio >= {min_ratio}, larger >= {max_sig_min}` |
+| `dd_pair_same_bracket_base_cos_lt_nsig_ge` | dd, dd_b | flag_pairs | suite_list:name_rules | (suite_drug_pairs; only with `--with-suite-lists`) `same_name_without_bracket_suffix and not same_drug and same_conc and min(n_sig_a, n_sig_b) >= {min_sig} and cos_pooled < {max_cos}` | min_sig 100 (tokens); max_cos 0.3 | n_sig_a, n_sig_b int32, cos_pooled float32 | `{n_sig_a} and {n_sig_b} called tokens, pooled cosine {cos_pooled:.2f}; flag rule both >= {min_sig}, cosine < {max_cos}` |
+| `dd_pair_same_bracket_base_nsig_ratio_ge` | dd, dd_b | flag_pairs | suite_list:name_rules | (suite_drug_pairs; only with `--with-suite-lists`) `same_name_without_bracket_suffix and not same_drug and same_conc and nsig_ratio >= {min_ratio} and max(n_sig_a, n_sig_b) >= {max_sig_min}` | min_ratio 10.0; max_sig_min 30 | n_sig_a, n_sig_b int32, nsig_ratio float32 | `{n_sig_a} and {n_sig_b} called tokens, ratio {nsig_ratio:.1f}; flag rule ratio >= {min_ratio}, larger >= {max_sig_min}` |
 | `dd_pair_same_tahoe_moa_fine` | dd, dd_b | flag_pairs | xref:crossref | `not same_drug and same_tahoe_moa_fine` | - | - | `same Tahoe moa-fine text, different drugs` |
 | `dd_pair_shared_tahoe_target` | dd, dd_b | flag_pairs | xref:crossref | `not same_drug and n_shared_tahoe_targets >= 1` | - | n_shared_tahoe_targets int16 | `{n_shared_tahoe_targets} shared Tahoe targets, different drugs` |
 | `dd_pair_shared_chembl_target` | dd, dd_b | flag_pairs | xref:crossref | `not same_drug and n_shared_chembl_human_targets >= 1` | - | n_shared_chembl_human_targets int16 | `{n_shared_chembl_human_targets} shared ChEMBL human targets, different drugs` |
@@ -1068,15 +1122,18 @@ xref) stay tables'; the vault, map, lookups and explorer read the xref files onc
 |---|---|---|---|---|---|
 | `reference--1.md` | tables (`tests/retire/tables.txt`) | 3 | the blocks broken by tables C2 that test xref content get retire lines with replacements in test_xref (pending until round 5): `checks::(l) Tahoe and ChEMBL annotations side by side, mechanism classes (offline fixture: 93 of 94 drugs matched)` -> `test_xref::drug_annotation_view`; `checks::(n) drugdoses carries the drug's chembl_mechanisms and annotation_alert (= tables/drugs by drug), documented; the validation README's words for the top-dose tier` -> `test_xref::dd_annotation_flags`; `test_fix_back::f2` and `test_fix_back::per_line_rise` -> `test_xref::translation_flags` (if they fail on tables' output) | TESTS-64, -65, -112 | run_tests: RETIRED_PENDING in rounds 3-4, RETIRED from round 5 |
 | `reference--2.md` | harness (`tests/test_scale.py`, `tests/fixtures/reference_cache/README.md`) | 3 | test_scale passes `--offline --reference-cache tests/fixtures/reference_cache` when `reference` is among the stages; the fixture folder gains a README stating how the GTF was cut (its 5 header lines and the 295 gene records of the panel genes taken from the Ensembl 112 GTF, with their transcript and CDS rows) and that `chembl_drugs.json` is the snapshot of the 94 synthetic drugs | TESTS-234, VALIDATE-REFERENCE-142 | `test_scale --stages reference` runs offline |
-| `reference--3.md` | contract (`tahoe`) | 3 | the download command takes its `--include` list from `python -m tahoemap sources --list` and its disk message from `common.disk_need`; `--with-tahoe-de` adds the DE table's include | CORE-143 | `tahoe download --dry-run` prints the includes of `sources --list` |
-| `xref--1.md` | core (`tahoemap/atlas_core.py`) | 5 | `token_set_need(dims, n_sets, memory_gb) -> dict[str, int]`: the holds of `token_set_effects` | CORE-61, lesson (memory of every call) | `test_scale --stages xref`: mem_need within the scale rule |
+| `reference--3.md` | - | - | deleted as a duplicate (FEASIBILITY-9): the contract text of `tahoe` (contract 7.3) already takes the download include list from `python -m tahoemap sources --list`, the disk message from `common.disk_need`, and `--with-tahoe-de` adds the DE table's include | CORE-143 | `tahoe download --dry-run` prints the includes of `sources --list` (contract test) |
+| `xref--1.md` | core (`tahoemap/atlas_core.py`) | - | STATUS: applied (spec input), 10-core.md 3.12: `token_set_need(dims, n_sets, memory_gb) -> dict[str, int]`, the holds of `token_set_effects`; no amendment | CORE-61, lesson (memory of every call) | `test_core_rules::token_set_need_bound`; `test_scale --stages xref`: mem_need within the scale rule |
 | `xref--2.md` | xref (round-5 amendment) | 5 | `PAIR_SOURCES` adds comparisons' gene-pair table (`comparisons/level_pairs.parquet`, keys of 40-comparisons.md) once both packages have landed | SPACE-60 | gene_pairs `in_pair_source` bit 1 set for those rows |
 | `xref--3.md` | docs (`README.md`, `docs/DESIGN.md`) | 5 | README.md:232-239, :405, :407 and docs/DESIGN.md:98-124, :421-422: the class and annotation-comparison text is replaced by one paragraph pointing to `docs/xref.md`: Tahoe and ChEMBL annotations are xref tables after the numbers; `control_sets.json` and `drug_classes.json` are suite lists read only with `--with-suite-lists`; the annotation comparison is flag ids | REVIEW-DATA-DOCS-181, -205, -359, -371 | `test_docs` scan: no class wording outside the pointer paragraph |
 | `reference--final.md` | reference (round 9) | 3 | delete the legacy units of 2.6, `EMPTY_RULES`, `_write_legacy_drug_files`, `run`, `reference.DEPRECATED` names | - | integration: zero `legacy:` units |
 | `xref--final.md` | xref (round 9) | 5 | delete `tahoemap/mechanisms_legacy.py`, `mechanisms.DEPRECATED` and `__getattr__`, the `verb` / `why` fields of `drug_classes.json`, the keys of `control_sets.json` read only by legacy modules | REVIEW-DATA-DOCS-150 | `deprecated_unused`, `legacy_inventory` in integration mode |
 
+Received as spec input (no amendment; FEASIBILITY-9): `validate-genotype--1` (`xref/effects/cc_pred_W0.npy`, 4.3,
+`test_xref::cc_pred_w0`).
+
 Answer to the spec input of 40-comparisons.md 9.3 (xref): `mechanisms.SALT_WORDS` and `mechanisms.molecule_key` stay
-importable until explorer-export (6.3). The drug-target table groups drugs, not lines, so it does not call
+importable until explorer-app (6.3). The drug-target table groups drugs, not lines, so it does not call
 `comparisons.test_groups` (a test of line groups); it uses the e1e107c top-j statistic on the drug-dose z (5.4,
 DIRECTION-90). Its classes come from the Tahoe and ChEMBL records (source annotations, written by default as D2
 requires); suite-list classes, control lists and the translation class are added only with `--with-suite-lists`.
@@ -1085,10 +1142,24 @@ Tests of control lists on genotype line groups belong to the genotype part (vali
 
 Spec inputs for later packages (no amendment): validate-genotype reads `list_members`, `modules`,
 `read_sharing_pairs`, `gene_set_members`, `crossref/drugs` (`salt_words_removed`, `chembl_parent`), `drug_pairs`
-(`same_molecule`), `line_controls` through `xref_registry.read`; vault, map, lookups, explorer-export and
+(`same_molecule`), `line_controls` through `xref_registry.read`; vault, map, lookups, explorer-data and
 surfaces-base read gene identity from `reference/genes.parquet`, drug annotations from `xref/crossref/drugs.parquet` /
 `dds.parquet`, pair cross-references from `xref/crossref/gene_pairs.parquet` and flags by id, and find drugs by
 `mechanisms.drug_name_keys` (LOOKUPS-EXPLORER-109).
+
+### 8.7 Surface parts (FEASIBILITY-3; contract 6.2)
+- `tahoemap/surface_parts/reference.py` (package reference, round 3): `SECTIONS = {"X1": section_x1}`, where
+  `section_x1(out: str, key: int, opts: dict) -> surfaces.Section` builds dossier section X1 of 70-surfaces 2.2 from
+  `reference/genes.parquet` (the row of token `key`, columns in FileSpec order) through `xref_registry.read`.
+- `tahoemap/surface_parts/xref.py` (package xref, round 5): `SECTIONS` for X2, X3, X5, X6 and X7 of 70-surfaces
+  2.2-2.4, each built from the xref files that section names (`xref/effects/genes.parquet`,
+  `xref/crossref/gene_pairs.parquet`, `drugs.parquet`, `dds.parquet`, `drug_pairs.parquet`,
+  `drug_target_comparisons.parquet`, and `suite_*` files only when they exist) through `xref_registry.read`, rows in
+  the declared order and cap of 70-surfaces.
+- Both modules import only `tahoemap.surfaces` (for `Section`), `tahoemap.xref_registry`, `tahoemap.flags` and
+  `tahoemap.schema`; surfaces-base uses a part when its module exists, else its legacy reader (contract 6.2).
+- Tests: `test_reference::dossier_sections` and `test_xref::dossier_sections` (each section built from the seed-0
+  fixture OUT equals the rows of its source file in the declared order and cap).
 
 ---------------------------------------------------------------------------------------------------------------------
 
@@ -1158,7 +1229,7 @@ tables (several records for one token, two drugs sharing a label without bracket
 genes within 50 kb, cell-cycle share at most 0.5). They change no value.
 
 **Memory and disk at full size** (from `need`): reference 0.47 GB memory, 0.24 GB output, 0.25 GB downloads when not
-cached; xref 0.61 GB memory, 2.2 GB output (drug-target table bound 1.6 GB), 1.0 GB temporary.
+cached; xref 0.61 GB memory, 2.5 GB output (drug-target table bound 1.6 GB), 1.0 GB temporary.
 
 ---------------------------------------------------------------------------------------------------------------------
 
@@ -1187,6 +1258,8 @@ cached; xref 0.61 GB memory, 2.2 GB output (drug-target table bound 1.6 GB), 1.0
 | `sources_list` | `sources --list` prints `data/*.parquet`, the four metadata files and the DE include, one per line (CORE-143) |
 | `legacy_units` | the legacy files have the e1e107c columns and dtypes; drug files hold no class row and empty prose columns |
 | `need_formula` | `need(REAL_DIMS)` equals 2.7 (0.47 GB memory) |
+| `legacy_writers` | `reference.LEGACY_WRITERS == ("_write_legacy_drug_files",)`; `deprecated_unused` passes with `mechanisms.assign_classes` used only inside it (FEASIBILITY-8) |
+| `dossier_sections` | 8.7 (section X1) |
 | output part | on the fixture run: 2.5 files exist with declared rows; `gtf_genes` 295 rows; the offline fixture's sources other than GTF and ChEMBL are `offline` and their tables empty |
 
 ### 10.2 `tests/test_xref.py` (`TEST = {"package": "xref", "kind": "unit", "required": "land"}`, output part `kind = "output"`)
@@ -1204,14 +1277,17 @@ cached; xref 0.61 GB memory, 2.2 GB output (drug-target table bound 1.6 GB), 1.0
 | `pairs_unordered` | each relations pair once; sided columns swap with the pair under a token permutation (SPACE-60) |
 | `distance_and_five_prime` | toy coordinates: overlap 0, gap, minus strand, equal starts marked tied (SPACE-61) |
 | `string_and_sets` | the max STRING score over protein pairs; every shared set, sizes as numbers (SPACE-63, -64) |
-| `read_sharing_rules` | toy HGNC symbols for the three pseudogene rules and the read-through rule, every match kept (SPACE-74, -75) |
+| `read_sharing_rules` | toy HGNC symbols for pseudogene rules 1 and 3 (default) and, with the option, rule 2 and the read-through rule in `suite_name_rule_gene_pairs` only; every match kept (SPACE-74, -75; OBJECTIVITY-15) |
+| `cc_pred_w0` | `cc_pred_W0.npy` equals step 4 of 4.2.3 run on `DD_lfc_W0` within 1e-6 on the fixture; shape (D, G) float32; read by validate-genotype (COMPLETENESS-4) |
+| `suite_rules_listed` | `reference/sources.json["suite_rules"]` lists every default-on matching rule of 1.2 with its value verbatim and an e1e107c source line; no `suite_list:name_rules` unit or flag without the option (OBJECTIVITY-15) |
+| `dossier_sections` | 8.7 |
 | `drug_annotation_view` | crossref/drugs: Tahoe columns verbatim, ChEMBL parent for 93 of the 94 fixture drugs (the e1e107c count; reported if the new route order reaches the 94th), target counts, no prose column (replaces `checks::(l)`; TESTS-64) |
 | `dd_annotation_flags` | crossref/dds has the drug's columns per drug-dose; comparison results as flag ids only (replaces `checks::(n)`; TESTS-65) |
 | `target_comparison_columns` | toy drug: Tahoe {A, B}, ChEMBL human {B, C}, non-human {D}: n_targets_both 1, only 1 / 1, n_nonhuman 1, flags `drug_targets_partial_overlap` (TESTS-86, TABLES-128, -135) |
 | `moa_unknown_counted` | a ChEMBL record with text "Unknown" stays as given and is counted in `n_chembl_records_moa_unknown` (replaces `test_fix_back::unknown_mechanism`; TABLES-129) |
 | `drug_target_topj` | toy screen: p equals `hypergeom.sf` top-j by hand; ties by drug_rank and `m_tied`; every (test, token) row; N = 1 gives NaN p; BH equals the e1e107c `_bh` on the finite p (DIRECTION-90..97) |
 | `bh_blocked_equals_full` | the sorted-copy BH equals a full in-memory BH on 10^6 p values |
-| `salt_pairs` | two labels differing by a bracketed suffix: the two dd-pair flags from n_sig and cosine (SPACE-38, -39) |
+| `salt_pairs` | with the option: two labels differing by a bracketed suffix give the two dd-pair flags from n_sig and cosine; without it neither flag nor `suite_drug_pairs.parquet` exists (SPACE-38, -39; OBJECTIVITY-15) |
 | `name_rules_listed` | every unit with a name-rule dependence names a registered `LabelRule` (TESTS-88) |
 | `suite_off` | no file of `when = with_suite_lists`, no suite flag id, `suite_rules(opts)` None without the option (TABLES-115, -121, REVIEW-DATA-DOCS-148..154) |
 | `suite_classes_fixture` | with the option on the fixture: class memberships with routes, both tubulin memberships kept with the flag, not-members as notes, the e1e107c member lists of the nine classes of `test_mechanisms.REAL` reported (TESTS-85) |
@@ -1311,7 +1387,7 @@ drug_target_comparisons n_tests x 62,713.
 
 ### 11.2 What later packages get
 validate-genotype (round 6): the tables named in 8.6 and the part slot `genotype` (order 3) of the xref stage;
-vault, map, lookups, explorer-export, surfaces-base: the reference and xref files, flags by id, `drug_name_keys`.
+vault, map, lookups, explorer-data, explorer-app, surfaces-base: the reference and xref files, flags by id, `drug_name_keys`.
 
 ### 11.3 Legacy readers verified at land (contract 8.5)
 The legacy units of 2.6 keep the e1e107c names and dtypes; their content differs where the e1e107c content was
@@ -1340,7 +1416,7 @@ test_fix_back::unknown_mechanism	test_xref::moa_unknown_counted	-	TESTS-117, TAB
 ```
 Conditional: `test_surfaces` blocks on annotation text and alerts (TESTS-146) -> `test_xref::drug_annotation_view`,
 until `vault` / `map`; `test_explorer_browser` blocks on drug annotation fields and the annotation comparison
-(TESTS-180, -190) -> `test_xref::drug_annotation_view`, until `explorer-export`; `test_fix_back::f2`,
+(TESTS-180, -190) -> `test_xref::drug_annotation_view`, until `explorer-app`; `test_fix_back::f2`,
 `test_fix_back::per_line_rise` -> `test_xref::translation_flags` when tables has not listed them (request
 `reference--1`).
 
@@ -1349,46 +1425,39 @@ Through the harness plug-in API: (1) S- and G2M-list tokens with a planted cell-
 `dd_cc_module_lfc_abs_gt` set there; slopes positive for the planted followers); (2) a drug class: three drugs whose
 metadata `targets` share one symbol, planted to raise one token at their top doses (truth: that class's up test has
 the smallest p of its token); (3) two drug labels differing by a bracketed suffix at one dose with planted
-dissimilar signatures (truth: `dd_pair_same_bracket_base_cos_lt_nsig_ge`); truth keys by token and drug-dose keys,
+dissimilar signatures (truth: `dd_pair_same_bracket_base_cos_lt_nsig_ge`, scored only on a plant run with
+`--with-suite-lists`, since the flag has source `suite_list:name_rules`); truth keys by token and drug-dose keys,
 never by a name prefix.
 
 ---------------------------------------------------------------------------------------------------------------------
 
-## 13. Contract changes requested (listed, not edited)
+## 13. Contract changes (RX-C1 - RX-C10): applied in 01-contract.md
 
-- RX-C1: owned files of reference gain `tahoemap/data/flags/reference.json` and `docs/flags/reference.md`; the
-  registry `source` field accepts `xref:reference` (a flag computed from source records by the reference stage).
-- RX-C2: owned files of xref gain `tahoemap/mechanisms_legacy.py` (new; deleted by `xref--final`), listed in
-  `LEGACY_MODULES` of the xref part.
-- RX-C3: `test_contract.numeric_clean` and `flags_registry` skip identifier spans before matching `BANNED_WORDS`:
-  backticked text, declared column names, FileSpec paths, module and attribute paths (`tahoemap.mechanisms`,
-  `mechanisms.suite_rules`), and the entries of a part's `SOURCE_IDENTIFIERS` tuple (source field and file names such
-  as `mechanism_of_action`, `mechanism_rules`, `drug_mechanisms.parquet`, `Driver_Gene_Symbol`). Text outside such
-  spans is scanned as before.
-- RX-C4: `FileSpec.row_rule: str = ""` (a LabelRule name or `"xref"`): the row set of the file is decided by a match
-  of source records; `compare_outputs` reports row presence differences of such a file as RULE in variants N and K
-  and XREF_LABEL in R, and compares the rows present in both by role.
-- RX-C5: a `Col` with role `xref` and an `entity` (an int or `list<int32>` of keys) is mapped through the variant's
-  key map and `keys.tie_rep` like a key_ref, the list compared as a sorted set; its differences after mapping follow
-  the xref rule of the variant table.
-- RX-C6: `Col("*")` in a FileSpec of kind parquet / csv / tsv declares a verbatim copy of a source table (every
-  column, role xref, dtypes as in the source); `schema_complete` checks only presence and row count against the
-  manifest.
-- RX-C7: `flags.write` for an entry of stage xref writes under `xref/<part>/flags/`, the part being the `XrefPart`
-  whose `module` defines the entry's `function`.
-- RX-C8: `common.Need.disk_bytes` accepts keys `cache:<file>` for files written to the reference cache folder;
-  preflight checks them against `common.free_disk_bytes(<cache folder>)` when the folder is outside OUT.
-- RX-C9: `schema.KINDS` gains `"bin"` (opaque source downloads: no column, every key run_fact, never compared).
-- RX-C10: `common.STAGE_READS["reference"]` adds `atlas/file_index.json` (the paths of Tahoe's drug metadata).
-- Reused without change: 30-space.md CS2 (`disk_bound`), CS6 (sparse (gene, gene_b) records); 10-core.md 11.6
-  (`Axis.size = ""`).
+Every change asked by this spec is now contract text (contract revision of the critique round); the pointers:
+- RX-C1 (`data/flags/reference.json`, `docs/flags/reference.md`; registry `source` `xref:reference`): C4.2, C7.3.
+- RX-C2 (`tahoemap/mechanisms_legacy.py` in `LEGACY_MODULES` of the xref part): C3.5, C3.7, C6.1, C7.3.
+- RX-C3 (identifier spans skipped before `BANNED_WORDS`; `SOURCE_IDENTIFIERS`): C1.6, C6.1; checked by
+  `test_contract.identifiers`.
+- RX-C4 (`FileSpec.row_rule`): C5.1, C5.6.2 step 7.
+- RX-C5 (xref columns with an `entity` mapped through the key map and `keys.tie_rep`): C5.6.2.
+- RX-C6 (`Col("*")` verbatim copies): C5.1, C5.2.
+- RX-C7 (flags of stage xref under `xref/<part>/flags/`): C3.2, C4.4.
+- RX-C8 (`cache:<file>` disk keys): C2.8.
+- RX-C9 (`KINDS` gains `"bin"`): C5.1.
+- RX-C10 (`STAGE_READS["reference"]` adds `atlas/file_index.json`): C2.3.
+- Also contract text now: `LEGACY_WRITERS` (C3.7; FEASIBILITY-8, used by 2.6), source `suite_list:name_rules` (C4.2;
+  OBJECTIVITY-15, used by 1.2, 5.1, 5.3, 7.2), the surface parts (C6.2; FEASIBILITY-3, used by 8.7).
+- Not a contract change: `cols_matched_by` is declared `list<int32>` (2.5, 4.3), a dtype of `schema.DTYPES`
+  (COMPLETENESS-7).
+- Reused without change: 30-space.md CS2 (`disk_bound`, C3.1.5), CS6 (sparse (gene, gene_b) records, C3.2, C4.4);
+  10-core.md 11.6 (`Axis.size = ""`, C5.4).
 
 ---------------------------------------------------------------------------------------------------------------------
 
 ## 14. Dispositions
 
 Each entry says what changes and where in this spec. Where the final disposition or package differs from the routed
-one, the entry says so. "Surfaces" call sites (vault, map, lookups, explorer-export, surfaces-base) change in those
+one, the entry says so. "Surfaces" call sites (vault, map, lookups, explorer-data, explorer-app, surfaces-base) change in those
 packages; the xref side named here is what they read.
 
 ### 14.1 Items routed from the core audit
@@ -1414,8 +1483,9 @@ xref files (CORE-92). `test_reference::no_gpt_column`.
 
 #### CORE-35 — XREF — package `xref`
 The bracket-suffix rule is `reference.name_without_bracket_suffix` (LabelRule, 1.2); its uses are xref columns
-(`drug_pairs.same_name_without_bracket_suffix`, `crossref/drugs.name_without_bracket_suffix`) reported as RULE in
-variants N and K; numeric stages use `drug_rank` only (`tlib.salt_base` is core's deprecated name).
+(`suite_drug_pairs.same_name_without_bracket_suffix`, only with `--with-suite-lists`; `crossref/drugs.name_without_bracket_suffix`,
+a label column used for ChEMBL candidate routes and listed in `reference/sources.json["suite_rules"]`) reported as
+RULE in variants N and K; numeric stages use `drug_rank` only (`tlib.salt_base` is core's deprecated name).
 
 #### CORE-61 — XREF — package `xref`
 Module columns are computed by the xref effects part through `atlas_core.token_set_effects` (4.2.2) and written to
@@ -1568,14 +1638,15 @@ option.
 #### SPACE-28 — FIX — package `xref`
 Each part records the read status of every input in `info.json["parts"][part]["inputs_used"]` (3.1).
 
-#### SPACE-29 — XREF — package `xref`
-`same_name_without_bracket_suffix` keyed by (dd, dd_b) in `drug_pairs.parquet`, rule `name_without_bracket_suffix`,
-RULE in variant K.
+#### SPACE-29 — OPTION-OFF — package `xref`
+`same_name_without_bracket_suffix` keyed by (dd, dd_b) in `suite_drug_pairs.parquet`, rule
+`same_name_rule_drug_pair`, RULE in variant K (OBJECTIVITY-15: a suite name rule, only with `--with-suite-lists`, source `suite_list:name_rules`).
 
-#### SPACE-38 — XREF — package `xref`
-Per drug-dose pair with the same label without bracket suffix and the same concentration: `n_sig_a`, `n_sig_b`,
-`cos_pooled`, `nsig_ratio` columns (5.3) and the flags `dd_pair_same_bracket_base_cos_lt_nsig_ge`,
-`dd_pair_same_bracket_base_nsig_ratio_ge` with the e1e107c thresholds as registry values (7.2); no text.
+#### SPACE-38 — OPTION-OFF — package `xref`
+Per drug-dose pair: `n_sig_a`, `n_sig_b`, `cos_pooled`, `nsig_ratio` columns of `drug_pairs.parquet` (5.3, default);
+the flags `dd_pair_same_bracket_base_cos_lt_nsig_ge`, `dd_pair_same_bracket_base_nsig_ratio_ge` with the e1e107c
+thresholds as registry values (7.2) for pairs with the same label without bracket suffix and the same
+concentration (OBJECTIVITY-15: a suite name rule, only with `--with-suite-lists`, source `suite_list:name_rules`); no text.
 
 #### SPACE-39 — LABEL-FREE — package `xref`
 Pairs keyed and ordered by (dd, dd_b) (5.3).
@@ -1608,8 +1679,9 @@ Every shared set listed (`shared_set_ids`, `n_shared_sets`), the smallest set si
 Read errors of every source table are recorded in `inputs_used` (3.1).
 
 #### SPACE-74 — XREF — package `xref`
-Pair columns `paralogue_identity_max`, `pseudogene_name_rule`, `readthrough_name_rule`, each name rule registered
-(`pseudogene_name_stem`, `readthrough_name_parts`); `read_sharing_pairs.parquet` holds every linked pair (5.1).
+Pair columns `paralogue_identity_max`, `pseudogene_name_rule` (rules 1 and 3, `pseudogene_name_stem`), each name rule
+registered; `read_sharing_pairs.parquet` holds every pair linked by Compara or rules 1 and 3 (5.1); rule 2
+(`pseudogene_one_digit_stem`) and `readthrough_name_rule` are in `suite_name_rule_gene_pairs.parquet` (OBJECTIVITY-15: a suite name rule, only with `--with-suite-lists`, source `suite_list:name_rules`).
 
 #### SPACE-75 — XREF — package `xref`
 Every match is recorded (lowest rule code when several; ambiguous symbols reach every token through `symbol_tokens`);
@@ -1698,7 +1770,8 @@ listed symbol, tokens, matched_by); validate-genotype reads it.
 `read_sharing_pairs.parquet` gives validate-genotype the pairs for `independent_overlap`, an xref column there.
 
 #### VALIDATE-REFERENCE-55 — XREF — package `xref`
-`drug_pairs.same_molecule` with `same_molecule_matched_by` (ChEMBL parent, else `salt_words_removed`).
+`drug_pairs.same_molecule` with `same_molecule_matched_by` (ChEMBL parent; -1 without one); the e1e107c fallback to
+`salt_words_removed` is `suite_drug_pairs.same_molecule_name_rule` (OBJECTIVITY-15: a suite name rule, only with `--with-suite-lists`, source `suite_list:name_rules`).
 
 #### VALIDATE-REFERENCE-67 — XREF — package `xref`
 'Listed by name' is `list_members.cols` per list; validate-genotype reads it.
@@ -1843,15 +1916,16 @@ by `drug_rank`; no name matching in the surface (vault converts the call site).
 #### VAULT-114 — OPTION-OFF — package `xref`
 Class labels only from `suite_drug_classes.parquet` with the option, labelled suite list.
 
-#### VAULT-120 — XREF — package `xref`
-`drug_pairs.same_name_without_bracket_suffix` is the column the vault shows (by (dd, dd_b)).
+#### VAULT-120 — OPTION-OFF — package `xref`
+`suite_drug_pairs.same_name_without_bracket_suffix` is the column the vault shows (by (dd, dd_b)), present only with
+`--with-suite-lists` (OBJECTIVITY-15: a suite name rule, only with `--with-suite-lists`, source `suite_list:name_rules`).
 
 ### 14.7 Items routed from the map audit
 
 #### MAP-42 — XREF — package `xref`
 The pair flags `pair_within_bp`, `pair_same_strand_within_bp_cpm_ratio_ge`, `pair_paralogue_identity_ge`,
-`pair_pseudogene_or_readthrough_name_rule` (7.2), read through `xref_registry` and rendered with `flags.render`; they
-change no row (map converts the call site).
+`pair_pseudogene_or_readthrough_name_rule` (7.2; the last only with `--with-suite-lists`, OBJECTIVITY-15), read through
+`xref_registry` and rendered with `flags.render`; they change no row (map converts the call site).
 
 #### MAP-43 — XREF — package `xref`
 `string_score`, `shared_set_ids` (names from `gene_set_index`) and `shared_hgnc_group` with their sources and releases
@@ -1885,7 +1959,7 @@ Control sets and line controls only in xref files with the option; drug moa-fine
 
 #### LOOKUPS-EXPLORER-109 — FIX — package `xref`
 The drug-name keys are `mechanisms.drug_name_keys` (6.1), public in a module xref owns, instead of `xref_registry`
-(contract-owned; no contract change needed); explorer-export points both callers to it.
+(contract-owned; no contract change needed); explorer-data points both callers to it.
 
 #### LOOKUPS-EXPLORER-111 — OPTION-OFF — package `xref`
 Control-set rows come from the suite files with the option.
@@ -1932,8 +2006,9 @@ A list of high-STRING or shared-set pairs is a query of `gene_pairs` / the pair 
 #### REVIEW-DATA-DOCS-90 — XREF — package `xref`
 No judgement word for pairs without links: `shared_set_or_string_link` False is a column value named by its rule.
 
-#### REVIEW-DATA-DOCS-98 — XREF — package `xref`
-Drugs sharing a label without bracket suffix come from `drug_pairs.same_name_without_bracket_suffix` (rule listed).
+#### REVIEW-DATA-DOCS-98 — OPTION-OFF — package `xref`
+Drugs sharing a label without bracket suffix come from `suite_drug_pairs.same_name_without_bracket_suffix` (rule
+listed) (OBJECTIVITY-15: a suite name rule, only with `--with-suite-lists`, source `suite_list:name_rules`).
 
 #### REVIEW-DATA-DOCS-101 — XREF — package `xref`
 Drug annotations from `crossref/drugs.parquet` after the numbers, as given.
@@ -2025,10 +2100,10 @@ PC-1, PC-4, PC-5 and the metadata case move to `test_reference` (12.1); R9 to `t
 The surfaces read annotation columns from the xref files; conditional retire lines until vault / map (12.2).
 
 #### TESTS-180 — XREF — package `xref`
-Search fields follow `crossref/drugs.parquet`; no presumption text; conditional retire line until explorer-export.
+Search fields follow `crossref/drugs.parquet`; no presumption text; conditional retire line until explorer-app.
 
 #### TESTS-190 — XREF — package `xref`
-Drug-page annotation fields read from xref; conditional retire line until explorer-export.
+Drug-page annotation fields read from xref; conditional retire line until explorer-app.
 
 #### TESTS-234 — KEEP — package `reference`
 The fixture stays; request `reference--2` adds its README (how the GTF was cut) and the offline scale run.

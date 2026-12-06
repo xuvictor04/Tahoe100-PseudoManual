@@ -17,11 +17,12 @@ computed from these by the formula next to it.
 
 ## 0. Scope
 
-### 0.1 Owned files (contract 7.3, plus one new file requested in section 11)
+### 0.1 Owned files (contract 7.3)
 - Converted: `tahoemap/embed.py`, `tahoemap/relations.py`, `tahoemap/graph.py`.
 - Rewritten: `tests/test_relations_rules.py`, `docs/vector-space-and-nodal-map.md`.
 - New: `tahoemap/schema_parts/space.py`, `tahoemap/data/flags/space.json`, `docs/flags/space.md`,
-  `tests/retire/space.txt`, `tests/synth_plants/space.py`, `tahoemap/space_legacy.py` (contract change CS1),
+  `tests/retire/space.txt`, `tests/synth_plants/space.py`, `tahoemap/space_legacy.py` (CS1, contract 7.3),
+  `tahoemap/surface_parts/space.py` (dossier section readers G7-G10, P3, P6, L7; FEASIBILITY-3),
   `plan/requests/space--final.md` (standing final request), `plan/notes/space.md`, `plan/deliveries/space.md`.
 
 ### 0.2 Stage modules and versions (contract 2.4)
@@ -574,8 +575,17 @@ def need(dims: common.Dims, opts: argparse.Namespace) -> common.Need
 def partner_table(U: np.ndarray, rep: np.ndarray, top: int | None) -> dict[str, np.ndarray]   # 3.4.1-3.4.3, pure
 def fdr_curve(U1: np.ndarray, U2: np.ndarray, rep: np.ndarray) -> pd.DataFrame                # 3.4.4, pure
 def half_rule_code(cos, h1, h2, fdr) -> np.ndarray                                             # 3.4.5, pure
+def pair_cos(unit_a: np.ndarray, unit_b: np.ndarray) -> float                                  # 3.4.1, pure
+def fdr_at(curve: pd.DataFrame, abs_cos: float) -> float                                       # 3.4.4, pure
 def flag_pairs(out: str, values: dict) -> dict      # FLAG_FUNCTION (5): pair_lines_restricted_jaccard_ge
 ```
+`pair_cos` and `fdr_at` (request `lookups--1` folded in as spec input; COMPLETENESS-4, FEASIBILITY-9): `pair_cos` =
+`float(np.float32(np.dot(unit_a.astype(np.float64), unit_b.astype(np.float64))))`, the formula of 3.4.1 for one pair
+of stored float32 unit rows (NaN when a row is NaN); `fdr_at(curve, abs_cos)` = `float(np.interp(abs_cos, curve["t"],
+curve["fdr"]))`, the curve lookup of 3.4.4 on `relations/fdr_curve.csv` (the row value rule applies the sign test
+before it). The pair look-up (70-surfaces 5.2) imports both. Test: `test_relations_rules::pair_cos_equals_table` (for
+every stored row of the fixture, `pair_cos` of the two unit rows is bit-equal to `cos`, and `fdr_at` of the pair's
+`min(abs(h1), abs(h2))` equals `fdr` when the signs agree).
 Option (schema part `OPTIONS`; result = relations; `recorded` = relations):
 | option | dest | default | meaning |
 |---|---|---|---|
@@ -728,7 +738,7 @@ mapped through `tie_rep` one by one).
 | lineage_p | float32 | flag_record | 3.4.6 |
 | flag_ids | string | flag | `flags.ids_column` of the relations pair flags at the row |
 | symbol_a, symbol_b (L) | string | label (gene, symbol) | legacy: validate, vault, query, html_map, explorer-export, checks; keys symbol (dictionary-encoded) |
-| evidence (L) | string | statistic | legacy: vault, query, html_map, explorer-export; "both halves" for code 2, "one half" for code 1, "not reproduced" for codes 0 and -1 |
+| evidence (L) | string | statistic | legacy: vault, query, html_map, explorer-export; `"half_rule_code <code>"` for codes 0, 1, 2 (numbers only), `""` for code -1 (contract 7.2 exception (a): the e1e107c words were a verdict on the half cosines; OBJECTIVITY-8) |
 | reproducible (L) | bool | statistic | legacy: as above; half_rule_code == 2 |
 | lineage_pair (L) | bool | flag | legacy: vault, query, html_map, explorer-export, checks; final mask of pair_lines_restricted_jaccard_ge at the row |
 | alert (L) | string | flag_text | legacy: validate, vault, query, html_map, explorer-export; `flags.render` of each flag set at the row, joined by "; "; "" when none (no sign character) |
@@ -1214,6 +1224,11 @@ same way. It holds no drug, gene or line name, no real-data result and no word o
 quotes are Params read through `schema.parameters_record` when the doc is generated or checked
 (`test_relations_rules::doc_numbers`). Sections and their content:
 
+0. **Removed texts** (requests `map--1` and `validate-genotype--4` folded in as spec input, FEASIBILITY-9): the e1e107c
+   section on arrows on maps (lines 238-261; REVIEW-DATA-DOCS-343) is not carried over; the two paragraphs naming
+   modules by compiled sets and the class-check paragraph (REVIEW-DATA-DOCS-333, -336, -339) are replaced by the
+   sentence "modules are named M<id>; list overlaps are xref columns of validation/modules.csv" and a link to
+   `docs/validation.md`.
 1. **Inputs.** The per-line z of every token at every drug-dose x line context (`tensor/DDL_z.npy`, D x L contexts),
    the pooled drug-dose z, log10 q and calls of core (`atlas/effects/DD_*`), per-line baseline CPM (`line_cpm`), the
    compound halves of the drug-dose keys and the per-line z cut calibrated by tables. The uncorrected versions of each
@@ -1325,7 +1340,11 @@ Unit checks on toy arrays (no run; seeds from `keys.label_free_seed`):
   the cut included) (SPACE-112).
 - `registry_part`: space.json entries valid; thresholds read only in the three flag functions; no module constant
   named `MAX_SHARE`, `MIN_JACCARD`, `MIN_ABS_R` (TESTS-49 rule).
-- `legacy_units`: the legacy strings (evidence, drugs_up, top_plus, arm) equal their definitions from the new columns.
+- `legacy_units`: the legacy strings (evidence, drugs_up, top_plus, arm) equal their definitions from the new columns
+  (`evidence` = `"half_rule_code <code>"` or `""`).
+- `pair_cos_equals_table` (3.1).
+- `no_vault_filter_expectation` (request `vault--1` folded in; TESTS-94): no check of this file expects the e1e107c
+  "the vault filters" behaviour.
 - `doc_numbers`: every number the doc quotes equals the Param it names (section 7).
 Output checks (on the land pipeline output; planted sets from the generator's truth file by keys, never by symbol
 prefix; TESTS-36):
@@ -1505,27 +1524,25 @@ core and extension, the lineage plant and its broad twin, the neighbouring-well 
 
 ---------------------------------------------------------------------------------------------------------------------
 
-## 11. Contract changes requested (listed, not edited)
+## 11. Contract changes (CS1-CS7): applied in `01-contract.md`
 
-- CS1: owned files of space gain `tahoemap/space_legacy.py` (new; deleted by `space--final`, round 9), listed in
-  `LEGACY_MODULES` of the space part (the mechanism of tables C1).
-- CS2: `common.Need` gains `disk_bound: dict[str, int] = field(default_factory=dict)` for files whose size depends on
-  the data (graph module arrays): preflight reports it beside `disk_bytes` and refuses only below `disk_bytes`;
-  `test_scale` checks measured <= `disk_bound` for those files instead of the 10 % rule; `disk_need` sums both.
-- CS3: `keys.tie_rep(out, entity)` works for every entity with a `tie_column` (part entities included: `context`),
-  and returns the identity for an entity without one (`module`).
-- CS4: `common.dims_of(out)` sets `K` from `embed/info.json["k"]` when that file exists (the k in force), so axis
-  `dim` (size "K") checks against it; axes with size "" are checked for consistency between files only (core 11.6).
-- CS5: `compare_outputs`: after key_ref values are mapped through `tie_rep`, rows whose keys coincide inside one
-  declared tie group are compared as a multiset of whole rows (gene_relations rows of members of one gene_key tie
-  group).
-- CS6: `flags.write` for a level with two axes of one entity (`gene`, `gene_b`) whose product exceeds
-  `storage_dense_max` writes the sparse record with key columns `col`, `gene_b` (tables C4 naming), and accepts the
-  set positions as an index array pair instead of a dense mask (`computed` may be a `(rows_a, rows_b)` tuple).
-- CS7: `test_contract.numeric_clean` (A5, part b) skips the keys of a converted module's `DEPRECATED` dict (they are
-  names of deprecated attributes, such as `relations.DEPRECATED["NOVEL_COS"]`, not text); the values it serves live
-  in the legacy module and are scanned as legacy.
-- Reused without change: tables C2, C3, C4, C5, C6 and core 11.4 (`label_field="*"`), 11.6 (`Axis.size=""`).
+- CS1 (`tahoemap/space_legacy.py` in `LEGACY_MODULES`): C7.3, C6.1.
+- CS2 (`Need.disk_bound`): C3.1.5 as revised by FEASIBILITY-6: `disk_bytes` holds the estimate and `disk_bound` an
+  upper bound for the same key; preflight refuses below the peak with `disk_bytes` and warns below the peak with the
+  bounds; nothing is summed twice; `test_scale` checks `measured <= disk_bound` for keys with a bound. The graph module
+  arrays of 4.6 therefore list their estimate in `disk_bytes` and their bound in `disk_bound`.
+- CS3 (`keys.tie_rep` for every entity with a tie column; identity otherwise): C3.3.4.
+- CS4 (`dims_of` K from `embed/info.json`): C3.1.3; axes of size "" checked between files (C5.2).
+- CS5 (rows of one tie group compared as multisets after `tie_rep`): C5.6.2 step 6.
+- CS6 (sparse (gene, gene_b) records): C3.2, C4.4, with the `evaluated` index tuple of OBJECTIVITY-12: `flag_pairs`
+  passes the index pair of every gene_relations row as `evaluated` and a bool vector over it as `computed`; random
+  mode draws over `evaluated` only (C4.6).
+- CS7 (`numeric_clean` skips `DEPRECATED` keys): C1.6.
+- Reused: tables C2-C6, core 11.4, 11.6 (all contract text now).
+- Requests folded in as spec input (C6.3): `lookups--1` (3.1 `pair_cos`, `fdr_at`), `vault--1` (8.1
+  `no_vault_filter_expectation`), `map--1` and `validate-genotype--4` (7, item 0).
+- Surface part (FEASIBILITY-3): `tahoemap/surface_parts/space.py` with `SECTIONS` for G7-G10, P3, P6 and L7 of
+  70-surfaces 2.2-2.4; test `test_relations_rules::dossier_sections`.
 
 ---------------------------------------------------------------------------------------------------------------------
 

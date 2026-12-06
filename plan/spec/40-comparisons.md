@@ -874,8 +874,10 @@ def need(dims, opts) -> common.Need
   round(0.319 G), T_r = 300 S0, R2 = 2 G min(top, G - 1) with top = `opts.relations_top` (space's option, default
   100; `all` = G - 1): the bound when no pair is listed from both ends; noted as estimates in `notes`. With
   `--relations-top all` R2 = G (G - 1) (3.9e9 at REAL_DIMS) and preflight refuses the run on memory and disk.
-  Entries computed from estimates go to `disk_bound` (space's contract change CS2) instead of `disk_bytes`, so
-  preflight reports them and `test_scale` (which has the inputs) checks counted entries only.
+  Entries computed from estimates keep their estimate in `disk_bytes` and add an upper bound in `disk_bound` (R2
+  with `top` from both ends, S0 = G for set counts; C3.1.5, CS2 as revised by FEASIBILITY-6), so the preflight peak
+  counts them (refusal below the estimate peak, warning below the bound peak) and `test_scale` checks `measured <=
+  disk_bound` for them.
 - R_c = min(NULL_CONTROL_SETS, S0) x NULL_CONTROL_GENES; R_x = N_RANDOM G (0 when L < 4); S = S0 + N_RANDOM.
 - `mem_holds`: the formulas of 3.1, the largest phase.
 - `disk_bytes` (final files):
@@ -1179,6 +1181,10 @@ def dossier_section(out: str, entity: str, key: int, n: int = 20) -> list[str]  
   `tahoemap.validate`, `tahoemap.explorer` and fails on an ImportError; it also resolves every name the two legacy
   modules import (`from .common import folder, has_artifact, log, replace_file, stable_seed, stamp_stage, write_json,
   write_parquet`, `from .mechanisms import SALT_WORDS, molecule_key`, `from .tensor import AMB_FRAC`, `tlib`).
+  FEASIBILITY-2 (a): the module list is a tuple, and each module is imported with `importlib.import_module(name)`;
+  `tahoemap.direction` and `tahoemap.direction_view` (and the name checks of their imports) are imported only while
+  `"explorer-data" not in schema.landed_packages()`; after that the check reports SKIP "direction modules deleted by
+  explorer-data" (not required). Request `explorer-export--1` is not needed and is not filed.
 - Once `tahoemap/comparisons.py` exists, `common.active_stages()` runs `comparisons` instead of `direction`
   (contract 2.1); a fresh run has no `direction/` folder; `direction_view.load(out)` returns None there (it checks
   `direction/edges.parquet`); the unconverted vault, map, look-ups and explorer then show no direction rows. An old
@@ -1187,8 +1193,8 @@ def dossier_section(out: str, entity: str, key: int, n: int = 20) -> list[str]  
   explorer round 8). `test_comparisons.legacy_without_direction` runs `tahoe run --from comparisons` on the fixture
   (vault, map and explorer stages included, legacy) and `tahoe gene <planted gene>` and checks that each finishes
   with no direction rows and no traceback.
-- `cli` `duplicate` hard-links the numeric folders; `HARDLINK_DIRS` must name `comparisons` (contract change C2,
-  request `comparisons--1`).
+- `cli` `duplicate` hard-links the numeric folders; `HARDLINK_DIRS` is computed from `active_stages()` and names
+  `comparisons` (C2, applied in contract 3.6; request `comparisons--1` folded in).
 
 ---------------------------------------------------------------------------------------------------------------------
 
@@ -1513,15 +1519,15 @@ harness toy fixture writer, plug-in API, retire runner, `compare_outputs`, `test
 ### 9.3 Requests and spec inputs
 | file | to | content | items |
 |---|---|---|---|
-| `plan/requests/comparisons--1.md` | contract | `cli.HARDLINK_DIRS` derived from the folders of the numeric stages in `active_stages()` (`comparisons` once it replaces `direction`, `direction` before); no data-folder argument for comparisons (already in 2.4) | CORE-125 |
+| `plan/requests/comparisons--1.md` (STATUS: applied (spec input); contract 3.6) | contract | `cli.HARDLINK_DIRS` derived from the folders of the numeric stages in `active_stages()` (`comparisons` once it replaces `direction`, `direction` before); no data-folder argument for comparisons (already in 2.4) | CORE-125 |
 | `plan/requests/comparisons--2.md` | docs | replace the direction text with section 7: README.md:93 (stage row), README.md:404 (package row: comparisons.py, comparisons_view.py; the old modules stay importable until round 8), docs/DESIGN.md:332-408 (section, without 355-357's control lists, which move to the xref suite-list text), :390 (comparisons_view is the reader), :402-405 (row format of 6.1); docs/method.md:292-327, :356-359, :388; docs/quick-start.md:134-144 | REVIEW-DATA-DOCS-199, -200, -201, -203, -296, -301, -303, -308, -353, -370 |
-| `plan/requests/comparisons--3.md` | surfaces-base | `surfaces.build` renders the comparisons section with `comparisons_view.dossier_section(out, entity, key, n)` (lazy import as the contract states); no direction words, arrows, grades or cap rule | REVIEW-DATA-DOCS-94, -95, -96, -97, -134 |
+| `plan/requests/comparisons--3.md` (deleted as a duplicate: 70-surfaces 1.1 `comparisons_section` already calls `CV.dossier_section`; FEASIBILITY-9) | surfaces-base | `surfaces.build` renders the comparisons section with `comparisons_view.dossier_section(out, entity, key, n)` (lazy import as the contract states); no direction words, arrows, grades or cap rule | REVIEW-DATA-DOCS-94, -95, -96, -97, -134 |
 | `plan/requests/comparisons--4.md` | harness | delete the blocks of 8.4 and their retire entries; `make_synthetic_tahoe.py:1690-1705` and `second_wave_truth`: drop the `expected` texts of the `direction` truth section (numbers only), keep the keys read by blocks still running; load `tests/synth_plants/comparisons.py` | TESTS-07, -44, -45, -46, -55, -66, -80, -113 |
 | spec input `xref` (same round) | xref | keep `mechanisms.SALT_WORDS` and `mechanisms.molecule_key` importable until explorer-export deletes `direction.py` (round 8); the D2 tables (drug-target classes, control lists, the translation-inhibitor list) call `comparisons.test_groups` and are written only with `--with-suite-lists` | VAULT-48, REVIEW-DATA-DOCS-151, -157, -159, -200, -236, -242 |
 | spec input `validate-genotype` | validate-genotype | genotype groups and organ-stratified variants through `comparisons.test_groups` (strata); the report's comparisons section reads `controls.json` and `info.json` numbers | DIRECTION-39, -40, -103 |
 | spec input `vault` | vault | the vault reads `line_sets.lines_low` / `lines_other` key lists (no line names split from text) and every comparisons row through `comparisons_view`; control results only from the xref suite lists | VAULT-42, VAULT-48 |
 | spec input `lookups` | lookups | `query` replaces `_dir_rows`, `_dir_legend`, `_is_direction_source`, `_unmeasured_source`, `_dir_drug`, `_dir_groups_block`, `_dir_pair` by `comparisons_view` blocks | LOOKUPS-EXPLORER-25, -40, -53, -61 |
-| spec input `explorer-export` | explorer-export | `export.FOLDERS` and `FOLDER_STAGE` name `comparisons` instead of `direction`; the explorer's comparisons data file reads the comparisons files (numbers only, in key order) with no exception fallback; delete `direction.py` and `direction_view.py` in round 8 | LOOKUPS-EXPLORER-93, -110, -219, CORE-07 |
+| spec input `explorer-data` | explorer-data | `export.FOLDERS` and `FOLDER_STAGE` name `comparisons` instead of `direction`; the explorer's comparisons data file reads the comparisons files (numbers only, in key order) with no exception fallback; delete `direction.py` and `direction_view.py` in round 8 | LOOKUPS-EXPLORER-93, -110, -219, CORE-07 |
 
 ### 9.4 What later packages need from comparisons
 - xref and validate-genotype: `test_groups` (1.2), the arrays of 2.2, `controls.json`, `line_sets.parquet`.
@@ -1530,19 +1536,14 @@ harness toy fixture writer, plug-in API, retire runner, `compare_outputs`, `test
 
 ---------------------------------------------------------------------------------------------------------------------
 
-## 10. Contract changes requested (listed, not edited)
+## 10. Contract changes (C1-C2): applied in `01-contract.md`
 
-- C1: data-dependent axis sizes beyond core 11.6's `""`: `Axis.size` may be `"rows:<OUT-relative table>"` (the
-  table's row count) or `"json:<OUT-relative json>:<dotted key>"` (an integer in a JSON file); `schema.axis_size(out,
-  name)` resolves a size of any form; `schema_complete` checks array shapes against it, and `flags.write` /
-  `flags.read_mask` take the length of a dense mask at such a level from it. Used by the axes `cset`, `kslot`, `cov`,
-  `cmp_resp_test`, `cmp_base_test`, `cmp_level_pair`. If the contract keeps only `""`, comparisons declares these
-  axes with `""` and `flags.write` must take a mask's length from the mask itself (same effect without the check).
-- C2: `cli.HARDLINK_DIRS` is computed from the stage folders of the numeric stages in `common.active_stages()`
-  (request `comparisons--1`; CORE-125), so `duplicate` hard-links `comparisons/` once it replaces `direction/`.
-- Reused without change: core 11.2 (block writer; comparisons keeps its plain-file writer of 2.1), 11.6; tables C4
-  (flag record key columns of a two-axis level), C6 (`list<int32>` key_ref columns); space CS2 (`Need.disk_bound`),
-  CS3 (`tie_rep` identity for `cset`), CS5 (tie-group rows as multisets).
+- C1 (data-dependent axis sizes `"rows:<table>"` and `"json:<file>:<key>"`, `schema.axis_size`, dense mask length):
+  C5.1, C3.4, C4.4, C3.2. The axes `cset`, `kslot`, `cov`, `cmp_resp_test`, `cmp_base_test`, `cmp_level_pair` use the
+  `rows:` form; the fallback to `""` is not needed.
+- C2 (`cli.HARDLINK_DIRS` from the numeric stages of `active_stages()`): C3.6 (request `comparisons--1` folded in).
+- Reused: core 11.2 (comparisons keeps its own plain-file block writer of 2.1, which needs no map), 11.6; tables C4,
+  C6; space CS2 (with the FEASIBILITY-6 meaning of 3.2), CS3, CS5 (all contract text now).
 
 ---------------------------------------------------------------------------------------------------------------------
 
@@ -1925,15 +1926,15 @@ drug-target classes are xref tables.
 #### LOOKUPS-EXPLORER-61 — DELETE — package `lookups`
 `_dir_pair` is replaced by `comparisons_view.pair_rows` (6.1), every row, order of 6.1.
 
-#### LOOKUPS-EXPLORER-93 — DELETE — package `explorer-export`
+#### LOOKUPS-EXPLORER-93 — DELETE — package `explorer-data`
 `a_groups` and `e_dg` are replaced by a comparisons data file built from `line_sets.parquet` and the set-test files in
 key order (numbers only; spec input explorer-export, 9.3).
 
-#### LOOKUPS-EXPLORER-110 — DELETE — package `explorer-export`
+#### LOOKUPS-EXPLORER-110 — DELETE — package `explorer-data`
 The exception fallback is removed: when the comparisons stamp exists its files are read; an output without comparisons
 is reported by the stage state, not by a caught exception.
 
-#### LOOKUPS-EXPLORER-219 — DELETE — package `explorer-export`
+#### LOOKUPS-EXPLORER-219 — DELETE — package `explorer-data`
 `export.FOLDERS` and `FOLDER_STAGE` name `comparisons` instead of `direction` (spec input explorer-export, 9.3).
 
 ### 11.5 Items routed from the review-data-docs audit
@@ -1973,9 +1974,9 @@ Trap classes change no comparisons number (no class is read); the xref suite-lis
 #### REVIEW-DATA-DOCS-199 — FIX — package `docs`
 docs/DESIGN.md:332-408 is replaced by the comparisons text of section 7 (request `comparisons--2`).
 
-#### REVIEW-DATA-DOCS-200 — OPTION-OFF — package `xref`
-The control lists of DESIGN.md:355-357 leave the comparisons text; they are xref suite lists written with
-`--with-suite-lists` (spec input xref; request `comparisons--2` removes the lines).
+#### REVIEW-DATA-DOCS-200 — OPTION-OFF — package `docs`
+DESIGN.md:355-357 control list lines removed by request `comparisons--2`; the lists are xref suite lists written with
+`--with-suite-lists` (COMPLETENESS-10: the change is a docs edit, as 80-harness-docs 11.4 states).
 
 #### REVIEW-DATA-DOCS-201 — FIX — package `docs`
 DESIGN.md:390 names `comparisons_view` as the reader of comparisons for every surface; the old modules stay importable

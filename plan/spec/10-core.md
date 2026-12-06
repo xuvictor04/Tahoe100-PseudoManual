@@ -67,11 +67,10 @@ name text, line name text, plate name text, file name or row order enters a numb
 ### 1.2 Reading and writing arrays (lesson: close maps; RSS bounded)
 - Reading a block of a saved `.npy`: `np.load(path, mmap_mode="r")`, slice rows/columns, `np.array(..., copy=True)`,
   then `common.close_memmap` on the map. Columns are sliced before rows are indexed (lesson B4).
-- Writing large arrays: through the block writer requested from the contract (11.2, request `core--1`):
+- Writing large arrays: through the contract block writer (C3.1.6; core 11.2, applied in the contract):
   `with common.open_array(out, rel, shape, dtype, blocks=True) as w: w[rows, cols] = block` maps the temporary file
   for each assignment and closes the map after it, so resident pages are bounded by one block; on exit the file is
-  validated (FileSpec dtype, axes, shape from dims) and replaced. Until that request is applied core uses a private
-  copy `tlib._BlockArray` with the same behaviour and the same call (deleted by `core--final`).
+  validated (FileSpec dtype, axes, shape from dims) and replaced.
 - Small arrays (at most 64 MB at REAL_DIMS) are built in memory and written with `common.write_array`.
 - Tables: `common.write_table` (validated against the FileSpec); JSON: `common.write_json`; CSV legacy views:
   `common.write_table` as well (FileSpec kind `csv`). No file of core is written in place (CORE-41, 104, 120).
@@ -229,6 +228,14 @@ Role abbreviations: K key, KR key_ref, Lb label, Ds design, V value, Tw twin, St
    `per_cell_metadata`, `other`, `unreadable` (lists of paths).
 2. `hf/file_plates.json` (json, `required=False`, `when="stream"`, RF): file -> plate label; written with
    `common.write_json` after each newly read file (CORE-40).
+2a. `hf/metadata/gene_metadata.parquet`, `hf/metadata/sample_metadata.parquet`, `hf/metadata/cell_line_metadata.parquet`,
+   `hf/metadata/drug_metadata.parquet` (COMPLETENESS-6): the source metadata tables a streamed build downloads
+   (e1e107c `stream.py:220-226, 256`, `fetch_metadata(os.path.join(hf_dir, "metadata"))`). Kind parquet,
+   `required=False`, `when="stream"`, `columns=(Col("*"),)` (C5.1, RX-C6: a verbatim copy of a source table;
+   `schema_complete` checks presence and row count against the source manifest only); compared in no variant beyond
+   presence (they are source files, relabelled by the variant generator itself). The drug metadata copy holds every
+   column of the downloaded file except 'gpt-notes-approval', which the build drops before writing (brief 3.5: never
+   read or copied; `build_info.json["source_columns_not_copied"]` names it, role run_fact).
 3. `atlas/pseudobulk/group*.npy`, `group*_profiles.csv`, `group*_barcodes.csv`, `group*_samples.csv`,
    `group*_files.txt`, `group*_build.json`, `atlas/pseudobulk/group_index.json`: layout files. Their FileSpecs carry
    `certified_by = ("atlas/effects/keys/profiles.parquet:fingerprint", "atlas/effects/keys/profiles.parquet:n_cells",
@@ -308,8 +315,11 @@ change 11.5 and into `atlas/effects/info.json["build"]` and `tensor/info.json["b
 - Options: `vehicle`, `exclude_plates` (None = no plate excluded), `memory_gb`, `plate_factor_min_cpm` (3.13). It does
   not read `min_cells`: that is the flag threshold of `profile_cells_lt_min_cells`, read by `flags.threshold` inside the
   flag function (C2.7, C4.5).
-- Writes `atlas/effects/complete.json` (`{"version": 4, "unreliable_plates": [<excluded plate labels>]}`) last; it
-  removes it first (as e1e107c) and removes `atlas_bundle.zip` of the output folder if present (as e1e107c).
+- Writes `atlas/effects/complete.json` (`{"version": 4, "exclude_plates": [<excluded plate labels>]}`; `version`
+  role statistic, `exclude_plates` role label, entity plate, label_field `plate_label`) last; it removes it first (as
+  e1e107c) and removes `atlas_bundle.zip` of the output folder if present (as e1e107c). The e1e107c key
+  `unreliable_plates` is not written: its only e1e107c reader, `cli.effects_complete`, reads only `version`, and the
+  explorer copies the file as a whole (explorer-data converts that copy in round 8) (OBJECTIVITY-14).
 
 ### 3.2 Pass 1: profiles, digests, keys
 1. Profile table: every row of every `atlas/pseudobulk/group*_profiles.csv` with its file and row. A profile is one
@@ -435,6 +445,10 @@ failed-well rule is a flag, CORE-53).
   robust_center_scale(A2, ref)`, `cvar = np.nanmedian(VA[ref])`, `wellvar = max(sA^2 - cvar, (ABUND_VAR_FLOOR * sA)^2)`
   (`ABUND_VAR_FLOOR = 0.25`, Param), `zA = (A2 - cA) / sqrt(wellvar + VA)`; `DD_A = nanmean(A2[used])`,
   `DD_A_uncorrected = nanmean(A[used])` (CORE-76), `DD_Az = sum(zA[used]) / sqrt(k)`.
+- Uncorrected twin of the abundance z (D1; OBJECTIVITY-11): `(cA0, sA0, _) = robust_center_scale(A, ref)`,
+  `wellvar0 = max(sA0^2 - cvar, (ABUND_VAR_FLOOR * sA0)^2)`, `zA_uncorrected = (A - cA0) / sqrt(wellvar0 + VA)`
+  (well x line, float32, role twin, `twin_of = zA`); `DD_Az_uncorrected = sum(zA_uncorrected[used]) / sqrt(k)` (dd x
+  line, float32, role twin, `twin_of = DD_Az`). Tables writes `abundance_z_uncorrected` from `DD_Az_uncorrected`.
 - Context means over used wells: `cells_log2_vs_plate`, `umi_per_cell_log2_vs_plate`, `genes_per_cell_log2_vs_plate`,
   `row_cells_log2`, `row_umi_per_cell_log2`, `row_genes_per_cell_log2`, `cells_log2_minus_row`,
   `composition_shift_log2`; maxima over used wells: `cells_log2_vs_plate_max_used_well`,
@@ -540,19 +554,22 @@ Arrays (npy; axes, dtype, role; float arrays float32):
 | DD_A | dd, line | float32 | V | 3.7 |
 | DD_A_uncorrected | dd, line | float32 | Tw (DD_A) | 3.7 |
 | DD_Az | dd, line | float32 | St | 3.7 |
+| zA_uncorrected | well, line | float32 | Tw (zA) | 3.7 (OBJECTIVITY-11) |
+| DD_Az_uncorrected | dd, line | float32 | Tw (DD_Az) | 3.7 (OBJECTIVITY-11) |
 | beta, rcor | well, line | float32 | V, St | 3.8 |
 | beta_uncorrected, rcor_uncorrected | well, line | float32 | Tw (beta), Tw (rcor) | 3.8 |
 | beta_n | well, line | int32 | St | 3.8 |
 | DD_beta, DD_rcor, DD_beta_uncorrected, DD_rcor_uncorrected | dd, line | float32 | V, St, Tw, Tw | 3.8 |
 
 JSON and text: `atlas/effects/info.json` (`dims` St; `parameters` and `flag_thresholds` (C3.1.10; thresholds role
-flag_record); `vehicle` (Lb for `matched`, St otherwise); `exclude_plates` (Lb list, entity plate); `build` (St, 2.3);
+flag_record); `vehicle` (`matched` Lb, `rule` and `value` option_record with option `vehicle` (C5.3;
+OBJECTIVITY-2), `n_labels` St); `exclude_plates` (Lb list, entity plate); `build` (St, 2.3);
 `nonfinite` (St); `scale_source_counts` (St); `n_zero_read_tokens`, `n_no_line_id_cells`, `n_tokens_metadata_conflict`
 (St); `flag_counts` (flag_tally); legacy keys `min_cells` (flag_record: the threshold in effect, `legacy: tables,
 explorer-export`), `unreliable_plates` (Lb, `legacy: tables, vault, explorer-export`), `comp_min_cpm`,
 `comp_min_genes`, `pos_clean_z`, `plate_scale_min_wells`, `method_version` (St, legacy)); `atlas/effects/README.md`
-(`schema.readme("effects")`, text_rule exact; CORE-93); `atlas/effects/complete.json` (`version` St,
-`unreliable_plates` Lb).
+(`schema.readme("effects")`, text_rule exact, `flag_text_marks` of C5.8; CORE-93); `atlas/effects/complete.json`
+(`version` St, `exclude_plates` Lb; 3.1).
 
 Flags (C4.4; FileSpecs generated from the registry): `atlas/effects/flags/<id>.npy` and `<id>_record.parquet`.
 
@@ -618,6 +635,13 @@ group factors, Z, Z_unscaled, DD_lfc, DD_lfc_W0, DD_lfc_raw, DD_z, DD_z_unscaled
 those names (shapes N or D per set); writes nothing; reads only `atlas/`. Test: `test_core_rules::token_set_one_token`
 (a set of one token reproduces that token's saved columns within C1.1).
 
+`atlas_core.token_set_need(dims: common.Dims, n_sets: int, memory_gb: float) -> dict[str, int]` (request `xref--1`
+folded in as spec input; COMPLETENESS-4, FEASIBILITY-9): the holds of `token_set_effects` at the smallest chunk, in
+bytes, keyed by name (the set's profile sums `NP * n_sets * 4`, Y and base per (plate, line) of one set column
+`Wp * L * 4 * 3`, the saved donor and factor tables it reads `N * 96 + VP * 8`, the returned arrays
+`n_sets * (6 * N + 9 * D) * 4`); xref's `need_part` sums it. Test: `test_core_rules::token_set_need_bound` (measured
+RSS of a one-set call <= 1.10 x the sum + 0.10 GB).
+
 ### 3.13 Options of effects
 | Option | dest | Default | result | Owner |
 |---|---|---|---|---|
@@ -635,8 +659,8 @@ The excluded view (CORE-54, `--exclude-plates`): when the option names plates, e
 with no plate excluded (the files of 3.10, identical to a run without the option) and once with the plates excluded
 from `ref`, the peers and the used wells; the second set is written under `atlas/effects/exclude_plates/` with the same
 file names and FileSpecs (`when = "exclude_plates"`): W2, position_effect, position_n_donors_used, Z, Z_unscaled,
-plate_scale_gene, plate_ratio_gene, plate_ratio_gene_pass1, zA, the 20 dd x gene arrays of 3.7, DD_A, DD_A_uncorrected,
-DD_Az, beta, beta_uncorrected, rcor, rcor_uncorrected, beta_n, DD_beta, DD_rcor, DD_beta_uncorrected,
+plate_scale_gene, plate_ratio_gene, plate_ratio_gene_pass1, zA, zA_uncorrected, the 20 dd x gene arrays of 3.7, DD_A,
+DD_A_uncorrected, DD_Az, DD_Az_uncorrected, beta, beta_uncorrected, rcor, rcor_uncorrected, beta_n, DD_beta, DD_rcor, DD_beta_uncorrected,
 DD_rcor_uncorrected, genes.parquet, wells.parquet, drugdoses.parquet, vps.parquet. The excluded plates are the flag
 `plate_excluded_by_option` (source option) in both sets. Tensor reads the default set only.
 
@@ -659,12 +683,16 @@ pass 1 `G * 28` per profile.
 (W1_n_lines, position_n_donors_used) 2 * 168,572,544; D x G float32 (18 arrays of 3.7) 18 * 283,964,464; D x G int8
 (DD_call, DD_call_unscaled) 2 * 70,991,116; plate_base 175,596,400; VP x G (3) 3 * 10,535,784; slot_median 24,081,792;
 plate_offset 3,511,928; line_cpm 12,542,600; legacy bool arrays 84,286,272 + 70,991,116 + 3,135,650; dense flags
-(well, gene) 2 * 84,286,272, (dd, gene) 70,991,116, (line, gene) 2 * 3,135,650; N x L and D x L arrays 20 * 268,800;
+(well, gene) 2 * 84,286,272, (dd, gene) 70,991,116, (line, gene) 2 * 3,135,650; N x L and D x L arrays 22 * 268,800
+(zA_uncorrected N x L x 4 B and DD_Az_uncorrected D x L x 4 B added, OBJECTIVITY-11; the 268,800 B per array is the
+larger N x L x 4 B, an upper bound for the D x L arrays);
 tables, keys and legacy CSV views 40,000,000. Total 8.31 GB; with `--exclude-plates` +6.90 GB (`exclude_plates/*`).
 `tmp_bytes`: `tmp:atlas/effects/W2_pass1.npy.tmp` 337,145,088 (sweeps A-B; the only temporary that is not an
-output). The `.tmp` file of each output is the output itself before its rename and is counted in `disk_bytes`: each
-stage of core removes its previous outputs (the files its FileSpecs match) at start, after the preflight, so the disk
-peak is the new outputs plus the temporaries, as the preflight formula of C2.8 assumes.
+output). The `.tmp` file of each output is the output itself before its rename and is counted in `disk_bytes`: cli
+removes each converted stage's previous outputs (the files its FileSpecs match, and unmatched files of its folder)
+after the preflight and before `run_stage` (C2.8; core 11.8 is applied in the contract), so the disk peak is the new
+outputs plus the temporaries, as the C2.8 peak formula assumes. Build is `RESUMABLE` (C2.8) and keeps finished group
+files.
 
 ---------------------------------------------------------------------------------------------------------------------
 
@@ -755,8 +783,7 @@ missing)` (CORE-25: callers record `missing` in `build_info.json["metadata_colum
 list[(float, str)]` (every pair, CORE-27), `slot_of_well(text) -> int` (0..95, -1), `well_of_slot(slot) -> str`,
 `robust_center_scale` (1.6; new signature `(M, rows)`, its only caller is atlas_core), `nanmedian0` (moved
 from atlas_core), `fmt_list` (tables imports it: kept), `slot_from_well` (tables, vault import it: kept with its 1-based
-e1e107c meaning, deprecated), `salt_base` (deprecated, 7.2), `LINE_ID_MISSING_TEXTS`, `COL_BLOCK`, `_BlockArray`
-(1.2, until request core--1 is applied).
+e1e107c meaning, deprecated), `salt_base` (deprecated, 7.2), `LINE_ID_MISSING_TEXTS`, `COL_BLOCK`.
 
 Deleted: `DMSO_PREFIX` (C3.1.4), `MIN_CELLS`, `LFC_MIN` (duplicates, CORE-17), `NULL_FRAC` and `null_threshold`
 (CORE-18), `MIN_LINE_CELLS`, `MIN_LINES`, `ROW_SHIFT`, `TOXIC_BEST_WELL`, `COMPOSITION_FLAG`, `NOISY_PLATE` (flag
@@ -1714,7 +1741,7 @@ passes after round 2.
 
 #### CORE-N01 — FIX — package `core`
 Large arrays written through a block writer that maps the temporary file per assignment (1.2): bounded resident memory
-for every N x G, D x G and tensor array. Request `core--1` (contract 11.2); private `tlib._BlockArray` until applied.
+for every N x G, D x G and tensor array: `common.open_array(..., blocks=True)` (C3.1.6).
 Test: scale check (peak RSS of effects and tensor <= `mem_gb`).
 
 #### CORE-N02 — FIX — package `core`
@@ -1743,8 +1770,8 @@ Slots are 0-based in new outputs (keys, wells.parquet, sample_map.csv), 1-based 
 layouts give identical outputs).
 
 #### CORE-N07 — FIX — package `core`
-Each core stage removes its previous outputs (files matched by its FileSpecs, through `common.remove_file`) after the
-preflight and before writing; `tmp_bytes` lists only temporaries that are not outputs (`W2_pass1`, streamed
+Each core stage's previous outputs (files matched by its FileSpecs) are removed by cli after the preflight and before
+`run_stage` (C2.8; core 11.8 is applied in the contract, so core does not do it itself; build is `RESUMABLE`); `tmp_bytes` lists only temporaries that are not outputs (`W2_pass1`, streamed
 `in_flight`). Test: `need_real_dims`; `test_contract.preflight` numbers.
 
 #### CORE-N08 — FIX — package `core`
@@ -1836,6 +1863,28 @@ against `info.json["parameters"]` and `docs/flags/core.md`.
 > and `Y - baseline` over the used wells, and z with the line's own centre and scale (and the plate divisor; an
 > unscaled twin). Values are written for every line with a profile; a line CPM below 0.25 x the median line or below
 > 0.25 x the pooled CPM, and an expected count below 2 (line CPM x profile UMI / 1e6), are flags, not blanks.
+>
+> **Uncorrected abundance z.** `zA_uncorrected` is the same z from A (no position correction), with A's own centre
+> and scale; `DD_Az_uncorrected` = sum of it over the used wells / sqrt(k).
+>
+> **Replicate agreement.** For a drug-dose with at least 2 used wells: the REPLICATE_TOP (500) tokens with the largest
+> |DD_z| (ties at the cut by token key, counted); for each pair of used wells the Pearson r of their Z over these
+> tokens when at least REPLICATE_MIN_N (10) values are finite in both and both standard deviations are > 0;
+> `replicate_r` = mean of the pair r's; `replicate_n_genes`, `replicate_n_pairs` written.
+>
+> **Well context.** Per well: cells, UMI per cell and genes per cell, each as log2 of the value over the median of the
+> plate's non-vehicle wells (`cells_log2_vs_plate`, `umi_per_cell_log2_vs_plate`, `genes_per_cell_log2_vs_plate`); the
+> median of that value over the other non-vehicle wells of the same plate row with a value (`row_*_log2`, NaN without
+> one, `n_row_peers` written); `cells_log2_minus_row`. Per drug-dose: their means over the used wells, the maxima over
+> used wells (`cells_log2_vs_plate_max_used_well`, `cells_log2_minus_row_max_used_well`), and the maximum over the
+> drug's higher concentrations (`cells_log2_max_higher_dose`). `DD_poseff` = mean position effect over the used wells.
+>
+> **Position check.** The well position of a sample is the barcode field value shared by most cells; `slot_purity` =
+> top / sample cells, ties written (`slot_top_tied`); `well_position_check.csv` gives per field the median and minimum
+> purity and duplicate positions.
+>
+> **Keys.** Every entity gets a label-free index (contract 3.3): tokens by reads_total descending then a 128-bit data
+> digest; identical data form a tie group; lines, plates, wells, drugs and drug-doses the same way from their data.
 >
 > **Flags.** Each flag is a registry entry with its rule and thresholds (`docs/flags/core.md`). Changing a flag
 > threshold (`--min-cells`, registry values) changes flags only.
@@ -1973,44 +2022,30 @@ effects mem 0.49 GB, disk 8.31 GB, tmp 0.34 GB; tensor mem 0.60 GB, disk 105.6 G
 | module rows of genes.csv, r2_modules, DD_r2_modules, modules.json | xref module-score part |
 | `atlas_core.MIN_LINES`, `MIN_SIG_BETA`, `PLATE_SCALE_FLAG`, `tensor.AMB_FRAC`, `E_MIN` | registry thresholds `n_lines_min`, `min_called_genes`, `factor_max`, `frac`, `expected_min` via `flags.threshold` |
 
-### Contract changes needed (numbered 11.1 - 11.11; listed, not edited; also in this step's `contract_changes`)
-11.1 FileSpec field `certified_by: tuple[str, ...] = ()`: units (`path:column`) whose equality certifies the file's
-   content; `compare_outputs` compares the certifying units instead of the file in every mode, and reports the file
-   as CERTIFIED (counted, not NOT_COMPARED). Used by the build's group files (2.3), which depend on the source layout
-   (variants S, P).
-11.2 `common.open_array(out, rel, shape, dtype, blocks=False)`: with `blocks=True` it yields a writer whose `w[rows,
-   cols] = block` maps the temporary file, writes, flushes and closes the map per assignment (resident memory bounded by
-   one block; Windows-safe), validates and replaces on exit. Request `core--1`; core uses `tlib._BlockArray` until it is
-   applied.
-11.3 `Col.dtype` may be `"option:<dest>"` (for example `"option:tensor_dtype"`): the dtype is the option's value in
-   force, read from the stage stamp by `schema_complete` (tensor arrays, CORE-113, CORE-132).
-11.4 `Col.label_field = "*"`: a label column composed from several labels of one entity by a stated rule (legacy
-   `genes.csv` `label`, `plate_scale.csv` `group`, `drugdose.csv` `wells_left_out`); compared as a label (mapped
-   component-wise when the variant maps every component, else excluded and counted).
-11.5 Build record in later stamps: `stamp_stage` copies `partial`, `limit_files`, `file_list_source`,
-   `n_files_missing` from the build stamp's `info` into `inputs.build` of every later stamp; `status` and the
-   explorer header print them (CORE-45, CORE-46).
-11.6 `Axis.size = ""` allowed (size not fixed; no size check) for layout axes (`build_row`).
-11.7 `FileSpec.when` accepts a negated dest (`"!no_well_tensor"`): the file exists unless the option is set (R, R_W0).
-11.8 Preflight and previous outputs: the preflight formula of C2.8 subtracts current outputs, which holds only when a
-   stage's previous outputs are removed before it writes; cli removes the files matched by the stage's FileSpecs
-   after the preflight and before `run_stage` (core does it itself in `run_stage` until then, CORE-N07), and
-   `tmp_bytes` lists only temporaries that are not outputs.
-11.9 Harness requests (round 1 files): `tests/test_windows.py::files` asserts `dst` and "Excel" in the FileInUse text
-    without "review run" (TESTS-211, CORE-11); `make_synthetic_tahoe.py` loads `tests/synth_plants/core.py` (12.2);
-    `test_scale.py` measures build with `workers == 1` in one process (CORE-N12).
-11.10 `STAGE_READS["effects"]` adds the cell-line metadata columns `Cell_ID_Cellosaur`, `cell_name`, `Cell_ID_DepMap`
-    (labels only, as for tables) while the legacy `lines.csv` label columns exist (removed by `core--final`); none of
-    them is in `XREF_SOURCE_COLUMNS`, so `check_numeric_tree` is unchanged.
-11.11 `cli.py` stops calling `warnings.filterwarnings("ignore", category=RuntimeWarning)` for the whole process
-    (CORE-52): converted stages silence all-NaN warnings at their call sites and count non-finite values in their
-    `info.json`; legacy stage modules that need the filter set it inside their own entry function until they land.
+### Contract changes (11.1 - 11.11): applied in `01-contract.md`
+The changes core asked for are now contract text; core builds against them:
+- 11.1 `FileSpec.certified_by` and status CERTIFIED: C5.1, C5.6.2 step 1 (used by the group files of 2.3).
+- 11.2 `common.open_array(..., blocks=True)` and `BlockWriter`: C3.1.6 (request `core--1` folded in; core uses the
+  contract writer from round 2, no `tlib._BlockArray`).
+- 11.3 `Col.dtype = "option:<dest>"`: C5.1, C5.2 (tensor R, R_W0, DDL_*).
+- 11.4 `Col.label_field = "*"` and status EXCLUDED_LABEL: C5.1, C5.6.2 step 3.
+- 11.5 build record in `inputs.build` of every later stamp: C2.5, C3.1.7; `status` prints it (C2.6).
+- 11.6 `Axis.size = ""`: C5.1 (axis `build_row`).
+- 11.7 negated `FileSpec.when` (`"!no_well_tensor"`): C5.1.
+- 11.8 cli removes previous outputs before `run_stage`; `tmp_bytes` without outputs: C2.8, C3.6, with the
+  exceptions `SWAP_STAGES`, the reference cache, xref parts not run, and `RESUMABLE` stages (build); the peak formula
+  of FEASIBILITY-5 and the removal of unmatched files of FEASIBILITY-7 (`info.removed_unmatched`).
+- 11.9 harness items (test_windows FileInUse text, the core plant plug-in, build measured with one worker): C7.3
+  harness spec input and 80-harness-docs 18.2.
+- 11.10 `STAGE_READS["effects"]` cell-line label columns: C2.3.
+- 11.11 no process-wide warnings filter in cli: C3.6.
 
 ### Requests filed by core
-- `plan/requests/core--1.md` (contract): change 2 (block writer), with the `tlib._BlockArray` code as the proposal.
+- `plan/requests/core--1.md` (contract): written with "STATUS: applied (spec input)" (C6.3): the block writer is
+  contract text (C3.1.6).
 - `plan/requests/core--final.md` (STATUS open until round 9): deprecated names of 7.2 and legacy units of 3.11 (and
-  `tensor/plate_base.npy`, `tensor/line_measured.npy`), each with its reader packages; `tlib._BlockArray` after
-  core--1; `stream` names kept for cli and test_windows.
+  `tensor/plate_base.npy`, `tensor/line_measured.npy`), each with its reader packages;
+  `stream` names kept for cli and test_windows; `complete.json` holds no `unreliable_plates` key (3.1).
 
 ---------------------------------------------------------------------------------------------------------------------
 

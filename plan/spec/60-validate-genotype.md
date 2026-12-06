@@ -49,10 +49,11 @@ This package converts the `validate` stage and adds the `genotype` part of the `
 Owned files (contract 7.3):
 - changed: `tahoemap/validate.py`, `tests/test_validate_rules.py` (rewritten);
 - new: `tahoemap/xref_parts/genotype.py`, `tahoemap/schema_parts/validate_genotype.py`,
+  `tahoemap/surface_parts/validate_genotype.py` (dossier sections X4, X8-X11; FEASIBILITY-3, 9.3),
   `tahoemap/data/flags/validate_genotype.json`, `docs/flags/validate-genotype.md`, `docs/validation.md`,
   `tests/test_xref_genotype.py`, `tests/retire/validate-genotype.txt`, `tests/synth_plants/validate_genotype.py`,
-  `plan/notes/validate-genotype.md`, `plan/deliveries/validate-genotype.md`, `plan/requests/validate-genotype--1.md`
-  .. `--5.md` and `plan/requests/validate-genotype--final.md` (section 9.2).
+  `plan/notes/validate-genotype.md`, `plan/deliveries/validate-genotype.md`, `plan/requests/validate-genotype--2.md`,
+  `--3.md`, `--5.md` (`--1` and `--4` are applied as spec input) and `plan/requests/validate-genotype--final.md` (section 9.2).
 
 Versions: `validate.VERSION = 10` (e1e107c: 9; contract 2.4), `validate.CONTRACT = "2.0.0"`;
 `xref_parts.genotype.PART_VERSION = 1`, `xref_parts.genotype.CONTRACT = "2.0.0"` (non-numeric module: `xref_parts`
@@ -92,7 +93,7 @@ S0 = 20,000, Q = 25.
 | `reference/genes.parquet` (XrefUse) | col, chrom | chromosome Y counts (2.10) |
 | `xref/effects/list_members.parquet`, `xref/effects/modules.parquet` (XrefUse) | list_id, member_index, list_kind, cols; module_x, list_id, list_name, list_kind, source, n_listed | published lists (list_kind 0) and, with the option, suite lists (list_kind 1, 2) (2.2) |
 | `control_sets.json` through `xref_parts.effects.suite_sets(opts)` / `mechanisms.suite_rules(opts)` (only with `--with-suite-lists`; `None` otherwise) | `opposite_pairs`, `line_controls` | listed pairs (2.7), line controls (2.13) |
-| `xref/effects/cc_pred.npy` (dd, gene) and `cc_pred_W0.npy` (requested, 9.3) (XrefUse) | the cell-cycle prediction per (drug-dose, token) | list cell-cycle share (2.5) |
+| `xref/effects/cc_pred.npy` (dd, gene) and `cc_pred_W0.npy` (50 4.3) (XrefUse) | the cell-cycle prediction per (drug-dose, token) | list cell-cycle share (2.5) |
 | `xref/crossref/read_sharing_pairs.parquet` (XrefUse) | col_lo, col_hi | read-sharing counts (2.8, 2.10) |
 | `xref/crossref/drugs.parquet`, `xref/crossref/drug_pairs.parquet` (XrefUse) | drug_rank, `moa-broad`, `moa-fine`, moa_texts; dd, dd_b, same_molecule | drug classes and molecule pairs (2.12) |
 | `xref/crossref/gene_pairs.parquet` (XrefUse) | col_lo, col_hi, n_shared_sets, string_score, shared_set_or_string_link | listed-link counts of relations pairs (report section 6) |
@@ -137,13 +138,13 @@ def pair_stats(U, maps, module, arm, rows_a, rows_b, bg_cos) -> dict   # 2.7 dis
 def map_mixing(xy, ia, ib, k=MIX_K) -> float                    # kept name (checks.py imports it); tie rule of 2.7
 def line_auroc_test(x: np.ndarray, group: np.ndarray, n_perm: int, seed: int) -> tuple[float, float, str, int]
     # (auroc, log10_p, p_method "exact" | "monte_carlo", n_perm used); 2.13
-DEPRECATED = {"README": "explorer-export", "TL_WORDS": "harness", "DRIVER_MIN_Z": "harness",
+DEPRECATED = {"README": "explorer-app", "TL_WORDS": "harness", "DRIVER_MIN_Z": "harness",
               "LINEAGE_MAX_SHARE": "harness"}   # served by module __getattr__ (section 6.3 of space precedent)
 ```
 - `run_stage` reads `opts.with_suite_lists`, `opts.memory_gb`; no other option changes a validate value. It does not
   read `site_url` (the report links files under OUT by relative path) or `truth` (planted answers are checked by the
   tests, VALIDATE-REFERENCE-99).
-- `validate.README` (deprecated, for `explorer._column_docs` until explorer-export) returns `schema.readme("validate")`
+- `validate.README` (deprecated, for `explorer._column_docs` until explorer-app) returns `schema.readme("validate")`
   (same meaning: the column documentation; the "## <file> - <what>" / "| `col` | definition |" format the explorer's
   `validation_docs` parses is the contract's README format, 5.8). `TL_WORDS`, `DRIVER_MIN_Z`, `LINEAGE_MAX_SHARE` return
   their e1e107c values for the legacy check blocks until the harness deletes those blocks (section 8.6); converted
@@ -628,7 +629,8 @@ statistics are all listed, ordered by vclass (VALIDATE-REFERENCE-50).
 (and `_unscaled`), unit-normalised, non-vehicle drug-doses with a non-zero finite vector (no flag chooses a vector);
 `active` = `n_sig_genes >= min_active` (embed's parameter, recorded; VALIDATE-REFERENCE-72 KEEP). Pairs of
 drug-doses with `same_molecule` False in `xref/crossref/drug_pairs.parquet` only (two doses of one drug, or of two
-salts of one parent, are never paired). For class c (drug-doses W with the class) and its source (drug-doses O
+salts of one ChEMBL parent, are never paired; `same_molecule` comes from ChEMBL parents only, 50 5.3, and its
+name-rule fallback is a suite list, OBJECTIVITY-15). For class c (drug-doses W with the class) and its source (drug-doses O
 of drugs with any class of the same source and not c): within = cosines of pairs in W, between = cosines W x O; one
 row per class and subset (`all`, `active`), NaN when a side is empty (VALIDATE-REFERENCE-71). Rows ordered (vclass,
 subset); ties need no mark (keys unique). Columns: vclass (key_ref), subset (int8: 0 all, 1 active; key), n_dd,
@@ -756,7 +758,7 @@ Flags of this package's registry part at levels `module` and `vlist_dd` (section
 
 ### 2.18 Legacy units (contract 7.2)
 The e1e107c files below are still read by legacy surfaces (vault until round 6 converts it, map and lookups round 7,
-explorer-export round 8, harness checks until their retire entries apply). Validate writes each with its e1e107c
+explorer-data round 8, harness checks until their retire entries apply). Validate writes each with its e1e107c
 header and zero rows, `legacy: <readers>` in the FileSpec definition, role `xref` for every column (contract change
 CV3 states that a header-only legacy unit is allowed when the converted stage computes no value with that meaning):
 
@@ -958,7 +960,7 @@ independent of the block size (`chunks:min`, `chunks:7`).
 - `cset_records.parquet` (DIRECTION-51): one row per comparisons low-count set: `n_low_recorded`,
   `n_other_recorded` (side lines with metadata), `n_low_gene_record`, `n_other_gene_record` (side lines with a record
   of at least one of the set's genes, through the records' `cols`), `n_low_gene_record_by_type` /
-  `n_other_gene_record_by_type` (list<int16>, counts per distinct rec_variant_type text, the texts in
+  `n_other_gene_record_by_type` (list<int32>, a dtype of `schema.DTYPES`; COMPLETENESS-7; counts per distinct rec_variant_type text, the texts in
   `variant_types` (list<string>, code-point order)); keys `cset`; order `cset`. The comparisons rows hold no
   genotype value (D2).
 - `organ_dd.parquet`: one row per (dd, organ): `auroc_sel_z` of the organ's measured lines against the other measured
@@ -1318,7 +1320,9 @@ run's S, A, M, U_g; `set_pairs` = S (S - 1) / 2), `planted_lists` (the planted l
 the test: their `auroc_cos` ranks among the top quarter of their source; the planted module x list overlap has
 log10_q < log10(Q_CUT)), `planted_classes` (the planted class of the synthetic data has `auroc_z` >= 0.8 with the
 planted module), `metrics_cuts` (every count object states cut, k, n; TESTS-81), `report_order` (sections 1-10 then
-Design facts and Files; section 3 present: TESTS-78 KEEP).
+Design facts and Files; section 3 present: TESTS-78 KEEP), `dossier_sections` (each of X4, X8, X9, X10, X11 built
+from the seed-0 fixture OUT through `surface_parts/validate_genotype.py` equals the rows of its source file in the
+declared order and cap; FEASIBILITY-3, COMPLETENESS-3, -9).
 
 ### 8.2 `tests/test_xref_genotype.py` (new; `TEST = {"package": "validate-genotype", "kind": "unit", "required": "land"}`, output part `kind = "output"`)
 - `locate_paths`: `file_index.json` with Windows paths (`C:\\data\\metadata\\x.parquet`) and a `data_dir` re-rooted on
@@ -1426,8 +1430,8 @@ Block ids as the harness names them (contract 8.6). The harness deletes these bl
 `(f)`'s replacement `lineage_numbers` (unit check: `median_lines_not_low`, `n_core_lines`, V2 from the values) is in
 8.1's list by this name. The TP53 parts of `test_surfaces::vault_wave2_checks`, `lookup_wave2_checks`,
 `map_wave2_checks` and the group contrast of `test_explorer_browser::_reasons` test surface wording; they stay until
-the surface package that converts the page retires them (vault round 6, map and lookups round 7, explorer-export
-round 8), with replacement checks in those packages' tests reading `xref/genotype/` (spec inputs 9.3; TESTS-137,
+the surface package that converts the page retires them (vault round 6, map and lookups round 7, explorer-app
+round 8 for `test_explorer_browser`), with replacement checks in those packages' tests reading `xref/genotype/` (spec inputs 9.3; TESTS-137,
 -195). If one of these blocks fails at this package's land because a legacy surface reads a header-only legacy unit,
 the block gets an entry here with replacement `test_validate_rules::legacy_units_header_only` and until = that
 surface package (decided at land, recorded in the delivery file).
@@ -1457,16 +1461,17 @@ surface package (decided at land, recorded in the delivery file).
 - comparisons (round 5): `test_groups` (1.2 of 40), `gene_line/side.npy`, `line_sets.parquet`, `controls.json`,
   `info.json` (JACCARD_CO, PERMS), `comparisons.need` (phase E holds for `need_part`).
 - xref (round 5): the files named in 8.6 of 50 (`list_members`, `modules`, `read_sharing_pairs`, `drugs`,
-  `drug_pairs`, `gene_pairs`, `cc_pred`, suite files, `line_controls`), the part slot `genotype` (order 3), part
+  `drug_pairs`, `gene_pairs`, `cc_pred`, `cc_pred_W0` (50 4.3, request validate-genotype--1 folded in), suite files,
+  `line_controls`), the part slot `genotype` (order 3), part
   options, `XrefPart.run_part` / `need_part`, merging of part blocks into `xref/info.json` and `xref/README.md`.
 
 ### 9.2 Requests (files `plan/requests/validate-genotype--<n>.md`)
 | file | to (owner) | round | change | items | test |
 |---|---|---|---|---|---|
-| `validate-genotype--1.md` | xref (`tahoemap/xref_parts/effects.py`, `schema_parts/xref.py`) | 6 (amendment) | write `xref/effects/cc_pred_W0.npy` (dd, gene; float32; role xref): the prediction of 4.2.3 step 4 from the `_W0` pass (step 6), as `cc_pred.npy` is from the first pass | VALIDATE-REFERENCE-27 | `test_xref::cc_pred_w0` (the share from it equals `cc_share_W0`) |
+| `validate-genotype--1.md` | xref (`tahoemap/xref_parts/effects.py`, `schema_parts/xref.py`) | - | STATUS: applied (spec input), 50-reference-xref.md 4.2.3 step 6 and 4.3: `xref/effects/cc_pred_W0.npy` (dd, gene; float32; role xref; `twin_of = "cc_pred"`), written by xref in round 5, so `set_dd_cc_share_w0` (2.5) has values at this package's land (COMPLETENESS-4, FEASIBILITY-9) | VALIDATE-REFERENCE-27 | `test_xref::cc_pred_w0` |
 | `validate-genotype--2.md` | harness (`tests/checks.py`, `tests/test_fix_back.py`, `tests/test_surfaces.py`, `tests/test_explorer.py`) | 6 (amendment) | delete the blocks of 8.5 and every helper only they use (`_validation_checks` keeps `report written`); the entries of `tests/retire/validate-genotype.txt` are deleted with them | TESTS-53, -58, -62, -75..-81, -115, -120, -163 | `run_tests --seed 0`: no RETIRED entry of this package left |
 | `validate-genotype--3.md` | docs (`docs/DESIGN.md`, `docs/method.md`, `docs/quick-start.md`, `README.md`) | 6 (amendment) | replace the module-label, compiled-list, presumed-genotype and causal texts named by the items with the definitions of section 7 and a link to `docs/validation.md`; the compiled lists are described as suite lists read only with `--with-suite-lists`; the test example of quick-start uses a class text of the Tahoe metadata | REVIEW-DATA-DOCS-188, -204, -207, -208, -211, -287, -298, -299, -313, -354, -362, -367 | `test_contract` docs scan: no `BANNED_WORDS`, no "presumed" |
-| `validate-genotype--4.md` | space (`docs/vector-space-and-nodal-map.md`) | 6 (amendment) | the two paragraphs naming modules by compiled sets and the class-check paragraph replaced by a link to `docs/validation.md` and the sentence "modules are named M<id>; list overlaps are xref columns of validation/modules.csv" | REVIEW-DATA-DOCS-333, -336, -339 | the same docs scan |
+| `validate-genotype--4.md` | space (`docs/vector-space-and-nodal-map.md`) | - | STATUS: applied (spec input), 30-space.md 7 item 0: the two paragraphs naming modules by compiled sets and the class-check paragraph replaced by a link to `docs/validation.md` and the sentence "modules are named M<id>; list overlaps are xref columns of validation/modules.csv" | REVIEW-DATA-DOCS-333, -336, -339 | the docs scan of `test_contract` |
 | `validate-genotype--5.md` | harness (`tests/test_scale.py`) | 6 (amendment) | `--xref-parts LIST` passed to the run; the per-part `phase_minutes` of `xref/info.json` printed and the extrapolation of 8.3 step 7 checked when `genotype` runs | VALIDATE-GENOTYPE-N06 | `test_scale --stages xref --xref-parts genotype` prints the extrapolated minutes |
 | `validate-genotype--final.md` | validate-genotype (round 9) | 6 | delete the legacy units of 2.18 and their FileSpecs, `validate.DEPRECATED` and `__getattr__`, the part option `--truth` (once `tests/run_tests.py` no longer passes it) | VALIDATE-GENOTYPE-N01 | integration: zero `legacy:` units, `deprecated_unused` |
 
@@ -1485,13 +1490,23 @@ surface package (decided at land, recorded in the delivery file).
   genotype shown as recorded from `xref/genotype/records.parquet` and "no record" otherwise (MAP-112).
 - lookups (round 7): the line header prints organ and records from `xref/genotype/` and flag ids; no TP53 status word
   (LOOKUPS-EXPLORER-54).
-- explorer-export (round 8): line pages take records, units and organ from `xref/genotype/` by line key (no cell-name
-  matching, LOOKUPS-EXPLORER-106; no text parsing, -121, TESTS-163); TP53 shown as its records or "no record" (-129);
-  group contrasts on the gene page come from `xref/genotype/response/` and `baseline/` rows of the unit (-172, TESTS-195
-  replaced by a check reading them); the Genetics tab lists units and their numbers, no "natural knockout" column
-  (-202); `docs/explorer*.md` refer to `docs/validation.md`.
-- surfaces-base: the dossier is deleted (D3), so its genotype rows (REVIEW-DATA-DOCS-58, -77, -115, -119, -120) are
-  not carried anywhere else; the same data is in `xref/genotype/`.
+- explorer-data (round 8): the line files take records, units and organ from `xref/genotype/` by line key (no
+  cell-name matching, LOOKUPS-EXPLORER-106; no text parsing, -121, TESTS-163); the `xg` / `xl` parts carry the
+  genotype units of 70-surfaces 6.3 (X9, X10, X11; COMPLETENESS-3); `docs/explorer-data.md` refers to
+  `docs/validation.md`.
+- explorer-app (round 8): TP53 shown as its records or "no record" (-129); group contrasts on the gene page come from
+  the `xref/genotype/response/` and `baseline/` rows of the unit in the data files (-172, TESTS-195 replaced by a check
+  reading them); the Genetics tab lists units and their numbers, no "natural knockout" column (-202); `docs/explorer.md`
+  refers to `docs/validation.md`.
+- surfaces-base (round 2) and the source parts (FEASIBILITY-3, COMPLETENESS-9): the numeric dossier moves to
+  `tahoemap/surfaces.py` (70-surfaces 2; brief D3, 3.5); only `tahoemap/review/dossier.py` is deleted. Its TP53 /
+  genotype / organ text leaves the numeric rows and is shown as the cross-reference blocks X8 (line genotype records)
+  and X9 (genotype definitions and units of the line) after the numbers, read from `xref/genotype/`; X10 shows the
+  organ tables (`organ_groups`, `organ_dd`), X4 and X11 the validation files (`modules.csv`,
+  `arm_gene_list_cos.parquet`). This package owns `tahoemap/surface_parts/validate_genotype.py` (`SECTIONS` for X4, X8, X9, X10,
+  X11 of 70-surfaces 2.2-2.4; each built from the validation or `xref/genotype/` file the section names through
+  `xref_registry.read`), with test `test_validate_rules::dossier_sections`. The vault (round 6) reads validation and
+  genotype files through these sections from its round-6 amendment on (70-surfaces 3.1; FEASIBILITY-3).
 - integration (round 9): applies `validate-genotype--final`.
 
 ### 9.4 What later packages get
@@ -1500,28 +1515,26 @@ the registry part of section 6, `docs/validation.md`, and the legacy units until
 
 ---------------------------------------------------------------------------------------------------------------------
 
-## 10. Contract changes requested (listed, not edited)
+## 10. Contract changes (CV1 - CV5): applied in 01-contract.md
 
-- CV1 (5.7, variant table): in variant R the `xref`-role units of validate's files (tables, arrays and JSON keys, not
-  only marked text) are compared like the xref units of reference and xref: SAME or XREF_LABEL (counted). Reason: the
-  lists are matched from relabelled data symbols against an unchanged reference cache and unchanged published lists.
-  Every non-xref unit of validate stays SAME after mapping.
-- CV2 (3.3, `keys.tie_rep`): identity for the entities `vlist`, `vclass`, `geno_unit`, `organ` (keys ordered by
-  label-free keys and source text); for `geno_def`, the smallest `geno_def` of the same `def_tie` group (definitions
-  of one line partition); `geno_record` has no key index (rows keyed by (`line`, `record_digest`), tie group `line`).
-- CV3 (7.2, legacy units): a legacy unit may be written with its e1e107c header and zero rows when the converted stage
-  computes no value with that meaning (labels, verdict rows, "novel" tables); its definition starts `legacy:` with the
-  readers and states "header only"; `test_contract.legacy_units` lists it; its readers must run on zero rows (land
-  check 8.5 step 2).
-- CV4 (5.1, `Col.label_rule`): accepts a tuple of rule names when the rows of one column are matched by different
-  rules of one family (`sets.n_symbols_matched`: `symbol_tokens` for reference sources, `symbol_match_published_list`
-  and `proteasome_name_pattern` for xref lists); the RULE status of N and K names every rule of the tuple.
-- CV5 (5.6.4, text files): in variants N and K, a difference inside a span matching the file's `xref_text_marks` is
-  RULE when the FileSpec declares `text_label_rules` (the rules of the xref units the text shows); validate's
-  `report.md` declares the rules of CV4 and `line_metadata_join`.
+Every change asked by this spec is now contract text; the pointers:
+- CV1 (variant R compares the xref-role units of validate's files as SAME or XREF_LABEL; every non-xref unit SAME
+  after mapping): C5.6.3, C5.7 (row R).
+- CV2 (`keys.tie_rep` identity for `vlist`, `vclass`, `geno_unit`, `organ`; smallest `geno_def` of its `def_tie`
+  group; `geno_record` rows keyed by (`line`, `record_digest`), tie group `line`): C3.3.4.
+- CV3 (legacy units with the e1e107c header and zero rows, "header only" in the definition): C7.2.
+- CV4 (`Col.label_rule` accepts a tuple of rule names of one family): C5.1, C5.6.3.
+- CV5 (text spans inside `xref_text_marks` are RULE in N and K when the FileSpec declares `text_label_rules`):
+  C5.1 (`FileSpec.text_label_rules: tuple[str, ...] = ()`, LabelRule names, text kinds only; `test_contract.schema`
+  checks each name is a LabelRule; COMPLETENESS-8), C5.6.4. `validation/report.md` declares `text_label_rules =
+  ("symbol_tokens", "symbol_match_published_list", "proteasome_name_pattern", "line_metadata_join")`.
+- Not a contract change: `n_low_gene_record_by_type`, `n_other_gene_record_by_type` are `list<int32>` (3.7;
+  COMPLETENESS-7).
+- Also contract text now: the surface parts (C6.2; FEASIBILITY-3): `tahoemap/surface_parts/validate_genotype.py`
+  (9.3).
 - Reused without change: 40-comparisons C1 (`rows:<table>` axis sizes: `vlist`, `vclass`, `geno_unit`, `geno_def`,
-  `organ`), 50-xref RX-C1 (`xref:reference` flag source), RX-C3 (`SOURCE_IDENTIFIERS`: the metadata column names and
-  the suite rule names), RX-C4 (`row_rule` of `records.parquet`), RX-C5 (xref key lists `cols`, `alt_lines`), RX-C7
+  `organ`; C5.4), 50-xref RX-C1 (`xref:reference` flag source), RX-C3 (`SOURCE_IDENTIFIERS`: the metadata column names
+  and the suite rule names), RX-C4 (`row_rule` of `records.parquet`), RX-C5 (xref key lists `cols`, `alt_lines`), RX-C7
   (xref flags under `xref/genotype/flags/`), 30-space CS2 (`disk_bound`), CS5 (tie-group rows as multisets), 20-tables
   C4 (flag records of the two-axis level `vlist, dd`), C6 (`list<int32>` key_ref columns).
 
@@ -1616,8 +1629,8 @@ Overlap of units with comparisons low-count sets is in `units.parquet` (`cset_be
 The named controls (TP53, KEAP1, KRAS G12C, adagrasib) are replaced by `unit_list_tests.parquet` over every unit and
 every list (2.11) and, only with the option, the suite line controls (2.13); no name selects a row; numbers only.
 
-#### DIRECTION-140 — XREF — package `explorer-export`
-`direction_view.control_alerts` goes with the direction views (explorer-export, round 8); the pages read
+#### DIRECTION-140 — XREF — package `explorer-data`
+`direction_view.control_alerts` goes with the direction views (explorer-data deletes them, round 8); the pages read
 `validation/unit_list_tests.parquet` and, with the option, `validation/line_controls.parquet` by key (spec input
 9.3).
 
@@ -1706,8 +1719,8 @@ The cell-cycle share is computed for every list and drug-dose (2.5); the clearan
 `set_dd_mean_z_unscaled` beside `set_dd_mean_z`; `dd_*_mean_z_unscaled` in sets.parquet (2.4, 2.5).
 
 #### VALIDATE-REFERENCE-27 — TWIN — package `validate-genotype`
-`set_dd_cc_share` on DD_lfc and `set_dd_cc_share_w0` on DD_lfc_W0 (2.5); the W0 prediction is requested from xref
-(`validate-genotype--1`).
+`set_dd_cc_share` on DD_lfc and `set_dd_cc_share_w0` on DD_lfc_W0 (2.5); the W0 prediction `xref/effects/cc_pred_W0.npy` is written
+by xref (50 4.3; request `validate-genotype--1` applied as spec input).
 
 #### VALIDATE-REFERENCE-28 — OPTION-OFF — package `validate-genotype`
 The translation class is an xref suite flag that exists only with the option; it appears as an id in `dd_up_flags`;
@@ -2027,44 +2040,49 @@ mark (spec input 9.3).
 The line header prints organ, records and flag ids from `xref/genotype/`; no TP53 status word, no cause sentence
 (spec input 9.3).
 
-#### LOOKUPS-EXPLORER-106 — XREF — package `explorer-export`
+#### LOOKUPS-EXPLORER-106 — XREF — package `explorer-data`
 Line pages join genotype rows by line key from `xref/genotype/`; no cell-name text match (spec input 9.3).
 
-#### LOOKUPS-EXPLORER-121 — XREF — package `explorer-export`
+#### LOOKUPS-EXPLORER-121 — XREF — package `explorer-data`
 `_drivers` text parsing is replaced by the structured record columns of `records.parquet` (spec input 9.3).
 
-#### LOOKUPS-EXPLORER-129 — XREF — package `explorer-export`
+#### LOOKUPS-EXPLORER-129 — XREF — package `explorer-app`
 TP53 is shown as its records or "no record" (spec input 9.3).
 
-#### LOOKUPS-EXPLORER-172 — XREF — package `explorer-export`
+#### LOOKUPS-EXPLORER-172 — XREF — package `explorer-app`
 The gene page's group contrasts come from the unit rows of `xref/genotype/response/` and `baseline/` (spec input
 9.3); the page computes no group mean of its own.
 
-#### LOOKUPS-EXPLORER-202 — XREF — package `explorer-export`
+#### LOOKUPS-EXPLORER-202 — XREF — package `explorer-app`
 Line pages list records, definitions and units with their numbers; no "natural knockout" column; the Genetics tab
 reads `xref/genotype/` (spec input 9.3).
 
 ### 11.7 Items routed from the review-data-docs audit
 
 #### REVIEW-DATA-DOCS-58 — XREF — package `surfaces-base`
-The dossier is deleted by surfaces-base (D3, round 2), so its TP53 status in the dossier goes with it; the same data
-is in `xref/genotype/` for the converted surfaces (9.3).
+The numeric dossier moves to `tahoemap/surfaces.py` (70-surfaces 2); its TP53 / genotype / organ text leaves the
+numeric rows and is shown as the cross-reference block X8 (and X9, COMPLETENESS-3) after the numbers, read from
+`xref/genotype/` through `tahoemap/surface_parts/validate_genotype.py` (9.3; COMPLETENESS-9).
 
 #### REVIEW-DATA-DOCS-77 — XREF — package `surfaces-base`
-The dossier is deleted by surfaces-base (D3, round 2), so its genotype beside numeric rows goes with it; the same
-data is in `xref/genotype/` for the converted surfaces (9.3).
+The numeric dossier moves to `tahoemap/surfaces.py` (70-surfaces 2); its TP53 / genotype / organ text leaves the
+numeric rows and is shown as the cross-reference block X8 (and X9, COMPLETENESS-3) after the numbers, read from
+`xref/genotype/` through `tahoemap/surface_parts/validate_genotype.py` (9.3; COMPLETENESS-9).
 
 #### REVIEW-DATA-DOCS-115 — XREF — package `surfaces-base`
-The dossier is deleted by surfaces-base (D3, round 2), so its genotype beside abundance numbers goes with it; the
-same data is in `xref/genotype/` for the converted surfaces (9.3).
+The numeric dossier moves to `tahoemap/surfaces.py` (70-surfaces 2); its TP53 / genotype / organ text leaves the
+numeric rows and is shown as the cross-reference block X8 (and X9, COMPLETENESS-3) after the numbers, read from
+`xref/genotype/` through `tahoemap/surface_parts/validate_genotype.py` (9.3; COMPLETENESS-9).
 
 #### REVIEW-DATA-DOCS-119 — XREF — package `surfaces-base`
-The dossier is deleted by surfaces-base (D3, round 2), so its line genotype before numbers goes with it; the same
-data is in `xref/genotype/` for the converted surfaces (9.3).
+The numeric dossier moves to `tahoemap/surfaces.py` (70-surfaces 2); its TP53 / genotype / organ text leaves the
+numeric rows and is shown as the cross-reference block X8 (and X9, COMPLETENESS-3) after the numbers, read from
+`xref/genotype/` through `tahoemap/surface_parts/validate_genotype.py` (9.3; COMPLETENESS-9).
 
 #### REVIEW-DATA-DOCS-120 — XREF — package `surfaces-base`
-The dossier is deleted by surfaces-base (D3, round 2), so its drivers parsed from text goes with it; the same data is
-in `xref/genotype/` for the converted surfaces (9.3).
+The numeric dossier moves to `tahoemap/surfaces.py` (70-surfaces 2); its TP53 / genotype / organ text leaves the
+numeric rows and is shown as the cross-reference block X8 (and X9, COMPLETENESS-3) after the numbers, read from
+`xref/genotype/` through `tahoemap/surface_parts/validate_genotype.py` (9.3; COMPLETENESS-9).
 
 #### REVIEW-DATA-DOCS-137 — OPTION-OFF — package `validate-genotype`
 `control_sets.json` is read only with `--with-suite-lists` (xref labels the file as a suite list, 50-xref 1.3);
@@ -2238,11 +2256,11 @@ The TP53 wording checks of `test_surfaces` are replaced by checks reading `xref/
 packages (vault round 6, map and lookups round 7; 8.5, spec input 9.3).
 
 #### TESTS-163 — XREF — package `validate-genotype`
-Retired (8.5) with replacement `test_xref_genotype::records_verbatim` (structured record columns); explorer-export
+Retired (8.5) with replacement `test_xref_genotype::records_verbatim` (structured record columns); explorer-data
 reads them (9.3).
 
-#### TESTS-195 — XREF — package `explorer-export`
-The heatmap group contrast reads the unit rows of `xref/genotype/`; explorer-export retires the block with its
+#### TESTS-195 — XREF — package `explorer-app`
+The heatmap group contrast reads the unit rows of `xref/genotype/`; explorer-app retires the block with its
 replacement (8.5, 9.3).
 
 ### 11.9 New items

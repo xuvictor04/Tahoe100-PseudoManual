@@ -8,6 +8,12 @@ mechanism that lets each package extend the contract without editing contract fi
 and file owners (section 7), the protocol (section 8), the common acceptance checks (section 9) and the dispositions
 of the 49 audit items routed to the contract (section 10).
 
+Revision: this file includes the contract changes the area writers asked for (10-core 11.1-11.11, 20-tables C1-C6,
+30-space CS1-CS7, 40-comparisons C1-C2, 50-reference-xref RX-C1..RX-C10, 60-validate-genotype CV1-CV5, 70-surfaces
+S1-S6, 80-harness-docs HD-C1..HD-C12) and the critique findings of `plan/spec/critique/`. Each change is listed with
+its place in `plan/spec/90-critique-changes.md`; the ids are cited at the places they apply ("(core 11.2)", "(CS6)",
+"(FEASIBILITY-5)"). The area files no longer request these changes; they cite this file.
+
 Words used with one meaning throughout:
 - OUT: the output folder of a run. Paths written `a/b.parquet` are relative to OUT, with `/` separators.
 - converted module: a module of `tahoemap/` that defines `CONTRACT = "2.0.0"` at module level. A module without it is
@@ -59,7 +65,10 @@ those of section 7. "Numeric outputs" = every file under `atlas/`, `tensor/`, `t
   with `reference/` and `xref/` present reruns `--from tables --to comparisons`; every numeric output equals the
   original: compare_outputs mode `same`, run facts excluded), `test_invariance` variant X (reference cache emptied and
   `--with-suite-lists` on: numeric outputs identical), `test_contract.xref_writes` (running the `xref` stage on a copy
-  changes only files under `xref/` and `stages/xref.json`: file list with size and sha256 before and after).
+  changes only files under `xref/` and `stages/xref.json`: file list with size and sha256 before and after; the OUT-top
+  files the contract part declares with role `run_fact` (`run.log`, `console.log`, `.pipeline.lock`, `.job.pid`,
+  `.not_tahoe_input`; 7.3) are left out of the file list, and `run_options.json` is compared by content: its `xref`
+  RESULT options unchanged) (FEASIBILITY-13).
 
 ### 1.4 A3 - flags are inert
 
@@ -70,8 +79,13 @@ those of section 7. "Numeric outputs" = every file under `atlas/`, `tensor/`, `t
   a base run. Compared: every unit of every converted stage up to `<stage>` except units with a flag role (status
   EXCLUDED_FLAG, counted). Pass: zero DIFF/MISSING/EXTRA/NOT_COMPARED, and at least one flag-role unit differs from the
   base run in modes `blank`, `random:1` and `extreme` (else FAIL "mode had no effect").
-- Static part: `test_contract.ft_scan` (4.7): flag thresholds read only inside FLAG_FUNCTIONS; no converted module
-  uses `has_artifact`, `ARTIFACT_FLAGS`, `CAVEAT_FLAGS`, `cap_keep` or `marked_names`.
+- Option base (OBJECTIVITY-5): the same modes `blank`, `random:1`, `extreme` also run against a second base with
+  `--with-suite-lists --with-tahoe-de --exclude-plates <label of plate index 0>` (block names
+  `test_inert::<mode>:options`); at least one unit of a flag with source `suite_list:*` and one with source `option`
+  must change, else FAIL. Required in integration and named in the acceptance of the stage packages from xref on.
+- Static part: `test_contract.ft_scan` (4.7): flag thresholds read only inside FLAG_FUNCTIONS; flag masks and flag
+  records read only inside FLAG_FUNCTIONS and `FLAG_UNIT_WRITERS` (OBJECTIVITY-13); no converted module uses
+  `has_artifact`, `ARTIFACT_FLAGS`, `CAVEAT_FLAGS`, `cap_keep` or `marked_names`.
 
 ### 1.5 A4 - nothing is removed
 
@@ -89,6 +103,16 @@ those of section 7. "Numeric outputs" = every file under `atlas/`, `tensor/`, `t
   except units with role `label`, `xref` or `run_fact` (source text is quoted verbatim there), (b) docstrings and
   string constants of converted modules, (c) every registry entry and FileSpec definition. Any match of
   `common.BANNED_WORDS` or of the characters `→ ← ↑ ↓ ⚠` is a FAIL naming file, unit and word.
+- Prose and identifiers (RX-C3, CS7, OBJECTIVITY-7): before matching, `numeric_clean` and `flags_registry` remove
+  identifier spans from prose: backticked text, declared column names and JSON key paths, FileSpec paths, module and
+  attribute paths (`tahoemap.mechanisms`, `mechanisms.suite_rules`) and the entries of a part's `SOURCE_IDENTIFIERS`
+  (6.1). Part (b) skips the keys of a converted module's `DEPRECATED` dict (attribute names such as
+  `relations.DEPRECATED["NOVEL_COS"]`; the values they serve live in a legacy module and are scanned as legacy).
+- Identifiers are checked by `test_contract.identifiers` instead: every `Col.name`, JSON key path segment, FileSpec
+  path segment, Param name, Option flag and dest, registry id, and every column name found in an output file is split
+  at `_`, `.`, `-`, `/` and at lower-to-upper case changes; each part, and each pair of adjacent parts joined by a
+  space, is matched against `BANNED_WORDS`. A hit on a unit whose definition starts `legacy:` is LEGACY (FAIL in
+  integration mode); a hit on a name listed in a part's `SOURCE_IDENTIFIERS` is allowed; every other hit is a FAIL.
 
 ### 1.7 A6 - label-free seeds, orders and ties
 
@@ -102,9 +126,29 @@ those of section 7. "Numeric outputs" = every file under `atlas/`, `tensor/`, `t
 
 - Statement: every corrected value has an uncorrected twin column or array (brief 3.4 list).
 - Test: `test_contract.twins`: every FileSpec column or array with `twin_of` set exists beside its corrected unit
-  (same file for columns; same folder for arrays) with the same shape; every name in the brief 3.4 list is declared
-  by the FileSpecs once the stage that owns it is converted (the list is in `tests/test_contract.py` as
-  `TWIN_NAMES`, with the stage of each).
+  (same file for columns; same folder for arrays) with the same shape; every unit of the table `TWIN_NAMES` below is
+  declared by the FileSpecs, with that `twin_of`, once the stage that owns it is converted (the table is in
+  `tests/test_contract.py` as `TWIN_NAMES`: tuples (brief name, stage, unit, twin_of)) (OBJECTIVITY-6, -11).
+
+| brief name | stage | unit (FileSpec path or path:column) | `twin_of` |
+|---|---|---|---|
+| R_W0 | tensor | `tensor/R_W0.npy` | `tensor/R.npy` |
+| DDL_lfc_W0 | tensor | `tensor/DDL_lfc_W0.npy` | `tensor/DDL_lfc.npy` |
+| DD_lfc_W0 | effects | `atlas/effects/DD_lfc_W0.npy` | `atlas/effects/DD_lfc.npy` |
+| z_unscaled | effects | `atlas/effects/Z_unscaled.npy`, `atlas/effects/DD_z_unscaled.npy` | `Z.npy`, `DD_z.npy` |
+| z_unscaled | tensor | `tensor/DDL_z_unscaled.npy` | `tensor/DDL_z.npy` |
+| call_unscaled | effects | `atlas/effects/DD_call_unscaled.npy` | `atlas/effects/DD_call.npy` |
+| q unscaled | effects | `atlas/effects/DD_log10_qup_unscaled.npy`, `DD_log10_qdn_unscaled.npy`, `DD_qup_unscaled.npy`, `DD_qdn_unscaled.npy` | the scaled arrays |
+| response_uncorrected | comparisons | `comparisons/gene_line/resp_mean_uncorrected.npy` | `comparisons/gene_line/resp_mean.npy` |
+| abundance_uncorrected | effects | `atlas/effects/DD_A_uncorrected.npy` | `atlas/effects/DD_A.npy` |
+| abundance z uncorrected | effects | `atlas/effects/zA_uncorrected.npy`, `atlas/effects/DD_Az_uncorrected.npy` (10-core 3.7) | `zA.npy`, `DD_Az.npy` |
+| diff_uncorrected | comparisons | `comparisons/set_tests_response.parquet:D_uncorrected` | `D` |
+| unadjusted twins | comparisons | `comparisons/level_pairs.parquet:r_unadjusted`, `:log10_p_unadjusted` | `r`, `log10_p` |
+| rz / R_raw | tensor | `tensor/DDL_lfc_raw.npy` plus the `R_raw` derivation check of 10-core 4.2 | `tensor/DDL_lfc_W0.npy` |
+
+`VPL_lfc_W0`: dropped; no stage writes a plate-dose x line lfc (a brief 3.4 name of the first attempt). The exact
+file names of the q twins are those of the 10-core 3.10 array table; the builder of `TWIN_NAMES` copies them from
+there, and a name of this table absent from the owning area spec is a FAIL of the spec, not a silent skip.
 
 ### 1.9 D2 - genotype and drug-target comparisons in a separate cross-reference table
 
@@ -118,11 +162,15 @@ those of section 7. "Numeric outputs" = every file under `atlas/`, `tensor/`, `t
   `__pycache__` counts as absent): `tahoemap/review/`, `tahoemap/vault_seed/`, `tests/test_review.py`, `docs/review.md`;
   no tracked file outside `plan/` names the API client package of the review layer or an API key variable; the
   `review` command and its options are absent from `cli.make_parser()`.
+- Timing (FEASIBILITY-12): each path, and each tracked file that names the API client package or an API key
+  variable, is checked once its owner (7.4) has landed; before that the hit is LEGACY (counted, named). The owner of
+  `tahoemap/review/` as a folder is vault (it deletes the last three files in round 6).
 
 ### 1.11 D4 - vehicle by the 'DMSO' prefix, with an option to name it
 
 - Test: variant D (5.7): the vehicle label renamed in the data and `--vehicle <new label>` given: every output equal
-  after mapping that one label. `test_contract.vehicle`: unit tests of `common.vehicle_rule` / `is_vehicle` (3.1.4).
+  after mapping that one label, except units of role `option_record` whose option dest is `vehicle` (status OPTION,
+  counted; OBJECTIVITY-2). `test_contract.vehicle`: unit tests of `common.vehicle_rule` / `is_vehicle` (3.1.4).
 
 ### 1.12 D5 - every layer, every token
 
@@ -173,7 +221,8 @@ build, effects, tensor, tables, embed, relations, graph, comparisons, reference,
 | vault | `vault/` | |
 | map | `map/` | |
 | explorer | `explorer/` (`web/`, `data/`, `data_dd/`) | |
-| all | `stages/<stage>.json` (stamps), `run_options.json`, `.pipeline.lock`, `.job.pid`, `console.log` | |
+| all | `stages/<stage>.json` (stamps), `run_options.json`, `.pipeline.lock`, `.job.pid`, `console.log`, `run.log`, `.not_tahoe_input` | FileSpecs in `schema_parts/contract.py` (7.3; COMPLETENESS-6, HD-C12) |
+| build (with `--reuse-atlas`) | `atlas/reused_from.json` | FileSpec in the contract part, `when="reuse_atlas"` |
 
 Each stage folder holds `info.json` and `README.md`; the README of a converted stage is generated by
 `schema.readme(stage)` (5.8). Flags computed by a stage are written under `<stage folder>/flags/` (4.4).
@@ -185,14 +234,14 @@ Each stage folder holds `info.json` and `README.md`; the README of a converted s
 | Stage | May read (OUT folders) | May read (Tahoe source) |
 |---|---|---|
 | build | - | expression parquet files (columns genes, expressions, sample, cell_line_id, plate, drug, BARCODE_SUB_LIB_ID); sample metadata (sample, drugname_drugconc, plate, mean_gene_count, mean_tscp_count, mean_pcnt_mito); gene metadata (token_id, gene_symbol, ensembl_id as labels); `--layout` CSV |
-| effects | atlas | gene metadata (labels); sample metadata (as build) |
+| effects | atlas | gene metadata (labels); sample metadata (as build); cell line metadata columns `Cell_ID_Cellosaur`, `cell_name`, `Cell_ID_DepMap` (labels only, for the legacy `lines.csv` label columns that `embed.py:738` and `graph.py:644` read without a guard; removed by `core--final`; core 11.10) |
 | tensor | atlas, atlas/effects | - |
 | tables | atlas, atlas/effects, tensor | cell line metadata columns `cell_name`, `Cell_ID_DepMap`, `Cell_ID_Cellosaur` (labels only) |
 | embed | atlas/effects, tensor, tables | - |
 | relations | atlas/effects, tensor, tables, embed | - |
 | graph | atlas/effects, tensor, tables, embed, relations | - |
 | comparisons | atlas, atlas/effects, tensor, tables, embed, relations, graph | - |
-| reference | atlas/effects (labels to match), reference cache | gene and drug metadata (all columns except 'gpt-notes-approval') |
+| reference | atlas/effects (labels to match), `atlas/file_index.json` (the paths of Tahoe's drug metadata; RX-C10), reference cache | gene and drug metadata (all columns except 'gpt-notes-approval') |
 | xref | every numeric folder, reference | all metadata columns except 'gpt-notes-approval'; `tahoemap/data/gene_set_lists.json`; suite lists only with `--with-suite-lists`; Tahoe's pseudobulk DE table only with `--with-tahoe-de` |
 | validate | every folder above | as xref, through `xref_registry` |
 | vault | every folder above, validation | - |
@@ -242,8 +291,18 @@ def need(dims: common.Dims, opts: argparse.Namespace) -> common.Need:   # memory
 ```
 
 - Run facts (role `run_fact`, never compared): `finished`, `minutes`, `peak_rss_mb`, `peak_private_gb`,
-  `inputs.*.finished`. They are the stamp FileSpec's run-fact keys, by exact path (5.4).
+  `inputs.*.finished`, `info.removed_unmatched`. They are the stamp FileSpec's run-fact keys, by exact path (5.4).
+- Roles of the other keys (HD-C4, OBJECTIVITY-2): `options.*` and `vehicle.rule`, `vehicle.value` have role
+  `option_record` (5.3) with the option dest of each (`vehicle.rule` and `vehicle.value`: dest `vehicle`);
+  `vehicle.matched` is a label (entity drug, label_field `drug`); `vehicle.n_labels` a statistic; `flags_mode.flags`
+  and `flags_mode.thresholds` have role `flag`; `inputs.*.version` and `contract` are statistics (compared);
+  `inputs.build.partial`, `.limit_files`, `.file_list_source`, `.n_files_missing` are statistics. `run_options.json`
+  keys have role `option_record` with their own dest.
 - `options`: every RESULT and RECORDED option of the stage (2.7), with its value in force (CORE-133).
+- `inputs.build` (core 11.5): besides version and finish time, `stamp_stage` copies `partial`, `limit_files`,
+  `file_list_source` and `n_files_missing` from the build stamp's `info` into `inputs.build` of every later stamp;
+  `status` and the explorer header print them (CORE-45, CORE-46).
+- `info.removed_unmatched` (FEASIBILITY-7): the files cli removed from the stage's folder before it ran (2.8).
 - `vehicle`: `common.vehicle_record` of the run (effects and every later stage; `null` for build).
 - `inputs`: the version and finish time of each stage in `STAGE_READS` of this stage that has a stamp.
 - `flags_mode`: `flags.mode()` and `flags.thresholds_mode()` at the time the stage ran (4.6).
@@ -259,7 +318,7 @@ def need(dims: common.Dims, opts: argparse.Namespace) -> common.Need:   # memory
 | Command | What it does |
 |---|---|
 | `run` | the stages that are missing or out of date in `active_stages()` order (`--from`, `--to`, `--skip`, `--redo`) |
-| `status` | per stage: done / out of date (why) / not run, version, contract, options in force; the legacy substitutions in force; preflight (memory and disk of what remains); what runs next |
+| `status` | per stage: done / out of date (why) / not run, version, contract, options in force; the build record of `inputs.build` (partial, limit_files, file_list_source, n_files_missing; core 11.5); the legacy substitutions in force; preflight (memory and disk of what remains); what runs next; folders of OUT that no active stage, contract file or FileSpec covers (for example e1e107c `direction/`, `review/`) as "left from an earlier version: <folder> (<GB>)" and, per active stage folder, the count and GB of files no FileSpec matches (HD-C9, FEASIBILITY-7); `status` deletes nothing |
 | `<stage>` | one stage (any name of `STAGES`, and `direction` while legacy) |
 | `gene`, `drug`, `line`, `pair`, `module`, `similar`, `signature` | look-ups (`query.main`); write nothing |
 | `dossier KIND NAME` | the numeric dossier of a gene, drug, drug-dose or line (`surfaces.main`); writes nothing; message "surfaces module not available" while surfaces-base has not landed |
@@ -275,7 +334,9 @@ The `review` command, its options and its help are deleted (CORE-123).
 options of e1e107c (`cli.LEGACY_OPTIONS`, the review group removed), and the `OPTIONS` of every schema part (6.1). A
 part option whose `dest` equals a legacy option's `dest` replaces that legacy option. Each option declares the stages
 whose results it changes (`result`) and the stages that only record it (`recorded`); `cli.RESULT_OPTIONS` and
-`cli.RECORDED_OPTIONS` are computed from the declarations.
+`cli.RECORDED_OPTIONS` are computed from the declarations. An option record may name the commands it applies to
+(`Option.commands`, 5.1; S6): one record, one dest, added to the parser of every command named (for example `--json`
+of `schema_parts/surfaces_base.py` for `dossier` and the look-ups); two records with one dest remain a `SchemaError`.
 
 Global options of the contract (new or changed at 2.0.0 in bold):
 
@@ -304,7 +365,9 @@ Global options of the contract (new or changed at 2.0.0 in bold):
 - `--exclude-plates`: while effects is legacy, `cli.atlas_args` passes `unreliable_plates = a.exclude_plates` (None
   keeps the legacy default of `tlib`); the converted effects stage reads `opts.exclude_plates` with None meaning no
   plate excluded (CORE-126). Help text: "effects: plates whose wells are left out of the reference spread, the plate
-  factor peers and the pooled drug-dose values, written beside the values with every plate (default: none)".
+  factor peers and the pooled drug-dose values, written beside the values with every plate (default: none)". The
+  alias `--unreliable-plates` is listed in `plan/requests/contract--final.md` and removed in round 9; until then its
+  help line reads "alias of --exclude-plates" (OBJECTIVITY-14).
 - `--min-cells`: the flag threshold `min_cells` of the core flags (`flags.threshold`, 4.5); it changes no value once
   core is converted (inert mode `min_cells`).
 - `--memory-gb`: the memory the stages may use; `common.chunk_size` and the preflight read it (3.1.5). Default:
@@ -317,9 +380,31 @@ Global options of the contract (new or changed at 2.0.0 in bold):
 Before `run` (and before a single stage), `cli.preflight(a, stages)`:
 - memory: for each planned converted stage, `common.mem_need(stage, dims, a).mem_gb <= a.memory_gb`, else stop
   before any stage runs, naming the stage, the need and the holds;
-- disk: `sum(disk_bytes)` of the planned converted stages (minus the size of their current outputs, which are
-  replaced) plus `max(tmp_bytes)` over them `<= common.free_disk_bytes(out)`, else stop naming the totals;
-- legacy stages: "not estimated (legacy module)" in the status text; they do not stop the run.
+- disk (FEASIBILITY-5): for the planned converted stages `s_1 .. s_n` in run order, `d_j = sum(disk_bytes_j) -
+  current_j - unmatched_j` (`current_j` = bytes of the files under OUT that the stage's FileSpecs match now,
+  `unmatched_j` = bytes of the files the stage's folder holds that no FileSpec matches, both removed before the stage
+  runs, below), and `tmp_k` = `sum(tmp_bytes_k)`; the peak extra disk is `max over k of (d_1 + ... + d_k + tmp_k)`,
+  which must be `<= common.free_disk_bytes(out)`, else stop naming the peak, the stage `k` where it occurs and the
+  totals. The same peak computed with the bounds (`disk_bound`, 3.1.5) is printed beside it; when free disk lies
+  between the two peaks the run starts with a warning naming the files with a bound (CS2, FEASIBILITY-6). Keys
+  `cache:<file>` (RX-C8) are summed separately and checked against `common.free_disk_bytes(<cache folder>)` when the
+  cache folder is outside OUT (else they join the OUT peak).
+- previous outputs (core 11.8, FEASIBILITY-5, -7): after the preflight passed and before `run_stage` of a converted
+  stage, cli removes (with `common.remove_file`) every file under OUT that one of the stage's FileSpecs matches, and
+  every file under `STAGE_DIRS[stage]` that no FileSpec of the merged schema matches (folders of other stages nested
+  in it, such as `atlas/effects/` inside `atlas/`, are left alone). The second list is recorded in the stamp as
+  `info.removed_unmatched = [{"path", "bytes"}]` (role `run_fact`). Exception: the stages of
+  `common.SWAP_STAGES = ("vault", "map", "explorer")` build `<folder>.tmp/` and swap it in (70-surfaces R14); cli
+  removes nothing for them, and their `need()` sets `tmp_bytes = {"tmp:<folder>.old": <bytes of the current
+  folder>}` (0 on a first run), computed from `opts.out`. Two more exceptions: the reference cache folder
+  (`--reference-cache`, default `reference/downloads/`) is never removed from; for stage `xref`, only the files of the
+  parts in `--xref-parts` are removed (the folders and the `xref/info.json` / `README.md` blocks of parts run earlier
+  stay, 50-reference-xref 3.1); a stage module that defines `RESUMABLE = True` (build: finished group files are kept
+  and reused after a stop, 10-core 2.4) is not cleaned by cli unless `--redo` or `--reindex` is given; it removes its
+  own stale files and its preflight subtracts the kept files as current outputs. `tmp_bytes` of every stage lists
+  only temporaries that are not outputs.
+- legacy stages: "not estimated (legacy module)" in the status text; they do not stop the run; cli removes nothing
+  for them (a legacy module replaces its own files, as at e1e107c).
 - dims: `common.dims_of(out)` when `atlas/effects/info.json` holds `dims`, else `common.dims_from_build(out)` (counts
   of `atlas/sample_map.csv` and the gene metadata), else `common.REAL_DIMS`.
 
@@ -346,7 +431,9 @@ by `test_contract` unless another test is named.
   `artefact\w*`, `toxic\w*`, `unreliable`, `trust\w*`, `untrust\w*`, `suspicio\w*`, `caveat\w*`, `verdict\w*`,
   `explain\w*`, `cause[sd]?`, `causal\w*`, `acts on`, `upstream`, `downstream`, `activat\w*`, `repress\w*`,
   `killed`, `healthy`, `real effect`, `read with care`, `grade [abc]\b`, `evidence grade`, `strong evidence`,
-  `weak evidence`, `confirm\w*`, `proof`, `proves?`. One definition, used by every A5 check.
+  `weak evidence`, `confirm\w*`, `proof`, `proves?`, `presum\w*`, `wild[- ]type`, `knock-?out`, `raised by`,
+  `lowered by` (the last five added by OBJECTIVITY-7). One definition, used by every A5 check, `identifiers` included.
+- `SWAP_STAGES = ("vault", "map", "explorer")` (2.8).
 
 #### 3.1.2 Stage helpers
 ```python
@@ -369,7 +456,8 @@ class Dims:
     NP: int     # profiles: (well, line) pairs with >= 1 cell
     VP: int     # (plate, dose) groups
     K: int = 64 # embedding dimensions
-def dims_of(out: str) -> Dims                 # atlas/effects/info.json["dims"]; KeyError when absent
+def dims_of(out: str) -> Dims                 # atlas/effects/info.json["dims"]; KeyError when absent; K from
+                                              # embed/info.json["k"] when that file exists (the k in force; CS4)
 def dims_from_build(out: str) -> Dims | None  # counts of atlas/sample_map.csv, atlas/pseudobulk profiles, gene metadata
 ```
 
@@ -394,9 +482,11 @@ converts; the converted build and effects use only these functions.
 #### 3.1.5 Chunks, memory and disk (CORE-14)
 ```python
 def chunk_size(memory_gb: float, bytes_per_unit: int, n_units: int,
-               fixed_gb: float = 0.0, share: float = 0.5) -> int
+               fixed_gb: float = 0.0, share: float = 0.5, floor: int = 1) -> int
 ```
-- With `TAHOEMAP_TEST_CHUNKS=min`: returns 1. With `TAHOEMAP_TEST_CHUNKS=<k>` (an integer >= 1): `min(k, n_units)`.
+- With `TAHOEMAP_TEST_CHUNKS=min`: returns `min(floor, n_units)` (HD-C11: a call site whose per-unit loop would take
+  hours at real width passes a `floor` such as 64 and its `need()` counts the holds at that floor). With
+  `TAHOEMAP_TEST_CHUNKS=<k>` (an integer >= 1): `min(max(k, floor), n_units)`.
 - Else: `avail = memory_gb - INTERPRETER_GB - fixed_gb`; `c = floor(share * avail * 1e9 / bytes_per_unit)`;
   returns `min(max(c, 1), n_units)`.
 - Results never depend on the chunk size: `test_invariance` runs every variant set also with `min` and `7` and
@@ -406,14 +496,17 @@ def chunk_size(memory_gb: float, bytes_per_unit: int, n_units: int,
 @dataclass
 class Need:
     stage: str
-    mem_holds: dict[str, float]   # name -> GB of each array or table held at the peak, with chunk size 1 (smallest)
-    disk_bytes: dict[str, int]    # final output file (OUT-relative path or glob) -> bytes
+    mem_holds: dict[str, float]   # name -> GB of each array or table held at the peak, with chunk size at the floor
+    disk_bytes: dict[str, int]    # final output file (OUT-relative path or glob, or "cache:<file>") -> bytes
     tmp_bytes: dict[str, int]     # "tmp:<OUT-relative path>" -> bytes of each temporary at its largest
     notes: list[str]
+    disk_bound: dict[str, int] = field(default_factory=dict)   # upper bound for keys also in disk_bytes
     @property
     def mem_gb(self) -> float     # INTERPRETER_GB + sum(mem_holds.values())
 def mem_need(stage: str, dims: Dims, opts) -> Need | None   # the stage module's need(); None for a legacy module
 def disk_need(stages: list[str], dims: Dims, opts) -> dict  # {"stages": {stage: Need}, "outputs_bytes": int,
+                                                            #  "outputs_bound_bytes": int, "cache_bytes": int,
+                                                            #  "peak_bytes": int, "peak_bound_bytes": int,
                                                             #  "tmp_peak_bytes": int, "legacy": [stage, ...]}
 def free_disk_bytes(path: str) -> int                       # shutil.disk_usage of the nearest existing folder
 def memory_gb_default() -> float                            # 2.7
@@ -422,6 +515,14 @@ def peak_rss_mb() -> float | None                           # resource.getrusage
 Lessons built in: `mem_holds` lists every array held at once at the stage's peak, Krylov SVD Rayleigh-Ritz copies
 and sorted BH copies included; `tmp_bytes` is separate from `disk_bytes`; no stage builds a whole `D x G` float64
 array (`test_scale` measures).
+
+`disk_bound` (CS2 as revised by FEASIBILITY-6): for a file whose size depends on the data (graph module arrays;
+comparisons and validate files sized from estimates of S0, T_r, R1, R2 before their inputs exist), `disk_bytes[k]`
+holds the estimate and `disk_bound[k]` an upper bound (for example R2 with `top` from both ends, S0 = G for set
+counts). `disk_need` returns `outputs_bytes = sum(disk_bytes)` (keys `cache:` excluded, in `cache_bytes`) and
+`outputs_bound_bytes = sum over keys of max(disk_bytes[k], disk_bound.get(k, 0))`; `peak_bytes` and
+`peak_bound_bytes` are the 2.8 peaks with each. Nothing is summed twice. `test_scale` checks keys with a bound by
+`measured <= disk_bound[k]` and every other key by the 10 % + 1 MB rule.
 
 #### 3.1.6 Writers and readers (atomic; Windows-safe)
 Kept from e1e107c with unchanged behaviour: `folder`, `mark_output`, `replace_file`, `remove_file`, `retry_io`,
@@ -443,9 +544,15 @@ def read_json(path: str, default=None)                       # None/default on a
 def in_use_text(path, cause=None, verb="replace") -> str     # wording without review runs (CORE-11)
 def close_memmap(arr) -> None        # closes the mmap of an np.memmap (or of its base); no-op otherwise
 @contextmanager
-def open_array(out: str, rel: str, shape: tuple, dtype) -> Iterator[np.memmap]
-    # validates rel against its FileSpec (dtype, axes, shape from dims); writes <rel>.tmp; on exit: flush,
-    # close_memmap, replace_file. On error: close and remove the tmp.
+def open_array(out: str, rel: str, shape: tuple, dtype, blocks: bool = False) -> Iterator[np.memmap | BlockWriter]
+    # validates rel against its FileSpec (dtype, axes, shape from schema.axis_size); writes <rel>.tmp; on exit:
+    # flush, close_memmap, replace_file. On error: close and remove the tmp.
+    # blocks=True (core 11.2; request core--1 folded in): yields a BlockWriter; each `w[rows, cols] = block` maps the
+    # tmp file, writes the block, flushes and closes the map, so resident memory stays at one block and no map is
+    # open at the replace (Windows). Validates and replaces on exit.
+class BlockWriter:
+    def __setitem__(self, index, block) -> None
+    shape: tuple; dtype: np.dtype
 def write_array(arr, out: str, rel: str) -> None             # validated save_npy
 def write_table(df, out: str, rel: str, row_group_rows: int | None = None) -> None
     # validates columns, dtypes, roles and order (schema.validate_frame) then writes parquet or csv by FileSpec.kind
@@ -457,6 +564,15 @@ def read_rows(out: str, rel: str, columns: list[str] | None = None,
               key_range: tuple[int, int] | None = None, keys=None) -> pd.DataFrame
     # reads only row groups overlapping key_range (inclusive) or holding keys; filters rows by the key column even
     # when `columns` leaves it out (lesson); returns columns in the order asked
+```
+```python
+def safe_filename(name: str, max_len: int = 80) -> str
+    # S1: characters invalid on Windows (<>:"/\|?* and control characters) -> "_"; trailing dots and spaces removed;
+    # a Windows reserved stem (CON, PRN, AUX, NUL, COM1-9, LPT1-9, case-insensitive, with or without an extension)
+    # -> "_" + name; cut to max_len characters; "" -> "_". Deterministic, no label-dependent order.
+def unique_names(titles: list[str], keys: list[str]) -> list[str]
+    # S1, CORE-12: safe_filename of each title; titles whose results are equal after casefold form a collision group,
+    # and every member of a group (not only the later ones) gets the suffix " (<key>)"; a cut title also gets it.
 ```
 `<stem>_parts.json` (sidecar of a partitioned table, same format for toy fixtures and real stages):
 `{"format": 1, "key": "col", "rows": <int>, "row_groups": [{"rows": <int>, "key_lo": <int>, "key_hi": <int>}, ...]}`
@@ -471,7 +587,8 @@ def stamp_stage(out: str, stage: str, version: int, info: dict | None = None, *,
                 vehicle: dict | None = None, minutes: float | None = None) -> None
 ```
 Writes the record of 2.5 (`contract`, `inputs` and `flags_mode` filled in by the function; `peak_rss_mb` from
-`peak_rss_mb()`), through `write_json`. Legacy callers passing only `(out, stage, version, info)` keep working.
+`peak_rss_mb()`; `inputs.build` with the build record of core 11.5), through `write_json`. Legacy callers passing
+only `(out, stage, version, info)` keep working.
 
 #### 3.1.8 q, p and numbers in text (CORE-06)
 ```python
@@ -524,11 +641,19 @@ def mode() -> str                            # "normal" | "blank" | "random:<see
 def thresholds_mode() -> str                 # "normal" | "extreme" (TAHOEMAP_FLAG_THRESHOLDS)
 def threshold(flag_id: str, name: str) -> float      # 4.5; callable only inside FLAG_FUNCTIONS (ft_scan)
 def thresholds_in_effect(stage: str) -> dict         # {flag_id: {name: value}} for the stage's flags
-def mask(flag_id: str, computed: np.ndarray) -> np.ndarray   # applies mode() (4.6); bool, same shape
-def write(out: str, flag_id: str, computed: np.ndarray, fields: dict | None = None) -> np.ndarray
-    # final = mask(flag_id, computed); writes 4.4 storage; returns final
+def mask(flag_id: str, computed: np.ndarray, evaluated=None) -> np.ndarray   # applies mode() (4.6); bool, same shape
+def write(out: str, flag_id: str, computed, fields: dict | None = None, evaluated=None) -> np.ndarray
+    # dense level: computed = bool array of the level's shape (length of an axis from schema.axis_size, C1 of
+    #   40-comparisons); final = mask(flag_id, computed); writes 4.4 storage; returns final
+    # sparse level (product > storage_dense_max; OBJECTIVITY-12, CS6): evaluated = index tuple (one int array per
+    #   axis) of every position the rule was evaluated at, sorted by key; computed = bool vector over `evaluated`
+    #   (an index tuple of the set positions is also accepted and turned into that vector); fields are vectors over
+    #   `evaluated`; only the record of the set positions is written
+    # folder: <STAGE_DIRS[stage]>/flags/; for stage xref: xref/<part>/flags/, part = the XrefPart whose module
+    #   defines the entry's function (RX-C7)
 def read_mask(out: str, flag_id: str) -> np.ndarray          # dense bool (dense storage only)
-def read_set(out: str, flag_id: str, columns=None) -> pd.DataFrame   # key columns (+ fields) of set positions
+def read_set(out: str, flag_id: str, columns=None) -> pd.DataFrame   # key columns (+ fields) of set positions; key
+    # column names of 4.4 (two axes of one entity: entity key column, then <axis> of the second; C4 of 20-tables)
 def ids_column(masks: dict[str, np.ndarray]) -> np.ndarray   # per row the ids set, sorted, joined by ";" ("" none)
 def render(flag_id: str, values: Mapping[str, object]) -> str   # template text; 4.3
 def doc_markdown(part: str) -> str                           # the text of docs/flags/<part>.md
@@ -625,6 +750,10 @@ def vp_keys(plate, conc, dose, n_drug_wells) -> pd.DataFrame
 def tie_rep(out: str, entity: str) -> np.ndarray   # per index: the index of its tie group's first member (itself
                                                    # when untied); used by compare_outputs (5.6)
 ```
+`tie_rep` (CS3, CV2) works for every entity of `KEY_ENTITY` that has a `tie_column`, part entities included (for
+example `context` with `embed/contexts.parquet` `context_tie_group`; `geno_def` with its `def_tie` group, giving the
+smallest `geno_def` of the group); for an entity without one (`module`, `component`, `community`, `cset`, `vlist`,
+`vclass`, `geno_unit`, `organ`) it returns the identity `np.arange(n)`.
 Each builder returns the key table of 3.3.7 sorted by its index column.
 
 #### 3.3.5 Halves and seeds
@@ -684,9 +813,13 @@ class KeysMissing(FileNotFoundError)
 
 #### 3.3.8 Entities (`schema.KEY_ENTITY`)
 `gene`, `line`, `plate`, `well`, `drug`, `dd`, `vp`, `profile`, each with its key file, index column, tie-group column
-(none for vp and profile) and label columns (gene: token_id, symbol, ensembl_id; line: cell_line_id; plate:
-plate_label; well: sample; drug: drug; dd: drug; vp: none; profile: none). Packages add entities (for example
-`module`, `component`) in their schema part (6.1) with the same fields.
+(none for vp and profile) and label columns (gene: token_id, symbol, ensembl_id; line: cell_line_id, cell_name,
+depmap_id, cellosaurus_id; plate: plate_label; well: sample; drug: drug; dd: drug; vp: none; profile: none). Packages
+add entities (for example `module`, `component`) in their schema part (6.1) with the same fields.
+- Line labels (tables C3, OBJECTIVITY-1): `cell_name`, `depmap_id`, `cellosaurus_id` come from the cell-line metadata
+  columns `cell_name`, `Cell_ID_DepMap`, `Cell_ID_Cellosaur`, joined on `Cell_ID_Cellosaur == cell_line_id`. In the
+  source the line's `cell_line_id` is its Cellosaurus id, so `cell_line_id` and `cellosaurus_id` are one label: every
+  variant writes one new string to both, and their relabel maps are equal (5.7).
 
 #### 3.3.9 `test_contract.keys`
 Unit part (toy data written by the test): (a) relabel genes, drugs, lines, plates and samples (random and permuted)
@@ -713,6 +846,8 @@ def readme(stage: str) -> str                  # 5.8
 def param(name: str)                           # a registered parameter's value (5.9)
 def parameters_record(stage: str) -> dict      # {name: value} of the stage's parameters
 def ft_columns(rel: str) -> dict[str, str]     # flag-role units of a file: {column or key path: role}
+def axis_size(out: str, name: str) -> int | None   # resolves Axis.size of any form (5.1) on a finished run; None for ""
+def legacy_modules() -> set[str]               # merged LEGACY_MODULES of the parts (6.1)
 AXES: dict[str, Axis]; KEY_ENTITY: dict[str, Entity]   # merged (module attributes filled by load())
 def landed_packages() -> set[str]              # package names of the marker parts present
 class SchemaError(ValueError)
@@ -762,7 +897,11 @@ for (1) an import of any module in `NON_NUMERIC_MODULES` (any form: `import`, `f
 with a literal), (2) a string literal equal to `"reference"` or `"xref"` or containing `reference/`, `xref/`,
 `reference\\`, `xref\\`, (3) a string literal naming a file of `XREF_DATA_FILES` or `sources.json`, (4) a string
 literal equal to a column of `XREF_SOURCE_COLUMNS`, (5) a stage in `STAGE_READS` of a numeric stage outside the numeric
-folders. Legacy numeric modules are reported as LEGACY with their problem count. Validate and the surfaces are
+folders. Legacy numeric modules are reported as LEGACY with their problem count. A module listed in a part's
+`LEGACY_MODULES` (6.1; `tahoemap.tables_legacy`, `tahoemap.space_legacy`, `tahoemap.mechanisms_legacy`) is scanned
+as legacy (hits LEGACY, never FAIL), and `check_numeric_tree` does not follow imports into it (a converted numeric
+module that serves deprecated names from it through `__getattr__` is not charged with its imports; tables C1, CS1,
+RX-C2); integration requires each such module deleted. Validate and the surfaces are
 registered consumers (`XrefUse`, VALIDATE-REFERENCE-04); `test_contract.xref_uses` scans converted non-numeric modules
 for path literals under `reference/` or `xref/` and fails on any path no `XrefUse` of that module covers.
 
@@ -783,9 +922,18 @@ def preflight(a, stages: list[str]) -> list[str]               # problems; [] wh
 def run_stage(stage: str, a) -> None
 def main(argv=None) -> None
 ```
-- `run_stage` for a converted module: `flags.configure(a)`, `info = mod.run_stage(out, a)`, then
-  `common.stamp_stage(out, stage, mod.VERSION, info, options=..., vehicle=..., minutes=...)`. For a legacy module: the
-  e1e107c call table.
+- `run_stage` for a converted module: `flags.configure(a)`, the removal of previous outputs (2.8; core 11.8,
+  FEASIBILITY-7), `info = mod.run_stage(out, a)`, then `common.stamp_stage(out, stage, mod.VERSION, info,
+  options=..., vehicle=..., minutes=...)`. For a legacy module: the e1e107c call table.
+- No process-wide warnings filter (core 11.11, CORE-52): `cli.py` drops `warnings.filterwarnings("ignore",
+  category=RuntimeWarning)` (e1e107c `cli.py:840`). Converted stages silence all-NaN warnings at their call sites
+  (`np.errstate`, `warnings.catch_warnings` around the call) and count non-finite results in `info.json`
+  (`nan_counts.<name>`); a legacy stage module that needs the filter sets it inside its own entry function.
+- `HARDLINK_DIRS` (40-comparisons C2, request `comparisons--1` folded in; CORE-125): computed as the `STAGE_DIRS`
+  folders of the numeric stages in `common.active_stages()` (so `duplicate` hard-links `comparisons/` once it replaces
+  `direction/`, and `direction/` before).
+- The explorer stale check reads `explorer.run_id` (name unchanged; it returns `surfaces.run_id` once explorer-data
+  converts; S4); no other cli change for the surfaces beyond VAULT-30 / MAP-119.
 - `--reuse-atlas` adopts the build only, never effects (CORE-107).
 - `LOOKUP_DONE` and `__main__.py`'s `os._exit(0)` after a look-up stay (CORE-134); `test_contract.lookups_write_nothing`
   checks that a look-up changes no file.
@@ -799,6 +947,14 @@ modules must not use them (`test_contract.ft_scan`, `test_contract.deprecated_un
 `Q_ZERO`, `Q_ZERO_TEXT`, `ALERT`, `ALERT_ASCII`, `ARROW`, `ARROW_ASCII`, `ASCII_FALLBACK` entries for the arrow and
 alert signs, `cap_keep`, `marked_names`, `stable_seed`. Each module that keeps deprecated names lists them in a
 module-level `DEPRECATED = {"name": "<package whose landing ends the need>", ...}`.
+- Serving from a legacy module (tables C5, CS1, RX-C2): a converted module may serve its deprecated names from its
+  legacy module (`tables_legacy`, `space_legacy`, `mechanisms_legacy`) through a module-level `__getattr__(name)`;
+  `test_contract.imports_resolve` accepts a name imported from a module that defines `__getattr__` and lists the name
+  in its `DEPRECATED` dict.
+- Legacy writers (FEASIBILITY-8): `deprecated_unused` accepts a deprecated name used inside a function listed in the
+  using module's `LEGACY_WRITERS: tuple[str, ...]` (functions that only write `legacy:` units; for example
+  `reference.LEGACY_WRITERS = ("_write_legacy_drug_files",)`, which calls `mechanisms_legacy.assign_classes`). The
+  owner's `--final` request deletes each listed function and the tuple.
 
 ---------------------------------------------------------------------------------------------------------------------
 
@@ -831,8 +987,9 @@ module-level `DEPRECATED = {"name": "<package whose landing ends the need>", ...
 - `level`: list of axis names of `schema.AXES` (the entity the flag is about; for example `["dd", "gene"]`).
 - `stage`: a stage of `STAGES`; the flag is written under that stage's folder (xref flags: `xref/<part>/flags/`).
 - `source`: `numeric` (from finished numbers), `design` (from the design only), `option` (from an option value, for
-  example a plate excluded by `--exclude-plates`), `xref:<part>` (from a cross-reference), `suite_list:<list>`
-  (only with `--with-suite-lists`).
+  example a plate excluded by `--exclude-plates`), `xref:<part>` (from a cross-reference), `xref:reference` (from
+  source records, computed by the reference stage; RX-C1), `suite_list:<list>` (only with `--with-suite-lists`;
+  `suite_list:name_rules` for the heuristic name rules of 50-reference-xref 1.2, OBJECTIVITY-15).
 - `function`: `module.qualname` of the FLAG_FUNCTION that computes it.
 - `rule`: the formula, with threshold names in braces; `definition`: plain definition text.
 - `inputs`: `<OUT-relative file>:<column or array>` units it reads.
@@ -858,7 +1015,15 @@ but absent from the registry is a FAIL of `test_contract.flags_in_outputs` (LOOK
   `<stage folder>/flags/<id>.npy` (bool, axes = `level`, key order), and, when `fields` is non-empty,
   `<stage folder>/flags/<id>_record.parquet` with the key columns of the level and the fields, one row per set
   position, sorted by the key columns.
-- Sparse: above that size, only `<id>_record.parquet` (key columns of the set positions and the fields).
+- Sparse: above that size, only `<id>_record.parquet` (key columns of the set positions and the fields), written from
+  the `evaluated` index tuple and the final bool vector over it (3.2; OBJECTIVITY-12, CS6).
+- Key column names of a record (tables C4): one column per axis of the level; the column of an axis is its entity's
+  key column (`col`, `dd`, `line`, `w`, `plate`, ...); for a level with two axes of one entity, the first axis's column
+  is the entity's key column and the second is named by its axis (`dd`, `dd_b`; `plate`, `plate_b`; `col`, `gene_b`).
+  `read_set` returns these names.
+- Length of a dense mask at an axis whose size is data-dependent (`rows:` / `json:` forms, 5.1): `schema.axis_size`;
+  an axis with size `""` takes its length from the mask written.
+- Folder: `<stage folder>/flags/`; for stage `xref`: `xref/<part>/flags/` (RX-C7).
 - `schema.load()` generates the FileSpecs of these files from the registry (roles: mask `flag`; record key columns
   `key`, field columns `flag_record`), so packages write no FileSpec for them.
 - A table may also carry a convenience column `flags` (string, `flags.ids_column`, role `flag`), flag text columns
@@ -874,9 +1039,14 @@ but absent from the registry is a FAIL of `test_contract.flags_in_outputs` (LOOK
 
 ### 4.6 Test modes (environment variables, read at each call)
 - `TAHOEMAP_FLAGS_TEST=blank`: `mask()` returns all False.
-- `TAHOEMAP_FLAGS_TEST=random:<seed>`: `mask()` returns `rng.random(shape) < 0.5` with
-  `rng = np.random.default_rng(int.from_bytes(blake2b(f"{seed}|{flag_id}|{','.join(level)}|{shape}".encode(),
-  digest_size=8).digest(), "little"))` (seeded per id and level, label-free).
+- `TAHOEMAP_FLAGS_TEST=random:<seed>`: dense level: `mask()` draws in C order, in blocks of at most `2**24`
+  positions, `rng.random(n, dtype=np.float32) < 0.5` written into the bool output (no float64 array of the level's
+  size; FEASIBILITY-15), with `rng = np.random.default_rng(int.from_bytes(blake2b(f"{seed}|{flag_id}|
+  {','.join(level)}|{shape}".encode(), digest_size=8).digest(), "little"))` (seeded per id and level, label-free).
+  Sparse level (OBJECTIVITY-12): `rng.random(len(evaluated), dtype=np.float32) < 0.5` over the evaluated positions, the
+  rng seeded by `f"{seed}|{flag_id}|{','.join(level)}|{len(evaluated)}"`; positions that were not evaluated are never
+  set. `blank` sets nothing at a sparse level; `extreme` acts through the thresholds as for dense levels. Inert runs in
+  random mode at real width are not required (fixture width only; 80-harness-docs 6).
 - `TAHOEMAP_FLAG_THRESHOLDS=extreme`: `threshold()` returns `-1000.0 * (k + 1)` where `k` is the position of
   `(flag_id, name)` in the sorted list of all `(id, threshold name)` pairs of the merged registry.
 - Inert mode `min_cells`: a run with `--min-cells 1` and one with `--min-cells 100000`, each compared with the base.
@@ -892,7 +1062,13 @@ hits FAIL):
 - any read of `registry()[...]["thresholds"]`, `entry(...).thresholds` or the registry JSON files outside
   FLAG_FUNCTIONS and `flags.py` itself;
 - any use of `has_artifact`, `ARTIFACT_FLAGS`, `CAVEAT_FLAGS`, `cap_keep`, `marked_names` (imports, attributes,
-  aliases) in a converted module.
+  aliases) in a converted module;
+- (OBJECTIVITY-13) in a converted stage module, outside a function in `FLAG_FUNCTIONS` or in the part's
+  `FLAG_UNIT_WRITERS` (6.1: functions that only write flag-role units): a call of `read_mask`, `read_set`, `mask` or
+  `ids_column` of `tahoemap.flags` by any spelling, and a string literal containing `/flags/` or ending
+  `_record.parquet`. Surface modules (`NON_NUMERIC_MODULES` that show flags: surfaces, vault, html_map, query,
+  explorer) are exempt: they show flag-role units and never compute a number from them (their inert runs check it).
+- Modules listed in a part's `LEGACY_MODULES` are scanned as legacy (LEGACY, never FAIL; tables C1).
 
 ### 4.8 Docs
 `docs/flags.md` (contract) states the format, sources, storage, test modes and render rule, and lists the part docs.
@@ -909,7 +1085,10 @@ flags_doc` regenerates and compares each.
 class Axis:
     name: str            # unique across all parts (lesson: one axis name, one meaning)
     entity: str          # an entity of KEY_ENTITY, or "" for a plain index axis (e.g. "dim")
-    size: str            # a Dims field ("G", "D", ...), a product ("D*L"), or a decimal number
+    size: str            # a Dims field ("G", "D", ...), a product ("D*L"), a decimal number,
+                         # "" (not fixed: checked for consistency between files only; core 11.6),
+                         # "rows:<OUT-relative table>" (that table's row count) or
+                         # "json:<OUT-relative json>:<dotted key>" (an integer in a JSON file) (40-comparisons C1)
     definition: str
 
 @dataclass(frozen=True)
@@ -918,20 +1097,27 @@ class Entity:
 
 @dataclass(frozen=True)
 class Col:
-    name: str                       # exact name (JSON: dotted key path; "*" = one whole segment)
-    dtype: str                      # schema.DTYPES
+    name: str                       # exact name (JSON: dotted key path; "*" = one whole segment); Col("*") alone in a
+                                    # parquet / csv / tsv FileSpec = a verbatim copy of a source table (RX-C6)
+    dtype: str                      # schema.DTYPES, or "option:<dest>" (the value of that option in force, read
+                                    # from the stage stamp by schema_complete; tensor R, R_W0, DDL_*; core 11.3)
     role: str                       # schema.ROLES (5.3)
     definition: str                 # formula / meaning, numbers only (A5)
     unit: str = ""
     nullable: bool = False
-    entity: str = ""                # role key / key_ref / label / tie / design: the entity concerned
-    label_field: str = ""           # role label: which label of the entity ("symbol", "drug", ...)
+    entity: str = ""                # role key / key_ref / label / tie / design / xref: the entity concerned
+    label_field: str = ""           # which label of the entity ("symbol", "drug", ...), in any role (tables C3);
+                                    # "*" = composed from several labels of one entity by a rule stated in the
+                                    # definition (core 11.4)
     key_list: str = ""              # separator when the cell holds a list of keys or labels (e.g. ";")
     multiset: bool = False          # list compared as a sorted multiset (included-column lists)
     entity_by: tuple = ()           # (column, {value: entity, ...}): key_ref whose entity depends on another column
     twin_of: str = ""               # role twin: the corrected unit it twins
-    label_rule: str = ""            # a LabelRule name when the values depend on label text by that rule
+    label_rule: str | tuple = ""    # a LabelRule name, or a tuple of names of one family (CV4), when the values
+                                    # depend on label text by that rule
     order: str = ""                 # "asc" / "desc" when the file's rows are sorted by this column (5.5)
+    option: str = ""                # role option_record: the option dest the unit records (OBJECTIVITY-2); "*" for a
+                                    # unit computed from every option in force (`surfaces.run_id`; OBJECTIVITY-4)
 
 @dataclass(frozen=True)
 class PairRule:
@@ -954,20 +1140,31 @@ class FileSpec:
     pairs: tuple[PairRule, ...] = ()
     partition: str = ""             # key column of a partitioned table (PartWriter / read_rows)
     required: bool = True           # must exist after the stage ran with default options
-    when: str = ""                  # option dest that makes the file exist (e.g. "with_suite_lists")
+    when: str = ""                  # option dest that makes the file exist (e.g. "with_suite_lists"); "!<dest>" =
+                                    # the file exists unless that option is set ("!no_well_tensor"; core 11.7)
     text_rule: str = ""             # text kinds: 5.6.4
     flag_text_marks: tuple[str, ...] = ()   # text kinds: regexes of the spans holding flag-derived text
     xref_text_marks: tuple[str, ...] = ()   # text kinds: regexes of the spans holding xref-derived text
+    option_text_marks: tuple[str, ...] = () # text kinds: regexes of spans holding an option value (OBJECTIVITY-2)
+    text_label_rules: tuple[str, ...] = ()  # text kinds: LabelRule names of the xref units the text shows (CV5,
+                                    # COMPLETENESS-8); test_contract.schema checks each is a LabelRule
     inner: str = ""                 # containers (tsf shards, map data block): name of the inner spec set
+    certified_by: tuple[str, ...] = ()      # units ("path:column") whose equality certifies this file's content;
+                                    # compare_outputs compares those instead of the file (core 11.1)
+    row_rule: str = ""              # a LabelRule name or "xref": the row set is decided by a match of source
+                                    # records (RX-C4; 5.6.3)
 
 @dataclass(frozen=True)
 class Option:
     flags: tuple[str, ...]; dest: str; kwargs: dict; result: tuple[str, ...] = (); recorded: tuple[str, ...] = ()
     switch: tuple[str, str] | None = None; package: str = ""
+    commands: tuple[str, ...] = ()  # commands whose parser gets the option ("" = the global parser; S6)
 
 @dataclass(frozen=True)
 class Param:
     name: str; stage: str; module: str; attr: str; definition: str; unit: str = ""; package: str = ""
+    kind: str = "method"            # "method" (a stage's constant, in info.json["parameters"]) or "display"
+                                    # (a surface's list size or layout constant; no stage record; S3)
     # value = getattr(import_module(module), attr); stage "" for a surface-only parameter
 
 @dataclass(frozen=True)
@@ -976,7 +1173,9 @@ class Command:
 ```
 `DTYPES = ("bool", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "float16", "float32",
 "float64", "string", "list<int32>", "list<int64>", "list<float32>", "list<string>", "json")`.
-`KINDS = ("parquet", "csv", "npy", "npz", "json", "md", "txt", "tsv", "gmt", "html", "js", "css", "tsf", "canvas")`.
+`KINDS = ("parquet", "csv", "npy", "npz", "json", "md", "txt", "tsv", "gmt", "html", "js", "css", "tsf", "canvas",
+"bin")`; `bin` (RX-C9) = an opaque source download: no column, every key `run_fact`, never compared.
+`DTYPES` is unchanged: list columns of small integers are declared `list<int32>` (COMPLETENESS-7).
 
 ### 5.2 Rules every FileSpec obeys (`test_contract.schema`)
 - Exactly one FileSpec matches each file a converted stage writes; `path` patterns of all parts never overlap.
@@ -984,9 +1183,15 @@ class Command:
   its axes and dtype; dtypes match exactly (DIRECTION-109, `schema_complete` fails on any undeclared unit).
 - Every `Col` has a role of 5.3 and a non-empty definition without a `BANNED_WORDS` match; `twin_of` names a unit of
   the same FileSpec (columns) or a FileSpec in the same folder (arrays); `entity` names an entity of `KEY_ENTITY`;
-  `label_rule` names a `LabelRule`; `axes` name axes of `AXES`.
-- `rows` and axis sizes are checked against `common.dims_of(out)` on a finished run (A4).
+  `label_rule` names a `LabelRule` (each name of a tuple); `axes` name axes of `AXES`; `option` is set exactly for
+  role `option_record` and names an option dest or `"*"`.
+- `rows` and axis sizes are checked against `common.dims_of(out)` and `schema.axis_size` on a finished run (A4); an
+  axis of size `""` is checked for consistency between the files that use it; a `dtype` of form `option:<dest>` is
+  checked against the stamp's option value.
+- A FileSpec with `Col("*")` (RX-C6) is checked for presence and row count against the source manifest only.
 - Files of `kind` md/html/js/txt/canvas declare `text_rule`.
+- Every file the contract or a stage writes at the top of OUT has a FileSpec (7.3 contract part); an undeclared
+  top-level file is EXTRA in every comparison (HD-C12).
 
 ### 5.3 Roles (`schema.ROLES`; compare rule per mode in 5.6.3)
 
@@ -1006,17 +1211,21 @@ class Command:
 | `flag_tally` | counts of flags |
 | `flag_record` | numbers carried by a flag record |
 | `xref` | a value from a cross-reference (annotation, target, genotype, published or suite list) or computed from one |
-| `run_fact` | a fact of the run, not of the data: time, duration, memory, paths, host, versions of libraries |
+| `run_fact` | a fact of the run, not of the data: time, duration, memory, paths, host, versions of libraries; digests of a file that is compared unit by unit through its own FileSpec (manifest `bytes`, `sha256`; OBJECTIVITY-4) |
 | `text` | generated text that is neither flag nor xref text (README rows, page chrome) |
+| `option_record` | a unit that records an option value or a value set by one (stamp `options.*`, `vehicle.rule`, `vehicle.value`, `run_options.json` keys, `surfaces.run_id`); `Col.option` names the dest (OBJECTIVITY-2, -4) |
 
-`FLAG_ROLES = ("flag", "flag_text", "flag_tally", "flag_record")`. "Volatile keys" are exactly the units with role
+`FLAG_ROLES = ("flag", "flag_text", "flag_tally", "flag_record")`. A unit with `label_field` set has its values mapped
+as labels whatever its role (tables C3: legacy flag-role units holding masked label lists, such as tables
+`drug_effects.lines_up`, `drugdoses.selective_lines`). "Volatile keys" are exactly the units with role
 `run_fact`, named by exact path (never by suffix or by a word such as "flag"); JSON flag keys are excluded in inert
 modes by their role only (lesson).
 
 ### 5.4 Axes and arrays (initial `AXES`, contract part)
 `gene` (gene, G), `well` (well, N), `line` (line, L), `dd` (dd, D), `drug` (drug, DR), `plate` (plate, P), `vp` (vp,
 VP), `profile` (profile, NP), `slot` ("", 96), `lane` ("", 2). Packages add axes in their parts (for example `dim`,
-`module`, `component`, `context`); a name already used by another part is a `SchemaError`. An array's values have one
+`module`, `component`, `context`; sizes in any form of 5.1, for example `build_row` "" in core, `cset`
+"rows:comparisons/line_sets.parquet" in comparisons); a name already used by another part is a `SchemaError`. An array's values have one
 role (usually `value`, `twin` or `statistic`); its axes give the key roles by entity, so `compare_outputs` knows which
 positions belong to a tie group (5.6.2).
 
@@ -1033,14 +1242,22 @@ positions belong to a tie group (5.6.2).
 #### 5.6.1 API
 ```python
 def compare(base_out: str, var_out: str, mode: str, relabel: dict | None = None,
-            stages: list[str] | None = None, variant: str = "") -> Report
-# mode: "invariance" | "inert" | "same"; variant: "R", "N", "K", "P", "D", "S", "X", "chunks:min", "chunks:7", ""
+            stages: list[str] | None = None, variant: str = "", *,
+            specs: list | None = None, inner_specs: dict | None = None) -> Report
+# mode: "invariance" | "inert" | "same"; variant: "R", "N", "K", "P", "D", "S", "X", "K:options", "chunks:min",
+# "chunks:7", "" (inert modes pass variant "min_cells" for the min_cells runs); specs / inner_specs: toy FileSpecs
+# for the negative controls (HD-C3), default the merged schema
+def compare_text(path_a: str, path_b: str, label_map: dict, text_rule: str = "labels_mapped",
+                 flag_text_marks=(), xref_text_marks=(), option_text_marks=(), variant: str = "", mode: str = "")
+        -> Report                          # console text of dossier and look-ups (HD-C3)
 @dataclass
 class Unit:
     file: str; unit: str; role: str; status: str; detail: str; max_rel_diff: float; n_bit_identical: int
 @dataclass
 class Report:
     units: list[Unit]
+    flag_units_changed: int                # flag-role units that differ (inert "mode had no effect" check; HD-C3)
+    legacy_stages: list[str]               # stages compared while legacy (not counted as converted)
     def counts(self) -> dict[str, int]     # per status
     def ok(self) -> bool                   # 5.6.5
     def text(self) -> str                  # counts by status first, then every non-SAME unit
@@ -1050,18 +1267,30 @@ class Report:
 1. List the files of both runs under the stage folders of `stages` (default: every converted stage present); match
    each to its FileSpec (`schema.spec_for`). A file with no FileSpec is EXTRA; a required file present on one side
    only is MISSING_BASE or MISSING_VARIANT; file names holding labels (`{gene}` ...) are mapped through `relabel`.
-2. Load by kind (parquet, csv, npy, npz, json, text; `tsf` and map data blocks through their `inner` spec sets).
-3. Map the variant to base labels: every `label` unit through the inverse relabel map of its entity and label field
-   (list cells split at `key_list`).
+   A FileSpec with `certified_by` (core 11.1) is not loaded: its certifying units are compared instead and the file
+   gets status CERTIFIED (counted; it never counts as NOT_COMPARED or as SAME). Used by the build's pseudobulk group
+   files, which depend on the source layout (variants S, P).
+2. Load by kind (parquet, csv, npy, npz, json, text; `tsf` and map data blocks through their `inner` spec sets; `bin`
+   never loaded: EXCLUDED_RUN_FACT).
+3. Map the variant to base labels: every unit with `label_field` set (any role; tables C3) through the inverse
+   relabel map of its entity and label field (list cells split at `key_list`); `label_field = "*"` (core 11.4) is
+   mapped component by component by the rule its definition states when the variant maps every component, else the
+   unit is EXCLUDED_LABEL (counted, listed).
 4. Map keys: every `key_ref` value (and every element of a key list) is replaced by `keys.tie_rep(out, entity)` of its
    run (so tie-group members are interchangeable); `entity_by` chooses the entity per row (genotype `target` by
-   `kind`); `multiset` lists are sorted.
+   `kind`); `multiset` lists are sorted. `list<int32>` columns with role `key_ref` are mapped element by element
+   (order kept unless `multiset`), without `key_list` (tables C6). A `Col` of role `xref` with an `entity` (an int or a
+   `list<int32>` of keys) is mapped the same way and its lists are compared as sorted sets (RX-C5).
 5. Pairs: for each `PairRule`, a row whose mapped `a > b` swaps `a`/`b` and every `sided` column pair; rows are then
    aligned on the sorted pair (graph edges as unordered pairs; xref chrom columns sided with the gene pair).
 6. Align rows on `keys` (after mapping); with no `keys`, by position. Tie groups (`tie_group`, and positions of an array
    axis whose entity has tie groups) are compared as multisets of whole rows / slices, paired by sorting on their
-   compared values (lesson: identical-data tokens paired by a data order).
-7. Compare each unit by its role and the mode (5.6.3) with the tolerances of 1.1.
+   compared values (lesson: identical-data tokens paired by a data order). After the key mapping of step 4, rows whose
+   keys coincide inside one declared tie group (for example `relations/gene_relations` rows of members of one
+   gene_key tie group) are compared as a multiset of whole rows (CS5).
+7. A FileSpec with `row_rule` (RX-C4): rows present on one side only are RULE in variants N and K (listed with the
+   rule) and XREF_LABEL in R, DIFF in every other variant and mode; rows present on both sides are compared by role.
+8. Compare each unit by its role and the mode (5.6.3) with the tolerances of 1.1.
 
 #### 5.6.3 Statuses per role and mode
 
@@ -1070,23 +1299,35 @@ class Report:
 | key, key_ref, tie, order, design, value, twin, statistic, text | compared (DIFF fails) | compared | compared |
 | label | compared after mapping | compared | compared |
 | flag, flag_text, flag_tally, flag_record | compared | EXCLUDED_FLAG (counted) | compared |
-| xref | per variant table 5.7 | compared | compared |
-| any unit with `label_rule` | K and N: a difference is RULE (counted, listed with the rule name); else compared | compared | compared |
+| xref | per variant table 5.7 (every file that holds xref-role units, validate's included: CV1) | compared | compared |
+| any unit with `label_rule` | K and N: a difference is RULE (counted, listed with the rule name, every name of a tuple: CV4); else compared | compared | compared |
+| option_record | compared; in variant D a difference in a unit whose option is `vehicle` or `"*"` is OPTION (counted, listed); K:options runs both sides with the same options, so its option units are compared | compared; in inert mode `min_cells` a difference in a unit whose option is `min_cells` or `"*"` is OPTION | compared |
 | run_fact | EXCLUDED_RUN_FACT (counted) | EXCLUDED_RUN_FACT | EXCLUDED_RUN_FACT |
 
-Statuses: SAME, DIFF, RULE, XREF_LABEL (an xref unit that differs in variant R, counted), EXCLUDED_FLAG,
-EXCLUDED_RUN_FACT, NOT_COMPARED (reason required), MISSING_BASE, MISSING_VARIANT, EXTRA.
+Statuses: SAME, DIFF, RULE, XREF_LABEL (an xref unit that differs in variant R, counted), OPTION (an option_record
+unit that differs where its option differs by design, counted), CERTIFIED (a file compared through its `certified_by`
+units, counted), EXCLUDED_FLAG, EXCLUDED_RUN_FACT, EXCLUDED_LABEL (a `label_field = "*"` unit whose components the
+variant does not all map, counted), NOT_COMPARED (reason required), MISSING_BASE, MISSING_VARIANT, EXTRA.
 
 #### 5.6.4 Text files (`FileSpec.text_rule`)
 - `exact`: compared character by character after label mapping (README files generated from the schema).
 - `labels_mapped`: tokens compared after replacing each variant label by its base label (whole-token match, longest
   label first); numbers by the text tolerance of 1.1.
 - In inert mode, spans matching `flag_text_marks` are removed from both sides first; in variants R and X, spans matching
-  `xref_text_marks` are compared with status XREF_LABEL on difference. Every surface that writes text therefore marks
-  its flag-derived and xref-derived text in a fixed way it declares (HTML: an element class such as `tm-flag` /
-  `tm-xref`; Markdown: lines starting with `Flags:` / `Cross-reference:`, or table columns whose header starts with
+  `xref_text_marks` are compared with status XREF_LABEL on difference; in variants N and K, a difference inside a span
+  matching `xref_text_marks` is RULE when the FileSpec declares `text_label_rules` (listed with those rules; CV5),
+  else DIFF. Spans matching `option_text_marks` (a Markdown line starting `Vehicle:`, an HTML element of class
+  `tm-option`) are OPTION on difference in the variant that changes that option by design (D; inert `min_cells`) and
+  compared elsewhere (OBJECTIVITY-2). Every surface that writes text therefore marks its flag-derived, xref-derived
+  and option text in a fixed way it declares (HTML: an element class such as `tm-flag` / `tm-xref` / `tm-option`;
+  Markdown: lines starting with `Flags:` / `Cross-reference:` / `Vehicle:`, or table columns whose header starts with
   `Flags` / `Xref`).
 - `decoded`: the file is decoded (map data block, explorer shard) and compared as units of its `inner` spec set.
+- Surface kinds (S2): `md` with `labels_mapped`; `canvas`: JSON Canvas nodes and edges compared as multisets keyed by
+  the entity key in the node id (labels in node text mapped); `html`: the JSON of `<script id="tm-data">` (or of the
+  part files) compared by its INNER_SPECS, and the page shell with `exact` after removing that block; `js` parts:
+  the JSON argument of the part call decoded and compared by INNER_SPECS; `tsf`: decoded (TSF1), then INNER_SPECS.
+  A surface file whose kind has no such rule, or whose FileSpec gives none, is NOT_COMPARED (a FAIL), never SAME.
 - There is no "not compared" text rule; a file that cannot be compared is NOT_COMPARED and fails (lesson).
 
 #### 5.6.5 Pass rule
@@ -1098,26 +1339,37 @@ identical). Every check text starts with the counts by status.
 
 | Variant | What `tests/relabel_synthetic.py` changes | Options | Numeric stages | reference, xref | validate, vault, map, explorer |
 |---|---|---|---|---|---|
-| R | random labels for genes (symbol, ensembl_id), drugs (vehicle kept), lines (cell_line_id, cell_name, DepMap id), plates, samples, in the data only | - | all SAME after mapping | non-xref roles SAME; xref units SAME or XREF_LABEL | SAME after mapping; xref-marked text XREF_LABEL allowed |
-| N | new names for the same entities, consistently in the data, the reference cache copy and the truth file | - | all SAME | SAME except RULE units | SAME except RULE |
-| K | existing names permuted among entities of one kind (vehicle kept), consistently in data, reference cache and truth | - | all SAME | SAME except RULE units | SAME except RULE |
+| R | random labels for genes (symbol, ensembl_id), drugs (vehicle kept), lines (cell_line_id = Cell_ID_Cellosaur as one label, cell_name, DepMap id), plates, samples, in the data and the cell-line metadata only | - | all SAME after mapping | non-xref roles SAME; xref units SAME or XREF_LABEL | non-xref units SAME after mapping; xref-role units of validate's tables, arrays and JSON keys SAME or XREF_LABEL (CV1); xref-marked text XREF_LABEL allowed |
+| N | new names for the same entities (one new string for cell_line_id and Cell_ID_Cellosaur), consistently in the data, the metadata, the reference cache copy and the truth file | - | all SAME | SAME except RULE units | SAME except RULE |
+| K | existing names permuted among entities of one kind (vehicle kept; cell_line_id and Cell_ID_Cellosaur permuted together), consistently in data, metadata, reference cache and truth | - | all SAME | SAME except RULE units | SAME except RULE |
+| K:options | as K | `--with-suite-lists --with-tahoe-de --exclude-plates <label of plate index 0>` on both sides (OBJECTIVITY-5) | all SAME | SAME except RULE units | SAME except RULE (every stage, xref and surfaces included) |
 | P | token ids permuted (gene metadata and every expression row), rows inside files shuffled, file order, sample order and metadata row order permuted | - | all SAME (token_id mapped) | all SAME | all SAME |
-| D | the vehicle label renamed | `--vehicle <new>` | all SAME (that label mapped) | all SAME | all SAME |
+| D | the vehicle label renamed | `--vehicle <new>` | all SAME (that label mapped) except `option_record` units of dest `vehicle`: OPTION | as numeric | as numeric; spans of `option_text_marks` OPTION |
 | S | the same rows in a different number of files and row groups; one plate's files split over two build groups | - | all SAME | all SAME | all SAME |
 | X | reference cache emptied of its gene and drug records (files kept, no rows) | `--with-suite-lists` | all SAME | not compared beyond schema_complete (by design) | not compared beyond schema_complete |
 | chunks:min, chunks:7 | none | `TAHOEMAP_TEST_CHUNKS=min` / `7` | all SAME | all SAME | all SAME |
 
-- In K, a difference is allowed only in a unit with a `label_rule` (status RULE, listed beside the rule); every other K
-  difference is a FAIL (lesson). In N the same rule holds.
+- In K, a difference is allowed only in a unit with a `label_rule` (status RULE, listed beside the rule), a row of a
+  FileSpec with `row_rule`, or a span of a text with `text_label_rules`; every other K difference is a FAIL (lesson).
+  In N the same rule holds.
 - The vehicle label stays fixed in R, N and K; only D renames it.
+- The relabel map of a line holds `cell_line_id` and `cellosaurus_id` with equal maps (OBJECTIVITY-1); the harness
+  asserts it (`test_harness::relabel_maps`).
+- Inert mode `min_cells` compares `option_record` units by the OPTION rule of 5.6.3; the inert option base (1.4) runs
+  base and mode with the same options, so their option units are compared.
 - The xref layer is evaluated by role in every variant (it is never "always PASS": its non-xref units must be SAME).
 
 ### 5.8 Generated READMEs (CORE-93, VALIDATE-REFERENCE-103)
 `schema.readme(stage)`: `# <stage> (version V, contract 2.0.0)`, the stage definition, then per FileSpec of the stage
 `## <path> - <definition>` and a table `| column | definition | dtype | role | unit |` with one row
 `| \`name\` | definition | dtype | role | unit |` per unit (the first two cells keep the format the explorer's
-`validation_docs` parses). Parameters and flag thresholds in effect follow as two tables. Every converted stage writes
-its `README.md` with it; `text_rule = "exact"`.
+`validation_docs` parses). Then `## Parameters` with a table `| parameter | value | unit | definition |`, then (last)
+the section `## Flag thresholds in effect` with the table header `| Flags: flag id | threshold | value | option |`.
+Every converted stage writes its `README.md` with it; `text_rule = "exact"`, and every README FileSpec declares
+`flag_text_marks = (r"(?ms)^## Flag thresholds in effect$.*?(?=^## |\Z)",)`, so inert modes remove that section from
+both sides before comparing (OBJECTIVITY-3). The same holds for every surface that prints thresholds in effect: R5
+legend lines start with `Flags:` (Markdown, console) or sit in an element of class `tm-flag` (HTML); the map
+`stamp.thresholds` key and the explorer `d/flags.js` thresholds are role `flag_record` in their INNER_SPECS.
 
 ### 5.9 Parameters (one definition of every constant a surface prints)
 A numeric parameter (for example `LFC_MIN`, `Q_CUT`, `REPRO_FDR`, `MIN_SIG_BETA`, `PAIR_Z`, `SPECIFIC_MIN_CPM`) is
@@ -1125,9 +1377,11 @@ defined once as a module constant of the module that uses it and registered as a
 part. Stages write `info.json["parameters"]`; surfaces read that record (or `schema.param(name)` for a surface-only
 parameter); the explorer's `d/core.js` meta carries the records; JS pages show an error box naming a missing parameter
 instead of using a fallback. `test_contract.one_definition`: a converted module that assigns a module-level name equal
-to a registered parameter it does not own, or a JS file of `tahoemap/explorer_app/js/` (once explorer-export lands)
+to a registered parameter it does not own, or a JS file of `tahoemap/explorer_app/js/` (once explorer-app lands)
 that writes `constants.<NAME> ||` / `?? <number>` fallbacks or a numeric literal for a registered parameter name, is a
-FAIL.
+FAIL. Display parameters (`Param.kind = "display"`, S3: list sizes and layout constants of surfaces) have no stage
+record; non-stage modules (surfaces, query) read them with `schema.param(name)`, which `one_definition` accepts.
+Modules in `LEGACY_MODULES` are scanned as legacy.
 
 ---------------------------------------------------------------------------------------------------------------------
 
@@ -1140,7 +1394,7 @@ axes, label rules, test plants, retire entries and flag docs, in part files the 
 contract check without editing a contract-owned file.
 
 ### 6.1 Schema part: `tahoemap/schema_parts/<pkg_module>.py` (one per package; its existence marks the package landed)
-`<pkg_module>` = package name with `-` replaced by `_` (`surfaces_base`, `validate_genotype`, `explorer_export`). The
+`<pkg_module>` = package name with `-` replaced by `_` (`surfaces_base`, `validate_genotype`, `explorer_data`). The
 module defines, each optional except `PACKAGE`:
 ```python
 PACKAGE = "tables"
@@ -1151,6 +1405,14 @@ OPTIONS: list[Option]            # stage options (a dest equal to a legacy optio
 PARAMS: list[Param]
 COMMANDS: list[Command]
 XREF_PARTS: list[XrefPart]; XREF_USES: list[XrefUse]; LABEL_RULES: list[LabelRule]
+LEGACY_MODULES: tuple[str, ...]  # legacy modules the package owns and deletes by its --final request (tables C1,
+                                 # CS1, RX-C2): "tahoemap.tables_legacy", "tahoemap.space_legacy",
+                                 # "tahoemap.mechanisms_legacy"
+SOURCE_IDENTIFIERS: tuple[str, ...]   # source column, field and file names and suite rule names that hold a banned
+                                 # word (RX-C3; e.g. "mechanism_of_action", "Driver_Gene_Symbol"); allowed by
+                                 # numeric_clean and identifiers
+FLAG_UNIT_WRITERS: tuple[str, ...]    # "module.qualname" of functions that only write flag-role units (ft_scan,
+                                 # OBJECTIVITY-13)
 ```
 `schema.load()` imports every module of `tahoemap/schema_parts/` (pkgutil, sorted by name), validates each record and
 merges; two records with the same path, axis, entity, option flag or dest, parameter, command, xref part or label rule
@@ -1165,19 +1427,27 @@ importing schema never imports a stage.
 | `docs/flags/<package>.md` | flag-owning package | `test_contract.flags_doc` checks it |
 | `tests/retire/<package>.txt` | each package | `tests/run_tests.py` (8.6) |
 | `tests/synth_plants/<pkg_module>.py` | package needing planted signals | `tests/make_synthetic_tahoe.py` (plug-in API defined by harness) |
-| `tests/test_<name>.py` with a module-level `TEST = {"package": ..., "kind": "unit"\|"output"\|"pipeline", "required": "land"\|"integration"}` and `run(ctx) -> list` | each package | `tests/run_tests.py` discovers every such file; no registry edit |
+| `tests/test_<name>.py` with a module-level `TEST = {"package": ..., "kind": "unit"\|"output"\|"pipeline", "required": "land"\|"integration", "platform": "any"\|"windows"\|"posix"}` (`platform` optional, default "any"; HD-C5) and `run(ctx) -> list` | each package | `tests/run_tests.py` discovers every such file; no registry edit |
+| `tahoemap/surface_parts/<pkg_module>.py` (FEASIBILITY-3) | each source package whose files a dossier section reads: tables (G2-G6, D1-D2, P4-P5, P7, L1-L6), space (G7-G10, P3, P6, L7), reference (X1), xref (X2, X3, X5-X7), validate-genotype (X4, X8-X11); comparisons serves C through `comparisons_view` (unchanged) | `surfaces.py` (surfaces-base): `SECTIONS: dict[str, Callable[[str, int, dict], Section]]` keyed by the section ids of 70-surfaces 2.2-2.4 the package serves; a section uses the part's reader when the part module exists, else the legacy reader |
 
 ### 6.3 What still needs a request
 A request (8.3) is needed only to change a module, test or data file another package owns: a function signature or
 behaviour in another package's module, a route in `links.py`, a generator plug-in API change, a legacy shared test
 file (none should be needed: retire instead, 8.6). Requests for packages that have not started are added to their spec
-input and cost no amendment.
+input and cost no amendment. Applied to the area specs before round 1 (FEASIBILITY-9): `core--1` and
+`comparisons--1` (this file, core 11.2 and 40-comparisons C2), `xref--1` (10-core 3.12 `token_set_need`),
+`validate-genotype--1` (50-reference-xref 4.3 `cc_pred_W0.npy`), `lookups--1` (30-space 3.1 `pair_cos`, `fdr_at`),
+`validate-genotype--4`, `map--1` and `vault--1` (30-space 7 and 8.1), `explorer-export--1` (replaced by the rule of
+7.2 and 40-comparisons 6.2); `comparisons--3` and `reference--3` are deleted as duplicates (70-surfaces 1.1
+`CV.dossier_section`; 7.3 `tahoe` download list). Their request files are written with "STATUS: applied (spec
+input)". True amendments that remain: `xref--2`, `comparisons--4`, `validate-genotype--2`, the docs requests of
+80-harness-docs 11.4, and the `--final` requests.
 
 ---------------------------------------------------------------------------------------------------------------------
 
 ## 7. Packages, rounds and owned files
 
-### 7.1 Rounds (brief 3.8, unchanged)
+### 7.1 Rounds (brief 3.8; round 8 split into two packages, FEASIBILITY-10)
 
 | Round | Packages |
 |---|---|
@@ -1188,8 +1458,18 @@ input and cost no amendment.
 | 5 | comparisons, xref |
 | 6 | validate-genotype, vault |
 | 7 | map, lookups |
-| 8 | explorer-export |
+| 8 | explorer-data, explorer-app (explorer-data lands first) |
 | 9 | integration |
+
+The first attempt's package explorer-export (one build of about 0.9 MB of code and 244 dispositions) is split in two
+with the data format of 70-surfaces 6.2-6.4 as their interface: explorer-data owns the stage, the data files, links,
+the TSF reader and the export; explorer-app owns the pages. The name `explorer-export` remains only as a label for
+the pair in texts written before the split: a `DEPRECATED` value, a retire `until` field or a `landed_packages()` check
+naming `explorer-export` means explorer-app (the second of the two to land, so it is never early); a piece of work
+assigned to explorer-export belongs to the package that owns the file it changes (7.3). Disposition headings name
+the package (explorer-data: findings in `explorer.py`, `export.py`, `links.py`, `tsf_reader.py`,
+`direction*.py`, `docs/explorer-data.md`, `test_explorer.py`, `test_export.py`; explorer-app: findings in
+`tahoemap/explorer_app/**`, `docs/explorer.md`, `test_explorer_browser.py`).
 
 ### 7.2 Ownership rules
 - Every file of the suite (everything tracked outside `plan/`) that is changed, created or deleted by the plan has
@@ -1199,13 +1479,31 @@ input and cost no amendment.
   included) stays importable with its e1e107c meaning until every importing module's owner has landed. The owner lists
   such names in its module's `DEPRECATED` dict and its standing request `plan/requests/<package>--final.md` (applied
   in the round-9 amendment step). `test_contract.imports_resolve`: every module of `tahoemap/` imports, and every name
-  any module or test imports from a `tahoemap` module exists there (AST over `tahoemap/` and `tests/`).
+  any module or test imports from a `tahoemap` module exists there (AST over `tahoemap/` and `tests/`); a name served
+  through `__getattr__` and listed in `DEPRECATED` counts as existing (tables C5).
+- Unresolved imports in legacy code (FEASIBILITY-1, -2): an import whose target module was deleted by a landed package
+  is status LEGACY (counted, named with file and line) when it sits inside a function body of a legacy module (no
+  `CONTRACT`; for example `tahoemap/review/tools.py:701` `from . import dossier` until vault deletes `tools.py`), and
+  status RETIRED when it sits inside a legacy test block that has a retire entry in force (8.6; for example the blocks
+  of `tests/test_surfaces.py`, `tests/test_explorer.py`, `tests/checks.py` and `tests/test_fix_back.py` that import
+  `direction` / `direction_view` after explorer-data deletes them in round 8). Integration mode keeps FAIL: the
+  round-9 `--final` requests delete that code. A module-level import of a deleted module stays a FAIL everywhere.
 - File compatibility: a stage package that removes, renames or retypes a file or column read by a legacy consumer
   (the readers named in the audits' Dependencies sections) keeps writing the old unit under its old name until that
   reader's owner lands. The old unit is declared with `Col.role` of the unit's true kind (never `run_fact`) and a
   `definition` beginning `legacy:` plus the reader package that still needs it; `test_contract.legacy_units` lists them; compare_outputs compares them like any unit
   except that a legacy unit derived from flags (for example tables `clean`) is declared with role `flag` (it is a flag
   consequence, excluded in inert mode). Integration requires zero `legacy:` units.
+- Exceptions to file compatibility (tables C2 as stated by meaning, OBJECTIVITY-8; CV3):
+  (a) a legacy unit whose e1e107c content would break A1, A2 or A5 in the converted stage is not written: xref source
+  values, name-rule results, words chosen by a threshold rule (for example tables `drug_effects.pattern_up` /
+  `pattern_down`, relations `evidence`), banned words, labels glued to words. When a legacy reader needs the column to
+  exist, it is written with the neutral value `""` (text) or the flag-free meaning (the unit keeps its name; role
+  `flag` when the e1e107c readers treat it as a mark). Each area spec lists such units, and the land pipeline (8.5
+  step 2) runs their legacy readers;
+  (b) a legacy unit may be written with its e1e107c header and zero rows when the converted stage computes no value
+  with that meaning (labels, verdict rows, the "novel" tables); its definition starts `legacy:`, names its readers and
+  says "header only"; `legacy_units` lists it, and its readers must run on zero rows.
 - Legacy stages keep running between rounds: every land check runs the full fixture pipeline (8.5).
 
 ### 7.3 Owned files per package
@@ -1217,19 +1515,31 @@ its `plan/` files (spec input, notes, delivery, wip bundle, requests it files).
   `tahoe`, `requirements.txt` (the review layer's API client removed; psutil kept), `.gitignore`, `.gitattributes`
 - `tahoemap/flags.py` (new), `tahoemap/data/flags_registry.json` (new), `tahoemap/schema.py` (new),
   `tahoemap/schema_parts/__init__.py` (new), `tahoemap/schema_parts/contract.py` (new: stamps, `run_options.json`, key
-  tables of 3.3.7, initial axes and entities), `tahoemap/keys.py` (new), `tahoemap/xref_registry.py` (new)
+  tables of 3.3.7, initial axes and entities, and the OUT-top files below), `tahoemap/keys.py` (new),
+  `tahoemap/xref_registry.py` (new)
+- FileSpecs of the contract part for files cli and the launcher write (COMPLETENESS-6, HD-C12): `run.log` and
+  `console.log` (kind txt, `text_rule = "exact"`, every unit `run_fact`, excluded from every comparison),
+  `.not_tahoe_input` (txt, written by `common.mark_output`, `text_rule = "exact"`, run_fact), `.job.pid` and
+  `.pipeline.lock` (txt, run_fact, `required=False`), `atlas/reused_from.json` (json; `source`, `how`: run_fact;
+  `required=False`, `when="reuse_atlas"`), `run_options.json` (keys `option_record`, 2.5), `stages/*.json` (2.5).
+  `RUN_REPORT.md` is not an OUT file (e1e107c never writes it into OUT; it is an `export --include` file of the test
+  base) and gets no FileSpec.
 - `tests/test_contract.py` (new), `tests/retire/contract.txt` (new), `docs/flags.md` (new), `docs/contract.md` (new:
   this API in user-facing form, numbers and definitions only)
 - In `tahoe`: delete the review command, its key handling and log/stop/status branches (CORE-138..140); `cmd_test`
   runs `tests/run_tests.py` only (CORE-141, its area spec); help without "probable" (CORE-142); `update` prints the
   branch and incoming commits (CORE-144); any unknown command is passed to `python -m tahoemap` (CORE-145); the
   download include list reads `python -m tahoemap sources --list` when that command exists, else its built-in list
-  (CORE-143's launcher part, so the reference package needs no request).
+  (CORE-143's launcher part, so the reference package needs no request); `update` pulls `finalized` only when the
+  remote `plan/deliveries/integration.md` starts with `STATUS: PASS`, else prints why and pulls nothing; `--force`
+  overrides (HD-C8; brief 2: the PC does not pull `finalized` before integration passes).
 
 **harness** (round 1)
 - `tests/_helpers.py` (new: status helper, `remove_tree` with the read-only handler, link tree, toy fixture writer
   copied from `test_tables_rules.toy`), `tests/compare_outputs.py` (new), `tests/relabel_synthetic.py` (new),
   `tests/test_invariance.py` (new), `tests/test_inert.py` (new), `tests/test_scale.py` (new),
+  `tests/test_harness.py` (new: rules test with the compare_outputs negative controls; HD-C1), `tests/retire/blocks.tsv`
+  (new: block inventory; HD-C1, HD-C6), `tests/requirements-test.txt` (new: Playwright, psutil; HD-C1),
   `tests/synth_plants/__init__.py` (new: plug-in API), `tests/retire/README.md` (new: format), `tests/retire/harness.txt`
   (new), `tahoemap/schema_parts/harness.py` (new, marker), `docs/testing.md` (new: test protocol, statuses, the Windows
   file-in-use lesson moved from `docs/review.md`), `tools/cut_reference_fixture.py` (new, TESTS-233)
@@ -1240,6 +1550,9 @@ its `plan/` files (spec input, notes, delivery, wip bundle, requests it files).
 - Round-1 conversion of the legacy shared test files: split into retirable blocks (8.6) without changing what they
   assert; move every cross-file test import into the block that uses it; `test_windows.py` drops the review cases and
   its import of `tahoemap.review` (TESTS-208..210); statuses PASS/FAIL/SKIP with counts.
+- Spec input from core (core 11.9): `tests/test_windows.py::files` asserts `dst` and "Excel" in the FileInUse text
+  without "review run" (TESTS-211, CORE-11); `make_synthetic_tahoe.py` loads `tests/synth_plants/core.py` through the
+  plug-in API; `test_scale.py` measures build with `workers == 1` in one process (CORE-N12).
 
 **core** (round 2)
 - `tahoemap/stream.py`, `tahoemap/tlib.py`, `tahoemap/atlas_core.py`, `tahoemap/tensor.py`
@@ -1251,8 +1564,8 @@ its `plan/` files (spec input, notes, delivery, wip bundle, requests it files).
 - (new) `tahoemap/surfaces.py` (numeric dossiers `build`/`summary` from `review/dossier.py`; shared surface helpers:
   labels by key, `k_of_n` lists, flag rendering through `flags.render`, xref reads through `xref_registry.read`;
   imports `comparisons_view` inside the function that renders comparisons, ImportError -> "0 of 0 rows: comparisons
-  not available"), `tahoemap/schema_parts/surfaces_base.py`, `tests/test_surfaces_rules.py`,
-  `tests/retire/surfaces-base.txt`
+  not available"), `tahoemap/schema_parts/surfaces_base.py`, `tahoemap/surface_parts/__init__.py` (the part
+  loader, FEASIBILITY-3), `tests/test_surfaces_rules.py`, `tests/retire/surfaces-base.txt`
 - (delete) `tahoemap/review/dossier.py`, `tahoemap/review/runner.py`, `tahoemap/review/fake.py`,
   `tahoemap/review/keys.py`, `tahoemap/review/history.py`, `tahoemap/review/definitions.py`,
   `tahoemap/review/agents/` (4 files), `tahoemap/review/skills/` (5 files), `tests/test_review.py`
@@ -1260,23 +1573,28 @@ its `plan/` files (spec input, notes, delivery, wip bundle, requests it files).
 **tables** (round 3)
 - `tahoemap/tables.py`, `tests/test_tables_rules.py`
 - (new) `tahoemap/schema_parts/tables.py`, `tahoemap/data/flags/tables.json`, `docs/flags/tables.md`,
-  `tests/retire/tables.txt`, `tests/synth_plants/tables.py`
+  `tests/retire/tables.txt`, `tests/synth_plants/tables.py`, `tahoemap/tables_legacy.py` (legacy module, deleted by
+  `tables--final`; tables C1), `tahoemap/surface_parts/tables.py` (FEASIBILITY-3)
 
 **reference** (round 3)
 - `tahoemap/reference.py`
 - (new) `tahoemap/schema_parts/reference.py` (with the `sources` command), `tests/test_reference.py`,
-  `tests/retire/reference.txt`, `docs/reference.md`
+  `tests/retire/reference.txt`, `docs/reference.md`, `tahoemap/data/flags/reference.json`, `docs/flags/reference.md`
+  (RX-C1), `tahoemap/surface_parts/reference.py` (FEASIBILITY-3)
 
 **space** (round 4)
 - `tahoemap/embed.py`, `tahoemap/relations.py`, `tahoemap/graph.py`, `tests/test_relations_rules.py`,
   `docs/vector-space-and-nodal-map.md`
 - (new) `tahoemap/schema_parts/space.py`, `tahoemap/data/flags/space.json`, `docs/flags/space.md`,
-  `tests/retire/space.txt`, `tests/synth_plants/space.py`
+  `tests/retire/space.txt`, `tests/synth_plants/space.py`, `tahoemap/space_legacy.py` (legacy module, deleted by
+  `space--final`; CS1), `tahoemap/surface_parts/space.py` (FEASIBILITY-3)
 
 **docs** (round 4)
 - `README.md`, `docs/DESIGN.md`, `docs/method.md`, `docs/quick-start.md`
-- (delete) `docs/review.md`, `docs/DESIGN-review-and-physics.md`; (new) `docs/DESIGN-physics.md` (its physics half,
-  without the review half), `tahoemap/schema_parts/docs.py` (marker), `tests/test_docs.py`, `tests/retire/docs.txt`
+- (delete) `docs/review.md`, `docs/DESIGN-review-and-physics.md`; (new) `docs/DESIGN-physics.md` (generated from the
+  map parameters and the 70-surfaces 4.3 page rules, not copied; OBJECTIVITY-9), `docs/surfaces.md` (70-surfaces 7
+  text) and `docs/files.md` (generated from the schema) (HD-C2), `tahoemap/schema_parts/docs.py` (marker),
+  `tests/test_docs.py`, `tests/retire/docs.txt`
 
 **comparisons** (round 5)
 - (new) `tahoemap/comparisons.py`, `tahoemap/comparisons_view.py`, `tahoemap/schema_parts/comparisons.py`,
@@ -1292,14 +1610,16 @@ its `plan/` files (spec input, notes, delivery, wip bundle, requests it files).
 - (new) `tahoemap/xref.py`, `tahoemap/xref_parts/__init__.py`, `tahoemap/xref_parts/effects.py`,
   `tahoemap/xref_parts/crossref.py`, `tahoemap/data/gene_set_lists.json`, `tahoemap/schema_parts/xref.py`,
   `tahoemap/data/flags/xref.json`, `docs/flags/xref.md`, `docs/xref.md`, `tests/test_xref.py`,
-  `tests/retire/xref.txt`, `tests/synth_plants/xref.py`
+  `tests/retire/xref.txt`, `tests/synth_plants/xref.py`, `tahoemap/mechanisms_legacy.py` (legacy module, deleted by
+  `xref--final`; RX-C2), `tahoemap/surface_parts/xref.py` (FEASIBILITY-3)
 - (delete) `tests/test_mechanisms.py` (replaced by `tests/test_xref.py`)
 
 **validate-genotype** (round 6)
 - `tahoemap/validate.py`, `tests/test_validate_rules.py`
 - (new) `tahoemap/xref_parts/genotype.py`, `tahoemap/schema_parts/validate_genotype.py`,
   `tahoemap/data/flags/validate_genotype.json`, `docs/flags/validate-genotype.md`, `docs/validation.md`,
-  `tests/test_xref_genotype.py`, `tests/retire/validate-genotype.txt`, `tests/synth_plants/validate_genotype.py`
+  `tests/test_xref_genotype.py`, `tests/retire/validate-genotype.txt`, `tests/synth_plants/validate_genotype.py`,
+  `tahoemap/surface_parts/validate_genotype.py` (FEASIBILITY-3)
 
 **vault** (round 6)
 - `tahoemap/vault.py`
@@ -1315,14 +1635,19 @@ its `plan/` files (spec input, notes, delivery, wip bundle, requests it files).
 - `tahoemap/query.py`
 - (new) `tahoemap/schema_parts/lookups.py`, `tests/test_lookups.py`, `tests/retire/lookups.txt`
 
-**explorer-export** (round 8)
-- `tahoemap/explorer.py`, `tahoemap/explorer_app/index.html`, `tahoemap/explorer_app/app.css`,
-  `tahoemap/explorer_app/js/*.js` (14 files), `tahoemap/export.py`, `tahoemap/links.py`, `tahoemap/tsf_reader.py`,
-  `docs/explorer.md`, `docs/explorer-data.md`
+**explorer-data** (round 8, lands first; FEASIBILITY-10)
+- `tahoemap/explorer.py`, `tahoemap/export.py`, `tahoemap/links.py`, `tahoemap/tsf_reader.py`, `docs/explorer-data.md`
 - (delete) `tahoemap/direction.py`, `tahoemap/direction_view.py` (unchanged until then; every other consumer has
   converted by round 7)
-- (new) `tahoemap/schema_parts/explorer_export.py` (with the explorer path scheme record `EXPLORER_PATHS`),
-  `tests/test_explorer_rules.py`, `tests/retire/explorer-export.txt`
+- (new) `tahoemap/schema_parts/explorer_data.py` (FileSpecs and INNER_SPECS of the explorer files, with the explorer
+  path scheme record `EXPLORER_PATHS`), `tests/test_explorer_rules.py` (data checks), `tests/retire/explorer-data.txt`
+
+**explorer-app** (round 8, lands second)
+- `tahoemap/explorer_app/index.html`, `tahoemap/explorer_app/app.css`, `tahoemap/explorer_app/js/*.js` (14 files),
+  `docs/explorer.md`
+- (new) `tahoemap/schema_parts/explorer_app.py` (marker), `tests/test_explorer_app.py` (browser and JS checks: the JS
+  part of `one_definition`, routes, flag texts, path scheme in JS), `tests/retire/explorer-app.txt`
+- Its tests run on the explorer-data fixture OUT once explorer-data has landed (8.2 order).
 
 **integration** (round 9)
 - (new) `tests/test_upgrade.py` (an e1e107c-style output folder upgraded by `run`: the plan redoes exactly the stages
@@ -1338,7 +1663,8 @@ its `plan/` files (spec input, notes, delivery, wip bundle, requests it files).
 | `.gitattributes`, `.gitignore`, `requirements.txt`, `tahoe`, `tahoemap/__init__.py`, `tahoemap/__main__.py`, `tahoemap/common.py`, `tahoemap/cli.py` | contract |
 | `README.md`, `docs/DESIGN.md`, `docs/method.md`, `docs/quick-start.md`, `docs/review.md`, `docs/DESIGN-review-and-physics.md` | docs |
 | `docs/direction.md` | comparisons |
-| `docs/explorer.md`, `docs/explorer-data.md` | explorer-export |
+| `docs/explorer-data.md` | explorer-data |
+| `docs/explorer.md` | explorer-app |
 | `docs/vector-space-and-nodal-map.md` | space |
 | `tahoemap/PORT_MANIFEST.tsv`, `tools/port_from_old.py`, `tahoemap/atlas_core.py`, `tahoemap/stream.py`, `tahoemap/tlib.py`, `tahoemap/tensor.py` | core |
 | `tahoemap/tables.py` | tables |
@@ -1350,7 +1676,8 @@ its `plan/` files (spec input, notes, delivery, wip bundle, requests it files).
 | `tahoemap/review/dossier.py`, `runner.py`, `fake.py`, `keys.py`, `history.py`, `definitions.py`, `agents/**`, `skills/**` | surfaces-base |
 | `tahoemap/html_map.py` | map |
 | `tahoemap/query.py` | lookups |
-| `tahoemap/explorer.py`, `tahoemap/explorer_app/**`, `tahoemap/export.py`, `tahoemap/links.py`, `tahoemap/tsf_reader.py`, `tahoemap/direction.py`, `tahoemap/direction_view.py` | explorer-export |
+| `tahoemap/explorer.py`, `tahoemap/export.py`, `tahoemap/links.py`, `tahoemap/tsf_reader.py`, `tahoemap/direction.py`, `tahoemap/direction_view.py` | explorer-data |
+| `tahoemap/explorer_app/**` | explorer-app |
 | `tests/test_port.py` | core |
 | `tests/test_review.py` | surfaces-base |
 | `tests/test_direction.py`, `tests/fixtures/direction_v*_seed0.tsv` | comparisons |
@@ -1366,7 +1693,10 @@ its `plan/` files (spec input, notes, delivery, wip bundle, requests it files).
 
 ### 8.1 Steps per package
 1. Spec: `plan/spec/<nn>-<package>.md` (written before round 1 by the plan; open requests addressed to a package that
-   has not started are appended to its spec input).
+   has not started are appended to its spec input). A package's spec input is its area file section plus every
+   disposition, in any area file, whose heading names the package; the split step copies the latter into
+   `plan/spec/<nn>-<package>.md` under "Dispositions written in other area files" (COMPLETENESS-10). Where an area file
+   and the contract differ, the contract holds.
 2. Build: a worktree on local branch `obj/<package>` from the current `finalized`. Only owned files change. Progress
    log `plan/notes/<package>.md` (what is done, what runs, what remains, last test counts).
 3. Saving work (lesson: a container restart lost the first attempt): at least every 45 minutes of work and at every
@@ -1388,7 +1718,15 @@ message; never an API key. The user's PC does not pull `finalized` before integr
 ### 8.2 Order inside a round
 The two packages of a round build in parallel; they land one after the other (the second rebases on the first's land
 and reruns its land checks). A package never depends on the other package of its own round except through this
-contract.
+contract; round 8 is the stated exception (explorer-app uses the explorer-data fixture OUT, 7.3).
+
+Shared machine (FEASIBILITY-4): the two builders run on one machine (4 CPUs, 15 GB, no swap). Each builder runs with
+`TAHOEMAP_TEST_MEMORY_GB=6` (the harness passes `--memory-gb min(common.memory_gb_default(),
+TAHOEMAP_TEST_MEMORY_GB)` to every pipeline it runs, the unmeasured prerequisite stages of `test_scale` included); every
+harness driver defaults its work folder to `<tempdir>/tahoemap_test_<first 8 hex of sha1(normcase(realpath(repo
+root)))>`, so worktrees never share one; and `test_scale` and every real-width (`--genes` given) `test_invariance` /
+`test_inert` run hold the machine-wide lock `<tempdir>/tahoemap_heavy.lock` (`common.PipelineLock` semantics), so only
+one real-width run exists at a time (the second waits and prints who holds it).
 
 ### 8.3 Requests
 File `plan/requests/<from>--<n>.md` (`<n>` = 1, 2, ... per requesting package):
@@ -1423,12 +1761,22 @@ limits.
 4. Line length <= 120 and the model-name check (`test_contract.line_length`, `test_contract.no_model_names`); every
    hit of the model-name check is judged: only the dataset column name 'gpt-notes-approval' in code that names it to
    exclude it, and the test's own pattern list, are allowed (lesson).
+5. Once docs has landed: `python3 tests/test_docs.py --regenerate` (the generated `<!-- gen:NAME -->` blocks of
+   docs-owned files, as the docs owner's standing action) and `test_docs::generated_current` (HD-C7).
 
 ### 8.6 Statuses, retire files and the test runner
 - Statuses: PASS, FAIL, SKIP (a check that could not run: reason required; counted; FAIL in integration mode for
   required checks), LEGACY (a strict check applied to an unconverted module: counted; FAIL in integration mode),
   RETIRED, RETIRED_PENDING. WARN only for checks the harness lists by name as non-required.
-- Blocks: the harness gives every check of the legacy shared test files a block id `<file stem>::<block name>`.
+- Platform (HD-C5): a check declared platform-conditional (`TEST["platform"]` = "windows" | "posix", or a block's
+  `platform`) gives SKIP "platform: <p> only" on the other platform; that SKIP is not a required SKIP in integration
+  mode.
+- Round 1 (HD-C10): with no converted stage and no flag unit, `test_invariance` and `test_inert` give SKIP (not FAIL)
+  outside integration mode; this SKIP is not required before the round that converts the first stage.
+- Blocks: the harness gives every check of the legacy shared test files a block id `<file stem>::<block name>` and
+  writes the inventory `tests/retire/blocks.tsv` (id, aliases = the e1e107c printed labels, owner, platform; HD-C6).
+  A retire entry matches a block id or alias exactly, or as a unique prefix of at least 20 characters after `::`; an
+  entry matching no block or several blocks is a FAIL.
 - `tests/retire/<package>.txt`, one entry per line, tab separated:
   `<block id>` `<replacement test id or ->` `<until package or ->` `<reason: audit item ids>`.
   A replacement test id is `<test file stem>::<check name>`; `-` is allowed only for a block that tests a deleted
@@ -1450,14 +1798,17 @@ Each package's acceptance (build step, before delivery) includes, besides its ow
    tests (or pending, naming the package); counts printed in the delivery.
 3. Its own rules tests (named in its spec): PASS.
 4. Invariance up to its stage: `tests/test_invariance.py --to <last stage it owns, or for surface packages its own
-   stage>` with variants R, N, K, P, D, S, X and `chunks:min`, `chunks:7`: `Report.ok()` for the files of every
+   stage>` with variants R, N, K, P, D, S, X and `chunks:min`, `chunks:7` (plus `K:options` for the packages from
+   xref on: xref, validate-genotype, vault, map, lookups, explorer-data, explorer-app; OBJECTIVITY-5): `Report.ok()` for the files of every
    converted stage up to that stage, its own included. Packages with no stage (harness, docs, lookups, integration):
    lookups runs every look-up on the base and each variant and compares the printed text (`labels_mapped`).
 5. Inert up to its stage: `tests/test_inert.py --to <same stage>` modes `blank`, `random:1`, `extreme`, `min_cells`:
-   `Report.ok()` and the flag layer changed.
+   `Report.ok()` and the flag layer changed; for the packages from xref on also the option base of 1.4
+   (`<mode>:options`).
 6. Scale: `tests/test_scale.py --stages <owned stages>` with `--genes 62713 --zero-read-tokens 200
    --low-read-tokens 200` and `TAHOEMAP_TEST_CHUNKS=min`: measured peak RSS `<= 1.10 x mem_need + 0.10 GB` and
-   `mem_need <= 3 x measured + 0.5 GB`; final output bytes within 10 % + 1 MB of `disk_bytes` (temporaries excluded);
+   `mem_need <= 3 x measured + 0.5 GB`; final output bytes within 10 % + 1 MB of `disk_bytes` (temporaries excluded;
+   keys with a `disk_bound`: measured <= bound, 3.1.5);
    largest temporary within 10 % + 1 MB of its `tmp_bytes` entry; `need()` at `REAL_DIMS` reported.
 7. Line length <= 120 (`*.py`, `tahoe`, `tahoemap/explorer_app/**`), no model names (8.5), no `BANNED_WORDS` in its
    outputs, docstrings, registry entries and FileSpec definitions.
@@ -1545,13 +1896,15 @@ without "unreliable" (2.7).
 follow `STAGES` plus legacy `direction`.
 
 #### CORE-133 — KEEP — package `contract`
-Remembered options stay; every stamp records the options in force (2.5 `options`); the explorer header (explorer-export)
+Remembered options stay; every stamp records the options in force (2.5 `options`); the explorer header (explorer-data)
 and `docs/method.md` (docs) list them from the stamps.
 
 #### CORE-134 — KEEP+TEST — package `contract`
-`os._exit(0)` after a look-up stays; `test_contract.lookups_write_nothing` runs every look-up and `dossier` on the
-fixture run and checks that no file under OUT or the working folder is created or changed (path, size, mtime listing)
-and the exit code is 0.
+`os._exit(0)` after a look-up stays; `test_contract.lookups_write_nothing` runs every look-up and `dossier` (every
+KIND, with and without `--json`; S5) on the fixture run and checks that no file under OUT or the working folder is
+created or changed (path, size, mtime listing; the OUT-top run-fact files included: look-ups take no pipeline lock and
+start no run log, FEASIBILITY-13) and the exit code is 0; a second pass runs on a read-only copy of OUT (files and
+folders without write permission), where any write raises.
 
 #### CORE-138 — DELETE — package `contract`
 The review layer's API client leaves `PKGS` in `tahoe` and `requirements.txt`.
@@ -1606,14 +1959,14 @@ never a literal 0.05 (5.9).
 
 #### LOOKUPS-EXPLORER-78 — NUMBERS-ONLY — package `contract`
 The flag dictionary is the registry: per id its rule, inputs, thresholds and template (4.2); `explorer.FLAG_WORDS` is
-replaced by registry data in the explorer's meta (explorer-export); no verdict words (A5 check on the registry).
+replaced by registry data in the explorer's meta (explorer-data); no verdict words (A5 check on the registry).
 
 #### LOOKUPS-EXPLORER-102 — KEEP — package `contract`
 The "token without words" check becomes `test_contract.flags_in_outputs`: every flag id in a flag-role unit exists in
 the registry and renders; a missing id is a FAIL (not a warning).
 
 #### LOOKUPS-EXPLORER-114 — SCHEMA — package `contract`
-One citation record, `common.CITATION`; explorer and export read it once explorer-export converts (`CITE` and the
+One citation record, `common.CITATION`; explorer and export read it once explorer-data converts (`CITE` and the
 fallback deleted).
 
 #### LOOKUPS-EXPLORER-122 — SCHEMA — package `contract`
@@ -1622,19 +1975,21 @@ constant is missing.
 
 #### LOOKUPS-EXPLORER-154 — SCHEMA — package `contract`
 The page copies (REPRO_*, z clip 8, MIN_LINES 5, MIN_SIG_BETA 20, min_active 10, PAIR_*) are deleted by
-explorer-export; every value comes from the meta record; `test_contract.one_definition` scans the JS files.
+explorer-app; every value comes from the meta record; `test_contract.one_definition` scans the JS files.
 
 #### LOOKUPS-EXPLORER-214 — TEST — package `contract`
-`test_contract.explorer_paths`: the path scheme is one record (`EXPLORER_PATHS` in `schema_parts/explorer_export.py`);
+`test_contract.explorer_paths`: the path scheme is one record (`EXPLORER_PATHS` in `schema_parts/explorer_data.py`);
 for each kind, `links.data_path(kind, key)` equals the record's template, the explorer writes the record into its JS
-data (`d/paths.js`) and the JS files contain no path templates of their own (scan); explorer-export's browser test
-decodes one file per kind through the page. SKIP before explorer-export lands (required in integration).
+data (`d/paths.js`) and the JS files contain no path templates of their own (scan); explorer-app's browser test
+decodes one file per kind through the page. SKIP before explorer-data lands (the JS part before explorer-app lands;
+required in integration).
 
 #### REVIEW-DATA-DOCS-147 — TEST — package `contract`
 `test_contract.lists_off_on`: on the fixture run (suite lists off by default) every stage finishes and every reader of
 `control_sets.json` outputs (validation control sets, line controls, comparisons, explorer, vault) completes with
-empty sections; then `--from xref --with-suite-lists` on a copy: the suite-list files exist, labelled
-`source = suite_list:<list>`, and every later stage finishes.
+empty sections, and no unit or flag of source `suite_list:*` (the heuristic name rules `suite_list:name_rules`
+included, OBJECTIVITY-15) exists; then `--from xref --with-suite-lists` on a copy: the suite-list files exist,
+labelled `source = suite_list:<list>`, and every later stage finishes.
 
 #### REVIEW-DATA-DOCS-160 — TEST — package `contract`
 The same check covers `drug_classes.json` readers: with classes off, class columns are empty (or absent per
@@ -1678,11 +2033,11 @@ by the map package with `test_map::flag_text`.
 
 #### TESTS-157 — FIX — package `contract`
 Explorer flag checks compare flag ids and rendered templates from the registry, no `clean`; the old block is retired by
-explorer-export with `test_explorer_rules::flags`.
+explorer-data with `test_explorer_rules::flags`.
 
 #### TESTS-202 — FIX — package `contract`
 The README stage-stamp order is checked against `common.STAGES`; the old `test_export` block is retired by
-explorer-export with `test_explorer_rules::readme_stage_order`, and `test_contract.stage_order` covers the list.
+explorer-data with `test_explorer_rules::readme_stage_order`, and `test_contract.stage_order` covers the list.
 
 ---------------------------------------------------------------------------------------------------------------------
 
@@ -1690,9 +2045,14 @@ explorer-export with `test_explorer_rules::readme_stage_order`, and `test_contra
 
 Static (`--static`): `stage_order`, `signatures`, `flags_registry`, `flags_doc`, `schema`, `ft_scan`, `numeric_tree`,
 `xref_uses`, `imports_resolve`, `seeds`, `one_definition`, `deleted`, `vehicle`, `write_json`, `keys` (unit part),
-`cli` (parser: options, choices, no review, reuse adopts build only), `line_length`, `no_model_names`,
-`deprecated_unused`, `legacy_inventory`.
+`cli` (parser: options, choices, no review, reuse adopts build only, option records shared by commands, no
+process-wide warnings filter), `line_length`, `no_model_names`, `deprecated_unused`, `legacy_inventory`,
+`identifiers` (schema part: Col names, Param names, options, registry ids; 1.6), `flags_random_blocks` (4.6: random
+mode on a dense level of 2**25 positions allocates no float64 array; on a sparse level it sets only evaluated
+positions).
 On a finished fixture run (`--out OUT`): `schema_complete`, `twins`, `keys` (output part), `flags_in_outputs`,
-`numeric_clean`, `stamps` (2.5 fields present; options in force; vehicle), `xref_writes`, `numeric_beside_xref`,
-`lookups_write_nothing`, `lists_off_on`, `explorer_paths`.
+`numeric_clean`, `identifiers` (column names and JSON keys found in outputs), `legacy_units`, `stamps` (2.5 fields
+present; options in force; vehicle; build record), `xref_writes`, `numeric_beside_xref`, `lookups_write_nothing`,
+`lists_off_on`, `explorer_paths`, `preflight_peak` (2.8: removed files recorded in `info.removed_unmatched`; the peak
+formula on a two-stage toy plan with a shrinking stage).
 Every check prints its counts by status; `TEST = {"package": "contract", "kind": "output", "required": "land"}`.

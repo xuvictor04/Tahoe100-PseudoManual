@@ -74,8 +74,12 @@ lines, 7 plates (6 + plate13), 672 wells, 12,083 profiles. Source files of the s
   K=64)`.
 - GB = 1e9 bytes; MB = 1e6 bytes; MiB = 2^20 bytes.
 - Base options of every harness pipeline run (the e1e107c run_tests options without `--truth`):
-  `--min-cells 10 --offline --dims 32 --reference-cache <workdir>/reference_cache_seed<S>` (a copy of
-  `tests/fixtures/reference_cache`), written once as `BASE_OPTIONS` in `tests/_helpers.py`.
+  `--min-cells 10 --offline --dims 32 --reference-cache <workdir>/reference_cache_seed<S> --memory-gb <M>` (a copy of
+  `tests/fixtures/reference_cache`; `M` = `TAHOEMAP_TEST_MEMORY_GB`, default 6, so two builders on one 15 GB machine
+  never exceed it together; contract 8.2, FEASIBILITY-4), written once as `BASE_OPTIONS` in `tests/_helpers.py`.
+- Option base of the inert and invariance option runs (OBJECTIVITY-5): `OPTION_BASE = BASE_OPTIONS +
+  ["--with-suite-lists", "--with-tahoe-de", "--exclude-plates", <label of plate index 0>]`, also in
+  `tests/_helpers.py` (6, 5.2 `K:options`).
 
 ---------------------------------------------------------------------------------------------------------------------
 
@@ -133,7 +137,18 @@ class RunInfo:
     code: int; seconds: float; peak_rss_bytes: int | None
 def run_streamed(argv: list[str], log: str, env: dict | None = None, timeout_s: float | None = None,
                  echo: bool = False, poll_paths: dict[str, str] | None = None) -> RunInfo
+def default_workdir() -> str        # <tempdir>/tahoemap_test_<first 8 hex of sha1(normcase(realpath(repo root)))>
+@contextmanager
+def heavy_lock(what: str) -> Iterator[None]   # <tempdir>/tahoemap_heavy.lock, common.PipelineLock semantics
 ```
+- Shared machine (FEASIBILITY-4; contract 8.2). Two packages of a round build at the same time on one machine:
+  - `default_workdir()` is the default work folder of every driver (`run_tests`, `test_invariance`, `test_inert`,
+    `test_scale`, `test_upgrade`) when neither `--workdir` nor `$TAHOE_TEST_DIR` is given, so two worktrees never
+    share one;
+  - `heavy_lock(what)` is held by `test_scale` and by every real-width (`--genes` given) `test_invariance` /
+    `test_inert` run for its whole duration, so only one real-width run exists on the machine at a time; the second
+    waits, printing every 60 s `waiting for <tempdir>/tahoemap_heavy.lock held by <pid> <what> since <minutes> min`;
+  - every pipeline run of a driver passes `--memory-gb` from `TAHOEMAP_TEST_MEMORY_GB` (default 6; 0.3).
 - `remove_tree`: `shutil.rmtree(path, onexc=_clear_readonly)` on Python >= 3.12, `onerror=` below; `_clear_readonly`
   runs `os.chmod(p, stat.S_IWRITE)` and repeats the failed call once (read-only git objects, Windows). A
   `PermissionError` is retried `attempts` times after `gc.collect()` (closes unreferenced memory maps) and a sleep of
@@ -354,6 +369,10 @@ Toy outputs written in a temporary folder with in-memory FileSpecs; each line is
 | 14 | drug labels renamed with the vehicle included, keys from label-free data / a key computed from sorted labels | invariance K | SAME / DIFF |
 | 15 | text: a number one unit off in the last digit / two units / a label swapped in text | invariance K (labels_mapped) | SAME / DIFF / DIFF |
 | 16 | inert: a `Flags:` line changed / a non-flag line changed | inert | SAME (removed) / DIFF |
+| 17 | a line's `cell_line_id` relabelled without the same string in `Cell_ID_Cellosaur` (the metadata join broken on purpose), tables `cell_name` read through the join | invariance R | DIFF (OBJECTIVITY-1) |
+| 18 | a README pair that differs only in the `## Flag thresholds in effect` section (inert `extreme`) / in the `## Parameters` section | inert | SAME / DIFF (OBJECTIVITY-3; contract 5.8) |
+| 19 | a `Vehicle:` line changed / the same change in variant P | invariance D / invariance P | OPTION / DIFF (OBJECTIVITY-2) |
+| 20 | an `option_record` unit of dest `vehicle` changed / of dest `min_cells` changed | invariance D | OPTION / DIFF |
 
 ---------------------------------------------------------------------------------------------------------------------
 
@@ -378,9 +397,9 @@ def make_variant(src: str, dst: str, variant: str, seed: int = 0, cache: tuple[s
 ### 3.2 Variants
 | Variant | Label fields changed | Algorithm | Files written |
 |---|---|---|---|
-| R | gene `symbol`, `ensembl_id`; drug `drug` (not the vehicle); line `cell_line_id`, `cell_name`, `depmap_id`, `cellosaurus_id`; plate `plate_label`; well `sample` | a random permutation k of each label set; new label `<prefix><k:06d>` with prefixes `G_`, `ENSRG` (ensembl), `DRUG_`, `L_`, `LN_`, `ACH-R`, `CVCL_R`, `PLATE_`, `S_`; no new label starts with "DMSO" or equals an existing label | data files, all four metadata files, the pseudobulk DE table (`drug`, line and gene label columns) |
-| N | as R | new names in the source's own form (symbols: 2-6 capital letters + 1-2 digits; drugs: capitalised word of 6-10 letters; lines: 1-3 capital letters, "-", 1-4 digits), drawn until none occurs in any label set or in the reference cache | as R, plus the reference cache copy (HGNC symbol and previous symbols, GTF `gene_name`, ChEMBL `pref_name` and synonyms) and the truth |
-| K | as R | a derangement of the existing labels inside each entity kind (vehicle fixed); a gene's symbol and ensembl_id move together; a line's four labels move together | as N |
+| R | gene `symbol`, `ensembl_id`; drug `drug` (not the vehicle); line `cell_line_id` = `cellosaurus_id` (one label: the data's `cell_line_id` is the metadata's `Cell_ID_Cellosaur`, and every join matches on it; OBJECTIVITY-1), `cell_name`, `depmap_id`; plate `plate_label`; well `sample` | a random permutation k of each label set; new label `<prefix><k:06d>` with prefixes `G_`, `ENSRG` (ensembl), `DRUG_`, `CVCL_R` (one string written to the data column `cell_line_id`, the metadata column `Cell_ID_Cellosaur` and every other file holding the id), `LN_`, `ACH-R`, `PLATE_`, `S_`; no new label starts with "DMSO" or equals an existing label | data files, all four metadata files, the pseudobulk DE table (`drug`, line and gene label columns) |
+| N | as R | new names in the source's own form (symbols: 2-6 capital letters + 1-2 digits; drugs: capitalised word of 6-10 letters; line names: 1-3 capital letters, "-", 1-4 digits; the line id: `CVCL_` + 4 capital letters or digits, one string for `cell_line_id` and `Cell_ID_Cellosaur`), drawn until none occurs in any label set or in the reference cache | as R, plus the reference cache copy (HGNC symbol and previous symbols, GTF `gene_name`, ChEMBL `pref_name` and synonyms) and the truth |
+| K | as R | a derangement of the existing labels inside each entity kind (vehicle fixed); a gene's symbol and ensembl_id move together; a line's labels move together (`cell_line_id` and `cellosaurus_id` as one) | as N |
 | P | gene `token_id` | a permutation of the token ids that have a gene_metadata row, ids below 3 fixed (marker and special ids), so G is unchanged; every cell's `genes` list mapped (expressions keep their pairing); inside each cell the entries 1..end shuffled (entry 0, the marker, first); rows inside each file shuffled; file numbers permuted; metadata row orders shuffled | every data file, the metadata files, the truth |
 | D | the vehicle drug label | `DMSO_TF` -> `vehicle_name` in data, drug and sample metadata (`drug`, the drug part of `drugname_drugconc`), DE table and truth; the run adds `--vehicle VEH_TF0` | as listed |
 | S | none | the same rows (base order) rewritten with 5,003 rows per file and row groups of 701, so file boundaries fall inside plates and one plate's rows span two files groups | every data file |
@@ -399,7 +418,9 @@ def make_variant(src: str, dst: str, variant: str, seed: int = 0, cache: tuple[s
 ```
 Entity and label-field names are those of `schema.KEY_ENTITY` (C3.3.8) and tables C3 (line labels `cell_name`,
 `depmap_id`, `cellosaurus_id`); the `dd` entity uses the drug map. Token-id maps have string keys (JSON). Every map is
-one-to-one (`test_harness::relabel_maps` checks it on every variant).
+one-to-one (`test_harness::relabel_maps` checks it on every variant). `maps.line.cellosaurus_id` equals
+`maps.line.cell_line_id` in every variant (one label; contract 3.3.8, 5.7 row R): `test_harness::relabel_maps`
+asserts it.
 
 ---------------------------------------------------------------------------------------------------------------------
 
@@ -485,7 +506,7 @@ float32), two dense per-well count blocks and the two per-plate sums kept for th
 
 ### 5.1 Interface
 ```
-python3 tests/test_invariance.py [--to STAGE] [--variants R,N,K,P,D,S,X,chunks:min,chunks:7] [--seed 0]
+python3 tests/test_invariance.py [--to STAGE] [--variants R,N,K,P,D,S,X,K:options,chunks:min,chunks:7] [--seed 0]
         [--genes N --zero-read-tokens N --low-read-tokens N] [--workdir W] [--keep] [--dossier] [--lookups]
         [--unread] [--reuse-base]
 TEST = {"package": "harness", "kind": "pipeline", "required": "integration"}
@@ -506,6 +527,11 @@ acceptance (C9 item 4).
    `<W>/inv/<v>/report.json`; the variant's OUT and data are deleted after the comparison unless `--keep`.
 4. X: after the numeric comparison, `test_contract.schema_complete(var_out)` for reference, xref, validate, vault, map
    and explorer; its failures are added to the variant's block.
+4a. `K:options` (OBJECTIVITY-5; contract 5.7, 9): variant K's data run on both sides with `OPTION_BASE` (0.3:
+   `--with-suite-lists --with-tahoe-de --exclude-plates <label of plate index 0>`), compared over every stage up to
+   STAGE, xref and surfaces included; suite lists matched by symbol give RULE (label rule), never a silent
+   difference. Block `test_invariance::K:options`, `required = "integration"`, and in the default variant list from
+   the land of xref on (contract 9).
 5. `--dossier` (request `surfaces-base--1`): for every planted gene, drug, dd and line of the truth, `python -m
    tahoemap dossier KIND NAME --out O` on the base and on each variant (NAME mapped by `Planted.label`), compared by
    `compare_text(..., text_rule="labels_mapped")`; block `test_invariance::dossier:<variant>`.
@@ -517,7 +543,7 @@ acceptance (C9 item 4).
 ### 5.3 Size and time
 Fixture width here: each variant's data 326 MB (rewritten) or linked, OUT 284 MB to explorer; peak disk about
 1.3 GB; time per variant: relabel 10-40 s, pipeline 0.9-3 min, compare under 90 s: about 30-45 min for the nine
-variants. Real width (integration, 13.3): about 25 GB per OUT to comparisons; disk precheck before each variant: free
+variants (plus `K:options`, about 5 min). Real width (integration, 13.3): about 25 GB per OUT to comparisons; disk precheck before each variant: free
 >= measured base OUT bytes + 5 GB, else SKIP "disk: <free> GB free, <need> GB needed" (FAIL in integration mode).
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -537,9 +563,19 @@ TEST = {"package": "harness", "kind": "pipeline", "required": "integration"}
    flag layer changed: `Report.flag_units_changed >= 1` (for `min_cells`: in at least one of its two runs; for
    `blank`: required only when the base has at least one flag set). Zero flag units in the compared stages: SKIP "no
    flag unit" (round 1, before any flag-writing stage; FAIL in integration mode).
-4. Needs HD-C4 (stamp `flags_mode.*`, `options.min_cells` and `run_options.json` `min_cells` declared role `flag`);
-   until adopted those units are DIFF in every mode and the harness delivery names them.
-Time at fixture width: 5 runs, about 15-20 min here.
+4. Roles (HD-C4 as adopted, contract 2.5): stamp `flags_mode.flags` and `flags_mode.thresholds` have role `flag`;
+   `options.min_cells` and `run_options.json` `min_cells` have role `option_record` (dest `min_cells`), so in mode
+   `min_cells` they are OPTION, in the other modes compared (OBJECTIVITY-2). The README section
+   `## Flag thresholds in effect` is flag text (contract 5.8; OBJECTIVITY-3).
+5. Option base (OBJECTIVITY-5): modes `blank`, `random:1` and `extreme` run a second time against a base built with
+   `OPTION_BASE` (0.3), blocks `test_inert::<mode>:options`; PASS also requires `flag_units_changed >= 1` among the
+   flag units of source `suite_list:*` and `option` (contract 4.2). `required = "integration"`, and in the default
+   mode list from the land of xref on (contract 9).
+6. Width (FEASIBILITY-15; contract 4.6): mode `random:<s>` runs at fixture width only (the driver refuses
+   `--genes` with a random mode: exit 2, "random mode is fixture-width only"); at real width integration runs `blank`
+   and `extreme` (13.1 step 7). Random draws are float32 per block of at most `2**24` positions; a sparse level
+   draws over its `evaluated` positions only.
+Time at fixture width: 5 runs plus 3 option-base runs, about 25-30 min here.
 
 ---------------------------------------------------------------------------------------------------------------------
 
@@ -596,7 +632,10 @@ else SKIP (FAIL in integration mode).
 python3 tests/run_tests.py [--workdir W] [--seed 0 | --seeds 0,1,2] [--regen] [--reuse] [--integration]
         [--only PATTERN] [--list-blocks [--write]] [--list-tests] [--variant N|K] [--json PATH]
 ```
-- `--workdir` default `$TAHOE_TEST_DIR` else `<tempdir>/tahoemap_test` (Windows-safe; e1e107c `/tmp/tahoemap_test`).
+- `--workdir` default `$TAHOE_TEST_DIR` else `_helpers.default_workdir()` = `<tempdir>/tahoemap_test_<first 8 hex of
+  sha1(normcase(realpath(repo root)))>` (one folder per worktree, so the two builders of a round never share one;
+  FEASIBILITY-4; Windows-safe; e1e107c `/tmp/tahoemap_test`). Every pipeline run passes `--memory-gb` from
+  `TAHOEMAP_TEST_MEMORY_GB` (default 6), and real-width runs hold `_helpers.heavy_lock` (1.2).
 - `--integration` or env `TAHOEMAP_INTEGRATION=1`: integration mode (C8.6).
 - `--regen`: regenerate the data even when the cache key matches. `--reuse`: keep the OUT of the previous run when
   `<W>/out_seed<S>.key` (data key, options, `git rev-parse HEAD`, sha1 of `git diff`) matches; else a fresh run.
@@ -657,7 +696,7 @@ SKIP (TESTS-172); fallbacks to fixed identities become `KeyError` (TESTS-48, -16
   order, links), not content (TESTS-176); case labels by rule (TESTS-189); browser through `_helpers.browser()`.
 - `test_export.py`: new block `duplicate` copied from `test_review.py:746-817` (hard links of `tensor/*.npy` by
   `st_ino`, `duplicated_from.json`, `--repo` clone, the refusals) without review wording (TESTS-222); the review copy
-  checks stay as block `review_copy` (retired by explorer-export with `-`, D3); `publish.ps1` checks are
+  checks stay as block `review_copy` (retired by explorer-data with `-`, D3); `publish.ps1` checks are
   `platform="windows"` (TESTS-205).
 - `test_windows.py`: section 9.
 - `pipeline_with_fixtures.py`: `from tahoemap.common import STAGES` (an ImportError propagates; TESTS-22); `fresh_cache`
@@ -668,7 +707,7 @@ SKIP (TESTS-172); fallbacks to fixed identities become `KeyError` (TESTS-48, -16
 Tab-separated, header `block_id	file	e1e107c_lines	owner	aliases	required	platform`; one row per legacy block;
 `aliases` joined by ` | `; `owner` = the package whose stage the block tests (build, effects, tensor -> core; tables;
 embed, relations, graph -> space; direction -> comparisons; reference; validate -> validate-genotype; vault; map;
-query -> lookups; explorer, export -> explorer-export; pipeline and test machinery -> harness); `required` = land.
+query -> lookups; explorer, export -> explorer-data; the explorer page (`test_explorer_browser`) -> explorer-app; pipeline and test machinery -> harness); `required` = land.
 Written by `run_tests.py --list-blocks --write` in round 1 and kept equal to the code
 (`test_harness::blocks_inventory`). Owners write retire entries against these ids.
 
@@ -729,7 +768,8 @@ Expected round-1 count: 41 kept checks + at least 2 new, 0 FAIL, on POSIX and on
 ### 9.3 `docs/testing.md` (harness)
 Sections: the test commands and their times (from `test_results.json`); statuses (C8.6, 1.1); integration mode; retire
 files (format, matching, statuses); discovery (TEST dict); the variants and inert modes (tables of C5.7 and C4.6);
-the scale rule (C9 item 6); the Windows lesson moved from `docs/review.md:517-557` (REVIEW-DATA-DOCS-329): Windows
+the scale rule (C9 item 6); the shared-machine rules (1.2, 8.1: one work folder per worktree, the heavy lock, the
+memory budget `TAHOEMAP_TEST_MEMORY_GB`; FEASIBILITY-4); the Windows lesson moved from `docs/review.md:517-557` (REVIEW-DATA-DOCS-329): Windows
 and macOS keep a file open while it is mapped or read by another program; close memory maps (`common.close_memmap`)
 before `os.replace` or delete, including inside flush loops; `common.replace_file` / `remove_file` retry and then name
 the holder; hard links (`duplicate`, variants) are never written to; paths compared with normcase/realpath, both
@@ -813,7 +853,7 @@ Entity names appear only in code examples, as the placeholders `SYMBOL`, `DRUG`,
 | `docs/DESIGN.md` | 1 Rules A1-A6 and decisions D1-D5, each with its test (C1); 2 Contract modules (C3 summary: common, flags, schema, keys, xref_registry, cli); 3 Stage order and reads (`gen:stages`); 4 Schema, roles and FileSpecs (C5.1-5.5; link `docs/files.md`); 5 Keys and ties (C3.3); 6 Flags (C4; link `docs/flags.md`); 7 The xref layer (50-reference-xref 9 pointer); 8 Surfaces (link `docs/surfaces.md`); 9 What was removed and why (D3: the review layer, vault_seed; direction replaced by comparisons; the compiled lists off by default: names and rules only) | C1-C7; REVIEW-DATA-DOCS-179, -182, -206, -215; DIRECTION-143 |
 | `docs/method.md` | the analysis description of section 12 (12.1 order), the generated parameter tables (`gen:params <stage>`), the analysis inventory (12.2), "What is and what is not controlled" (12.3), provenance (12.4) | core 9, tables 8, space 7, comparisons 7, reference-xref 9, validate 7, surfaces 7 |
 | `docs/quick-start.md` | 1 Install (Windows PowerShell and POSIX; `pip install -r requirements.txt`; tests: `pip install -r tests/requirements-test.txt`); 2 Test first (`tahoe test` / `python tests\run_tests.py`; what the summary line means; time from `docs/real-size.md`); 3 Download (`tahoe download`, include list from `python -m tahoemap sources --list`; source size); 4 Run and status (`run`, `status`, the preflight; `--memory-gb`, `--to`, `--skip`, `--redo`); 5 Options that change results (`gen:options`); 6 Windows commands (`gen:windows-commands`); 7 Update (`tahoe update` prints the branch and incoming commits; the PC pulls only after the integration delivery says PASS; section 14); 8 Export and publish (data volumes; repositories; `duplicate` as a generic copy command: REVIEW-DATA-DOCS-178, -314, -328); 9 Resources (`gen:sizes`) | C2.6-2.8; 14 here; REVIEW-DATA-DOCS-309..-315 |
-| `docs/DESIGN-physics.md` | `DESIGN-review-and-physics.md` lines 7-91 (Part 1, the map's physics view) without its "Probable direction" block and without BANNED_WORDS; title "# The gene map's physics view" | REVIEW-DATA-DOCS-161 |
+| `docs/DESIGN-physics.md` | generated, not copied (OBJECTIVITY-9; block `gen:physics`): title "# The gene map's physics view"; the physics tabs of the map page from 70-surfaces 4.3: the tab list, the forces with their formulas (e1e107c AN-25) and parameters (`alphaMin`, the spring and repulsion constants, from the map `PARAMS` by value), the sign switch rule (edges with cos < 0 drawn as springs or as repulsion); no text of `DESIGN-review-and-physics.md` is copied | 70-surfaces 4.3; REVIEW-DATA-DOCS-161 |
 | `docs/surfaces.md` | 70-surfaces section 7 (items 1-6) verbatim, with links to `docs/explorer.md` | 70-surfaces 7 |
 | `docs/files.md` | generated only: `schema.readme(stage)` (C5.8) of every stage of `common.STAGES` in order, the contract part's files first; legacy stages: "legacy (e1e107c files; no FileSpec yet)" | `schema.load()` |
 
@@ -838,10 +878,12 @@ A generated block is `<!-- gen:NAME[ ARG] -->` ... `<!-- /gen:NAME -->` in a doc
 | `sizes` | `\| stage \| memory GB \| disk GB \| largest temporary GB \| minutes \| source \|` at REAL_DIMS, default options | `docs/real-size.md` when its line `status: measured` exists, else `common.mem_need(stage, REAL_DIMS, defaults)` with source "need() estimate"; legacy stage: "not estimated (legacy module)" |
 | `windows-commands` | one PowerShell line per stage and per command: `C:\tahoe\.venv\Scripts\python.exe -m tahoemap <cmd> --out C:\tahoe\out` | `common.STAGES`, cli commands |
 | `test-commands` | each discovered test file with its TEST dict | `tests/test_*.py` |
+| `physics` | the content of `docs/DESIGN-physics.md` (11.1) | 70-surfaces 4.3 page rules, `schema.param` of the map's physics PARAMS |
 
 `STAGE_PACKAGE = {"build": "core", "effects": "core", "tensor": "core", "tables": "tables", "embed": "space",
 "relations": "space", "graph": "space", "comparisons": "comparisons", "reference": "reference", "xref": "xref",
-"validate": "validate-genotype", "vault": "vault", "map": "map", "explorer": "explorer-export"}` (C7.3).
+"validate": "validate-genotype", "vault": "vault", "map": "map", "explorer": "explorer-data"}` (C7.3; the explorer
+page files are explorer-app's).
 `python3 tests/test_docs.py --regenerate` rewrites every block in place (UTF-8, `\n` line ends, lines <= 120).
 Because packages that land after docs change these sources, the land step and the amendment step run
 `--regenerate` after each land and commit the result with it (HD-C7); `test_docs::generated_current` (land) fails
@@ -850,15 +892,16 @@ when a block differs from its regeneration.
 ### 11.3 `tests/test_docs.py` (`TEST = {"package": "docs", "kind": "unit", "required": "land"}`)
 | Check | What it asserts |
 |---|---|
-| `no_banned_words` | docs-owned files: no match of `common.BANNED_WORDS` (word-boundary, case-insensitive) outside backtick spans (identifier spans, RX-C3), no `→ ← ↑ ↓ ⚠`; integration mode: every `docs/*.md` and `README.md` |
+| `no_banned_words` | docs-owned files: no match of `common.BANNED_WORDS` (word-boundary, case-insensitive; the list as revised by OBJECTIVITY-7: `presum\w*`, `wild[- ]type`, `knock-?out`, `raised by`, `lowered by` included, contract 3.1.1) outside identifier spans (contract 1.6, RX-C3), no `→ ← ↑ ↓ ⚠`; integration mode: every `docs/*.md` and `README.md` |
+| `physics_generated` | `docs/DESIGN-physics.md` equals its `gen:physics` regeneration; it names no deleted map feature (no match of `direction`, `arrow`, `grade`, `alert`, `annotation`, case-insensitive); no number followed by `%` outside a formula line (a line inside a code block or starting with `$`) (OBJECTIVITY-9) |
 | `no_model_names` | the contract's model-name patterns (`test_contract.no_model_names` list); the one allowed text is the quoted dataset column name 'gpt-notes-approval' |
-| `no_deleted_names` | docs-owned files name none of `tahoemap/review`, `vault_seed`, `tahoe review`, `test_review`, `docs/review.md`, `DESIGN-review-and-physics`, "literature review", and, once explorer-export has landed, `direction.py` / `direction_view.py` |
+| `no_deleted_names` | docs-owned files name none of `tahoemap/review`, `vault_seed`, `tahoe review`, `test_review`, `docs/review.md`, `DESIGN-review-and-physics`, "literature review", and, once explorer-data has landed, `direction.py` / `direction_view.py` |
 | `links_resolve` | every relative link and anchor of docs-owned files resolves (11.1 exception for unlanded owners' files) |
 | `commands_exist` | every `python -m tahoemap <cmd>`, `tahoe <cmd>` and `--option` in docs-owned code blocks exists in `cli.make_parser()` / the launcher's command list |
 | `generated_current` | 11.2 |
 | `windows_commands` | replaces `test_windows::docs`: quick-start holds a PowerShell line for every stage and for `test`, `status`, `update`, `export`, using `C:\tahoe\.venv\Scripts\python.exe`; the MinGit `git.exe` note; `--pages-max-mb` with its unit (MiB) (TESTS-216) |
 | `layout_complete` | README's layout table lists every `tahoemap/*.py` module, `tahoemap/schema_parts/`, `tahoemap/explorer_app/`, `tests/`, `tools/` and every `docs/*.md`, and nothing deleted |
-| `analysis_inventory` | method.md's inventory (12.2) has a row per stage of `common.STAGES`, plus surfaces and look-ups; every output named for a converted stage matches a FileSpec |
+| `analysis_inventory` | method.md's inventory (12.2) has a row per stage of `common.STAGES`, plus surfaces and look-ups; every output named for a converted stage matches a FileSpec; every Param of `schema_parts/core.py` with stage build, effects or tensor is named in method.md (COMPLETENESS-5) |
 | `no_run_results` | no sentence of a docs-owned file holds both a number followed by `%`, `times`, `fold` or `x` and a gene symbol, drug label or line name of `tests/tahoe_meta_snapshot.py` (DIRECTION-150 kind of statement) |
 | `examples_placeholders` | entity names in docs-owned code blocks are the placeholders of 11.1 |
 
@@ -906,7 +949,8 @@ Brief 1: "Also describe all that can be considered as analysis done within the s
 |---|---|---|---|---|
 | build | per (well, line) token counts summed over cells; well position by the barcode majority rule or `--layout` | source cells, design | `atlas/` profile counts, sample map | 10-core 9 Build |
 | effects | log CPM with pseudo counts; plate baseline (median over non-vehicle wells); composition shift; well effect W1; position correction W2; z with median / 1.4826 MAD; plate-dose factors; drug-dose lfc, z, one-sided p, BH q, calls; relative abundance; per-line slope; twins (W1, `_raw`, unscaled, `_uncorrected`) | build outputs, vehicle rule (D4) | `atlas/effects/*` | 10-core 9 |
-| effects | label-free keys and tie groups of every entity (C3.3) | counts | `atlas/effects/keys/*` | C3.3 |
+| effects | replicate agreement (`replicate_r`, `replicate_n_genes`, `replicate_n_pairs`); well context (`umi_per_cell`, `genes_per_cell`, `cells_log2_vs_plate`, `umi_per_cell_log2_vs_plate`, `genes_per_cell_log2_vs_plate`, plate-row medians `row_*_log2` with `n_row_peers`, `cells_log2_minus_row`) and the drug-dose context means and maxima; `DD_poseff`; the well position check (`slot_purity`, `slot_top_tied`, `well_position_check.csv`); uncorrected abundance z (`zA_uncorrected`, `DD_Az_uncorrected`) (COMPLETENESS-5, OBJECTIVITY-11) | build outputs, effects values | `atlas/effects/drugdoses.parquet`, `wells.parquet`, `DD_poseff.npy`, `atlas/well_position_check.csv` | 10-core 9 (Replicate agreement, Well context, Position check, Uncorrected abundance z) |
+| effects | label-free keys and tie groups of every entity: tokens by reads_total descending, then a 128-bit data digest; identical data form a tie group (C3.3) | counts | `atlas/effects/keys/*` | 10-core 9 Keys, C3.3 |
 | tensor | per (token, well, line) R and R_W0; per (token, dd, line) means and z; expression-level flags | effects | `tensor/*` | 10-core 9 Tensor |
 | tables | per-entity tables; calls and counts; per-line cut calibration; vehicle-referenced lfc; "k of N" lists; line selectivity and abundance; neighbouring wells; dose and plate tables; signatures | effects, tensor | `tables/*` | 20-tables 8 |
 | embed | fit set; standardising; broad components; block Krylov SVD; half spaces; drug-dose similarity | tensor, effects, tables cut | `embed/*` | 30-space 7 items 1-7 |
@@ -926,8 +970,8 @@ Brief 1: "Also describe all that can be considered as analysis done within the s
 | library size | log CPM per profile | composition beyond the composition-token shift |
 | plate | plate baseline, plate offset, plate-dose factor (twins without) | plate x line interaction beyond the per-line baseline |
 | well position | position correction (twin W1) | positions with fewer than MIN_SLOT_WELLS donors (flag) |
-| cell number of a line in a well | relative abundance (separate value) | expression change caused by cell number (not separated) |
-| line baseline | per-line baseline and per-line z | line-specific noise beyond the per-line scale |
+| cell number of a line in a well | relative abundance (separate value) | expression values that co-vary with the well's cell number (no term for it in the model) |
+| line baseline | per-line baseline and per-line z | variance of a line beyond its per-line scale |
 | multiple tests | BH q per declared family, log10 form | dependence between tests (BH assumption) |
 | labels | none needed: A1 relabel tests | - |
 Each row's quantities are named by their Param and FileSpec names; no reading of what an uncontrolled quantity means.
@@ -953,8 +997,9 @@ Commit ids only: the e1e107c method (the starting point of contract 2.0.0), the 
    fold and the noise model, and listed in the delivery: seed, block, plant, bound, measured value (TESTS-19).
 4. `run_tests.py --integration --variant N` and `--variant K`: the status of every block equals its status on the
    base data (TESTS-29).
-5. `test_invariance.py --to explorer` (all nine variants, `--dossier --lookups`, `--unread`) and
-   `test_inert.py --to explorer` (all four modes) at fixture width: every block PASS.
+5. `test_invariance.py --to explorer` (all ten variants including `K:options`, `--dossier --lookups`, `--unread`) and
+   `test_inert.py --to explorer` (all four modes, and `blank`, `random:1`, `extreme` on the option base, 6 step 5)
+   at fixture width: every block PASS.
 6. `test_scale.py --stages all --xref-parts effects,crossref,genotype --dossier --lookups` at real width, then
    `--stages explorer --line-dd`: every block PASS; `need_real.json` kept.
 7. Real width, as the disk allows (13.3): `test_invariance.py --to comparisons --variants P,chunks:min` and
@@ -970,12 +1015,15 @@ Commit ids only: the e1e107c method (the starting point of contract 2.0.0), the 
 1. `e1e107c_tree` (SKIP when the commit is absent; FAIL in integration mode). The e1e107c pipeline (`python -m
    tahoemap run` with `PYTHONPATH` = the old tree, its options incl. `--truth`) on the seed-0 data writes OLD.
 2. UP = `link_tree(OLD)`. `python -m tahoemap status --out UP` (new code) lists every stage of `active_stages()` as out
-   of date (version or contract) or not run, none as done, and lists the folders `direction/` and `review/` (if
-   present) as left from an earlier version with their size (HD-C9).
+   of date (version or contract) or not run, none as done, lists the folders `direction/` and `review/` (if present)
+   as left from an earlier version with their size, and lists per stage folder the e1e107c files no FileSpec matches
+   (count, GB; for example `atlas/effects/r2_modules.npy`) (HD-C9 as adopted, contract 2.6; FEASIBILITY-7).
 3. `python -m tahoemap run --data D --out UP BASE_OPTIONS`: exit 0; the plan it prints starts at build (build
    `VERSION` 4 differs from e1e107c's 3, 10-core 0.2) and holds every active stage.
 4. FRESH = a new OUT, same command. `compare(FRESH, UP, "same")`: `Report.ok()`; the leftover folders are outside every
-   stage folder and are listed, not compared.
+   stage folder and are listed, not compared. UP holds no file of an active stage folder that no FileSpec matches
+   (cli removed them before each `run_stage` and recorded them in the stamp's `info.removed_unmatched`; contract 2.8;
+   FEASIBILITY-7).
 5. `--reuse-atlas`: RA = a new OUT, `run --reuse-atlas FRESH ...`: the build outputs of FRESH are adopted (build not
    run: its stamp `inputs`/console say adopted), effects and later stages run; `compare(FRESH, RA, "same")` ok. With
    `--reuse-atlas OLD` (an e1e107c build, version 3) the run does what `cli.adopt_reused` defines for another build
@@ -999,17 +1047,23 @@ them by measured ones in `docs/real-size.md`):
 | graph | 0.94 | 0.60 (bound 7.1, CS2) | - | 30-space |
 | comparisons | 0.76 | 9.3 | 1.405 | 40-comparisons |
 | reference | 0.47 | 0.24 (+0.25 downloads in the cache) | 0.08 | 50-reference-xref |
-| xref effects + crossref | 0.61 | 2.2 (bound 3.1) | 1.0 | 50-reference-xref |
+| xref effects + crossref | 0.61 | 2.5 (bound 3.4; `cc_pred_W0.npy` included) | 1.0 | 50-reference-xref |
 | xref genotype | 0.85 | 4.33 | - | 60-validate-genotype |
 | validate | 0.31 | 1.13 | - | 60-validate-genotype |
-| vault | 0.41 | 0.78 | 0.78 | 70-surfaces |
-| map | 0.50 | 0.08 | 0.08 | 70-surfaces |
-| explorer | 0.72 | 20.7 (+15.2 with `--line-dd`) | 20.7 (the new tree beside the old one until the swap) | 70-surfaces |
+| vault | 0.41 | 0.78 | `tmp:vault.old`: 0 on a first run, 0.78 on a rerun | 70-surfaces |
+| map | 0.50 | 0.08 | `tmp:map.old`: 0 on a first run, 0.08 on a rerun | 70-surfaces |
+| explorer | 0.96 | 35.4 (bound 45.1; +15.2 with `--line-dd`) | `tmp:explorer.old`: 0 on a first run, 35.4 on a rerun | 70-surfaces |
 
-- Sum of final outputs: 177.4 GB (+0.25 GB downloads). Preflight of a first full run (C2.8: outputs + the largest
-  temporary): 198.4 GB; with the graph bound instead of its estimate 204.9 GB; with `--line-dd` about 235 GB; with
-  `--no-well-tensor` 33.7 GB less (about 171 GB); with `--tensor-dtype float16` the tensor is 52.9 GB (about
-  146 GB in all). The brief's estimate was about 220 GB. The source files, if downloaded instead of streamed, take
+- Sum of final outputs: 192.4 GB (+0.25 GB downloads); the explorer holds every stored unit (70-surfaces R19,
+  COMPLETENESS-1, -2) and the xref stage `cc_pred_W0.npy`. Preflight of a first full run (C2.8: `max_k (sum_{j<=k}
+  (disk_bytes_j - current_j) + tmp_k)`, FEASIBILITY-5): 192.4 GB, reached at the last stage (explorer, no temporary on
+  a first run); the largest temporary that is not an output (comparisons `_tmp/set_tests_response`, 1.405 GB) peaks
+  earlier at 149.4 GB. With the graph bound instead of its estimate: 198.9 GB; with the explorer bound as well:
+  208.6 GB (the preflight warns, it does not refuse, between the estimate and the bound: C2.8 `disk_bound`); with
+  `--line-dd`: 207.6 GB; with `--no-well-tensor` 33.7 GB less (158.7 GB); with `--tensor-dtype float16` the tensor
+  is 52.9 GB (139.7 GB in all). A rerun over an existing OUT needs, beyond the bytes the OUT already holds, the old
+  explorer tree (35.4 GB) while the explorer swap runs (R14 `tmp:explorer.old`; the vault and map swaps need 0.78
+  and 0.08 GB earlier). The brief's estimate of free disk on the PC was about 220 GB. The source files, if downloaded instead of streamed, take
   about 340 GB more (e1e107c quick-start).
 - Memory: every stage's need is below 2 GB at REAL_DIMS (largest: build 1.67 GB per process); `--memory-gb` default
   0.8 x physical memory. e1e107c measured on the PC (16,643 expressed genes, different method): effects 4.6 GB,
@@ -1049,7 +1103,7 @@ them by measured ones in `docs/real-size.md`):
    95 min of build streaming at e1e107c, later stages per `docs/real-size.md`. `--no-well-tensor` or
    `--tensor-dtype float16` reduce the tensor (13.3).
 7. Optional afterwards: delete `direction/` and `review/` after checking `status`; `export` / publish with the
-   explorer data split over several data repositories or release assets (D5; explorer-export's PUBLISH.md;
+   explorer data split over several data repositories or release assets (D5; explorer-data's PUBLISH.md;
    LOOKUPS-EXPLORER-126, -221).
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -1060,12 +1114,13 @@ them by measured ones in `docs/real-size.md`):
 | Array dtype | float32 (`--tensor-dtype float16` optional) | brief 1, core |
 | Keep both well tensors R and R_W0 (about 34 GB at real size) | kept unless `--no-well-tensor` | brief 1, core |
 | AI-compiled lists (control sets, line controls, proteasome rule, drug classes, name patterns) | off; `--with-suite-lists` turns them on in the xref layer only | brief 3.6 |
+| Name rules written for the suite | suite name rules: off (`suite_list:name_rules`: pseudogene one-digit stem, read-through parts, the drug-pair name rules and their three flags); matching rules for source records: on, listed in `reference/sources.json["suite_rules"]` | brief 3.6; 50-reference-xref 1.2 (OBJECTIVITY-15) |
 | Minimum-size filters in tests | none | brief 1 |
 | Plate factor | median over every token (`--plate-factor-min-cpm 0`) | brief 1, core |
 | Plates left out of the pooled values | none (`--exclude-plates` optional; e1e107c left plate13 out by default) | core, C2.7 |
 | Real-data runs before integration | none; integration runs the synthetic data at real width here | brief 2, 13 |
 | A Windows CI runner | none (no workflow file); the PC runs `test_windows` in real-OS mode (step 3 of 14) | 9.1 |
-| `tahoe update` gate on the integration status | on with `--force` to override, if the contract adopts HD-C8; else the docs state the rule | 14 |
+| `tahoe update` gate on the integration status | on, with `--force` to override (HD-C8, contract 7.3) | 14 |
 | Deleting the e1e107c folders `direction/`, `review/` in an OUT | never automatic; `status` lists them | HD-C9 |
 | Explorer data hosting | data volumes of at most 4,500 MiB, each its own repository or release asset | D5, 70-surfaces |
 | Browser checks | Playwright from `tests/requirements-test.txt`, the system Chrome or Edge | 1.5 |
@@ -1087,11 +1142,11 @@ None. harness, docs and integration register no flag id, write no `tahoemap/data
    run_tests printed at e1e107c give 176 PASS and 1 WARN (the listed validate (c) block); without Playwright 168 PASS,
    8 SKIP "browser: ...", 1 WARN; `test_windows` blocks: 41 kept checks PASS plus `launcher_stop` and the new
    `pipeline_lock` check; `test_export` blocks: 71 e1e107c checks PASS (the review-copy block included until
-   explorer-export retires it) plus `duplicate`; `test_port`: 2 PASS (or SKIP with the reason); the four unit scripts
+   explorer-data retires it) plus `duplicate`; `test_port`: 2 PASS (or SKIP with the reason); the four unit scripts
    PASS; `test_harness` PASS. The delivery prints the counts by status.
 4. Block parity: `run_tests.py --list-blocks` against the e1e107c run of `e1e107c_tree`: every e1e107c check maps to
    exactly one block; every block that PASSed at e1e107c PASSes; WARN -> SKIP or listed WARN only as in 1.1.
-5. `test_invariance.py --to explorer` (all nine variants) at fixture width: every variant runs to exit 0 and its
+5. `test_invariance.py --to explorer` (all ten variants, `K:options` included) at fixture width: every variant runs to exit 0 and its
    relabel map passes `relabel_maps`; the comparison is SKIP "no converted stage" (or PASS over the contract part's
    files, if the contract writes them in round 1). `test_inert.py --to explorer`: runs exit 0; SKIP "no flag unit".
 6. `test_scale.py --stages build,effects --genes 62713 --zero-read-tokens 200 --low-read-tokens 200`: the generator
@@ -1153,7 +1208,7 @@ every stage; test_upgrade; `docs/real-size.md` measured; `STATUS: PASS` in the d
 ### 18.2 Requests accepted as spec input (filed by other specs; harness builds them in round 1 where possible)
 | Request | Change | Done in |
 |---|---|---|
-| core 11.9 | `test_windows::files` text rule; generator loads `synth_plants/core.py`; test_scale build with `--workers 1` in one process | 9.2, 4.2, 7.2 |
+| core 11.9 (STATUS: applied (spec input); contract 7.3 harness spec input) | `test_windows::files` text rule; generator loads `synth_plants/core.py`; test_scale build with `--workers 1` in one process | 9.2, 4.2, 7.2 |
 | `surfaces-base--1` (70-surfaces 13.1) | `test_invariance --dossier`, `--lookups`; `test_scale --dossier`, `--lookups`; compare rules for md, canvas, html, js, tsf | 5.2, 7.2, 2.5 |
 | `reference--2` | test_scale offline with the fixture cache; fixture README | 7.2, 10.2 |
 | `comparisons--4` (round-5 amendment) | delete the direction blocks of 40-comparisons 8.4 and their retire entries; drop the `expected` texts of the truth's `direction` section; load `synth_plants/comparisons.py` | amendment after round 5 (4.2 loads every plug-in from round 1) |
@@ -1163,42 +1218,36 @@ every stage; test_upgrade; `docs/real-size.md` measured; `STATUS: PASS` in the d
 
 ### 18.3 Requests these packages file
 - `plan/requests/harness--final.md` (standing; 13.1 step 1).
-- To contract, only if HD-C8 / HD-C9 are not adopted into the contract before round 1: none (the docs state the rule).
+- To contract: none (HD-C1 - HD-C12 are contract text, 18.4).
 
-### 18.4 Contract changes needed (listed, not edited)
-- HD-C1: harness owned files add `tests/test_harness.py` (rules test with the compare_outputs controls),
-  `tests/retire/blocks.tsv` (block inventory) and `tests/requirements-test.txt` (Playwright, psutil).
-- HD-C2: docs owned files add `docs/surfaces.md` (70-surfaces 7 text) and `docs/files.md` (generated from the schema).
-- HD-C3: `compare_outputs.compare` keyword-only `specs=None`, `inner_specs=None` (toy FileSpecs for the negative
-  controls); `Report.flag_units_changed: int` and `Report.legacy_stages: list[str]`; `compare_text(...)` for console
-  text (dossier, look-ups).
-- HD-C4: in `schema_parts/contract.py`, the stamp keys `flags_mode.flags`, `flags_mode.thresholds` and
-  `options.min_cells`, and the `run_options.json` key `min_cells`, have role `flag` (otherwise every inert mode
-  differs in them; C4.6 inert mode `min_cells`).
-- HD-C5: C8.6 statuses: a check declared platform-conditional (`TEST["platform"]` = "windows" | "posix", or a block's
-  `platform`) is SKIP "platform: <p> only" on the other platform and does not count as a required SKIP in integration
-  mode; the TEST dict gains the optional key `platform` (default "any").
-- HD-C6: C8.6 block ids: the harness writes the inventory `tests/retire/blocks.tsv` (ids, aliases = the e1e107c
-  printed labels, owner); a retire entry matches an id or alias exactly or as a unique prefix of at least 20
-  characters after `::`; an entry matching no block or several blocks is a FAIL.
-- HD-C7: generated documentation blocks (`<!-- gen:NAME -->` ... `<!-- /gen:NAME -->`) in docs-owned files are
-  regenerated by `python3 tests/test_docs.py --regenerate` in the land step and the amendment step after every
-  land (as the docs owner's standing action), and C8.5 adds `test_docs::generated_current` to the land checks once
-  docs has landed.
-- HD-C8 (optional, user question 15): `tahoe update` pulls only when the remote `finalized`'s
-  `plan/deliveries/integration.md` starts with `STATUS: PASS`, else prints why; `--force` overrides.
-- HD-C9: `python -m tahoemap status` lists folders of OUT that no active stage, contract file or FileSpec covers
-  (for example e1e107c `direction/`, `review/`) as "left from an earlier version: <folder> (<GB>)"; nothing is
-  deleted.
-- HD-C10: C9 item 4 / 5 for round 1: with no converted stage and no flag unit, `test_invariance` and `test_inert` report
-  SKIP (not FAIL) outside integration mode; integration mode keeps them required.
-- HD-C11: `common.chunk_size` with `TAHOEMAP_TEST_CHUNKS=min` returns `min(floor, n_units)` where call sites may pass
-  `floor` (default 1) and `need()` counts the holds at that floor, so per-unit loops at real width finish within
-  test_scale's timeout (HARNESS-DOCS-N08). Fallback without it: test_scale keeps `min` = 1 and a 360 min timeout
-  per stage.
-- HD-C12: `schema_parts/contract.py` declares every file cli writes at the top of OUT (e1e107c: `run.log`,
-  `RUN_REPORT.md`, besides C2.2's list): logs as `run_fact`, reports with a text rule; an undeclared top-level file is
-  EXTRA in every comparison (HARNESS-DOCS-N09).
+### 18.4 Contract changes (HD-C1 - HD-C12): applied in 01-contract.md
+- HD-C1 (harness owns `tests/test_harness.py`, `tests/retire/blocks.tsv`, `tests/requirements-test.txt`): C7.3.
+- HD-C2 (docs owns `docs/surfaces.md`, `docs/files.md`; `docs/DESIGN-physics.md` generated, OBJECTIVITY-9): C7.3.
+- HD-C3 (`compare(..., specs=None, inner_specs=None)`, `Report.flag_units_changed`, `Report.legacy_stages`,
+  `compare_text`): C5.6.1.
+- HD-C4 (applied in part, OBJECTIVITY-2): stamp `flags_mode.flags` and `flags_mode.thresholds` have role `flag`;
+  `options.min_cells` and `run_options.json` `min_cells` have role `option_record` (dest `min_cells`), OPTION in inert
+  mode `min_cells` and compared elsewhere: C2.5, C5.3, C5.6.3.
+- HD-C5 (platform-conditional SKIP, `TEST["platform"]`): C6.2, C8.6.
+- HD-C6 (`tests/retire/blocks.tsv` inventory and the matching of retire entries): C7.3, C8.6.
+- HD-C7 (generated docs blocks regenerated in the land and amendment steps; `test_docs::generated_current`): C8.5.
+- HD-C8 (`tahoe update` pulls only when the remote `finalized` delivery reads `STATUS: PASS`; `--force`): C7.3.
+- HD-C9 (`status` lists leftover folders and, per stage folder, the files no FileSpec matches; FEASIBILITY-7): C2.6.
+- HD-C10 (round-1 SKIP of `test_invariance` / `test_inert` outside integration mode): C8.6.
+- HD-C11 (`chunk_size` floor under `TAHOEMAP_TEST_CHUNKS=min`): C3.1.5.
+- HD-C12, replaced by the list of COMPLETENESS-6 (C2.2, C5.2, C7.3 contract part; 10-core 2.3 item 2a):
+  `hf/metadata/{gene_metadata,sample_metadata,cell_line_metadata,drug_metadata}.parquet` (kind parquet,
+  `when = "stream"`, `Col("*")` verbatim copies, owned by core); `atlas/reused_from.json` (json; `source`, `how`
+  run_fact; `required = False`, `when = "reuse_atlas"`); `.not_tahoe_input` (txt, `text_rule = "exact"`, run_fact);
+  `run.log`, `console.log` (txt, run_fact, excluded from compare); `.job.pid`, `.pipeline.lock` (txt, run_fact,
+  `required = False`). `RUN_REPORT.md` is dropped from the list (e1e107c never writes it into OUT; it is an
+  `export --include` file of the test base).
+- Also contract text now and used here: `TAHOEMAP_TEST_MEMORY_GB`, one work folder per worktree and the heavy lock
+  (C8.2; FEASIBILITY-4; 1.2, 8.1, 9.3), the TEST platform key (C6.2), `option_record` (C5.3; 2.7 controls 19-20),
+  the README thresholds section as flag text (C5.8; 2.7 control 18; OBJECTIVITY-3), line ids as one label (C3.3.8,
+  C5.7 row R; 3.2; OBJECTIVITY-1), the inert option base and `K:options` (C1.4, C5.7, C9; 0.3, 5.2, 6;
+  OBJECTIVITY-5), float32 block draws and fixture-width random mode (C4.6; 6 step 6; FEASIBILITY-15), the preflight
+  peak formula (C2.8; 13.3; FEASIBILITY-5), the removal of unmatched files (C2.8; 13.2; FEASIBILITY-7).
 
 ---------------------------------------------------------------------------------------------------------------------
 
@@ -1353,22 +1402,22 @@ compare_outputs decodes `gene_map.html` (2.5), lists rule-caused label texts by 
 specs, and test_scale measures `--stages map` (7). Test: `test_invariance`, `test_inert`, `test_scale` for map in the
 map acceptance.
 
-#### LOOKUPS-EXPLORER-75 — FIX — package `explorer-export`
+#### LOOKUPS-EXPLORER-75 — FIX — package `explorer-data`
 The docstring states what is complete and lists the upstream caps as "k of N"; sizes at G = 62,713 from 70-surfaces
 6.7 and `docs/real-size.md`. Test: per 70-surfaces.
 
-#### LOOKUPS-EXPLORER-126 — FIX — package `explorer-export`
-need() at REAL_DIMS: 20.7 GB in 5 data volumes (+15.2 GB with `--line-dd`), volumes of at most 4,500 MiB, publishing
+#### LOOKUPS-EXPLORER-126 — FIX — package `explorer-data`
+need() at REAL_DIMS: 35.4 GB in 8 data volumes (bound 45.1 GB; +15.2 GB with `--line-dd`; 70-surfaces 6.7 as revised), volumes of at most 4,500 MiB, publishing
 by split repositories or release assets (70-surfaces 6.7). Test: `test_scale --stages explorer --line-dd` at real
 width (13.1 step 6), measured in `docs/real-size.md`.
 
-#### LOOKUPS-EXPLORER-149 — FIX — package `explorer-export`
+#### LOOKUPS-EXPLORER-149 — FIX — package `explorer-app`
 The About page lists what is complete and every remaining cap as "k of N" with its source, from the stamp's counts.
 
-#### LOOKUPS-EXPLORER-221 — FIX — package `explorer-export`
+#### LOOKUPS-EXPLORER-221 — FIX — package `explorer-data`
 Sizes at real width; `--with-effects` routes files above MAX_MB to release assets or says it cannot.
 
-#### LOOKUPS-EXPLORER-230 — FIX — package `explorer-export`
+#### LOOKUPS-EXPLORER-230 — FIX — package `explorer-data`
 README and PUBLISH.md texts list what is complete and the remaining caps with "k of N"; no "reason for doubt".
 
 ### 19.2 Items from the review-data-docs audit
@@ -1483,7 +1532,10 @@ Test: `test_docs::generated_current`.
 As -32.
 
 #### REVIEW-DATA-DOCS-161 — FIX — package `docs`
-`docs/DESIGN-physics.md` holds Part 1 (lines 7-91) under its own title without the review half (11.1).
+`docs/DESIGN-physics.md` is generated (block `gen:physics`, 11.1, 11.2), not copied: the physics tabs of the map page
+from 70-surfaces 4.3 (tab list, forces with their formulas and parameters, the sign switch rule); no text of
+`DESIGN-review-and-physics.md` lines 7-91 is kept, because that text describes deleted map features and states
+real-data results; checked by `test_docs::physics_generated` (OBJECTIVITY-9).
 
 #### REVIEW-DATA-DOCS-162 — DELETE — package `docs`
 `docs/DESIGN-review-and-physics.md` is deleted; Part 2 is not moved anywhere.
@@ -1637,9 +1689,9 @@ Layout rows of deleted parts go (`test_docs::layout_complete`).
 #### REVIEW-DATA-DOCS-376 — DELETE — package `contract`
 cli's review command, options and import go (C2.6, CORE-123).
 
-#### REVIEW-DATA-DOCS-377 — DELETE — package `explorer-export`
+#### REVIEW-DATA-DOCS-377 — DELETE — package `explorer-data`
 export's review copy and `REVIEW_SKIP_FILES` go; harness's block `test_export::review_copy` is retired by
-explorer-export with `-` (D3).
+explorer-data with `-` (D3).
 
 #### REVIEW-DATA-DOCS-379 — DELETE — package `harness`
 Round 1: test_windows drops its `tahoemap.review` import and the `keys` and `review_bits` cases (9.2); test_export's

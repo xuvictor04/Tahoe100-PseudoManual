@@ -1,7 +1,8 @@
-# 70 - Packages `surfaces-base` (round 2), `vault` (round 6), `map` (round 7), `lookups` (round 7), `explorer-export` (round 8)
+# 70 - Packages `surfaces-base` (round 2), `vault` (round 6), `map` (round 7), `lookups` (round 7), `explorer-data` and `explorer-app` (round 8)
 
 Binding inputs: `plan/brief.md` (A1-A6, D1-D5, section 4 lessons), `plan/spec/01-contract.md` (version 2.0.0; nothing
-here contradicts it; the changes these packages need are in section 13 and returned as contract_changes), the audits
+here contradicts it; the changes these packages needed are listed in section 13.3 with the contract section that now
+holds them; the critique revision is recorded in `90-critique-changes.md`), the audits
 `plan/spec/audit/vault.md`, `map.md`, `lookups-explorer.md`, `review-data-docs.md`, `direction.md`, `core.md`,
 `tests.md` (690 items routed to this area), and the specs of the packages these read: 10-core, 20-tables, 30-space,
 40-comparisons, 50-reference-xref, 60-validate-genotype. Code converted (e1e107c): `tahoemap/review/dossier.py`
@@ -9,14 +10,16 @@ here contradicts it; the changes these packages need are in section 13 and retur
 `tahoemap/query.py` (3,557), `tahoemap/explorer.py` (3,259, VERSION 4), `tahoemap/explorer_app/` (14 JS files, 9,388
 lines), `tahoemap/export.py` (1,689), `tahoemap/links.py` (218), `tahoemap/tsf_reader.py` (107).
 
-Item entries (section 14) use the rule names R1-R18 of section 1 and the section numbers of this file; new items
-found while writing this spec are SURFACES-N01..-N12 (14.8).
+Item entries (section 14) use the rule names R1-R19 of section 1 and the section numbers of this file; new items
+found while writing this spec are SURFACES-N01..-N12 (14.8). The first attempt's package `explorer-export` is split
+into `explorer-data` and `explorer-app` (contract 7.1, FEASIBILITY-10); dispositions name the package that owns the
+file the finding cites (14).
 
 ---------------------------------------------------------------------------------------------------------------------
 
 ## 0. Summary
 
-The five packages turn the finished numeric outputs into things people read: a numeric dossier (`tahoe dossier`), the
+The six packages turn the finished numeric outputs into things people read: a numeric dossier (`tahoe dossier`), the
 Obsidian vault (stage `vault`), the HTML gene map (stage `map`), the console look-ups (`tahoe gene|drug|line|pair|
 module|similar|signature`), and the static explorer site with its data repositories (stage `explorer`) plus the two
 exports (`tahoe export`, `tahoe export --explorer`). After these packages:
@@ -42,22 +45,26 @@ nothing under OUT (contract 2.1; `test_contract.lookups_write_nothing`, CORE-134
 ### 0.1 Owned files (contract 7.3)
 | package | round | converted / new | deleted |
 |---|---|---|---|
-| surfaces-base | 2 | new `tahoemap/surfaces.py`, `tahoemap/schema_parts/surfaces_base.py`, `tests/test_surfaces_rules.py`, `tests/retire/surfaces-base.txt`; requests `plan/requests/surfaces-base--final.md` | `tahoemap/review/dossier.py`, `runner.py`, `fake.py`, `keys.py`, `history.py`, `definitions.py`, `tahoemap/review/agents/` (4), `tahoemap/review/skills/` (5), `tests/test_review.py` |
+| surfaces-base | 2 | new `tahoemap/surfaces.py`, `tahoemap/schema_parts/surfaces_base.py`, `tahoemap/surface_parts/__init__.py` (the part dispatch, 1.2; FEASIBILITY-3), `tests/test_surfaces_rules.py`, `tests/retire/surfaces-base.txt`; requests `plan/requests/surfaces-base--final.md` | `tahoemap/review/dossier.py`, `runner.py`, `fake.py`, `keys.py`, `history.py`, `definitions.py`, `tahoemap/review/agents/` (4), `tahoemap/review/skills/` (5), `tests/test_review.py` |
 | vault | 6 | `tahoemap/vault.py`; new `tahoemap/schema_parts/vault.py`, `tests/test_vault.py`, `tests/retire/vault.txt` | `tahoemap/review/__init__.py`, `tools.py`, `verify.py`, `tahoemap/vault_seed/` (116 files) |
 | map | 7 | `tahoemap/html_map.py`; new `tahoemap/schema_parts/map.py`, `tests/test_map.py`, `tests/retire/map.txt` | - |
 | lookups | 7 | `tahoemap/query.py`; new `tahoemap/schema_parts/lookups.py`, `tests/test_lookups.py`, `tests/retire/lookups.txt` | - |
-| explorer-export | 8 | `tahoemap/explorer.py`, `tahoemap/explorer_app/index.html`, `app.css`, `js/*.js` (14), `tahoemap/export.py`, `tahoemap/links.py`, `tahoemap/tsf_reader.py`, `docs/explorer.md`, `docs/explorer-data.md`; new `tahoemap/schema_parts/explorer_export.py` (with `EXPLORER_PATHS`), `tests/test_explorer_rules.py`, `tests/retire/explorer-export.txt` | `tahoemap/direction.py`, `tahoemap/direction_view.py` |
+| explorer-data | 8 (lands first) | `tahoemap/explorer.py`, `tahoemap/export.py`, `tahoemap/links.py`, `tahoemap/tsf_reader.py`, `docs/explorer-data.md`; new `tahoemap/schema_parts/explorer_data.py` (FileSpecs and INNER_SPECS of the explorer files, with `EXPLORER_PATHS`), `tests/test_explorer_rules.py` (data checks), `tests/retire/explorer-data.txt` | `tahoemap/direction.py`, `tahoemap/direction_view.py` |
+| explorer-app | 8 (lands second) | `tahoemap/explorer_app/index.html`, `app.css`, `js/*.js` (14), `docs/explorer.md`; new `tahoemap/schema_parts/explorer_app.py` (marker), `tests/test_explorer_app.py` (browser and JS checks: the JS part of `one_definition`, routes, flag texts, the path scheme in JS), `tests/retire/explorer-app.txt` | - |
 
 Plan files each package writes besides: `plan/notes/<package>.md`, `plan/deliveries/<package>.md` (contract 8.4).
 `tahoemap/review/` is deleted in two steps because `vault.py` (round 6) imports `review.verify` at module top
 (REVIEW-DATA-DOCS-14, -372): surfaces-base deletes every file of the package except `__init__.py`, `tools.py`,
-`verify.py` (which import nothing deleted: checked by `test_surfaces_rules.review_remainder_imports`); vault deletes
-those three with its own conversion. After round 6, `tahoemap/review/` holds at most `__pycache__` and counts as
+`verify.py` (their module-level imports resolve; `tools.py:701` imports the deleted `dossier` inside `tahoe_lookup`,
+reported LEGACY by `test_contract.imports_resolve` until vault deletes `tools.py` in round 6: contract 7.2, an
+unresolved import in legacy code is LEGACY outside integration mode; FEASIBILITY-1); vault deletes those three with
+its own conversion. `test_surfaces_rules.review_remainder_imports` imports the three modules and checks that
+`imports_resolve` lists `tahoemap/review/tools.py:701` as LEGACY and nothing in them as FAIL. After round 6, `tahoemap/review/` holds at most `__pycache__` and counts as
 absent (lesson; contract 1, line 118).
 
 ---------------------------------------------------------------------------------------------------------------------
 
-## 1. Shared rules of the five packages (R1-R18)
+## 1. Shared rules of the six packages (R1-R19)
 
 - **R1 Numbers first, cross-references after (A2, D2).** An entity's numeric blocks come first. Cross-references
   come last, in one block per source: Markdown line `Cross-reference: <source file> (<n> fields)` followed by a table
@@ -86,7 +93,9 @@ absent (lesson; contract 1, line 118).
   `Flags:`, or an element of class `tm-flag` (HTML). The text of an id is `flags.render(id, fields)` with the record
   fields of the set position (`flags.read_set`), or the id alone where no record exists. Each output that shows ids
   carries one legend of the ids it shows: id, `flags.entry(id).rule` with the thresholds in effect (from the producing
-  stage's `info.json["flag_thresholds"]`), level, stage. Visual marks: a row with at least one id gets the one neutral
+  stage's `info.json["flag_thresholds"]`), level, stage. Every legend line starts with `Flags:` (Markdown and
+  console) or sits in an element of class `tm-flag` (HTML), so it lies inside the file's `flag_text_marks` and inert
+  modes compare it as flag text (contract 5.6.4, 5.8; OBJECTIVITY-3). Visual marks: a row with at least one id gets the one neutral
   marker `tm-flagged` (a grey left border); no colour or symbol depends on which id is set. `has_artifact`,
   `ARTIFACT_FLAGS`, `CAVEAT_FLAGS`, `FLAG_TEXT`, `FLAG_WORDS`, `clean` columns and the tier words are not read
   (`test_contract.ft_scan`).
@@ -129,15 +138,32 @@ absent (lesson; contract 1, line 118).
 - **R13 Volatile values.** A surface file holds no clock time, absolute path, user or host name; run identity is
   `surfaces.run_id(out)` = sha256 of the sorted `(stage, version, contract, options)` of the stamps plus the
   `data_digest` columns of `atlas/effects/keys/genes.parquet` and `dds.parquet` (first 16 hex characters). Stage info
-  volatile keys are exactly those of the contract (`minutes`, `peak_rss_mb`, `peak_private_gb`, `finished`).
-- **R14 Writes.** Every file is written to `<path>.tmp` and moved with `common.replace_file`; stage folders are built
-  in `<folder>.tmp/` and swapped (old folder to `<folder>.old/`, new in place, old removed; on failure the old folder
-  is moved back); JSON with `common.write_json` (NaN to null; tagged strings for infinities, R15).
+  volatile keys are exactly those of the contract (`minutes`, `peak_rss_mb`, `peak_private_gb`, `finished`). Every
+  unit that holds `run_id` (vault manifest, map `stamp.run_id`, explorer meta, `explorer/manifest.json`) has role
+  `option_record` with `Col.option = "*"` (the stamps' options): SAME in R, N, K, P, S and chunks, OPTION in D and in
+  inert `min_cells`, DIFF otherwise (contract 5.3, 5.6.3; OBJECTIVITY-4). Manifest per-file `bytes` and `sha256` have
+  role `run_fact` (definition "digest of a file compared unit by unit elsewhere"; contract 5.3); manifest `path`
+  values have role `label` with `label_field = "*"` (note paths are built from labels).
+- **R14 Writes.** Every file is written to `<path>.tmp` and moved with `common.replace_file`; stage folders of the
+  swap stages (`common.SWAP_STAGES = ("vault", "map", "explorer")`, contract 2.8; cli does not remove their previous
+  outputs before `run_stage`) are built in `<folder>.tmp/` and swapped: rename `<folder>` to `<folder>.old`, rename
+  `<folder>.tmp` to `<folder>`, remove `<folder>.old`; if the second rename fails the old folder is moved back. If
+  the first rename raises `OSError` (Windows: a program holds a handle inside the folder), the stage falls back to
+  the in-place update: each file of `<folder>.tmp/` is moved over its target with `common.replace_file`, files of the
+  old manifest absent from the new one are removed with `common.remove_file`, failures are counted per path in the
+  stage info `swap_fallback_errors`, and `<folder>.tmp/` is removed (FEASIBILITY-14). `need()` of a swap stage sets
+  `tmp_bytes = {"tmp:<folder>.old": <bytes of the current folder>}` (the old tree kept until the swap; 0 on a first
+  run), computed from `opts.out` (FEASIBILITY-5). JSON with `common.write_json` (NaN to null; tagged strings for
+  infinities, R15).
 - **R15 Non-finite values in JSON.** JSON written for pages (map data, explorer meta) codes `NaN` as `null`, `+inf` as
   the string `"inf"`, `-inf` as `"-inf"`; binary arrays keep their bits. Readers decode both (`surfaces.json_value`,
   JS `TM.num`).
-- **R16 Vehicle (D4).** Vehicle wells and drug-doses come from `common.is_vehicle` / the `is_vehicle` columns; texts
-  say `vehicle (<rule from vehicle_record>)`; no literal `DMSO` in code (except the test of variant D).
+- **R16 Vehicle (D4).** Vehicle wells and drug-doses come from `common.is_vehicle` / the `is_vehicle` columns; the
+  vehicle rule is printed in one fixed form only: a Markdown or console line starting `Vehicle: ` (`Vehicle: <rule>
+  <value>`, from `vehicle_record`) or an HTML element of class `tm-option`; every text FileSpec of these packages
+  declares `option_text_marks = (r"(?m)^Vehicle: .*$", r'<[^>]*class="[^"]*tm-option[^"]*"[^>]*>.*?</')` and
+  `compare_text` gives OPTION on such spans in variant D and DIFF elsewhere (contract 5.6.4; OBJECTIVITY-2). Other
+  texts say `vehicle` without the rule. No literal `DMSO` in code (except the test of variant D).
 - **R17 Every token (D5).** Every gene token `col in 0..G-1`, drug-dose, drug, line, plate and well is reachable on
   every surface: the dossier and look-ups resolve it; the vault has a note or a tie-group note and an index row; the
   map has a data entry (tokens with NaN coordinates are listed, not drawn); the explorer has its bucket rows. Tokens of
@@ -146,6 +172,11 @@ absent (lesson; contract 1, line 118).
   function that renders them (`try: from . import comparisons_view as CV except ImportError: -> "0 of 0 rows:
   comparisons not available"`); `CV.load(out) is None` gives `0 of 0 rows: comparisons not run`. No module of these
   packages imports `direction` or `direction_view` after its own conversion.
+- **R19 Every unit reachable (COMPLETENESS-2; brief 1 "DO NOT HIDE INFO").** Every unit of every FileSpec of a
+  converted stage, except roles `run_fact` and `text`, is shown by at least one explorer part (6.3), or the file is
+  listed in `d/files.js` with its bytes, its OUT path and the reason it is not shown; the only accepted reason is
+  "size above `data_volume_max_mb`" with the option that would include it (for example `--line-dd`). Checked by
+  `test_explorer_rules::units_reachable` (8.1).
 
 ### 1.1 `tahoemap/surfaces.py` (surfaces-base; the shared module)
 `NON_NUMERIC_MODULES` member. Imports at module top: `numpy`, `pandas`, `pyarrow.parquet`, `common`, `keys`, `flags`,
@@ -201,16 +232,29 @@ def banned_hits(text) -> list[str]                           # common.BANNED_WOR
 `N_DOSSIER` and `N_SUMMARY` (display parameters, `schema_parts/surfaces_base.py` `PARAMS`, from the e1e107c `LIMITS` /
 `SHORT` of `review/dossier.py`): drugs 12 / 5, single 10 / 4, lines 12 / 3, partners 25 / 8, members 15 / 6,
 top_genes 25 / 10, modules 8 / 4, deplete 15 / 6, sensitivity 12 / 4, near_dd 10 / 5, baseline_hi 25 / 10,
-baseline_lo 15 / 5, responses 25 / 8, components 5 / 3, records 12 / 6, comparisons 20 / 5, xref 12 / 6. No
+baseline_lo 15 / 5, responses 25 / 8, components 5 / 3, records 12 / 6, comparisons 20 / 5, xref 12 / 6, and (new
+for X9-X11, COMPLETENESS-3) units 12 / 4, organs 12 / 4, arm_lists 15 / 6. No
 character bound (REVIEW-DATA-DOCS-40, -42, -43).
 
 ### 1.2 Converted and legacy sources (surfaces-base lands in round 2, before its sources convert)
 `surfaces.source(out, unit)` returns `"converted"` when `OUT/stages/<stage>.json` has a `contract` key (cli stamps it
 for converted stages only, contract 2.5) and the unit's package is in `schema.landed_packages()`; else `"legacy"`.
-Each section builder has one reader per source; the legacy reader is the e1e107c read of `review/dossier.py` for that
-section (function named below), changed only by R3-R8 and R10-R11. The section's `note` names the source file. The
-standing request `plan/requests/surfaces-base--final.md` (round 9, after `tables--final`, `space--final`,
-`reference--final`, `validate-genotype--final`) deletes every legacy reader and this table.
+Each section has two readers (FEASIBILITY-3; contract 6.2):
+- the converted reader lives in the source package, not in surfaces-base: `tahoemap/surface_parts/<pkg_module>.py`
+  (owned by the source package, new in its round) defines `SECTIONS: dict[str, Callable[[str, int, dict], Section]]`
+  for the section ids it serves: tables G2-G6, D1-D2, P4-P5, P7, L1-L6 (20-tables 11); space G7-G10, P3, P6, L7
+  (30-space 11); reference X1 and xref X2, X3, X5-X7 (50-reference-xref 8.7); validate-genotype X4, X8-X11
+  (60-validate-genotype 9.3). Each source package tests its readers in its own acceptance
+  (`test_<pkg>_rules::dossier_sections` on its fixture OUT, and `test_invariance --dossier`);
+- the legacy reader is the e1e107c read of `review/dossier.py` for that section (function named below), changed only
+  by R3-R8 and R10-R11, kept in `surfaces.py`.
+`tahoemap/surface_parts/__init__.py` (surfaces-base) holds `section(sid) -> Callable | None`: the part's function
+when the part module of the section's package exists and the package is in `schema.landed_packages()`, else None;
+the section builder then uses the legacy reader. surfaces-base itself writes and tests only the legacy readers, the
+rendering, `k_of_n`, flags and the dispatch, so no reader of a file of a later round runs before that round. The
+section's `note` names the source file. The standing request `plan/requests/surfaces-base--final.md` (round 9,
+after `tables--final`, `space--final`, `reference--final`, `validate-genotype--final`) deletes every legacy reader
+and this table. Until validate-genotype's part exists, X4 and X8-X11 print `0 of 0 rows: validate not converted`.
 
 | unit | stage | converted file(s) | legacy file(s) (e1e107c reader) |
 |---|---|---|---|
@@ -228,8 +272,9 @@ standing request `plan/requests/surfaces-base--final.md` (round 9, after `tables
 | drug xref | xref | `xref/crossref/drugs.parquet`, `dds.parquet` | `reference/` drug annotation file read by e1e107c `_annotations` |
 | pair xref | xref | `xref/crossref/gene_pairs.parquet` | none (`0 of 0 rows: xref not run`) |
 | effects xref | xref | `xref/effects/genes.parquet`, `cc_share.npy` | none |
-| genotype xref | validate-genotype | `xref/genotype/lines.parquet`, `records.parquet` | none (e1e107c `_tp53` deleted, REVIEW-DATA-DOCS-58) |
-| module xref | validate | `validation/modules.csv` | none (`validation/module_labels.csv` is not read: REVIEW-DATA-DOCS-66) |
+| genotype xref | validate-genotype | `xref/genotype/lines.parquet`, `records.parquet` (X8), `definitions.parquet`, `units.parquet` and the `response/` rows of the units (X9) | none (e1e107c `_tp53` deleted, REVIEW-DATA-DOCS-58) |
+| organ xref | validate-genotype | `xref/genotype/organ_groups.parquet`, `organ_dd.parquet` (X10) | none |
+| module xref | validate | `validation/modules.csv` (X4), `validation/arm_gene_list_cos.parquet` (X11) | none (`validation/module_labels.csv` is not read: REVIEW-DATA-DOCS-66) |
 
 ---------------------------------------------------------------------------------------------------------------------
 
@@ -264,9 +309,10 @@ holds each section's rows as records with `k`, `n_total`, `path`, `n_nan`, `sour
 | G9 | Module M<id> | graph/modules row of the module: n_genes, n_nodes, n_plus, n_minus, mean_cos_within_plus, mean_cos_within_minus, mean_cos_between_arms, arms_opposite, n_dd_with_value, flag_ids; members of the gene's arm first n by member_order (col, symbol, axis_proj) | member_order | n_plus or n_minus; `graph/nodes.parquet` |
 | G10 | Module pooled z of M<id>, by value | module_pooled_z[module, :] and _unscaled: first n descending and first n ascending | value, dd | n_dd_with_value; `graph/module_pooled_z.npy` |
 | X1 | Cross-reference: identity | reference/genes.parquet row(s) of col: HGNC symbol, name, location, alias symbols, previous symbols, matched_by (as stored), UniProt function text (cut at `xref` characters with "k of N characters") | - | - |
-| X2 | Cross-reference: the partners of G8 | xref/crossref/gene_pairs rows of the shown pairs (col_lo, col_hi = sorted): same_chrom, distance_bp, same_strand, string_score, n_shared_sets, shared_hgnc_group, paralogue_identity_max, readthrough_name_rule, pseudogene_name_rule | G8 order | shown pairs |
+| X2 | Cross-reference: the partners of G8 | xref/crossref/gene_pairs rows of the shown pairs (col_lo, col_hi = sorted): same_chrom, distance_bp, same_strand, string_score, n_shared_sets, shared_hgnc_group, paralogue_identity_max, pseudogene_name_rule; with `--with-suite-lists` (R2) the `suite_name_rule_gene_pairs` columns pseudogene_one_digit_stem, readthrough_name_rule (50-reference-xref 5.1, OBJECTIVITY-15) | G8 order | shown pairs |
 | X3 | Cross-reference: published S / G2M lists and fits | xref/effects/genes row: cc_slope_s, cc_slope_g2m, cc_intercept, cc_n_fit, corr_with_s, corr_with_g2m, corr_n_wells (+ _W0); cc_share at the G3 / G4 rows from `xref/effects/cc_share.npy[dd, col]` | - | - |
 | X4 | Cross-reference: lists overlapping module M<id> | validation/modules.csv row of the module: per source the list with the smallest p, its p, overlap counts (as stored) | - | - |
+| X11 | Cross-reference: arm tokens and lists of module M<id> | validation/arm_gene_list_cos rows of the module's arm tokens: first n["arm_lists"] by mean_cos descending, then the row keys (COMPLETENESS-3) | mean_cos desc, keys | rows of the module; `validation/arm_gene_list_cos.parquet` |
 | C | Comparisons | `CV.dossier_section(out, "gene", col, n["comparisons"])` | CV order | CV k of N |
 
 Removed from the gene dossier (REVIEW-DATA-DOCS items): priority and its weights, "known but absent", "novel
@@ -288,10 +334,11 @@ candidate", "guilt by association", every direction block, every reading sentenc
 | X5 | Cross-reference: drug annotations | xref/crossref/drugs row (targets, moa-broad, moa-fine, human-approved, clinical-trials, pubchem_cid, chembl_parent, chembl_pref_name, moa_texts, action_types, atc_codes, tahoe_targets, chembl_human_targets, counts) as stored; Tahoe and ChEMBL side by side, no comparison word | - | - |
 | X6 | Cross-reference: target genes | P1 / P2 values at the cols of `tahoe_target_cols` and `chembl_human_target_cols` (numbers read from atlas/effects at those cols), first n by col | col | len(target cols) |
 | X7 | suite_list:drug_classes | xref/crossref/suite_drug_classes rows of the drug (only R2) | as stored | rows |
+| X10 | Cross-reference: organ tests of the drug-dose | xref/genotype/organ_dd rows of the dd: organ, auroc_sel_z, log10_p, log10_q and their twins as stored; first n["organs"] by log10_p ascending, then organ (COMPLETENESS-3) | log10_p asc, organ | rows of the dd; `xref/genotype/organ_dd.parquet` |
 | C | Comparisons | `CV.dossier_section(out, "dd", dd, n)` for each dose (drug kind: the dose with `best_dd` of tables first, then the others in dd order) | CV | CV |
 
 A drug dossier renders D1, D2, then P1-P7 and C for every dose in dd order (no dose is chosen by flags:
-REVIEW-DATA-DOCS-99, -108); the dd kind renders D1 (its drug), the D2 row of the dose, P1-P7, C, X5-X7.
+REVIEW-DATA-DOCS-99, -108); the dd kind renders D1 (its drug), the D2 row of the dose, P1-P7, C, X5-X7, X10.
 
 ### 2.4 Line sections (`line_sections`)
 | # | title | rows and columns | order | N and path |
@@ -304,6 +351,8 @@ REVIEW-DATA-DOCS-99, -108); the dd kind renders D1 (its drug), the D2 row of the
 | L6 | Single cells of the line, by abs(z) descending, then col, dd | drug_line_top rows with line = l (`read_rows(columns=[col, line, dd, direction, rank, lfc, z, z_unscaled, pooled_z])`, filtered by line) | abs z desc, col, dd | rows of the line |
 | L7 | Components, by line_response_vectors[line, j] | j, value, component_line_rank[line, j]: first n descending and ascending of K | value, j | K; `embed/line_response_vectors.npy` |
 | X8 | Cross-reference: genotype records | xref/genotype/lines row (recorded, n_records, n_genes_recorded, organ, n_organ_texts) and records.parquet rows of the line as stored; a line without a record prints `no record` | as stored | n_records |
+| X9 | Cross-reference: genotype definitions and units of the line | xref/genotype/definitions rows and units rows with the line in `alt_lines` or `cmp_lines` (geno_unit, unit_class, n_alt, n_cmp, testable, side of the line, `n_q_lt_<kind>`, `n_q_lt_<kind>_strat`); per unit the first n["units"] `response/` rows by log10_q ascending, then col (col, D, D_uncorrected, T, T_unscaled, log10_p, log10_q), k of N (COMPLETENESS-3; LOOKUPS-EXPLORER-202) | geno_unit; rows log10_q asc, col | units of the line; G per unit; `xref/genotype/units.parquet`, `xref/genotype/response/` |
+| X10 | Cross-reference: organ groups of the line | xref/genotype/organ_groups rows of the line's organ (group_kind, group, organ, counts, chi2, log10_p_chi2 as stored) | as stored | rows; `xref/genotype/organ_groups.parquet` |
 | C | Comparisons | `CV.dossier_section(out, "line", line, n)` | CV | CV |
 
 ### 2.5 Memory, time, Windows
@@ -321,8 +370,11 @@ REVIEW-DATA-DOCS-99, -108); the dd kind renders D1 (its drug), the D2 row of the
 surfaces-base deletes the files of 0.1 and nothing else; cli has no `review` command (contract 2.6). The remainder
 `tahoemap/review/__init__.py` (imports `os`), `verify.py` (imports `tools`) and `tools.py` (imports `common.urlopen`
 and `review_dir`; it imports `dossier` only inside `tahoe_lookup`, tools.py:701) stay importable until vault deletes
-them in round 6: `test_surfaces_rules.review_remainder_imports` imports the three modules and fails on an ImportError;
-`tahoe_lookup` is not called by any remaining code (`vault.py` uses `verify` names only).
+them in round 6: their module-level imports resolve; `tools.py:701` imports the deleted `dossier` inside
+`tahoe_lookup`, reported LEGACY by `test_contract.imports_resolve` until vault deletes `tools.py` in round 6 (contract
+7.2; FEASIBILITY-1). `test_surfaces_rules.review_remainder_imports` imports the three modules (fails on an
+ImportError) and checks that `imports_resolve` reports `tools.py:701` as LEGACY and no FAIL in them; `tahoe_lookup`
+is not called by any remaining code (`vault.py` uses `verify` names only).
 
 ---------------------------------------------------------------------------------------------------------------------
 ## 3. Package `vault` (round 6): stage `vault`, `tahoemap/vault.py`
@@ -336,14 +388,18 @@ drugs, lines, plates, wells, plate_dose_groups, info.json); `embed/` (genes, dru
 gene_vectors.npy, drugdose_vectors.npy, components.parquet, component_gene_rank.npy, line_response_vectors.npy);
 `relations/gene_relations.parquet`; `graph/` (nodes, modules, module_pooled_z.npy, module_line_spread.npy);
 `atlas/effects/` (W2.npy, W1.npy, wells.parquet, plate_offset.npy, build_info) for plate notes; comparisons through
-`comparisons_view`; `validation/` (modules.csv, module_organs.parquet, info.json); `reference/genes.parquet`,
-`xref/crossref/*`, `xref/effects/*`, `xref/genotype/*` through `xref_registry.read(consumer="tahoemap.vault")`;
+`comparisons_view`; `reference/genes.parquet`, `xref/crossref/*`, `xref/effects/*` through
+`xref_registry.read(consumer="tahoemap.vault")`; `validation/` (modules.csv, module_organs.parquet,
+arm_gene_list_cos.parquet, info.json) and `xref/genotype/*` only through the sections of
+`tahoemap/surface_parts/validate_genotype.py` (X4, X8-X11), which validate-genotype writes in the same round 6: vault
+uses them from its round-6 amendment step on (contract 8.2 forbids a dependence on the other package of its round);
+until then those sections print `0 of 0 rows: validate not converted` (FEASIBILITY-3);
 `flags` registry and the flag files of every stage (`flags.read_set`, `flags.ids_column` columns as stored).
 
 Params (`schema_parts/vault.py` `PARAMS`, display sizes; e1e107c constants kept by value): `vault_n_pred` 5,
 `vault_n_glance` 3, `vault_n_single` 3, `vault_n_drugs` 15, `vault_n_partners` 12, `vault_n_near_drugs` 8,
 `vault_n_genes_dose` 12, `vault_n_line_list` 12, `vault_n_own_level` 15, `vault_n_mod_drugs` 10, `vault_n_members` 15,
-`vault_n_similar` 10, `vault_home_modules` 12, `vault_genes_per_folder` 1000, `vault_names_per_index` 5000,
+`vault_n_similar` 10, `vault_n_units` 12, `vault_n_organs` 12 (X9, X10; COMPLETENESS-3), `vault_home_modules` 12, `vault_genes_per_folder` 1000, `vault_names_per_index` 5000,
 `vault_max_text` 500 (characters of a registry text before `... (k of N characters)`), canvas: `canvas_span` 3000,
 `node_w` 180, `node_h` 50, grid 200 x 70. Removed constants: `N_CANDIDATES`, `ARM_NAMES`, `E_MIN` (deprecated name,
 VAULT-55), every rule fallback (`LINE_Z_FALLBACK`, the fold cut, the cell-cycle defaults: VAULT-54, -55).
@@ -356,13 +412,13 @@ in titles, links and cells map through the keys tables), `flag_text_marks = ("Fl
 | path (under `vault/`) | kind | rows / content | key |
 |---|---|---|---|
 | `Home.md` | md | run facts (stage versions and options from stamps; no times, no absolute path: VAULT-163, -164), counts (G, tokens with reads, D, DR, L, P, N, modules), flag tallies by id over every stage (`info.json["flag_tallies"]`), the largest `vault_home_modules` modules by n_genes (k of N), links to Indexes and How to read | - |
-| `How to read this vault.md` | md | generated: one section per note kind listing its sections with their Section titles and column definitions from `schema` FileSpecs; the flag legend of every id in the registry (R5); the param values; no hand-written reading text (VAULT-40, -169..-174) | - |
+| `How to read this vault.md` | md | generated: one section per note kind listing its sections with their Section titles and column definitions from `schema` FileSpecs; the flag legend of every id in the registry (R5; each legend line starts `Flags:`, inside `flag_text_marks`; OBJECTIVITY-3); the param values; the vehicle rule as a `Vehicle:` line (R16); no hand-written reading text (VAULT-40, -169..-174) | - |
 | `Genes/G<NN>/<name>.md` | md | one note per token with `reads_total > 0` and `gene_key_tie_size == 1`; NN = `col // vault_genes_per_folder` (2 digits); sections 3.3 | col |
 | `Genes/tie groups/T<col>.md` | md | one note per gene_key tie group of size > 1 (col = the group's first member); lists every member (col, token_id, symbol, ensembl_id) and the sections 3.3 of the first member; the zero-read tie group's note shows `no_reads_in_source` and its member count | gene_key_tie_group |
-| `Drugs/<name>.md` | md | one note per drug: surfaces D1, D2, then per dose P1, P2 (n = vault_n_genes_dose), P3, P4, P5 (n = vault_n_line_list), P6 (vault_n_near_drugs), P7, C; X5-X7 last | drug_rank |
-| `Cell lines/<name>.md` | md | one note per line: L1-L7 (n = vault_n_own_level, vault_n_line_list), C, X8 | line |
+| `Drugs/<name>.md` | md | one note per drug: surfaces D1, D2, then per dose P1, P2 (n = vault_n_genes_dose), P3, P4, P5 (n = vault_n_line_list), P6 (vault_n_near_drugs), P7, C; X5-X7 last, then X10 per dose (n = vault_n_organs) | drug_rank |
+| `Cell lines/<name>.md` | md | one note per line: L1-L7 (n = vault_n_own_level, vault_n_line_list), C, X8, X9 (n = vault_n_units; VAULT-47, -91, -138, -139), X10 (VAULT-117); with `--with-suite-lists` the suite blocks of 60-validate-genotype 9.3 keyed by dd (VAULT-08, -115, -121, -167) | line |
 | `Plates/<name>.md` | md | one note per plate: tables/plates row; the 8 x 12 grid of slots with the well's drug-dose label and vehicle mark (R16); every well (also wells without a slot, listed under the grid: VAULT-108) with reads_total, umi_total, flag_ids; per plate-dose group: factor, factor_raw (twin), n_drug_wells, flag_ids; per well the median over genes of W2 and W1 (twin) | plate |
-| `Modules/M<id>.md` | md | graph/modules row; members by member_order per arm (first vault_n_members, k of N); module pooled z first vault_n_mod_drugs each way (k of N with n_dd_with_value); module_line_spread by value (k of L); X4 and the module x organ rows of `validation/module_organs.parquet` (xref) | module |
+| `Modules/M<id>.md` | md | graph/modules row; members by member_order per arm (first vault_n_members, k of N); module pooled z first vault_n_mod_drugs each way (k of N with n_dd_with_value); module_line_spread by value (k of L); X4 (list overlaps, read-sharing counts, chrY counts as one xref block: VAULT-152, -155, -156), the module x organ rows of `validation/module_organs.parquet` (xref; VAULT-117), X11 (arm tokens x lists, first vault_n_members by mean_cos, k of N: VAULT-103, -154) | module |
 | `Modules/M<id>.canvas` | canvas | JSON Canvas: one node per member (first `canvas_span` by member_order), placed at graph nodes (x, y) scaled to the canvas; members with NaN coordinates get a text node `x, y: no value` in a column right of the drawing (VAULT-159); colours: two neutral colours by side_code (+1 "1", -1 "2"), legend `colour = side_code` (VAULT-157) | module |
 | `Indexes/Genes A-Z <k>.md` | md | every token (G rows) by label then col: label, col, token_id, link to its note or tie-group note, reads_total; `vault_names_per_index` rows per file (VAULT-28, -53, -162) | col |
 | `Indexes/Genes by col <k>.md` | md | the same rows by col | col |
@@ -371,7 +427,7 @@ in titles, links and cells map through the keys tables), `flag_text_marks = ("Fl
 | `.obsidian/app.json` | json | `{"userIgnoreFilters": []}` (VAULT-175) | - |
 | `.obsidian/graph.json` | json | default graph settings with no search filter and `showOrphans: true` (VAULT-176) | - |
 | `.tahoemap-paths.json` | json | `generated_by` "tahoemap.vault", `version` 10, `root` "vault", `site_url`, and maps from key (string) to note path: `gene` (all G cols: note or tie-group note), `drug`, `dd` (drug note path + `#` + dose heading anchor), `line`, `plate`, `module` (VAULT-28; read by explorer 6.5 and the map) | - |
-| `.tahoemap-manifest.json` | json | every file written: path, bytes, sha256; `run_id` (R13) | path |
+| `.tahoemap-manifest.json` | json | every file written: `path` (role label, `label_field = "*"`), `bytes` and `sha256` (role run_fact: digest of a file compared unit by unit elsewhere); `run_id` (role option_record, `option = "*"`; R13, OBJECTIVITY-4) | path |
 
 Stage info (`run_stage` returns; cli stamps): counts per note kind, `name_collisions` (list of `{title, keys}`),
 `inputs_absent`, `nan_counts`, `bytes_total`, `files_total`. No `fragments`, `concepts`, `literature`, `direction`,
@@ -421,7 +477,8 @@ B_DRUG + L x B_LINE + P x B_PLATE + n_modules x (B_MODULE + B_CANVAS) + 2 x G x 
 12,000`, `B_DRUG = 60,000`, `B_LINE = 40,000`, `B_PLATE = 60,000`, `B_MODULE = 15,000`, `B_CANVAS = 60,000` bytes
 (measured on the synthetic fixture at `--genes 62713` by `test_scale --stages vault`; the delivery records the
 measured means and sets each constant to the mean rounded up to 1,000 B). At REAL_DIMS with n_modules = 235:
-0.78 GB. `tmp_bytes` = the same (vault.tmp and vault coexist until the swap). Files: about G + 700 notes; folders hold
+0.78 GB. `tmp_bytes = {"tmp:vault.old": <bytes of the current vault/ folder>}` (R14: the old tree is kept until the
+swap; 0 on a first run; computed from `opts.out`; FEASIBILITY-5). Files: about G + 700 notes; folders hold
 at most 1,000 notes (`Genes/G<NN>`: 63 folders at REAL_DIMS).
 
 ### 3.6 Windows hazards (designed in)
@@ -429,8 +486,11 @@ Paths: the longest note path `vault/Genes/G62/<80 characters> (col 62712).md` is
 longer than 140 characters the stage stops before writing with the path length found (MAX_PATH 260 without the
 extended-length prefix; Obsidian does not use it). Case-insensitive name clashes are resolved by 3.4. Memory maps of
 W1 / W2 are opened per plate inside `open_maps` and closed before the next plate and before the swap (VAULT-62). The
-stale cleanup removes files one at a time with `common.remove_file`, counts `OSError`s per path and lists them in the
-stage info (VAULT-25). `assert` is replaced by `RuntimeError` (VAULT-24).
+folder swap of R14 is the only write method; when the rename `vault` -> `vault.old` raises `OSError` (an open
+Obsidian vault, an Explorer window or a virus scanner holds a handle inside it), the R14 fallback runs: each file of
+`vault.tmp/` is moved over its target with `common.replace_file`, files of the old `.tahoemap-manifest.json` absent
+from the new one are removed one at a time with `common.remove_file`, `OSError`s are counted per path and listed in
+the stage info `swap_fallback_errors` (VAULT-25), and `vault.tmp/` is removed (FEASIBILITY-14). `assert` is replaced by `RuntimeError` (VAULT-24).
 
 ---------------------------------------------------------------------------------------------------------------------
 ## 4. Package `map` (round 7): stage `map`, `tahoemap/html_map.py`
@@ -465,7 +525,8 @@ relation edges and the graph's own edges unfiltered (MAP-96). Removed: `MOD_Z` (
 
 The page data `D` (one JSON object; R15 coding; INNER_SPECS per key, columns as below; order col asc unless stated):
 - `stamp`: map version, `run_id`, bytes per part, `genes_total` (G), `genes_drawn` (finite x), `genes_searchable` (G),
-  counts per key, `inputs_absent`, the thresholds in effect of every flag id shown, `site_url`, `explorer_base`
+  counts per key, `inputs_absent`, `thresholds` (the thresholds in effect of every flag id shown; role `flag_record`
+  in the map's INNER_SPECS, OBJECTIVITY-3), `site_url`, `explorer_base`
   (written as a separate key `explorer_base` that the explorer replaces by key, not by regex: 6.5).
 - `genes` (G rows, col order): col, label, symbol, token_id, x, y, xs, ys, xm, ym, xsm, ysm (float32 rounded to 3
   significant digits for drawing; NaN -> null, not drawn: MAP-87, -88), module, side_code, arm_code, axis_proj,
@@ -522,7 +583,8 @@ once (MAP-137), write parts then the page (R14).
 gene_dd block `256 x D x 120 B` (0.035) + tour `G x A x 4 B` with A = 64 (0.016) + JSON text of the largest key
 (`G x 900 B` = 0.056, twice while encoding: 0.113) = 0.50 GB at REAL_DIMS. `disk_bytes` = `G x 1,050 B + D x 120 B
 + n_modules x 2,500 B + n_edges x 22 B + 1.2 MB` (page shell); at REAL_DIMS with 235 modules and 0.6 M edges: 0.08
-GB in 2 parts (constants measured as for the vault by `test_scale --stages map`, MAP-135). `tmp_bytes` = disk_bytes.
+GB in 2 parts (constants measured as for the vault by `test_scale --stages map`, MAP-135). `tmp_bytes =
+{"tmp:map.old": <bytes of the current map/ folder>}` (R14; 0 on a first run; FEASIBILITY-5).
 
 ### 4.5 Windows hazards
 `replace_file` with its retry for the page and each part (MAP-136); `gene_unit.npy` map closed (MAP-32); no process
@@ -585,7 +647,17 @@ console: text encoded with the console encoding and `errors="replace"`; the coun
 (LOOKUPS-EXPLORER-74). `np.errstate` local (R12: -73).
 
 ---------------------------------------------------------------------------------------------------------------------
-## 6. Package `explorer-export` (round 8)
+## 6. Packages `explorer-data` and `explorer-app` (round 8; FEASIBILITY-10)
+
+The first attempt's package explorer-export is split in two with the data format as their interface (contract 7.1,
+7.3): `EXPLORER_PATHS` (6.2), the parts and their `INNER_SPECS` (6.3) and the `d/*.js` meta files (6.3).
+- **explorer-data** (lands first): 6.1, 6.2, 6.3, 6.5, 6.7, 6.8, 6.9, `docs/explorer-data.md` (6.6), the deletion
+  of `direction.py` / `direction_view.py`, `schema_parts/explorer_data.py`, `tests/test_explorer_rules.py`. Its
+  acceptance runs on the fixture OUT with the e1e107c pages (the pages read only `d/paths.js`, `d/volumes.js` and the
+  parts; a page error is reported by explorer-app's test, not by this one).
+- **explorer-app** (lands second): 6.4, `docs/explorer.md` (6.6), `schema_parts/explorer_app.py` (a marker module),
+  `tests/test_explorer_app.py` (browser and JS checks: the JS part of `test_contract.one_definition`, routes, flag
+  texts, the path scheme read from `d/paths.js`). Its tests run on the explorer-data fixture OUT (contract 8.2).
 
 ### 6.1 Stage `explorer` (`tahoemap/explorer.py`): interface, inputs, constants
 `run_stage`, `need`, `VERSION = 5`, `CONTRACT = "2.0.0"`; options: `site_url`, `data_url`, `line_dd` (`--line-dd`,
@@ -599,13 +671,16 @@ default off: the y/ volume), `pages_max_mb` (905), `memory_gb`. Imports: `common
 `_REL_DOCS` prose (column docs are the FileSpec definitions: -79, -80, -116, -117, -155), `CITATION` (read from
 `common.CITATION`: -114). `LINE_CHUNK` becomes the block size of 6.7.
 
-Inputs (R10): every file the vault reads (3.1) except the vault notes; plus `tensor/DDL_lfc.npy`, `DDL_z.npy`,
-`DDL_z_unscaled.npy` (per-line values), `atlas/effects/DD_*.npy` (pooled arrays, every twin), `atlas/effects/
-W1.npy`, `W2.npy`, `Z.npy` (well values), `graph/module_line_z.npy` (+ `_unscaled`, not `module_scores.npy`: space
+Inputs (R10): every file the vault reads (3.1) except the vault notes; plus `tensor/DDL_lfc.npy`, `DDL_lfc_W0.npy`,
+`DDL_lfc_raw.npy`, `DDL_z.npy`, `DDL_z_unscaled.npy`, `tensor/well_counts.npy` and the line centre and scale arrays
+(per-line values), `atlas/effects/DD_*.npy` (pooled arrays, every twin), `atlas/effects/W1.npy`, `W1_raw.npy`,
+`W2.npy`, `position_effect.npy`, `Z.npy`, `Z_unscaled.npy`, `position_n_donors_used.npy`, `plate_base.npy`,
+`plate_offset.npy` (well and plate values; COMPLETENESS-1), the files of COMPLETENESS-2 listed in 6.3 (atlas,
+tables, embed, relations, xref, xref/genotype and validation files), `graph/module_line_z.npy` (+ `_unscaled`, not `module_scores.npy`: space
 9.2), `comparisons/*` through `comparisons_view` readers, `validation/report.md` (shown as text), the docs listed in
 6.6, `vault/.tahoemap-paths.json`, `map/gene_map.html` (copied into the web volume with its `explorer_base` key set: 6.5).
 
-### 6.2 Volumes and the path scheme (`EXPLORER_PATHS`, `schema_parts/explorer_export.py`; CORE-136, LOOKUPS-EXPLORER-214)
+### 6.2 Volumes and the path scheme (`EXPLORER_PATHS`, `schema_parts/explorer_data.py`; CORE-136, LOOKUPS-EXPLORER-214)
 ```python
 EXPLORER_PATHS = {
   "format": "TSF1", "bucket": 16, "data_volume_max_mb": 4500, "web_max_mb": 905,
@@ -625,6 +700,8 @@ EXPLORER_PATHS = {
     "xl": ("xr/l.js", "-", "data"),
     "xm": ("xr/m.js", "-", "data"),
     "xs": ("xr/suite/{name}.js", "suite list name", "data"),   # only with with_suite_lists (R2)
+    "xu": ("xr/u/{geno_unit // 100:02d}.js", "geno_unit // 100", "data"),   # COMPLETENESS-2, -3
+    "xv": ("xr/v/{name}.js", "validation table name", "data"),           # COMPLETENESS-2
     "meta": ("d/{name}.js", "name", "web"),
     "search": ("d/search/{k:02d}.js", "k = col // 4096", "web")}}
 ```
@@ -648,25 +725,28 @@ FileSpec, with role, dtype and definition copied from `schema` at build time)
 | kind | parts (source; rows) |
 |---|---|
 | g (16 cols) | `gdd` (tables/gene_dd: every (col, dd) of the bucket, columns of 2.2 of 20-tables except labels; float32 exact; flag_ids as codes into `d/flags.js`); `gene` (tables/genes, embed/genes, graph/nodes rows); `le` (tables/line_effects: every (col, line)); `dlt` (tables/drug_line_top rows of the cols); `rel` (relations rows with col_a in the bucket, every stored row); `relb` (rows with col_b in the bucket: projection of `rel`, LOOKUPS-EXPLORER `PROJECTIONS` kept); `gedge` (graph/edges rows with an end in the bucket); `cmp` (comparisons rows with target or set gene in the bucket, every kind, via `CV.gene_rows(..., n=None)`: every row, numbers only: -93) |
-| x (1 col) | per-line arrays of the token: `lfc`, `z`, `z_unscaled` (D x L, float16 from tensor DDL_*; `ddl_value_clipped_float16` count in meta), `poseff` (atlas/effects/DD_poseff.npy column of the token, D float32), `n_cells` (D x L int16 cells of the line at the drug-dose) |
-| p (1 dd) | pooled arrays of the drug-dose over every token: lfc, lfc_W0, z, z_unscaled, log10_q_up, log10_q_down, call (G each, float32 / int8, from atlas/effects rows); `dlr` (tables/drug_line_response rows of dd); `sim` (embed/drug_similarity rows of dd, every one of D - 1); `wells` (wells of dd); `cmp` (cells, selectivity, level_dd rows of dd via CV) |
+| x (1 col) | per-line arrays of the token: `lfc`, `lfc_W0`, `lfc_raw`, `z`, `z_unscaled` (D x L, float16 from tensor DDL_lfc, DDL_lfc_W0, DDL_lfc_raw, DDL_z, DDL_z_unscaled; `ddl_value_clipped_float16` count in meta); per-well arrays of the token `w1`, `w1_raw`, `w2`, `position_effect`, `z_well`, `z_well_unscaled` (N float32 from atlas/effects W1, W1_raw, W2, position_effect, Z, Z_unscaled), `position_n_donors_used` (N int16), `counts` (N int64 from tensor/well_counts.npy); `plate_base` (P x L float32 from atlas/effects/plate_base.npy), `plate_offset` (P float32), `line_center`, `line_scale`, `line_scale_source` (L, from tensor); `poseff` (atlas/effects/DD_poseff.npy column of the token, D float32), `n_cells` (D x L int16 cells of the line at the drug-dose) (COMPLETENESS-1; the e1e107c step B arrays w1, w2, wz, counts, wpu, poseff, plate baselines and offsets are kept) |
+| p (1 dd) | pooled arrays of the drug-dose over every token: `lfc`, `lfc_W0`, `lfc_raw`, `z`, `z_unscaled`, `log10_p_up`, `log10_p_down`, `log10_q_up`, `log10_q_down`, `log10_q_up_unscaled`, `log10_q_down_unscaled`, `call`, `call_unscaled`, `poseff` (G each, float32 / int8, from atlas/effects rows; COMPLETENESS-1, R9); `ddrow` (atlas/effects/drugdoses and tables/drugdoses rows of the dd: replicate_r, context means and maxima, n_sig_genes and twins as stored); `ddpairs` (tables/dd_pairs rows with the dd on either side); `dlr` (tables/drug_line_response rows of dd); `sim` (embed/drug_similarity rows of dd, every one of D - 1); `wells` (wells of dd); `cmp` (cells, selectivity, level_dd rows of dd via CV) |
 | y (1 dd) | per-line arrays of the drug-dose: lfc, z (G x L float16) (`--line-dd` only) |
-| l (1 line) | tables/lines row; line_effects baseline_cpm and expressed of every token (G); module_line_z and _unscaled at the line (n_modules x D float32); module_line_spread; drug_line_response rows of the line (D); `cmp` (sets with the line on a side) |
+| l (1 line) | tables/lines row; line_effects baseline_cpm and expressed of every token (G); module_line_z and _unscaled at the line (n_modules x D float32); module_line_spread; drug_line_response rows of the line (D); the well x line arrays of atlas/effects at the line: `A`, `A2`, `zA`, `zA_uncorrected`, `VA`, `beta`, `beta_uncorrected`, `rcor`, `rcor_uncorrected`, `beta_n` (N each; COMPLETENESS-2); `cmp` (sets with the line on a side) |
 | m (1 module) | graph/modules row; members (every token of the module by member_order); module_pooled_z (+ _unscaled) over D |
 | dr (1 drug) | tables/drugs, embed/drugs rows; drug_dose_pairs rows of the drug |
-| pl (1 plate) | tables/plates row; wells of the plate (tables/wells, atlas wells, W1 and W2 medians over tokens per well); plate_dose_groups rows; plate_pairs rows |
+| pl (1 plate) | tables/plates row; wells of the plate (tables/wells, atlas wells, W1 and W2 medians over tokens per well); `wrows` (atlas/effects/wells rows, atlas/effects/composition_shift rows of the plate's wells, atlas/sample_map.csv rows, atlas/well_position_check.csv rows); `wpairs` (tables/well_pairs rows of the plate); the plate's rows of atlas/effects `plate_scale_gene.npy`, `plate_ratio_gene*.npy`, `slot_median.npy` (G each); plate_dose_groups rows; plate_pairs rows (COMPLETENESS-2) |
 | cs (100 sets) | comparisons/line_sets rows (sizes, sides, member lines) via CV |
-| xg, xd, xl, xm, xs | cross-references (R1) through `xref_registry.read(consumer="tahoemap.explorer")`: xg = reference/genes rows of the cols, xref/crossref/gene_pairs rows of the bucket's stored partner pairs, xref/effects/genes rows and cc_share columns of the cols; xd = xref/crossref/drugs and dds rows of the drug, drug_target_members; xl = xref/genotype/lines, organs, records; xm = validation/modules.csv, module_organs; xs = suite tables (R2) |
+| xg, xd, xl, xm, xs, xu, xv | cross-references (R1) through `xref_registry.read(consumer="tahoemap.explorer")`: xg = reference/genes rows of the cols, xref/crossref/gene_pairs rows of the bucket's stored partner pairs, read_sharing_pairs rows of the cols, xref/effects/genes rows, list_members rows of the cols, and the `cc_pred`, `cc_pred_W0`, `cc_share`, `cc_share_W0` columns of the cols (D each); xd = xref/crossref/drugs and dds rows of the drug, drug_target_members, drug_pairs rows of the drug's drug-doses, drug_target_comparisons rows of the drug's classes; xl = xref/genotype/lines, organs, records, definitions; xm = validation/modules.csv, module_organs, enrichment, arm_gene_list_cos, module_classes rows of the module and xref/effects/modules, module_drugdoses, module_covariates rows of the module; xs = suite tables (R2); xu (100 units) = xref/genotype/units rows, cset_records rows, and per unit the `response/` and `baseline/` rows (G) and the `cells/` and `selectivity/` rows (D) of `xref/genotype/` (COMPLETENESS-2, -3); xv = validation/sets, set_pairs (by list), classes, drug_class_check, unit_list_tests, metrics.json, xref/genotype/organ_groups, organ_dd (one file per table) |
 `d/` meta files (web): `core.js` (dims, run_id, stage versions and options, parameters of every stage from
 `info.json["parameters"]`, the per-line cut from tables info with its source: -87, -122, -154; module list from
 graph info; counts per source table for the self-check), `flags.js` (registry entries of every id that occurs:
-id, level, stage, rule, template, thresholds in effect; the code table of flag id sets: -78, -101, -139), `paths.js`,
-`volumes.js`, `hosts.js`, `files.js` (every input file mapped: source, part, rows; the unmapped files listed in full:
--95), `docs.js` (column docs from FileSpec definitions; the docs texts of 6.6), `keys.js` (labels by key: genes label,
+id, level, stage, rule, template, thresholds in effect (role `flag_record` in its INNER_SPECS, so inert modes
+compare it as flag text; OBJECTIVITY-3); the code table of flag id sets: -78, -101, -139), `paths.js`,
+`volumes.js`, `hosts.js`, `files.js` (every input file mapped: source, part, rows; a file not shown by any part is
+listed with its bytes, OUT path and the reason, the only accepted reason being R19's size rule: -95, COMPLETENESS-2),
+`embed.js` (embed/components, contexts, broad_components and embed/drugdoses rows), `fdr.js` (relations/fdr_curve.csv
+rows; COMPLETENESS-2), `docs.js` (column docs from FileSpec definitions; the docs texts of 6.6), `keys.js` (labels by key: genes label,
 symbol, token_id; dds; drugs; lines; plates), `search/<k>.js` (label, symbol, token_id per col: numeric entities only;
 xref search terms in `xr/search.js`, loaded when the user ticks "search cross-references": -88, -144).
-Not written: `d/below.js` (-89), `d/groups.js`, `d/dg/` (-93), `d/val.js` (-94: its numeric parts move to `xm`, suite
-parts to `xs`), `FLAG_WORDS`, the `clean` bit (-101), the direction reference rows (-110), the review inventory entries
+Not written: `d/below.js` (-89), `d/groups.js`, `d/dg/` (-93), `d/val.js` (-94: its numeric parts move to `xm` and
+`xv`, suite parts to `xs`), `FLAG_WORDS`, the `clean` bit (-101), the direction reference rows (-110), the review inventory entries
 (-81, REVIEW-DATA-DOCS-378).
 
 ### 6.4 Pages (`explorer_app/`)
@@ -680,7 +760,18 @@ G x D file (-174); tables: a rank column with tie groups (30_table: -137); CSV f
 sha256(name)>` when cut (90_csv: -216); errors: every missing part has its error box (20_load: -136), the unreachable
 host message includes `hosts.error` (-134); constants only from `d/core.js` meta, a missing constant shows an error
 box (-154); the About page lists, from `core.js` counts, every source table with "rows shown of rows in source" and
-every remaining upstream cap (e.g. `relations_top`) as k of N (-149).
+every remaining upstream cap (e.g. `relations_top`) as k of N (-149). New page blocks (explorer-app):
+- gene page tab "Wells": the per-well arrays of the `x` part (w1, w1_raw, w2, position_effect, z_well,
+  z_well_unscaled, position_n_donors_used, counts) by plate grid (8 x 12 slots per plate), every one of the N wells
+  (wells without a slot listed under the grid), the vehicle wells marked by the one neutral marker and the
+  `tm-option` vehicle line (R16); plate_base and plate_offset per plate beside the grid (COMPLETENESS-1);
+- gene page block "Genotype units": the unit rows of the token read from `xu` (D, D_uncorrected, T, T_unscaled,
+  log10_p, log10_q per unit, by log10_q ascending, then geno_unit; k of N), numbers as stored; the page computes no
+  group mean (COMPLETENESS-3; LOOKUPS-EXPLORER-172, TESTS-195);
+- line page: records, definitions and units from `xl` and `xu` with their numbers; no "natural knockout" column
+  (LOOKUPS-EXPLORER-202); pages read `validation/unit_list_tests` and, with the option, `validation/line_controls`
+  rows from `xv` / `xs` by key (DIRECTION-140);
+- About page tab "Validation": the `xv` tables, each with its FileSpec column docs.
 
 ### 6.5 `links.py`, `tsf_reader.py`, vault and map links
 `links.py` (CORE-135..-137): `GENE_TABS = ("overview", "drugs", "lines", "corr", "partners", "comparisons", "baseline",
@@ -694,8 +785,8 @@ col_a, col_b)`, `browse`, `search`, `files`, `home`, `map_gene`; `group` and the
 their INNER_SPECS column roles. The map page copy in the web volume has its `explorer_base` key replaced through the
 JSON object (`D["stamp"]["explorer_base"] = base`, re-encoded), not by a text regex.
 
-### 6.6 Docs (`docs/explorer.md`, `docs/explorer-data.md`)
-Rewritten from section 9: what each page shows (sections by definition), the path scheme (`EXPLORER_PATHS` table
+### 6.6 Docs (`docs/explorer.md`: explorer-app; `docs/explorer-data.md`: explorer-data)
+Rewritten from section 9 (the pages part in `docs/explorer.md`, the data part in `docs/explorer-data.md`): what each page shows (sections by definition), the path scheme (`EXPLORER_PATHS` table
 generated into the doc by `tests/test_explorer_rules.py::docs_paths`, which fails on a mismatch), the TSF1 format,
 volumes and hosts, every part with its source FileSpec, the measured sizes at real width (filled by integration from
 `docs/real-size.md`, DIRECTION-144 pattern), the cache budget of 20_load (300 MiB, measured peak from the browser
@@ -704,22 +795,35 @@ test: -133). No direction, review, concept or "novel" text (REVIEW-DATA-DOCS-245
 ### 6.7 Steps, chunking, memory, disk
 A keys, meta and names; B gene blocks of 256 cols (16 buckets): read gene_dd, line_effects, drug_line_top, relations,
 comparisons rows of the block (`read_rows(key_range)`), DD_* column slices `[:, c0:c1]` and tensor slabs
-`DDL_*[c0:c1]` inside `open_maps` (closed after the block: -97), write g/, x/, xg/ shards; C drug-dose files p/ in
+`DDL_*[c0:c1]` and the well arrays `W*[:, c0:c1]` inside `open_maps` (closed after the block: -97), write g/, x/, xg/
+shards; C drug-dose files p/ in
 blocks of DB drug-doses (rows `DD_*[d0:d1, :]`); D line, module, drug, plate, set files; E web meta and the map copy;
 F (`--line-dd`) y/ files in blocks of DDB drug-doses (`DDL_*[:, d0:d1, :]`, DDB from `common.chunk_size(memory_gb,
 bytes_per_unit = G x L x 4 x 3, n_units = D, fixed_gb = 0.4, share = 0.5)`: -113); G checks (row counts per source
 part equal the source rows; documented columns; limits; self-check of every 97th data file and every web file: -123,
 -124); swap (R14: -125).
 `need`: mem_holds 0.30 (interpreter, zlib) + keys and names `G x 300 B` (0.019) + block B: gene_dd `256 x D x 120 B`
-(0.035), DD column slices `256 x D x 4 B x 12` (0.014), tensor slabs `256 x D x L x 4 B x 3` (0.174), encoded shards
-of the block `256 x B_GENE_DATA x 2` (0.146), comparisons rows `256 x 160 x 60 B` (0.002) + block C: `DB x G x 4 B x
-8` with DB = 16 (0.032) = 0.72 GB at REAL_DIMS; with `--line-dd`, step F holds `DDB x G x L x 4 B x 3` set by
+(0.035), DD column slices `256 x D x 4 B x 12` (0.014), tensor slabs `256 x D x L x 4 B x 5` (0.290; lfc, lfc_W0,
+lfc_raw, z, z_unscaled), well slices `256 x N x 4 B x 7` (0.010), encoded shards of the block `256 x B_GENE_DATA x 2`
+(0.230), comparisons rows `256 x 160 x 60 B` (0.002) + block C: `DB x G x 4 B x 14` with DB = 16 (0.056) = 0.96 GB
+at REAL_DIMS (COMPLETENESS-1); with `--line-dd`, step F holds `DDB x G x L x 4 B x 3` set by
 chunk_size to `0.5 x memory_gb`. `disk_bytes` = `G x B_GENE_DATA + D x B_DD_DATA + L x B_LINE_DATA + n_modules x
 B_MOD_DATA + web`, with `B_GENE_DATA = 284,000`, `B_DD_DATA = 2,300,000`, `B_LINE_DATA = 4,000,000`, `B_MOD_DATA =
 40,000` bytes and web = `G x 120 B + 6 MB + map page bytes` (constants measured by `test_scale --stages explorer` at
-`--genes 62713` and set as in 3.5): 17.8 + 2.6 + 0.2 + 0.01 + 0.1 = 20.7 GB at REAL_DIMS in 5 data volumes; with
-`--line-dd` + `D x G x L x 2 x 2 B x 1.07` (15.2 GB) in 4 data_dd volumes. `tmp_bytes` = `disk_bytes` (explorer.tmp
-and the old explorer coexist until the swap). These figures replace the docstring's 16,643-gene sizes (-75, -126).
+`--genes 62713` and set as in 3.5): 17.8 + 2.6 + 0.2 + 0.01 + 0.1 = 20.7 GB at REAL_DIMS before the COMPLETENESS-1
+and -2 parts. Those parts add (uncompressed bytes; the estimate takes 0.6 of them, the zlib ratio the current
+`B_GENE_DATA` implies for the x part, and `disk_bound` takes them whole):
+- x part, per token: `N x (6 x 4 + 2 + 8) B + P x L x 4 B + 3 x L x 4 B + 2 x D x L x 2 B` = 45,696 + 2,800 + 600 +
+  226,400 = 275,496 B, so `B_GENE_DATA = 450,000` (estimate; bound 559,496): +10.4 GB (bound +17.3 GB);
+- p part, per dd: `G x 21 B` (lfc_raw, two unscaled q, call_unscaled, two p) = 1,316,973 B, so `B_DD_DATA =
+  3,090,000` (bound 3,616,973): +0.9 GB (bound +1.5 GB);
+- the COMPLETENESS-2 parts (ddrow, ddpairs, wrows, wpairs, l arrays, xu, xv, xg / xm additions, embed.js, fdr.js):
+  `B_EXTRA = 0.6 x` the sum of their source files' `disk_bytes` (read from the source stages' `need(dims)`), bound the
+  sum itself: +3.4 GB (bound +5.6 GB; `xref/genotype/` 4.33 GB of it).
+`disk_bytes` = 28.2 + 3.5 + 0.2 + 0.01 + 0.1 + 3.4 = 35.4 GB at REAL_DIMS (`disk_bound` 45.1 GB) in 8 data volumes;
+with `--line-dd` + `D x G x L x 2 x 2 B x 1.07` (15.2 GB) in 4 data_dd volumes. `tmp_bytes = {"tmp:explorer.old":
+<bytes of the current explorer/ folder>}` (R14; 0 on a first run; FEASIBILITY-5). These figures replace the
+docstring's 16,643-gene sizes (-75, -126); `test_scale --stages explorer` measures them.
 
 ### 6.8 `tahoemap/export.py` (not a stage; writes only under DEST)
 Results export `tahoe export DEST`: `FOLDERS = ("vault", "map", "tables", "validation", "comparisons", "graph",
@@ -821,7 +925,7 @@ output of `tests/run_tests.py` and on small frames)
 - `tests/test_lookups.py` (lookups): `every_command` on planted keys; `values_exact` (`--json`); `pair_equals_relations`
   (stored pairs bit-equal: -59); `signature_null` (decile pools, no repeat in a set, seed from keys: same p in variant
   K; -68, -72); `columns_named_when_dropped` (-07); `ties` (-45); `writes_nothing`; `top_all`.
-- `tests/test_explorer_rules.py` (explorer-export): `paths` (every kind decoded by `tsf_reader.read_path` and by the JS
+- `tests/test_explorer_rules.py` (explorer-data): `paths` (every kind decoded by `tsf_reader.read_path` and by the JS
   scheme in node when installed: LOOKUPS-EXPLORER-214, contract `test_contract.explorer_paths`); `rows_complete` (per
   part, decoded rows == source rows); `flags` (TESTS-157: `d/flags.js` entries equal the registry, every id in data is
   in it); `no_words` (every JS string literal and every page text: R6); `readme_stage_order` (TESTS-202); `volumes`
@@ -830,14 +934,25 @@ output of `tests/run_tests.py` and on small frames)
   `json_nonfinite` (R15 round trip: -82); `docs_paths` (6.6); `export_lists` (upload lists never name
   `EXPLORER_EXPORT.json`, publish scripts or `batches/`: -242; a changed file with equal size and mtime caught by
   `--force` and by the stamp change: -228; a dropped volume removed: -235); `module_pages` and `flag_texts` (the
-  replacements core's retire entries name: 10-core 11).
+  replacements core's retire entries name: 10-core 11); `x_part_units` (decoded x and p parts equal the source arrays
+  bit for bit for the planted tokens and drug-doses, twins included: COMPLETENESS-1); `units_reachable` (R19: for the
+  merged schema, each unit of a converted FileSpec other than roles run_fact and text maps to an `INNER_SPECS` unit of
+  a part, by source path and column, or to a `files.js` entry with the size reason; FAIL otherwise, printing the count
+  of units by status: COMPLETENESS-2); `genotype_parts` (decoded `xu` and `xl` rows equal the rows of
+  `xref/genotype/units.parquet`, `definitions.parquet` and the unit arrays: COMPLETENESS-3).
+- `tests/test_explorer_app.py` (explorer-app; on the explorer-data fixture OUT): the JS part of
+  `test_contract.one_definition`, the JS path scheme against `d/paths.js`, flag texts, routes, and the browser checks
+  below; `browser_wells` (the Wells tab shows N wells per token with the vehicle mark) and `browser_units` (the
+  Genotype units block lists the token's unit rows from `xu`; COMPLETENESS-1, -3).
+- `tests/test_vault.py`: `genotype_units_block` (the X9 rows of a line note equal the rows of `xref/genotype/units.parquet`
+  and `definitions.parquet` with the line on a side, in the declared order, k of N; COMPLETENESS-3).
 - Checks named by section 14 entries (same files and TEST records): `test_vault`: `glance` (TESTS-118),
   `xref_reads` (VAULT-52); `test_map`: `no_literal_rules` (MAP-131); `test_lookups`: `similar` (TESTS-143),
   `line_sel_z` (TESTS-116), `console_replace` (TESTS-215); `test_explorer_rules`: `dims` (TESTS-152),
   `size_projection` (TESTS-153), `exact_pooled` (TESTS-154, -155), `planted` (TESTS-166), `pipeline_links` (TESTS-82,
   -173), `xref_parts` (TESTS-162, SURFACES-N07), `ids_real_width` (TESTS-214), `ties_label_free`
   (REVIEW-DATA-DOCS-272), `page_equals_relations` (LOOKUPS-EXPLORER-173), `stored_calls` (-156), `set_page` (-211).
-  Browser checks of `test_explorer_rules` (playwright when installed, else SKIP with the reason; the fixture explorer
+  Browser checks (in `test_explorer_app`, explorer-app; playwright when installed, else SKIP with the reason; the fixture explorer
   opened from `file://` through `pathlib.Path(p).as_uri()`): `browser_links` (TESTS-175), `browser_routes` (TESTS-182),
   `browser_search` (TESTS-181), `browser_line` (TESTS-187), `browser_xref` (TESTS-188), `browser_similar` (TESTS-191),
   the `browser_*` checks of TESTS-177..-179, -192, -193, `browser_peak` (LOOKUPS-EXPLORER-133, -195: peak memory of
@@ -848,12 +963,13 @@ output of `tests/run_tests.py` and on small frames)
 | package | commands | expected |
 |---|---|---|
 | surfaces-base | `python3 tests/test_contract.py`; `python3 tests/run_tests.py --seed 0`; `python3 tests/test_surfaces_rules.py`; `python -m tahoemap dossier gene col:<planted col> --out <fixture OUT>` and the other kinds | no FAIL; RETIRED for the blocks of 10.1; the planted responder's G3 first row is the planted drug-dose with z equal to `DD_z[dd, col]`; every list line has k of N |
-| surfaces-base invariance | dossier text of every planted entity on the base and variants R, N, K, P, D, S, X, chunks:min, chunks:7 (`tests/test_invariance.py --dossier`, request harness 13.2), compared with `labels_mapped` | identical after label mapping; in variant D the vehicle text names the new vehicle label |
+| surfaces-base invariance | dossier text of every planted entity on the base and variants R, N, K, P, D, S, X, chunks:min, chunks:7 (`tests/test_invariance.py --dossier`, request harness 13.2), compared with `labels_mapped` | identical after label mapping; the `Vehicle:` line OPTION in D (R16; OBJECTIVITY-2) |
 | surfaces-base inert | the same texts in modes blank, random:1, extreme, min_cells | identical after removing `Flags` columns, `Flags:` lines and legends; the flag columns changed in random:1 |
 | vault | `tests/test_invariance.py --to vault` (R, N, K, P, D, S, X, chunks:min, chunks:7); `tests/test_inert.py --to vault` (blank, random:1, extreme, min_cells); `tests/test_scale.py --stages vault --genes 62713 --zero-read-tokens 200 --low-read-tokens 200` with `TAHOEMAP_TEST_CHUNKS=min`; `tests/test_vault.py` | `Report.ok()`; every note compared (none uncompared: lesson); RSS <= 1.10 x mem_need + 0.10 GB; bytes within 10 % + 1 MB of disk_bytes; note count = tokens with reads in tie groups of size 1 + tie groups + DR + L + P + modules + indexes |
 | map | `--to map` invariance and inert as above; `test_scale --stages map`; `tests/test_map.py` | as vault; page and parts load in the browser test when available |
 | lookups | `tests/test_invariance.py --lookups` (every command on planted keys, base and variants, text compared `labels_mapped`); inert modes on the same commands; `tests/test_lookups.py`; `test_scale --lookups` | identical texts; time and RSS within 5.4 |
-| explorer-export | `--to explorer` invariance and inert; `test_scale --stages explorer` (default and `--line-dd` on a 2,000-token cut of the scale fixture, extrapolated by the need formula); `tests/test_explorer_rules.py`; `tests/test_export.py` (harness, converted blocks); `python -m tahoemap export <tmp DEST> --explorer` on the fixture | `Report.ok()` for every tsf part (decoded and compared by INNER_SPECS); self-check PASS; DEST holds site and `data_<k>` folders, publish scripts name every volume |
+| explorer-data | `--to explorer` invariance and inert; `test_scale --stages explorer --genes 62713 --zero-read-tokens 200 --low-read-tokens 200`, default and `--line-dd` (contract 9 item 6; FEASIBILITY-11); `tests/test_explorer_rules.py`; `tests/test_export.py` (harness, converted blocks); `python -m tahoemap export <tmp DEST> --explorer` on the fixture | `Report.ok()` for every tsf part (decoded and compared by INNER_SPECS); self-check PASS; `units_reachable` PASS; DEST holds site and `data_<k>` folders, publish scripts name every volume; measured bytes within 10 % + 1 MB of `disk_bytes` and <= `disk_bound` |
+| explorer-app | `tests/test_explorer_app.py` on the explorer-data fixture OUT (browser checks with playwright when installed, else SKIP with the reason); `--to explorer` invariance on the page texts | no FAIL; every route opens; the page texts compared `labels_mapped`, the `tm-option` vehicle element OPTION in D |
 
 ---------------------------------------------------------------------------------------------------------------------
 
@@ -864,7 +980,7 @@ output of `tests/run_tests.py` and on small frames)
 | never a whole D x G float64 array | signature 5.3 float32 one copy; explorer C rows, F blocks by `chunk_size`; dossier array rows only |
 | q underflow: print through log10_q | R8 in every package; volcano `-log10_q` |
 | no interpretation words in docstrings or README texts | R6, source scans in every rules test |
-| direction_view importable / consumers converted | R18 lazy `comparisons_view`; vault, map, query drop their top-level `direction_view` imports in their own round; explorer-export deletes `direction.py` / `direction_view.py` last (round 8), after `test_comparisons.legacy_imports` no longer lists the converted modules (request comparisons 13.2) |
+| direction_view importable / consumers converted | R18 lazy `comparisons_view`; vault, map, query drop their top-level `direction_view` imports in their own round; explorer-data deletes `direction.py` / `direction_view.py` last (round 8); `test_comparisons.legacy_imports` imports them through `importlib` only while explorer-data has not landed, else SKIP (40-comparisons 6.2; FEASIBILITY-2); legacy test blocks importing them are RETIRED by `imports_resolve` (contract 7.2) |
 | a folder holding only `__pycache__` counts as absent | `test_vault.no_review_no_seed` and the `test_surfaces_rules` deletion check apply the absence rule of contract 1.10 (a folder whose files all lie under `__pycache__/` is absent) |
 | volatile keys exact | R13; vault and explorer manifests carry `run_id`, no times |
 | files not compared never count as identical | every surface file has a FileSpec with a text rule or INNER_SPECS (md, canvas, html, js, tsf, json); compare_outputs counts uncompared units as FAIL |
@@ -898,12 +1014,12 @@ file (the harness file is not edited).
 | lookups.txt | test_fix_back.py:173-187 (selective_by_line parse) | test_lookups::line_sel_z | - | TESTS-116 |
 | lookups.txt | test_surfaces.py:699-747 (novelty lines), :847-911 (similar via GR_AGONIST, signature calibration names) | test_lookups::every_command, test_lookups::signature_null | - | TESTS-136, -143 |
 | lookups.txt | test_surfaces.py "look-ups: no similarity ranking without a pooled signature; vs DMSO in TOP GENES" (space 6.5) | test_lookups::similar | - | TESTS-147, -148 |
-| explorer-export.txt | checks.py:2338-2405 `explorer_pipeline` copy | test_explorer_rules::pipeline_links | - | TESTS-82 |
-| explorer-export.txt | test_explorer.py:35-54, 62-110, 145-178, 206-254, 256-314, 338-379, 381-427, 459-484, 569-616, 625-629, 694-761, 112-133 | test_explorer_rules::dims, ::exact_pooled, ::flags, ::rows_complete, ::no_words, ::xref_parts, ::every_token, ::size_projection, ::pipeline_links | - | TESTS-152..-156, -158..-162, -164, -166, -167, -173 |
-| explorer-export.txt | test_explorer_browser.py:101-112, 188-281, 476-578, 627-727, 1191-1347, 1349-1460, 1471-1712, 1545/1732/1794/1946 sleeps, 1816, 1905-1931 | test_explorer_rules::browser_* (same checks: no copy fallback above 1 GB, `mmap_mode="r"`, picks by key, as_uri, TRIM72-style zero-read token found with `no_reads_in_source`, no direction routes, genetics from xref/genotype, suite parts only with the option, cos values, waits on a page condition, per-gene blocks) | - | TESTS-175, -177..-179, -181, -182, -187, -188, -191..-193, -196 |
-| explorer-export.txt | test_export.py:98-100, 135-151, 202-298 | test_explorer_rules::export_lists | - | TESTS-198..-201, -203 |
-| explorer-export.txt | test_windows.py:741-742, 823-899 | test_explorer_rules::ids_real_width, - | - | TESTS-214, -215 |
-| explorer-export.txt | core's entries `test_explorer_rules::module_pages`, `::flag_texts` (10-core 11) are provided as tests | - | - | 10-core |
+| explorer-data.txt | checks.py:2338-2405 `explorer_pipeline` copy | test_explorer_rules::pipeline_links | - | TESTS-82 |
+| explorer-data.txt | test_explorer.py:35-54, 62-110, 145-178, 206-254, 256-314, 338-379, 381-427, 459-484, 569-616, 625-629, 694-761, 112-133 | test_explorer_rules::dims, ::exact_pooled, ::flags, ::rows_complete, ::no_words, ::xref_parts, ::every_token, ::size_projection, ::pipeline_links | - | TESTS-152..-156, -158..-162, -164, -166, -167, -173 |
+| explorer-app.txt | test_explorer_browser.py:101-112, 188-281, 476-578, 627-727, 1191-1347, 1349-1460, 1471-1712, 1545/1732/1794/1946 sleeps, 1816, 1905-1931 | test_explorer_app::browser_* (same checks: no copy fallback above 1 GB, `mmap_mode="r"`, picks by key, as_uri, TRIM72-style zero-read token found with `no_reads_in_source`, no direction routes, genetics from xref/genotype, suite parts only with the option, cos values, waits on a page condition, per-gene blocks) | - | TESTS-175, -177..-179, -181, -182, -187, -188, -191..-193, -196 |
+| explorer-data.txt | test_export.py:98-100, 135-151, 202-298 | test_explorer_rules::export_lists | - | TESTS-198..-201, -203 |
+| explorer-data.txt | test_windows.py:741-742, 823-899 | test_explorer_rules::ids_real_width, - | - | TESTS-214, -215 |
+| explorer-data.txt | core's entries `test_explorer_rules::module_pages`, `::flag_texts` (10-core 11) are provided as tests | - | - | 10-core |
 
 ---------------------------------------------------------------------------------------------------------------------
 
@@ -937,22 +1053,23 @@ surfaces computed as marks are shown as the stored values or as the producer's f
 | `schema_parts/vault.py` | vault | 3.2 (every path; md text_rule `labels_mapped`; canvas, json) | - | 3.1 | `XrefUse("tahoemap.vault", reads=(the surfaces list), columns=("*",))` |
 | `schema_parts/map.py` | map | 4.2 (html, js parts, json index); INNER_SPECS of every data key | - | 4.1 | `XrefUse("tahoemap.html_map", ...)` |
 | `schema_parts/lookups.py` | lookups | none | `--wide`, `--single-lines` | 5.1 | `XrefUse("tahoemap.query", ...)` |
-| `schema_parts/explorer_export.py` | explorer-export | 6.2-6.3 (web and data volume files by pattern, kinds tsf / js / html / css / md / json; INNER_SPECS per part); `EXPLORER_PATHS` | `--line-dd` (existing), `--data-url` (existing; `{volume}` placeholder), export: `--no-split`, `--hash` | 6.1 constants as params | `XrefUse("tahoemap.explorer", ...)`, `XrefUse("tahoemap.export", reads=("reference/**", "xref/**"), columns=())` (file copies) |
+| `schema_parts/explorer_data.py` | explorer-data | 6.2-6.3 (web and data volume files by pattern, kinds tsf / js / html / css / md / json; INNER_SPECS per part); `EXPLORER_PATHS` | `--line-dd` (existing), `--data-url` (existing; `{volume}` placeholder), export: `--no-split`, `--hash` | 6.1 constants as params | `XrefUse("tahoemap.explorer", ...)`, `XrefUse("tahoemap.export", reads=("reference/**", "xref/**"), columns=())` (file copies) |
+| `schema_parts/explorer_app.py` | explorer-app | none (a marker module; the page files are FileSpecs of `explorer_data.py` by pattern, written by the stage from `explorer_app/`) | - | - | - |
 AXES and ENTITIES: none new (surface files use the contract entities). LABEL_RULES: none (name resolution is
 navigation, R7).
 
 ### 12.2 Deprecated names released (DEPRECATED values naming these packages; deleted by their owners' `--final`)
-| owner | name | released by |
+| owner | name | released by (a `DEPRECATED` value written `explorer-export` elsewhere means explorer-app, the later of the two; contract 7.1) |
 |---|---|---|
-| core (`atlas_core`) | `MIN_LINES`, `MIN_SIG_BETA`, `PLATE_SCALE_FLAG` | explorer-export |
+| core (`atlas_core`) | `MIN_LINES`, `MIN_SIG_BETA`, `PLATE_SCALE_FLAG` | explorer-data |
 | core (`atlas_core`) | `NOISE_RNA_RE` | lookups (and surfaces-base: the dossier reads no name rule) |
-| core (`tensor`) | `AMB_FRAC`, `measured_mask` | explorer-export |
+| core (`tensor`) | `AMB_FRAC`, `measured_mask` | explorer-data |
 | core (`atlas_core`) | `E_MIN` | vault |
-| core (`tlib`) | `salt_base` | explorer-export (drug pages read `xref/crossref` `salt_words_removed`) |
+| core (`tlib`) | `salt_base` | explorer-data (drug pages read `xref/crossref` `salt_words_removed`) |
 | core (`common`) | `slot_from_well` 1-based | vault (plates use `wells.parquet` slot, 0-based) |
-| contract (`common`) | `cap_keep`, `marked_names`, `has_artifact`, `ARTIFACT_FLAGS`, `CAVEAT_FLAGS`, `FLAG_TEXT`, `ARROW`, `ARROW_ASCII`, `ALERT`, `ALERT_ASCII`, `Q_ZERO`, `stable_seed` | each surface package at its conversion; the last user is explorer-export (`direction.py` / `direction_view.py` deleted) |
-| tables (`tables_legacy`, legacy units of 20-tables 6.2) | drug_effects.parquet and the label / flag-text units | vault, map, lookups stop reading them in rounds 6-7; explorer-export in round 8; surfaces-base by its `--final` |
-| space (`space_legacy`, units 30-space 6.4) | `module_scores.npy`, nodes `symbol` / `arm`, modules `top_plus` / `drugs_up` ... | vault, map, lookups, explorer-export |
+| contract (`common`) | `cap_keep`, `marked_names`, `has_artifact`, `ARTIFACT_FLAGS`, `CAVEAT_FLAGS`, `FLAG_TEXT`, `ARROW`, `ARROW_ASCII`, `ALERT`, `ALERT_ASCII`, `Q_ZERO`, `stable_seed` | each surface package at its conversion; the last user is explorer-data (`direction.py` / `direction_view.py` deleted) |
+| tables (`tables_legacy`, legacy units of 20-tables 6.2) | drug_effects.parquet and the label / flag-text units | vault, map, lookups stop reading them in rounds 6-7; explorer-data in round 8; surfaces-base by its `--final` |
+| space (`space_legacy`, units 30-space 6.4) | `module_scores.npy`, nodes `symbol` / `arm`, modules `top_plus` / `drugs_up` ... | vault, map, lookups, explorer-data |
 The surface modules define no `DEPRECATED` names of their own, except: `query.parse_top` stays (cli imports it);
 `explorer.run_id`, `explorer.assets_sha`, `explorer.refresh_assets` and `OUT/explorer/manifest.json` stay (cli's stale
 checks); `links.dd(site, dd)` and `links.site_url` keep their signatures (validate imports them);
@@ -982,20 +1099,27 @@ CHANGE: delete the legacy readers of `surfaces.py` (1.2 table, legacy column) an
   `wells`, `plates`, `top_up_*`, drugs `dds`, `best_dd`, lines, plates, wells, plate_dose_groups, `info.json`
   `line_z_threshold`), flags by id.
 - space (round 4): 30-space 9.2 (nodes with NaN coordinates, drug_similarity every pair, half_rule_code, member_order,
-  module_line_z float32, `_unscaled` / `_with_broad` twins). Request `plan/requests/lookups--1.md` to space:
-  `relations.pair_cos(unit_a, unit_b) -> float` and `relations.fdr_at(curve, abs_cos) -> float` as public functions
-  (the formulas of 30-space 3.4.1 / 3.4.4), so the pair look-up imports them (LOOKUPS-EXPLORER-59). Request
-  `plan/requests/vault--1.md` to space: `test_relations_rules` drops the e1e107c "the vault filters" expectation if
-  present (TESTS-94). Request `plan/requests/map--1.md` to space: `docs/vector-space-and-nodal-map.md` drops its
-  section on arrows on maps (lines 238-261 at e1e107c; REVIEW-DATA-DOCS-343).
+  module_line_z float32, `_unscaled` / `_with_broad` twins). Applied as spec input (STATUS: applied (spec input);
+  COMPLETENESS-4, FEASIBILITY-9; no amendment): `lookups--1` (30-space 3.1: `relations.pair_cos(unit_a, unit_b) ->
+  float` and `relations.fdr_at(curve, abs_cos) -> float`, the formulas of 30-space 3.4.1 / 3.4.4, so the pair look-up
+  imports them; LOOKUPS-EXPLORER-59); `vault--1` (30-space 8.1 `no_vault_filter_expectation`: `test_relations_rules`
+  drops the e1e107c "the vault filters" expectation; TESTS-94); `map--1` (30-space 7 item 0:
+  `docs/vector-space-and-nodal-map.md` drops its section on arrows on maps, lines 238-261 at e1e107c;
+  REVIEW-DATA-DOCS-343).
 - comparisons (round 5): `comparisons_view` (40-comparisons 6.1) with `dossier_section`, `gene_rows(n=None)`,
-  `dd_rows`, `line_rows`, `set_rows`, `pair_rows`; request `plan/requests/explorer-export--1.md` to comparisons:
-  `test_comparisons.legacy_imports` stops importing `tahoemap.direction` and `tahoemap.direction_view` once
-  explorer-export lands (round 8; the amendment step applies it).
+  `dd_rows`, `line_rows`, `set_rows`, `pair_rows`. No request: `test_comparisons.legacy_imports` imports
+  `tahoemap.direction` and `tahoemap.direction_view` through `importlib.import_module` only while explorer-data has
+  not landed, else reports SKIP "direction modules deleted by explorer-data" (40-comparisons 6.2; FEASIBILITY-2).
 - reference-xref (round 5): `reference/genes.parquet`, `xref/crossref/*`, `xref/effects/*` (50-reference-xref 4.3,
-  5.6), `mechanisms.drug_name_keys`.
-- validate-genotype (round 6): `validation/modules.csv`, `module_organs.parquet`, `info.json["with_suite_lists"]`,
-  `xref/genotype/*` (60-validate-genotype 9.3).
+  5.6), `mechanisms.drug_name_keys`, the surface parts `surface_parts/reference.py` and `xref.py` (50-reference-xref
+  8.7).
+- tables and space: the surface parts `surface_parts/tables.py` (20-tables 11) and `space.py` (30-space 11).
+- validate-genotype (round 6): `validation/modules.csv`, `module_organs.parquet`, `arm_gene_list_cos.parquet`,
+  `info.json["with_suite_lists"]`, `xref/genotype/*` and the surface part `surface_parts/validate_genotype.py`
+  (60-validate-genotype 9.3); the vault uses that part from its round-6 amendment step (3.1; FEASIBILITY-3). The
+  dispositions of 60-validate-genotype 11 that assign work to vault and to the explorer (VAULT-08, -47, -91, -103,
+  -115, -117, -121, -138, -139, -152, -154, -155, -156, -167; LOOKUPS-EXPLORER-172, -202; TESTS-195; DIRECTION-140)
+  are designed here in 2.2-2.4 (X9-X11), 3.2, 6.3 (`xu`, `xv`, `xm`) and 6.4, and listed in 14.9.
 - docs (round 4): writes the surfaces paragraphs of README.md, DESIGN.md, method.md, quick-start.md from section 7
   of this spec (spec input; REVIEW-DATA-DOCS-164..-343 dispositions name the paragraphs).
 
@@ -1003,22 +1127,20 @@ CHANGE: delete the legacy readers of `surfaces.py` (1.2 table, legacy column) an
 - integration (round 9): `docs/real-size.md` receives the measured sizes of 3.5, 4.4, 6.7 and the dossier / look-up
   timings; applies `surfaces-base--final`.
 
-### 13.3 Contract changes requested (listed, not edited)
-- S1: `common.safe_filename(name, max_len=80) -> str` documents its output for Windows reserved names and the cut, and
-  `common.unique_names(titles: list[str], keys: list[str]) -> list[str]` (casefold collision groups get the key suffix
-  on every member; CORE-12). Used by vault and export.
-- S2: compare_outputs rules for the surface kinds: `md` with `text_rule = "labels_mapped"`, `canvas` (nodes and edges
-  as multisets keyed by the entity key in the node id), `html` (the JSON of `<script id="tm-data">` or of the part
-  files compared by INNER_SPECS; the shell by `exact`), `js` parts, `tsf` (decode, then INNER_SPECS); a surface file
-  without such a rule is a FAIL, never PASS (lesson).
-- S3: `schema` entries for display parameters of surfaces (`Param.kind = "display"`, no stage record), so
-  `one_definition` accepts `schema.param(name)` reads of them in non-stage modules (surfaces, query).
-- S4: `cli` stale check of `explorer` reads `surfaces.run_id` through `explorer.run_id` (unchanged name); no cli change
-  beyond VAULT-30 / MAP-119 (already contract).
-- S5: `test_contract.lookups_write_nothing` covers `dossier` with every KIND and `--json` (CORE-134), and runs on a
-  read-only copy of OUT on Windows semantics (a write raises).
-- S6: the `--json` option belongs to `schema_parts/surfaces_base.py` and is shared by the look-ups (one dest, two
-  commands): the contract's option merge must allow one option record to apply to several commands.
+### 13.3 Contract changes (S1 - S6): applied in 01-contract.md
+- S1 (`common.safe_filename(name, max_len=80)` and `common.unique_names(titles, keys)`): C3.1.6.
+- S2 (compare rules of the surface kinds md, canvas, html, js parts, tsf; a surface file without a rule is a FAIL):
+  C5.6.4.
+- S3 (`Param.kind = "display"` for display parameters of non-stage modules): C5.1, C5.9.
+- S4 (cli's explorer stale check reads `surfaces.run_id` through `explorer.run_id`): C3.6.
+- S5 (`test_contract.lookups_write_nothing` covers `dossier` with every KIND and `--json`, on a read-only copy of
+  OUT): C10 (CORE-134).
+- S6 (one option record for several commands: `Option.commands`): C5.1, C2.7.
+- Also contract text now: the surface parts (C6.2, FEASIBILITY-3), `common.SWAP_STAGES` and the `tmp:<folder>.old`
+  disk key (C2.8, C3.1.1; FEASIBILITY-5), the LEGACY / RETIRED rule of `imports_resolve` (C7.2; FEASIBILITY-1, -2),
+  the explorer split (C7.1, C7.3; FEASIBILITY-10), role `option_record` with `Col.option = "*"` for `run_id` (C5.1,
+  C5.3, C5.6.3; OBJECTIVITY-2, -4), `option_text_marks` (C5.1, C5.6.4; OBJECTIVITY-2), the README thresholds section
+  as flag text (C5.8; OBJECTIVITY-3).
 
 ---------------------------------------------------------------------------------------------------------------------
 
@@ -1049,122 +1171,122 @@ package does (rule names R1-R18 and section numbers of this file).
 - Finding: signature help 'mimic or reverse', 'strongest mimics' (`tahoemap/cli.py:7-9, 118-122`).
 - Change: cli help of `signature` (cli.py:7-9, 118-122) reads "drug-doses ranked by score = mean clipped z over the up tokens minus over the down tokens; p from 1,000 expression-matched random sets" (5.1, 5.3); the words mimic / reverse go (request to the contract owner of cli.py text: the help strings come from `schema_parts/lookups.py` `COMMANDS` help fields).
 
-#### CORE-130 — UNCAP — package `explorer-export`
+#### CORE-130 — UNCAP — package `explorer-data`
 - Finding: --max-file-mb 95 leaves large files out of the export (`tahoemap/cli.py:199-201`).
 - Change: `export.plan` splits a file above `MAX_MB` into `<name>.part<k>` files with `<name>.join.txt` (6.8); with `--no-split` every file left out is listed in MANIFEST.tsv and the export README as "k of N files left out" with bytes and reason.
 
-#### CORE-135 — NUMBERS-ONLY — package `explorer-export`
+#### CORE-135 — NUMBERS-ONLY — package `explorer-data`
 - Finding: direction tab, group and arrows routes (`tahoemap/links.py:34, 157-159, 167-169`).
 - Change: `links.GENE_TABS` replaces "direction" with "comparisons"; `links.group` and the arrows browse route are deleted; the comparisons tab route is `#/gene/col:<col>/comparisons` (6.5).
 
-#### CORE-136 — LABEL-FREE — package `explorer-export`
+#### CORE-136 — LABEL-FREE — package `explorer-data`
 - Finding: explorer data paths follow column and drug-dose order (`tahoemap/links.py:209-218`).
 - Change: Data paths come from `EXPLORER_PATHS` formatted with the keys.py indices (col, dd, line, module, drug_rank, plate), which are label-free ranks (contract 3.3.4); `links.data_path(kind, key)` and the JS `TM.path` read the same record (`d/paths.js`); `test_explorer_rules::paths` decodes one file per kind both ways.
 
-#### CORE-137 — KEEP + FIX — package `explorer-export`
+#### CORE-137 — KEEP + FIX — package `explorer-data`
 - Finding: routes by label fail for empty or shared labels (`tahoemap/links.py:117-185`).
 - Change: `links.gene(site, x)` emits `#/gene/col:<col>` for an int and `#/gene/<label>` for a str; the page resolves a label (R7) and shows the candidate list when the label is empty or names several tokens; vault and map links use the key form.
 
 
 ### 14.2 Direction audit (26 items)
 
-#### DIRECTION-116 — DELETE — package `explorer-export`
+#### DIRECTION-116 — DELETE — package `explorer-data`
 - Finding: direction_view docstring: 'who probably acts on the gene' (`tahoemap/direction_view.py:1-55`).
 - Change: `tahoemap/direction_view.py` is deleted in round 8; its look-ups are `comparisons_view.gene_rows / set_rows / dd_rows / line_rows / pair_rows` (40-comparisons 6.1), whose docstring lists inputs, orders and columns only; surfaces call them through R18.
 
-#### DIRECTION-117 — SCHEMA — package `explorer-export`
+#### DIRECTION-117 — SCHEMA — package `explorer-data`
 - Finding: Five modules import direction_view at top; explorer imports direction for docs (`tahoemap/direction_view.py:66-76`).
-- Change: `direction_view` stays importable and unchanged until round 8 (40-comparisons 6.2); vault (round 6), map and lookups (round 7) remove their top-level `from . import direction_view` in their own conversions and import `comparisons_view` lazily (R18); explorer-export removes `from .direction_view import _drug_keys` (explorer.py:2123, 2137; replaced by `mechanisms.drug_name_keys`) and the `direction` import for docs (explorer.py:2512), then deletes both modules; `test_comparisons.legacy_imports` is reduced by request `explorer-export--1` (13.1).
+- Change: `direction_view` stays importable and unchanged until round 8 (40-comparisons 6.2); vault (round 6), map and lookups (round 7) remove their top-level `from . import direction_view` in their own conversions and import `comparisons_view` lazily (R18); explorer-data removes `from .direction_view import _drug_keys` (explorer.py:2123, 2137; replaced by `mechanisms.drug_name_keys`) and the `direction` import for docs (explorer.py:2512), then deletes both modules; `test_comparisons.legacy_imports` imports them through `importlib` only while explorer-data has not landed, else SKIP (40-comparisons 6.2; no request: FEASIBILITY-2).
 
-#### DIRECTION-118 — SCHEMA — package `explorer-export`
+#### DIRECTION-118 — SCHEMA — package `explorer-data`
 - Finding: KINDS, MIXED, KIND_CAVEATS duplicated from direction.py (`tahoemap/direction_view.py:78-101, 87`).
 - Change: `KINDS`, `MIXED`, `KIND_CAVEATS` are deleted with `direction_view.py`; kinds and column definitions of comparison rows come from `comparisons_view.KINDS` and the comparisons FileSpecs (`schema`).
 
-#### DIRECTION-119 — DELETE — package `explorer-export`
+#### DIRECTION-119 — DELETE — package `explorer-data`
 - Finding: CAVEAT, GRADE_WORDS, KIND_WORDS, MECH_WORDS interpretation texts (`tahoemap/direction_view.py:104-156`).
 - Change: `CAVEAT`, `GRADE_WORDS`, `KIND_WORDS`, `MECH_WORDS` are deleted with the module; no surface holds a copy (R6).
 
-#### DIRECTION-120 — DELETE — package `explorer-export`
+#### DIRECTION-120 — DELETE — package `explorer-data`
 - Finding: _SHORT regex labels ('floor', 'off-target possible', 'a lead') (`tahoemap/direction_view.py:159-227`).
 - Change: The `_SHORT` regex labels are deleted; a comparison row's flags are ids rendered by `flags.render` from the comparisons registry part (R5).
 
-#### DIRECTION-121 — FIX — package `explorer-export`
+#### DIRECTION-121 — FIX — package `explorer-data`
 - Finding: fmt_q prints q == 0 as '< 1e-45' (underflow) (`tahoemap/direction_view.py:249-262`).
 - Change: Deleted with the module; comparison q values are printed by `comparisons_view.row_text` and the surfaces with `common.fmt_q(log10_q=...)` (R8).
 
-#### DIRECTION-122 — DELETE — package `explorer-export`
+#### DIRECTION-122 — DELETE — package `explorer-data`
 - Finding: Arrow strings 'A → B' (`tahoemap/direction_view.py:270-287`).
 - Change: Arrow strings are deleted; a comparison row prints its set key, sizes, target key and label (R7) and numbers (40-comparisons 6.1 row text).
 
-#### DIRECTION-123 — KEEP — package `explorer-export`
+#### DIRECTION-123 — KEEP — package `explorer-data`
 - Finding: source_text '(+k more)' with members kept (`tahoemap/direction_view.py:275-281`).
 - Change: The member count stays stated: comparison rows print the set's genes as "k of N" with all N in `comparisons/line_sets.parquet` (CV row text); `source_text` itself is deleted with the module.
 
-#### DIRECTION-124 — DELETE — package `explorer-export`
+#### DIRECTION-124 — DELETE — package `explorer-data`
 - Finding: sign_word/sign_text verbs and literal _prog > 10 (`tahoemap/direction_view.py:289-400`).
 - Change: `sign_word` / `sign_text` and the literal `_prog > 10` are deleted; signs are the values (R6).
 
-#### DIRECTION-125 — DELETE — package `explorer-export`
+#### DIRECTION-125 — DELETE — package `explorer-data`
 - Finding: kind_text parses group description text by regex (`tahoemap/direction_view.py:403-462`).
 - Change: `kind_text` is deleted; kind, set key and sizes are structured columns of the comparisons tables read by CV.
 
-#### DIRECTION-126 — DELETE — package `explorer-export`
+#### DIRECTION-126 — DELETE — package `explorer-data`
 - Finding: grade legend, caveat header and reason splitters (`tahoemap/direction_view.py:465-547`).
 - Change: The grade legend, caveat header and reason splitters are deleted; flags are ids with the registry legend (R5).
 
-#### DIRECTION-127 — UNCAP — package `explorer-export`
+#### DIRECTION-127 — UNCAP — package `explorer-data`
 - Finding: Reasons without a label truncated to 45 characters (`tahoemap/direction_view.py:550-569`).
 - Change: Deleted; registry texts are shown in full in the legend; a cut in a page cell shows `... (k of N characters)` with the full text in the drawer (R3).
 
-#### DIRECTION-128 — NUMBERS-ONLY — package `explorer-export`
+#### DIRECTION-128 — NUMBERS-ONLY — package `explorer-data`
 - Finding: edge_line / texts print arrows, grades and verdict text (`tahoemap/direction_view.py:572-638, 651-661`).
 - Change: `edge_line` / `texts` are deleted; one comparison row prints set, target, contrast D (and uncorrected), T, q (log10), n, flag ids (CV `row_text`).
 
-#### DIRECTION-129 — SCHEMA — package `explorer-export`
+#### DIRECTION-129 — SCHEMA — package `explorer-data`
 - Finding: q_text hard-codes 0.10 (`tahoemap/direction_view.py:641-648`).
 - Change: The hard-coded 0.10 goes with the module; a q count printed by a surface uses the q cut recorded in `comparisons/info.json["parameters"]` under the name 40-comparisons 1.4 declares (one definition, read by `common.parameters`); no literal 0.10 in surface code.
 
-#### DIRECTION-130 — NUMBERS-ONLY — package `explorer-export`
+#### DIRECTION-130 — NUMBERS-ONLY — package `explorer-data`
 - Finding: CONTROLS_CAVEAT prose and grade counts in counts_text / counts() (`tahoemap/direction_view.py:664-705, 1148-1153`).
 - Change: `CONTROLS_CAVEAT` and grade counts are deleted; counts by kind and by that recorded q cut come from `comparisons/info.json` with "k of N shown".
 
-#### DIRECTION-131 — UNCAP — package `explorer-export`
+#### DIRECTION-131 — UNCAP — package `explorer-data`
 - Finding: cap rule shows extra rows chosen by the alert flag (`tahoemap/direction_view.py:708-718`).
 - Change: The alert cap rule goes; CV lists the first n rows by its declared order with `common.k_of_n` (40-comparisons 6.1); surfaces never add rows (R3).
 
-#### DIRECTION-132 — LABEL-FREE — package `explorer-export`
+#### DIRECTION-132 — LABEL-FREE — package `explorer-data`
 - Finding: order() sorts grade first and names last (`tahoemap/direction_view.py:82, 721-733`).
 - Change: `order()` is deleted; CV orders by log10_q, log10_p, then the row keys (40-comparisons 6.1), never by grade or name (R4).
 
-#### DIRECTION-133 — FIX — package `explorer-export`
+#### DIRECTION-133 — FIX — package `explorer-data`
 - Finding: Cache key os.path.abspath without normcase/realpath (`tahoemap/direction_view.py:737-760`).
 - Change: The cache keyed by `os.path.abspath` goes with the module; `surfaces` caches by `os.path.normcase(os.path.realpath(out))` plus the stamps' mtime_ns (2.1).
 
-#### DIRECTION-134 — DELETE — package `explorer-export`
+#### DIRECTION-134 — DELETE — package `explorer-data`
 - Finding: Legacy drug_effect from reading text and _ensure_tiers parsing (`tahoemap/direction_view.py:800-808, 1156-1188`).
 - Change: The legacy `drug_effect` text path and `_ensure_tiers` are deleted; CV reads one schema version and stops with "rerun comparisons" on another.
 
-#### DIRECTION-135 — SCHEMA — package `explorer-export`
+#### DIRECTION-135 — SCHEMA — package `explorer-data`
 - Finding: Drug-dose of a target taken by regex from target text as fallback (`tahoemap/direction_view.py:827-853`).
 - Change: The regex fallback is deleted; comparison rows carry `dd` keys as columns (comparisons FileSpecs) and surfaces read them.
 
-#### DIRECTION-136 — LABEL-FREE — package `explorer-export`
+#### DIRECTION-136 — LABEL-FREE — package `explorer-data`
 - Finding: Collapsed row's source chosen by natural name order (`tahoemap/direction_view.py:856-915, 771-772`).
 - Change: The collapse by natural name order is deleted; CV lists set members in key order (col / line ascending).
 
-#### DIRECTION-137 — NUMBERS-ONLY — package `explorer-export`
+#### DIRECTION-137 — NUMBERS-ONLY — package `explorer-data`
 - Finding: _merged writes 'any of them could be the cause' (`tahoemap/direction_view.py:918-989`).
 - Change: `_merged` and its sentence are deleted; merged rows do not exist in comparisons (one row per set and target).
 
-#### DIRECTION-138 — NUMBERS-ONLY — package `explorer-export`
+#### DIRECTION-138 — NUMBERS-ONLY — package `explorer-data`
 - Finding: Look-ups named upstream/downstream 'who probably acts on it' (`tahoemap/direction_view.py:1043-1107`).
 - Change: The upstream / downstream look-ups are deleted; CV `gene_rows(as_="target" | "set_gene" | "x" | "y")` answer "rows where the gene is the target", "rows of the set the gene defines", "level pairs with the gene as x / y" in numbers.
 
-#### DIRECTION-139 — SCHEMA — package `explorer-export`
+#### DIRECTION-139 — SCHEMA — package `explorer-data`
 - Finding: group() finds the group record by description text (`tahoemap/direction_view.py:1109-1115`).
 - Change: `group()` by description text is deleted; CV `set_rows(out, cset, kind)` joins by the set key.
 
-#### DIRECTION-141 — KEEP — package `explorer-export`
+#### DIRECTION-141 — KEEP — package `explorer-data`
 - Finding: Look-up index by symbol and drug name/salt base (`tahoemap/direction_view.py:992-1041, 1191-1211`).
 - Change: A name search of comparison rows is `surfaces.resolve` (R7) to keys, then CV by key; it never changes a value. The direction look-up index goes with the module.
 
@@ -2509,491 +2631,491 @@ package does (rule names R1-R18 and section numbers of this file).
 - Finding: characters a Windows console cannot show become '?', the alert sign '!' (`tahoemap/query.py:3494-3508`).
 - Change: Kept: unprintable characters are replaced on a Windows console; the count of replaced characters is printed last (5.4).
 
-#### LOOKUPS-EXPLORER-76 — NUMBERS-ONLY — package `explorer-export`
+#### LOOKUPS-EXPLORER-76 — NUMBERS-ONLY — package `explorer-data`
 - Finding: VERSION comments record name-based joins (salt base, control sets by drug name, one driver row per gene) (`tahoemap/explorer.py:59-68`).
 - Change: VERSION comments name the files, parts and keys added or removed per version (v5: volumes, `xr/` files, `cmp` parts, `d/volumes.js`, no direction or review files).
 
-#### LOOKUPS-EXPLORER-77 — KEEP — package `explorer-export`
+#### LOOKUPS-EXPLORER-77 — KEEP — package `explorer-data`
 - Finding: size and path limits and the size guard keep files under GitHub and Windows limits and move, never drop (`tahoemap/explorer.py:69-90`).
 - Change: Kept: size and path limits and the size guard (6.1, 6.2); `DATA_VOLUME_MAX_MB` added; files above `file_max_mb` are split by rows, never dropped.
 
-#### LOOKUPS-EXPLORER-79 — NUMBERS-ONLY — package `explorer-export`
+#### LOOKUPS-EXPLORER-79 — NUMBERS-ONLY — package `explorer-data`
 - Finding: ARRAY_DOCS describe poff as "rough" and lvd as "a sign check" (`tahoemap/explorer.py:132-179`).
 - Change: `ARRAY_DOCS` are deleted; column docs in `d/docs.js` are the FileSpec definitions (lfc_vs_dmso with its formula, R16).
 
-#### LOOKUPS-EXPLORER-80 — NUMBERS-ONLY — package `explorer-export`
+#### LOOKUPS-EXPLORER-80 — NUMBERS-ONLY — package `explorer-data`
 - Finding: INVENTORY descriptions use "truly expresses", "probable direction", "novel", "positive controls", "explain them" (`tahoemap/explorer.py:182-364`).
 - Change: INVENTORY descriptions are the FileSpec definitions of each source; the words go.
 
-#### LOOKUPS-EXPLORER-81 — DELETE — package `explorer-export`
+#### LOOKUPS-EXPLORER-81 — DELETE — package `explorer-data`
 - Finding: INVENTORY maps review/** (literature reviews) inside the vault and the map (`tahoemap/explorer.py:182-364`).
 - Change: INVENTORY entries for `review/**` are deleted (6.3 Not written).
 
-#### LOOKUPS-EXPLORER-82 — FIX — package `explorer-export`
+#### LOOKUPS-EXPLORER-82 — FIX — package `explorer-data`
 - Finding: _jsonable writes NaN and +-infinity as null in every JSON meta; the sign of an infinity is lost (`tahoemap/explorer.py:482-500`).
 - Change: `_jsonable` follows R15 (NaN -> null, +inf / -inf as tagged strings); JS `TM.num` decodes them.
 
-#### LOOKUPS-EXPLORER-83 — KEEP — package `explorer-export`
+#### LOOKUPS-EXPLORER-83 — KEEP — package `explorer-data`
 - Finding: integer columns are narrowed to int32 only when every value fits; else float64 (`tahoemap/explorer.py:508-590`).
 - Change: Kept: int32 narrowing when every value fits, else float64; the dtype is recorded in each part's INNER_SPECS.
 
-#### LOOKUPS-EXPLORER-84 — FIX — package `explorer-export`
+#### LOOKUPS-EXPLORER-84 — FIX — package `explorer-data`
 - Finding: Src.json returns None for an unreadable or damaged JSON, the same as for an absent one (`tahoemap/explorer.py:834-842`).
 - Change: `Src.json` uses `surfaces.read_json_strict`: absent -> `None` with the source listed as absent in `d/core.js`; damaged -> the stage stops (R10).
 
-#### LOOKUPS-EXPLORER-85 — FIX — package `explorer-export`
+#### LOOKUPS-EXPLORER-85 — FIX — package `explorer-data`
 - Finding: text sources are read with errors="replace": bad bytes become U+FFFD without notice (`tahoemap/explorer.py:844-849`).
 - Change: Text is decoded with `errors="strict"`; a decode error stops the stage naming file and byte offset.
 
-#### LOOKUPS-EXPLORER-86 — LABEL-FREE — package `explorer-export`
+#### LOOKUPS-EXPLORER-86 — LABEL-FREE — package `explorer-data`
 - Finding: without tables/drugs.parquet, drug ids (d/dr/NNN) follow sorted drug names (`tahoemap/explorer.py:1054`).
 - Change: Drug ids are `drug_rank` from the keys tables (`dr/{drug_rank:03d}.js`); without keys the stage stops (R10).
 
-#### LOOKUPS-EXPLORER-87 — FIX — package `explorer-export`
+#### LOOKUPS-EXPLORER-87 — FIX — package `explorer-data`
 - Finding: the per-line cut silently falls back to TB.LINE_Z_FLOOR when tables/info.json lacks it (`tahoemap/explorer.py:1065`).
 - Change: No fallback to `LINE_Z_FLOOR`; `d/core.js` records the cut from tables info with its source, or `not recorded`.
 
-#### LOOKUPS-EXPLORER-88 — XREF — package `explorer-export`
+#### LOOKUPS-EXPLORER-88 — XREF — package `explorer-data`
 - Finding: the search index carries mechanism classes, the annotation alert, drivers, TP53, module labels and direction groups (`tahoemap/explorer.py:1143-1185`).
 - Change: The search index holds numeric entities only (label, symbol, token_id per key); xref terms go to `xr/search.js`, loaded when the user ticks `search cross-references` (6.3).
 
-#### LOOKUPS-EXPLORER-91 — KEEP — package `explorer-export`
+#### LOOKUPS-EXPLORER-91 — KEEP — package `explorer-data`
 - Finding: "usable" counts used wells with at least min_cells (30) cells of the line; the pooling rule is upstream (`tahoemap/explorer.py:1213-1254`).
 - Change: Kept: `usable` wells = wells with at least `min_cells` cells of the line (core's rule, with its value from core info).
 
-#### LOOKUPS-EXPLORER-92 — NUMBERS-ONLY — package `explorer-export`
+#### LOOKUPS-EXPLORER-92 — NUMBERS-ONLY — package `explorer-data`
 - Finding: d/linecpm.js documents line_measured as "the line truly expresses the gene" (`tahoemap/explorer.py:1284-1301`).
 - Change: `line_measured` is documented by the tensor FileSpec definition of the measured mask (rule and threshold).
 
-#### LOOKUPS-EXPLORER-95 — FIX — package `explorer-export`
+#### LOOKUPS-EXPLORER-95 — FIX — package `explorer-data`
 - Finding: unmapped files are named in a warning, the first 20 only (`tahoemap/explorer.py:1383-1420`).
 - Change: `d/files.js` lists every unmapped file; the warning prints `k unmapped files (all listed in d/files.js)`.
 
-#### LOOKUPS-EXPLORER-97 — FIX — package `explorer-export`
+#### LOOKUPS-EXPLORER-97 — FIX — package `explorer-data`
 - Finding: step B opens memory maps of W1, W2, Z, counts, posunc, poseff, plate_base and never closes them (`tahoemap/explorer.py:1422-1507`).
 - Change: Step B reads the arrays inside `surfaces.open_maps` per block, closed before writing (R11, 6.7).
 
-#### LOOKUPS-EXPLORER-99 — TEST — package `explorer-export`
+#### LOOKUPS-EXPLORER-99 — TEST — package `explorer-data`
 - Finding: step C loads DD_lfc, DD_z, DD_qup, DD_qdn (and DD_poseff) whole as D x C float32 (`tahoemap/explorer.py:1510-1520`).
 - Change: Step C reads `DD_*` rows by drug-dose blocks (`DD_*[d0:d1, :]`, DB = 16) instead of whole arrays; `test_scale --stages explorer` records peak memory at REAL_DIMS against `need` (6.7).
 
-#### LOOKUPS-EXPLORER-100 — FIX — package `explorer-export`
+#### LOOKUPS-EXPLORER-100 — FIX — package `explorer-data`
 - Finding: d/pooledr.js stores pooled z x 100 as int16, clipped at +-327.67, NaN = -32768 (`tahoemap/explorer.py:1597-1602`).
 - Change: `d/pooledr.js` is deleted; pooled values are float32 in `p/` parts (exact) and the pooled-r helper reads `x` / `g` bucket data (6.4); no int16 clip.
 
-#### LOOKUPS-EXPLORER-103 — KEEP — package `explorer-export`
+#### LOOKUPS-EXPLORER-103 — KEEP — package `explorer-data`
 - Finding: step D checks the stored values bit for bit against tables/drug_effects (`tahoemap/explorer.py:1644-1706`).
 - Change: Kept: step D checks stored values bit for bit against their source (now `tables/gene_dd.parquet` and `atlas/effects/DD_*.npy`).
 
-#### LOOKUPS-EXPLORER-104 — XREF — package `explorer-export`
+#### LOOKUPS-EXPLORER-104 — XREF — package `explorer-data`
 - Finding: gene buckets bundle annotations, gene sets, STRING, novel members / edges and direction rows with the numbers (`tahoemap/explorer.py:1766-1798`).
 - Change: Gene buckets hold numbers only; annotations, gene sets, STRING and pair xref go to `xr/g/` files (6.3); novel members and direction rows are deleted.
 
-#### LOOKUPS-EXPLORER-107 — XREF — package `explorer-export`
+#### LOOKUPS-EXPLORER-107 — XREF — package `explorer-data`
 - Finding: drug files join annotations, mechanisms, classes, drug targets and drug_moa by drug and compound names (`tahoemap/explorer.py:1966-2061`).
 - Change: Drug files hold numbers only; xref fields go to `xr/dr/` files read through `xref_registry` (joins by `drug_rank` and `mechanisms.drug_name_keys`).
 
-#### LOOKUPS-EXPLORER-108 — FIX — package `explorer-export`
+#### LOOKUPS-EXPLORER-108 — FIX — package `explorer-data`
 - Finding: lfc_vs_dmso silences RuntimeWarning while computing the vehicle offsets (`tahoemap/explorer.py:2090-2100`).
 - Change: The vehicle offsets are computed under `np.errstate` with the NaN count in stage info `nan_counts.vehicle_offset` (R12); `lfc_vs_dmso` is read from gene_dd where stored.
 
-#### LOOKUPS-EXPLORER-112 — KEEP — package `explorer-export`
+#### LOOKUPS-EXPLORER-112 — KEEP — package `explorer-data`
 - Finding: app.js is joined from js/*.js in name order; a missing app gives a page that says so (`tahoemap/explorer.py:2176-2213`).
 - Change: Kept: app.js joined from `js/*.js` in name order; a missing app gives a page that says so.
 
-#### LOOKUPS-EXPLORER-113 — FIX — package `explorer-export`
+#### LOOKUPS-EXPLORER-113 — FIX — package `explorer-data`
 - Finding: step F reads genes x 128 x L float16 blocks of lfc and z: 1.6 GB at real width, not the 430 MB stated (`tahoemap/explorer.py:2214-2230`).
 - Change: `need` is the 6.7 model (0.72 GB at REAL_DIMS; step F by `common.chunk_size`), with constants measured by `test_scale --stages explorer`; the 430 MB text goes.
 
-#### LOOKUPS-EXPLORER-117 — NUMBERS-ONLY — package `explorer-export`
+#### LOOKUPS-EXPLORER-117 — NUMBERS-ONLY — package `explorer-data`
 - Finding: EXTRA_DOCS use "real opposite arm", "global toxicity or shutdown", "technically untrustworthy", "vector may be weak", "aliases tentative" (`tahoemap/explorer.py:2282-2397`).
 - Change: `EXTRA_DOCS` are deleted; docs are FileSpec definitions and 6.6 texts.
 
-#### LOOKUPS-EXPLORER-120 — FIX — package `explorer-export`
+#### LOOKUPS-EXPLORER-120 — FIX — package `explorer-data`
 - Finding: column docs import validate, direction, embed, graph and relations inside try/except (`tahoemap/explorer.py:2502-2545`).
 - Change: The docs imports of validate, direction, embed, graph and relations go; column docs come from `schema.spec` (6.1).
 
-#### LOOKUPS-EXPLORER-123 — KEEP — package `explorer-export`
+#### LOOKUPS-EXPLORER-123 — KEEP — package `explorer-data`
 - Finding: step G checks row counts per source (R1), documented columns, file and folder limits, and stops (`tahoemap/explorer.py:2704-3115`).
 - Change: Kept: step G checks row counts per source part, documented columns and limits, and stops on a mismatch (6.7).
 
-#### LOOKUPS-EXPLORER-124 — KEEP — package `explorer-export`
+#### LOOKUPS-EXPLORER-124 — KEEP — package `explorer-data`
 - Finding: the self-check decodes every 97th data file and every top-level web file (`tahoemap/explorer.py:3116-3137`).
 - Change: Kept: the self-check decodes every 97th data file and every web file (6.7).
 
-#### LOOKUPS-EXPLORER-125 — KEEP — package `explorer-export`
+#### LOOKUPS-EXPLORER-125 — KEEP — package `explorer-data`
 - Finding: the swap goes through explorer.old and moves the old folder back on failure (`tahoemap/explorer.py:3138-3158`).
 - Change: Kept: the swap via `explorer.old` with move-back on failure (R14).
 
-#### LOOKUPS-EXPLORER-127 — FIX — package `explorer-export`
+#### LOOKUPS-EXPLORER-127 — FIX — package `explorer-data`
 - Finding: the whole stage runs with all numpy floating warnings and RuntimeWarnings suppressed (`tahoemap/explorer.py:3176-3177`).
 - Change: The stage-wide suppression is removed; `np.errstate` local with NaN counts in stage info (R12).
 
-#### LOOKUPS-EXPLORER-128 — FIX — package `explorer-export`
+#### LOOKUPS-EXPLORER-128 — FIX — package `explorer-app`
 - Finding: a q stored as 0 shows as "< 1e-45" in tables and "0 (< 1e-45)" in drawers and records (`tahoemap/explorer_app/js/00_util.js:136-155`).
 - Change: `TM.q` prints q from `log10_q` (`1e-123`); drawers and records the same (R8).
 
-#### LOOKUPS-EXPLORER-130 — KEEP — package `explorer-export`
+#### LOOKUPS-EXPLORER-130 — KEEP — package `explorer-app`
 - Finding: numbers are shown exactly by default; "short numbers" is opt-in and announced; fold = 2^lfc is computed (`tahoemap/explorer_app/js/00_util.js:107-135`).
 - Change: Kept: exact numbers by default; short numbers opt-in and announced; fold = 2^lfc computed and labelled.
 
-#### LOOKUPS-EXPLORER-131 — KEEP — package `explorer-export`
+#### LOOKUPS-EXPLORER-131 — KEEP — package `explorer-app`
 - Finding: script errors and failed steps fill an error banner with diagnostics; no blank page (`tahoemap/explorer_app/js/00_util.js:212-278`).
 - Change: Kept: error banner with diagnostics; no blank page.
 
-#### LOOKUPS-EXPLORER-132 — KEEP — package `explorer-export`
+#### LOOKUPS-EXPLORER-132 — KEEP — package `explorer-app`
 - Finding: the TSF1 decoder un-shuffles bytes, decodes float16 by table and keeps the raw bits for exact text (`tahoemap/explorer_app/js/10_tsf.js:1-150`).
 - Change: Kept: the TSF1 decoder (un-shuffle, float16 table, raw bits for exact text).
 
-#### LOOKUPS-EXPLORER-133 — TEST — package `explorer-export`
+#### LOOKUPS-EXPLORER-133 — TEST — package `explorer-app`
 - Finding: the browser cache holds up to 300 MiB of decoded files; pinned files are never evicted (`tahoemap/explorer_app/js/20_load.js:7, 83-99`).
 - Change: Kept 300 MiB; `test_explorer_rules::browser_peak` loads the heaviest gene, dd and line pages at real width (`--genes 62713` fixture) and records the peak; docs/explorer-data.md states the budget and measured peak (6.6).
 
-#### LOOKUPS-EXPLORER-134 — FIX — package `explorer-export`
+#### LOOKUPS-EXPLORER-134 — FIX — package `explorer-app`
 - Finding: a failed d/hosts.js is only logged; the page then says no online copy is listed (`tahoemap/explorer_app/js/20_load.js:148-159, 196-212`).
 - Change: The unreachable message includes `hosts.error` and the failing URL (6.4).
 
-#### LOOKUPS-EXPLORER-135 — KEEP — package `explorer-export`
+#### LOOKUPS-EXPLORER-135 — KEEP — package `explorer-app`
 - Finding: every data file and probe is checked against the page's run id (`tahoemap/explorer_app/js/20_load.js:73-82, 196-235`).
 - Change: Kept: every data file and probe is checked against the page's run id (R13 `run_id`).
 
-#### LOOKUPS-EXPLORER-136 — TEST — package `explorer-export`
+#### LOOKUPS-EXPLORER-136 — TEST — package `explorer-app`
 - Finding: a moved part that fails to load is kept in sh.missingParts; only the module-score part has an error box (`tahoemap/explorer_app/js/20_load.js:135-145`).
 - Change: Every moved part has an error box when missing; `test_explorer_rules::missing_part` deletes each moved part in turn and checks its box (browser test).
 
-#### LOOKUPS-EXPLORER-137 — FIX — package `explorer-export`
+#### LOOKUPS-EXPLORER-137 — FIX — package `explorer-app`
 - Finding: table sorts keep ties in source order; the note says so, but tied rows are not marked and the source order can follow names (`tahoemap/explorer_app/js/30_table.js:118-151, 359-364`).
 - Change: Tables get a rank column with tie groups (same rank for equal keys); source tables are in key order (6.4).
 
-#### LOOKUPS-EXPLORER-138 — KEEP — package `explorer-export`
+#### LOOKUPS-EXPLORER-138 — KEEP — package `explorer-app`
 - Finding: filters are off until chosen, a banner states "k of N" hidden, hidden columns are counted, CSV of all rows (`tahoemap/explorer_app/js/30_table.js:2-8, 386-451, 499-525`).
 - Change: Kept: filters off until chosen, `k of N` banners, hidden columns counted, CSV of all rows.
 
-#### LOOKUPS-EXPLORER-139 — FIX — package `explorer-export`
+#### LOOKUPS-EXPLORER-139 — FIX — package `explorer-app`
 - Finding: flags are shown as tokens: artifact red with the alert sign, cell-cycle amber, others grey; flagged rows tinted; a red bar over flagged heatmap columns (`tahoemap/explorer_app/js/30_table.js:666-706`).
 - Change: Flags stay markers that change no value, order or filter; the per-kind colours, the alert sign and the red heatmap bar become id chips (`tm-flag`) and the one neutral marker `tm-flagged` (R5); texts from `d/flags.js` templates.
 
-#### LOOKUPS-EXPLORER-140 — NUMBERS-ONLY — package `explorer-export`
+#### LOOKUPS-EXPLORER-140 — NUMBERS-ONLY — package `explorer-app`
 - Finding: the heatmap legend reads "grey = no change" (`tahoemap/explorer_app/js/40_heat.js:117-119`).
 - Change: The legend reads `blue < 0, grey = 0, red > 0; values beyond +-clip drawn at the clip`.
 
-#### LOOKUPS-EXPLORER-141 — FIX — package `explorer-export`
+#### LOOKUPS-EXPLORER-141 — FIX — package `explorer-app`
 - Finding: a heatmap is one canvas C x zoom pixels wide; the per-line heatmap of every gene is 62,713 px wide at real width, over the 32,767 px canvas limit of Chrome and Firefox (`tahoemap/explorer_app/js/40_heat.js:69-72, 132-139`).
 - Change: Heatmaps are tiled in canvases of at most 16,384 px each (40_heat); the per-line heatmap of every gene draws in ceil(G x zoom / 16,384) tiles (6.4).
 
-#### LOOKUPS-EXPLORER-142 — FIX — package `explorer-export`
+#### LOOKUPS-EXPLORER-142 — FIX — package `explorer-app`
 - Finding: scatter axes use Math.min.apply / Math.max.apply over every point (62,713 arguments at real width) (`tahoemap/explorer_app/js/50_plot.js:95-97`).
 - Change: Scatter axes compute min / max by loops (50_plot), no `apply` over G arguments.
 
-#### LOOKUPS-EXPLORER-143 — DELETE — package `explorer-export`
+#### LOOKUPS-EXPLORER-143 — DELETE — package `explorer-app`
 - Finding: direction comparison groups are a search type (`tahoemap/explorer_app/js/60_search.js:1-2, 13-15, 32, 86-88`).
 - Change: The direction comparison-group search type is deleted.
 
-#### LOOKUPS-EXPLORER-144 — XREF — package `explorer-export`
+#### LOOKUPS-EXPLORER-144 — XREF — package `explorer-app`
 - Finding: search covers mechanism classes, ChEMBL fields, drivers, a TP53 phrase and module labels, and shows "⚠ annotations disagree" under drugs (`tahoemap/explorer_app/js/60_search.js:19-32, 63-88`).
 - Change: Search covers numeric entities; xref terms only in the ticked cross-reference search (`xr/search.js`), shown under `Cross-reference:`; the disagreement sign goes (R5, R6).
 
-#### LOOKUPS-EXPLORER-146 — KEEP — package `explorer-export`
+#### LOOKUPS-EXPLORER-146 — KEEP — package `explorer-app`
 - Finding: the dropdown shows 5 per group with "k of N shown - all N on the results page" (`tahoemap/explorer_app/js/60_search.js:343`).
 - Change: Kept: 5 per group with `k of N shown - all N on the results page`.
 
-#### LOOKUPS-EXPLORER-147 — KEEP — package `explorer-export`
+#### LOOKUPS-EXPLORER-147 — KEEP — package `explorer-app`
 - Finding: matches rank by tier, then name length, then name; suggestions by Levenshtein distance <= 2 (`tahoemap/explorer_app/js/60_search.js:102-136, 269-290`).
 - Change: Kept: name matches rank by tier, length, name (navigation, R7); ties by key.
 
-#### LOOKUPS-EXPLORER-148 — FIX — package `explorer-export`
+#### LOOKUPS-EXPLORER-148 — FIX — package `explorer-app`
 - Finding: the line index keys lines by lower-case name, id and DepMap id; a later line with the same key overwrites an earlier one silently (`tahoemap/explorer_app/js/70_route.js:54-58`).
 - Change: The line index keys lines by `line`; name, id and DepMap id are look-up keys mapping to lists of lines; a shared key shows every match.
 
-#### LOOKUPS-EXPLORER-150 — NUMBERS-ONLY — package `explorer-export`
+#### LOOKUPS-EXPLORER-150 — NUMBERS-ONLY — package `explorer-app`
 - Finding: the home page says "Flags say why a value may be an artifact" and "probable directions come from mutations, natural knockouts, drug targets" (`tahoemap/explorer_app/js/70_route.js:283-287`).
 - Change: The home text describes pages and files by definition (R6); the flag and direction sentences go.
 
-#### LOOKUPS-EXPLORER-151 — DELETE — package `explorer-export`
+#### LOOKUPS-EXPLORER-151 — DELETE — package `explorer-app`
 - Finding: home and browse link "Direction groups", "Probable-direction arrows" and direction/README.md (`tahoemap/explorer_app/js/70_route.js:298-299, 321`).
 - Change: The Direction groups, arrows links and direction/README.md links are deleted.
 
-#### LOOKUPS-EXPLORER-152 — KEEP — package `explorer-export`
+#### LOOKUPS-EXPLORER-152 — KEEP — package `explorer-app`
 - Finding: pages link each entity to its vault note (numeric dossier) on the results branch (`tahoemap/explorer_app/js/70_route.js:157-160, 318`).
 - Change: Kept: vault note links by key from `.tahoemap-paths.json` (6.5).
 
-#### LOOKUPS-EXPLORER-153 — OPTION-OFF — package `explorer-export`
+#### LOOKUPS-EXPLORER-153 — OPTION-OFF — package `explorer-app`
 - Finding: pages present "3 summed modules: S phase, G2/M and proteasome" as fixed lists (`tahoemap/explorer_app/js/70_route.js:271`).
 - Change: The S phase, G2/M and proteasome lists appear only with `--with-suite-lists` (R2), from `xs` files.
 
-#### LOOKUPS-EXPLORER-155 — DELETE — package `explorer-export`
+#### LOOKUPS-EXPLORER-155 — DELETE — package `explorer-app`
 - Finding: REL_DOCS is a second copy of explorer._REL_DOCS with its words ("go up and down together", "every reason to doubt", "novel_candidate") (`tahoemap/explorer_app/js/80_gene.js:12-39`).
 - Change: `REL_DOCS` is deleted; relation column docs come from `d/docs.js` (FileSpec definitions).
 
-#### LOOKUPS-EXPLORER-156 — TEST — package `explorer-export`
+#### LOOKUPS-EXPLORER-156 — TEST — package `explorer-app`
 - Finding: call and notable are recomputed in the page from q, lfc and z (`tahoemap/explorer_app/js/80_gene.js:84-85`).
 - Change: The page reads the stored `call` column; `notable` is not computed; `test_explorer_rules::stored_calls` checks the page shows the stored values on the fixture.
 
-#### LOOKUPS-EXPLORER-158 — DELETE — package `explorer-export`
+#### LOOKUPS-EXPLORER-158 — DELETE — package `explorer-app`
 - Finding: the gene overview counts arrows and shows a card "What probably acts on it, and what it acts on" (`tahoemap/explorer_app/js/80_gene.js:221-231, 664-702`).
 - Change: The arrow counts and the probable-acts card are deleted; the Comparisons tab lists `cmp` rows (6.4).
 
-#### LOOKUPS-EXPLORER-159 — DELETE — package `explorer-export`
+#### LOOKUPS-EXPLORER-159 — DELETE — package `explorer-app`
 - Finding: about 45 regular expressions turn direction alerts into short verdicts; GRADE_SHORT "A strong / B read its alerts / C a glimpse" (`tahoemap/explorer_app/js/80_gene.js:1538-1590`).
 - Change: The alert-to-verdict regexes and `GRADE_SHORT` are deleted.
 
-#### LOOKUPS-EXPLORER-160 — DELETE — package `explorer-export`
+#### LOOKUPS-EXPLORER-160 — DELETE — package `explorer-app`
 - Finding: the Direction tab table sorts by grade then q and offers a q < 0.05 filter; tests text and group links (`tahoemap/explorer_app/js/80_gene.js:1603-1836, 2359-2388`).
 - Change: The Direction tab is deleted; the Comparisons tab is sortable by any column, default CV order (log10_q, log10_p, keys).
 
-#### LOOKUPS-EXPLORER-161 — NUMBERS-ONLY — package `explorer-export`
+#### LOOKUPS-EXPLORER-161 — NUMBERS-ONLY — package `explorer-app`
 - Finding: the predicted z from the space is shown with "Far from the observed z: the space does not capture this response" (`tahoemap/explorer_app/js/80_gene.js:272-295, 488`).
 - Change: Predicted z prints with observed z and the difference, `predicted z = dot(drug-dose vector, gene vector)`; the sentence goes.
 
-#### LOOKUPS-EXPLORER-162 — NUMBERS-ONLY — package `explorer-export`
+#### LOOKUPS-EXPLORER-162 — NUMBERS-ONLY — package `explorer-app`
 - Finding: lvd is labelled "vs DMSO (rough)" and "A sign check, not a second estimate"; the plate offset "rough DMSO-referenced value" (`tahoemap/explorer_app/js/80_gene.js:317-327`).
 - Change: Column `lfc_vs_dmso` with the FileSpec definition and `lfc_vs_dmso_W0` (R9, R16); `rough` and `sign check` go.
 
-#### LOOKUPS-EXPLORER-165 — XREF — package `explorer-export`
+#### LOOKUPS-EXPLORER-165 — XREF — package `explorer-app`
 - Finding: the gene x drug table carries Tahoe MoA, "⚠ ChEMBL disagrees", ChEMBL mechanisms, the alert and targets (`tahoemap/explorer_app/js/80_gene.js:391-410`).
 - Change: The gene x drug table holds numbers and flag ids; Tahoe MoA, ChEMBL fields and targets are in the Cross-reference drawer (R1).
 
-#### LOOKUPS-EXPLORER-166 — OPTION-OFF — package `explorer-export`
+#### LOOKUPS-EXPLORER-166 — OPTION-OFF — package `explorer-app`
 - Finding: a filter "Mechanism class (ChEMBL, WHO ATC or a cited constant)" selects drug rows by class (`tahoemap/explorer_app/js/80_gene.js:445-470`).
 - Change: The mechanism-class filter exists only with `--with-suite-lists` (R2) and states `k of N rows hidden by: class`.
 
-#### LOOKUPS-EXPLORER-168 — KEEP — package `explorer-export`
+#### LOOKUPS-EXPLORER-168 — KEEP — package `explorer-app`
 - Finding: overview lists of the top 10 rises / falls and the top 6 per-line responses state "k of N" with a link (`tahoemap/explorer_app/js/80_gene.js:560-567, 610`).
 - Change: Kept: overview lists with `k of N` and a link.
 
-#### LOOKUPS-EXPLORER-169 — KEEP — package `explorer-export`
+#### LOOKUPS-EXPLORER-169 — KEEP — package `explorer-app`
 - Finding: the 100 stored partners are labelled as such, and the full ranked lists are computed in the page (`tahoemap/explorer_app/js/80_gene.js:644, 1164, 1233, 1266, 1460`).
 - Change: Kept: stored partners labelled `100 of N stored (relations_top)`; full ranked lists computed in the page.
 
-#### LOOKUPS-EXPLORER-170 — XREF — package `explorer-export`
+#### LOOKUPS-EXPLORER-170 — XREF — package `explorer-app`
 - Finding: correlation tables mix numbers with known / novel candidate, lineage_pair, read_sharing, alert, STRING (>= 400), shared pathways and gene sets, graph edges, novel members and edges (`tahoemap/explorer_app/js/80_gene.js:758, 1276-1289, 1435-1480`).
 - Change: Correlation tables hold relations numbers and flag ids; STRING, pathways, gene sets and edges move to the Cross-reference drawer; known / novel words go.
 
-#### LOOKUPS-EXPLORER-171 — XREF — package `explorer-export`
+#### LOOKUPS-EXPLORER-171 — XREF — package `explorer-app`
 - Finding: module labels from validation (label_display, label_alert, weak label) appear in gene and module pages (`tahoemap/explorer_app/js/80_gene.js:766, 1488`).
 - Change: Validation labels appear only in the module's Cross-reference drawer (`xm`), after the numbers.
 
-#### LOOKUPS-EXPLORER-173 — TEST — package `explorer-export`
+#### LOOKUPS-EXPLORER-173 — TEST — package `explorer-app`
 - Finding: the page's robust z of a gene's cosines keeps the gene's own entry as 0 inside the median and MAD; tied |cos| ranks fall back to the index without a mark (`tahoemap/explorer_app/js/80_gene.js:1129-1161`).
 - Change: The page's robust z leaves the gene's own entry out of the median and MAD as relations does, ties marked; `test_explorer_rules::page_equals_relations` checks z_gene for stored pairs on the fixture.
 
-#### LOOKUPS-EXPLORER-174 — FIX — package `explorer-export`
+#### LOOKUPS-EXPLORER-174 — FIX — package `explorer-app`
 - Finding: the pooled-r helper downloads d/pooledr.js whole (G x D int16, ~142 MB at real width) (`tahoemap/explorer_app/js/80_gene.js:1385-1411`).
 - Change: The pooled-r helper reads the per-bucket data of the gene (`x` / `g`); its size prints before loading; no G x D file (6.4).
 
-#### LOOKUPS-EXPLORER-175 — KEEP — package `explorer-export`
+#### LOOKUPS-EXPLORER-175 — KEEP — package `explorer-app`
 - Finding: the page states every fold change is relative to the plate's drug-well median of the line, not the vehicle (`tahoemap/explorer_app/js/80_gene.js:1841`).
 - Change: Kept: the reference statement (plate's drug-well median of the line, not the vehicle).
 
-#### LOOKUPS-EXPLORER-176 — NUMBERS-ONLY — package `explorer-export`
+#### LOOKUPS-EXPLORER-176 — NUMBERS-ONLY — package `explorer-app`
 - Finding: the Baseline tab labels lines "truly expressed" and defines line_scale with words (`tahoemap/explorer_app/js/80_gene.js:1856-1876`).
 - Change: Baseline tab: `expressed` with its rule and numbers; `line_scale` by its FileSpec definition.
 
-#### LOOKUPS-EXPLORER-177 — KEEP — package `explorer-export`
+#### LOOKUPS-EXPLORER-177 — KEEP — package `explorer-app`
 - Finding: the wells table shows W1 (before the position correction), W2 (corrected), Z and the raw CPM (`tahoemap/explorer_app/js/80_gene.js:1943, 1995-2056`).
 - Change: Kept: the wells table shows W1, W2, Z and raw CPM.
 
-#### LOOKUPS-EXPLORER-179 — NUMBERS-ONLY — package `explorer-export`
+#### LOOKUPS-EXPLORER-179 — NUMBERS-ONLY — package `explorer-app`
 - Finding: DD_Az <= DEPLETE_Z is written "depleted"; DD_A "negative = the line lost cells"; DD_beta "1 = a typical line" (`tahoemap/explorer_app/js/80_gene.js:2201-2203, 2331-2335`).
 - Change: `DD_Az` prints with the flag `dl_abundance_z_le` by id; `DD_A` and `DD_beta` with FileSpec definitions; the words go.
 
-#### LOOKUPS-EXPLORER-180 — OPTION-OFF — package `explorer-export`
+#### LOOKUPS-EXPLORER-180 — OPTION-OFF — package `explorer-app`
 - Finding: the drug page lists "the control sets naming it" (`tahoemap/explorer_app/js/81_drug.js:1-6, 417-419, 496-504`).
 - Change: The control sets naming a drug appear only with `--with-suite-lists` (R2), in the Cross-reference drawer.
 
-#### LOOKUPS-EXPLORER-183 — XREF — package `explorer-export`
+#### LOOKUPS-EXPLORER-183 — XREF — package `explorer-app`
 - Finding: the drug page shows Tahoe and ChEMBL annotations side by side with "⚠ Tahoe and ChEMBL disagree" and "Mechanism classes the rules use" (`tahoemap/explorer_app/js/81_drug.js:188-227, 326-412`).
 - Change: Tahoe and ChEMBL annotations sit in the Cross-reference drawer side by side; the disagreement sign and `Mechanism classes the rules use` go (R1, R6).
 
-#### LOOKUPS-EXPLORER-184 — XREF — package `explorer-export`
+#### LOOKUPS-EXPLORER-184 — XREF — package `explorer-app`
 - Finding: the drug header names "compound <salt_base>"; outside searches and "same compound" use the salt base (`tahoemap/explorer_app/js/81_drug.js:281, 308, 999-1001`).
 - Change: The header prints the drug label and `drug_rank`; salt words come from `xref/crossref` `salt_words_removed` in the drawer.
 
-#### LOOKUPS-EXPLORER-186 — KEEP — package `explorer-export`
+#### LOOKUPS-EXPLORER-186 — KEEP — package `explorer-app`
 - Finding: the Simple preset hides the lower doses' columns; the hidden columns are counted (`tahoemap/explorer_app/js/81_drug.js:638`).
 - Change: Kept: the Simple preset hides lower-dose columns and counts them.
 
-#### LOOKUPS-EXPLORER-187 — NUMBERS-ONLY — package `explorer-export`
+#### LOOKUPS-EXPLORER-187 — NUMBERS-ONLY — package `explorer-app`
 - Finding: drug-doses with an ABUNDANCE_UNTRUSTED flag are "⚠ less trustworthy", the others "trustworthy" (`tahoemap/explorer_app/js/81_drug.js:782-785, 821-824`).
 - Change: Abundance flags print as ids; the trust words go (R5).
 
-#### LOOKUPS-EXPLORER-188 — FIX — package `explorer-export`
+#### LOOKUPS-EXPLORER-188 — FIX — package `explorer-app`
 - Finding: the similar-drug table tints a row as an artifact row when why() is non-empty, which includes a low count of significant genes (not a flag) (`tahoemap/explorer_app/js/81_drug.js:1006`).
 - Change: The row marker is set by flag ids only (R5); a low count of significant genes is a column.
 
-#### LOOKUPS-EXPLORER-189 — NUMBERS-ONLY — package `explorer-export`
+#### LOOKUPS-EXPLORER-189 — NUMBERS-ONLY — package `explorer-app`
 - Finding: similarity docs read "+1 = the same response, -1 = the opposite", "(mostly noise)", "Read its neighbours with that in mind" (`tahoemap/explorer_app/js/81_drug.js:984-991, 1017`).
 - Change: Similarity docs give the cosine definition and range; the reading words go.
 
-#### LOOKUPS-EXPLORER-190 — DELETE — package `explorer-export`
+#### LOOKUPS-EXPLORER-190 — DELETE — package `explorer-app`
 - Finding: drug and drug-dose pages have Direction tabs ("which gene's state in a line changes how many of its cells survive here") (`tahoemap/explorer_app/js/81_drug.js:1032-1049`).
 - Change: The Direction tabs on drug and dd pages are deleted.
 
-#### LOOKUPS-EXPLORER-191 — KEEP — package `explorer-export`
+#### LOOKUPS-EXPLORER-191 — KEEP — package `explorer-app`
 - Finding: the pages compute cosines with every drug, drug-dose and line (full lists, not the stored nearest) (`tahoemap/explorer_app/js/81_drug.js:934-966`).
 - Change: Kept: full cosine lists computed in the page.
 
-#### LOOKUPS-EXPLORER-192 — FIX — package `explorer-export`
+#### LOOKUPS-EXPLORER-192 — FIX — package `explorer-app`
 - Finding: the volcano plots -log10 of max(min(q_up, q_dn), 1e-300); a q stored as 0 plots at 300 (`tahoemap/explorer_app/js/82_dd.js:168-190`).
 - Change: The volcano plots `-log10 q` from the stored `log10_q*`; no clamp.
 
-#### LOOKUPS-EXPLORER-195 — TEST — package `explorer-export`
+#### LOOKUPS-EXPLORER-195 — TEST — package `explorer-app`
 - Finding: the per-line tab builds a G x L long table (3.1 M rows at real width) and its CSV in the browser (`tahoemap/explorer_app/js/82_dd.js:648-701`).
 - Change: The G x L long table is built per 16,384-row page; CSV streamed; `test_explorer_rules::browser_peak` covers the per-line tab at real width.
 
-#### LOOKUPS-EXPLORER-196 — FIX — package `explorer-export`
+#### LOOKUPS-EXPLORER-196 — FIX — package `explorer-app`
 - Finding: the batch loader names the first 3 failed files and "..." (`tahoemap/explorer_app/js/82_dd.js:754-838`).
 - Change: The batch loader lists every failed file with k of N.
 
-#### LOOKUPS-EXPLORER-197 — NUMBERS-ONLY — package `explorer-export`
+#### LOOKUPS-EXPLORER-197 — NUMBERS-ONLY — package `explorer-app`
 - Finding: selective lines are marked "★ selective" with a green row (sel_z >= 3 and >= 20 genes) (`tahoemap/explorer_app/js/82_dd.js:856-918`).
 - Change: Selective rows carry the tables flag `dl_sel_z_ge_and_n_genes_ge` by id; the star and green row go.
 
-#### LOOKUPS-EXPLORER-198 — OPTION-OFF — package `explorer-export`
+#### LOOKUPS-EXPLORER-198 — OPTION-OFF — package `explorer-app`
 - Finding: "Line-selective positive controls that test it" (`tahoemap/explorer_app/js/82_dd.js:927-931`).
 - Change: The positive-control list appears only with `--with-suite-lists` (R2).
 
-#### LOOKUPS-EXPLORER-200 — XREF — package `explorer-export`
+#### LOOKUPS-EXPLORER-200 — XREF — package `explorer-app`
 - Finding: similar drug-doses carry other_moa_fine, other_classes and same_salt_base (`tahoemap/explorer_app/js/82_dd.js:967-1018`).
 - Change: `other_moa_fine`, `other_classes` and `same_salt_base` move to the Cross-reference drawer (R1).
 
-#### LOOKUPS-EXPLORER-201 — KEEP — package `explorer-export`
+#### LOOKUPS-EXPLORER-201 — KEEP — package `explorer-app`
 - Finding: without a signature the stored neighbours are listed "first N in row order", and the page says so (`tahoemap/explorer_app/js/82_dd.js:967-1018`).
 - Change: Kept: without a signature, stored neighbours listed `first N in row order`, said on the page.
 
-#### LOOKUPS-EXPLORER-203 — KEEP — package `explorer-export`
+#### LOOKUPS-EXPLORER-203 — KEEP — package `explorer-app`
 - Finding: the line page says its lists are "never truncated" (`tahoemap/explorer_app/js/83_line.js:100-104`).
 - Change: Kept: line page lists are full.
 
-#### LOOKUPS-EXPLORER-205 — NUMBERS-ONLY — package `explorer-export`
+#### LOOKUPS-EXPLORER-205 — NUMBERS-ONLY — package `explorer-app`
 - Finding: "Novel members: genes the module adds to a known set"; novel candidate counts; "Near on the map usually means related" (`tahoemap/explorer_app/js/84_misc.js:179-189, 1000-1027`).
 - Change: The module page prints numbers; novel members and the map sentence go.
 
-#### LOOKUPS-EXPLORER-206 — DELETE — package `explorer-export`
+#### LOOKUPS-EXPLORER-206 — DELETE — package `explorer-app`
 - Finding: the group page, the pair's "probable-direction arrows", pairDirection, the arrows browse (loads every d/dg file) and the About direction paragraph (`tahoemap/explorer_app/js/84_misc.js:243-317`).
 - Change: The group page, pair arrows, `pairDirection`, the arrows browse and the About direction paragraph are deleted.
 
-#### LOOKUPS-EXPLORER-207 — TWIN — package `explorer-export`
+#### LOOKUPS-EXPLORER-207 — TWIN — package `explorer-app`
 - Finding: per-line pair correlations use active, trustworthy drug-doses only, unlike the pooled r beside them (`tahoemap/explorer_app/js/84_misc.js:494-542`).
 - Change: Per-line pair correlations print twice: over every drug-dose and over embed's fit set (twin).
 
-#### LOOKUPS-EXPLORER-208 — KEEP — package `explorer-export`
+#### LOOKUPS-EXPLORER-208 — KEEP — package `explorer-app`
 - Finding: the pooled pair r is shown over the active drug-doses and over every drug-dose (`tahoemap/explorer_app/js/84_misc.js:423-493`).
 - Change: Kept: pooled pair r over the fit set and over every drug-dose.
 
-#### LOOKUPS-EXPLORER-209 — NUMBERS-ONLY — package `explorer-export`
+#### LOOKUPS-EXPLORER-209 — NUMBERS-ONLY — package `explorer-app`
 - Finding: the per-line note asks "a gene not expressed in the line?" (`tahoemap/explorer_app/js/84_misc.js:538-542`).
 - Change: The per-line note prints the `expressed` values of both genes in the line.
 
-#### LOOKUPS-EXPLORER-210 — OPTION-OFF — package `explorer-export`
+#### LOOKUPS-EXPLORER-210 — OPTION-OFF — package `explorer-app`
 - Finding: a control set page asks "do its genes sit together in the vector space?" (`tahoemap/explorer_app/js/84_misc.js:555-597`).
 - Change: Control set pages exist only with `--with-suite-lists` (R2); the question text goes.
 
-#### LOOKUPS-EXPLORER-211 — TEST — package `explorer-export`
+#### LOOKUPS-EXPLORER-211 — TEST — package `explorer-app`
 - Finding: the set page computes each member's mean and max cosine to the others (n^2 x K) (`tahoemap/explorer_app/js/84_misc.js:598-633`).
 - Change: The set page computes member cosines in blocks; `test_explorer_rules::set_page` checks values against numpy on the fixture and times a 500-member set.
 
-#### LOOKUPS-EXPLORER-212 — XREF — package `explorer-export`
+#### LOOKUPS-EXPLORER-212 — XREF — package `explorer-app`
 - Finding: browse lists carry Tahoe MoA, mechanism_classes, the annotation-alert filter, ChEMBL, nb_tier and selective lines (`tahoemap/explorer_app/js/84_misc.js:736-751, 783-831`).
 - Change: Browse lists hold numbers; MoA, classes, ChEMBL, nb_tier and the annotation filter move to the Cross-reference browse (R1, R2).
 
-#### LOOKUPS-EXPLORER-215 — KEEP — package `explorer-export`
+#### LOOKUPS-EXPLORER-215 — KEEP — package `explorer-app`
 - Finding: the doc page shows docs/*.md and validation/report.md as text (`tahoemap/explorer_app/js/84_misc.js:1159-1174`).
 - Change: Kept: the doc page shows docs/*.md and validation/report.md as text.
 
-#### LOOKUPS-EXPLORER-216 — FIX — package `explorer-export`
+#### LOOKUPS-EXPLORER-216 — FIX — package `explorer-app`
 - Finding: CSV file names cut names to 80 characters; two long names can give the same file name (`tahoemap/explorer_app/js/90_csv.js:84-86`).
 - Change: CSV names cut to 72 characters get `-<8 hex of sha256(name)>` (90_csv, 6.4).
 
-#### LOOKUPS-EXPLORER-217 — KEEP — package `explorer-export`
+#### LOOKUPS-EXPLORER-217 — KEEP — package `explorer-app`
 - Finding: CSV numbers are the shortest text that reads back to the stored float32 / float16 bits (`tahoemap/explorer_app/js/90_csv.js:6-49`).
 - Change: Kept: CSV numbers are the shortest text that reads back to the stored bits.
 
-#### LOOKUPS-EXPLORER-218 — DELETE — package `explorer-export`
+#### LOOKUPS-EXPLORER-218 — DELETE — package `explorer-data`
 - Finding: the results export copies review/ (the literature reviews) and waits on the review lock (`tahoemap/export.py:1-44, 71-79, 225-230, 404-413`).
 - Change: The review branch, lock wait and review copy are deleted (6.8).
 
-#### LOOKUPS-EXPLORER-220 — NUMBERS-ONLY — package `explorer-export`
+#### LOOKUPS-EXPLORER-220 — NUMBERS-ONLY — package `explorer-data`
 - Finding: folder descriptions use "does the vector space recover known biology, and what in it is new", "which gene acts on which", "known or new", "the literature reviews by AI agents", "line-selective positive controls" (`tahoemap/export.py:103-138`).
 - Change: Folder descriptions are the folders' files and FileSpec definitions (6.8).
 
-#### LOOKUPS-EXPLORER-222 — KEEP — package `explorer-export`
+#### LOOKUPS-EXPLORER-222 — KEEP — package `explorer-data`
 - Finding: long Windows paths get the extended-length prefix and paths are compared by normcase (`tahoemap/export.py:142-151`).
 - Change: Kept: extended-length prefix and `normcase` comparisons (6.9).
 
-#### LOOKUPS-EXPLORER-223 — KEEP — package `explorer-export`
+#### LOOKUPS-EXPLORER-223 — KEEP — package `explorer-data`
 - Finding: names with tab or newline, unreadable files, files over 95 MiB and case collisions are listed as left out (`tahoemap/export.py:161-205`).
 - Change: Kept: left-out files listed with reasons; files above 95 MiB are split unless `--no-split` (6.8).
 
-#### LOOKUPS-EXPLORER-224 — FIX — package `explorer-export`
+#### LOOKUPS-EXPLORER-224 — FIX — package `explorer-data`
 - Finding: SKIP_NAMES and *.tmp / *.part files are skipped without a note (`tahoemap/export.py:206-207`).
 - Change: Skipped temporary files are counted in the report (6.8).
 
-#### LOOKUPS-EXPLORER-225 — FIX — package `explorer-export`
+#### LOOKUPS-EXPLORER-225 — FIX — package `explorer-data`
 - Finding: the rest of atlas is listed as its first 6 names and ", ..." (`tahoemap/export.py:276`).
 - Change: The atlas rest prints `6 of N` with the full list in MANIFEST.tsv (6.8).
 
-#### LOOKUPS-EXPLORER-226 — KEEP — package `explorer-export`
+#### LOOKUPS-EXPLORER-226 — KEEP — package `explorer-data`
 - Finding: copies go through .tmp and replace_file; the sha256 of each copy is recorded (`tahoemap/export.py:305-319`).
 - Change: Kept: copies via .tmp and `replace_file`, sha256 recorded.
 
-#### LOOKUPS-EXPLORER-227 — FIX — package `explorer-export`
+#### LOOKUPS-EXPLORER-227 — FIX — package `explorer-data`
 - Finding: local paths are scrubbed only from text files up to 64 MiB; larger text files are copied as they are, without a note (`tahoemap/export.py:323-361`).
 - Change: Text files above `SCRUB_MAX_BYTES` are scrubbed by streaming (6.8).
 
-#### LOOKUPS-EXPLORER-228 — TEST — package `explorer-export`
+#### LOOKUPS-EXPLORER-228 — TEST — package `explorer-data`
 - Finding: an unchanged file is one with the same size and mtime as in the manifest; content is not re-hashed (`tahoemap/export.py:426-546`).
 - Change: Unchanged = same size, mtime and recorded sha256 when `--hash`; `test_explorer_rules::export_lists` changes content with the same size and mtime and checks `--hash` copies it.
 
-#### LOOKUPS-EXPLORER-229 — FIX — package `explorer-export`
+#### LOOKUPS-EXPLORER-229 — FIX — package `explorer-data`
 - Finding: when stage_version cannot be imported the stamp is taken as it is (`tahoemap/export.py:555-576`).
 - Change: A `stage_version` import error is recorded in the export report and the stamp is flagged `version_unchecked` (6.8).
 
-#### LOOKUPS-EXPLORER-231 — KEEP — package `explorer-export`
+#### LOOKUPS-EXPLORER-231 — KEEP — package `explorer-data`
 - Finding: the alert sign becomes '!' on a console that cannot print it (`tahoemap/export.py:719`).
 - Change: Kept: console replacement of unprintable characters; count printed.
 
-#### LOOKUPS-EXPLORER-232 — KEEP — package `explorer-export`
+#### LOOKUPS-EXPLORER-232 — KEEP — package `explorer-data`
 - Finding: the explorer export refuses an explorer that is not complete, self-checked and of this run (`tahoemap/export.py:805-840`).
 - Change: Kept: refuses an explorer that is not complete, self-checked and of this run.
 
-#### LOOKUPS-EXPLORER-233 — KEEP — package `explorer-export`
+#### LOOKUPS-EXPLORER-233 — KEEP — package `explorer-data`
 - Finding: data files are hard-linked (or copied) through .tmp; a probe decides whether links work (`tahoemap/export.py:876-908`).
 - Change: Kept: hard links through .tmp with a probe.
 
-#### LOOKUPS-EXPLORER-234 — FIX — package `explorer-export`
+#### LOOKUPS-EXPLORER-234 — FIX — package `explorer-data`
 - Finding: the release-asset list names tensor/DDL_lfc.npy and DDL_z.npy, about 7.1 GB each at real width, above ASSET_MAX (2 GiB); each new export hashes them (about 14 GB read) (`tahoemap/export.py:929-975`).
 - Change: Tensor assets are split into parts below 2 GiB and hashed only with `--hash` (6.8).
 
-#### LOOKUPS-EXPLORER-235 — TEST — package `explorer-export`
+#### LOOKUPS-EXPLORER-235 — TEST — package `explorer-data`
 - Finding: the sha256 is checked for copies only; hard links are not re-verified, and the folders of a dropped volume stay (`tahoemap/export.py:1096-1142`).
 - Change: Hard links are verified by inode and size, copies by sha256; folders of a dropped volume are removed; `test_explorer_rules::export_lists` checks both.
 
-#### LOOKUPS-EXPLORER-236 — FIX — package `explorer-export`
+#### LOOKUPS-EXPLORER-236 — FIX — package `explorer-data`
 - Finding: the long-path test takes max() over every row; with every volume empty it raises ValueError (Windows only) (`tahoemap/export.py:1183`).
 - Change: `max(..., default=0)` in the long-path test (6.8).
 
-#### LOOKUPS-EXPLORER-237 — FIX — package `explorer-export`
+#### LOOKUPS-EXPLORER-237 — FIX — package `explorer-data`
 - Finding: _dir_bytes skips files it cannot stat; the old git store is undercounted and the free-space check can pass with too little space (`tahoemap/export.py:1203-1212`).
 - Change: Unreadable files are counted; the free-space check fails when any (6.8).
 
-#### LOOKUPS-EXPLORER-238 — FIX — package `explorer-export`
+#### LOOKUPS-EXPLORER-238 — FIX — package `explorer-data`
 - Finding: publish.ps1 reads rec["parts"]["data"] without the guard publish_md has (`tahoemap/export.py:1296`).
 - Change: `publish.ps1` guards `rec["parts"].get("data")` as `publish_md` does (6.8).
 
-#### LOOKUPS-EXPLORER-239 — FIX — package `explorer-export`
+#### LOOKUPS-EXPLORER-239 — FIX — package `explorer-data`
 - Finding: publish.sh treats a failing git diff --cached --quiet (exit > 1) as "changes" (`tahoemap/export.py:1453`).
 - Change: `publish.sh` treats exit 1 of `git diff --cached --quiet` as changes and any exit > 1 as an error (6.8).
 
-#### LOOKUPS-EXPLORER-240 — KEEP — package `explorer-export`
+#### LOOKUPS-EXPLORER-240 — KEEP — package `explorer-data`
 - Finding: the upload scripts push only to fixed refspecs, stop when 'site' is the default branch and resume by part (`tahoemap/export.py:1273-1503`).
 - Change: Kept: fixed refspecs, the default-branch stop, resume by batch.
 
-#### LOOKUPS-EXPLORER-241 — KEEP — package `explorer-export`
+#### LOOKUPS-EXPLORER-241 — KEEP — package `explorer-data`
 - Finding: PUBLISH.md says the hard links keep the previous run's data on disk until --force (`tahoemap/export.py:1599-1602`).
 - Change: Kept: PUBLISH.md states the hard-link retention until `--force`.
 
-#### LOOKUPS-EXPLORER-242 — TEST — package `explorer-export`
+#### LOOKUPS-EXPLORER-242 — TEST — package `explorer-data`
 - Finding: EXPLORER_EXPORT.json records local paths (python, repo_dir, source, destination); it stays in DEST (`tahoemap/export.py:1173-1184`).
 - Change: `EXPLORER_EXPORT.json` stays in DEST; `test_explorer_rules::export_lists` checks it is in no upload list and that no uploaded file holds the DEST or OUT path.
 
@@ -3364,103 +3486,103 @@ package does (rule names R1-R18 and section numbers of this file).
 - Finding: Vault concept note (`docs/direction.md:807-808`).
 - Change: The "Probable direction" concept note is deleted (VAULT-49); How to read is generated (3.2).
 
-#### REVIEW-DATA-DOCS-245 — LABEL-FREE — package `explorer-export`
+#### REVIEW-DATA-DOCS-245 — LABEL-FREE — package `explorer-data`
 - Finding: Order by a label (`docs/explorer-data.md:141-143`).
 - Change: docs/explorer-data.md states orders by value then key (R4); the label order it described is removed from the code (6.4, LOOKUPS-EXPLORER-137).
 
-#### REVIEW-DATA-DOCS-246 — FIX — package `explorer-export`
+#### REVIEW-DATA-DOCS-246 — FIX — package `explorer-data`
 - Finding: Explorer field docs for direction (`docs/explorer-data.md:163-192`).
 - Change: The direction field docs are deleted from docs/explorer-data.md; the `cmp` parts are documented from the comparisons FileSpecs (6.3, 6.6).
 
-#### REVIEW-DATA-DOCS-247 — XREF — package `explorer-export`
+#### REVIEW-DATA-DOCS-247 — XREF — package `explorer-data`
 - Finding: Xref fields inside the numeric search index (`docs/explorer-data.md:185-192`).
 - Change: The search index holds labels, symbols and token ids of numeric entities only; xref search terms are in `xr/search.js` (6.3); the doc says so.
 
-#### REVIEW-DATA-DOCS-248 — FIX — package `explorer-export`
+#### REVIEW-DATA-DOCS-248 — FIX — package `explorer-data`
 - Finding: Arrow groups (`docs/explorer-data.md:216-222`).
 - Change: Arrow groups (`d/groups.js`, `d/dg/`) are deleted from code and doc (6.3).
 
-#### REVIEW-DATA-DOCS-249 — OPTION-OFF — package `explorer-export`
+#### REVIEW-DATA-DOCS-249 — OPTION-OFF — package `explorer-data`
 - Finding: Compiled lists shipped by default (`docs/explorer-data.md:224-228`).
 - Change: Suite lists ship only in `xr/suite/` with `--with-suite-lists` (R2); docs/explorer-data.md states the option.
 
-#### REVIEW-DATA-DOCS-250 — TEST — package `explorer-export`
+#### REVIEW-DATA-DOCS-250 — TEST — package `explorer-data`
 - Finding: Deleting docs changes the bundle; test the bundle (`docs/explorer-data.md:230-231`).
 - Change: `test_explorer_rules::docs_paths` and `rows_complete` check that the bundle (`d/docs.js`, the doc page list) holds exactly the docs that exist; deleted docs (review.md, direction.md) are absent.
 
-#### REVIEW-DATA-DOCS-251 — FIX — package `explorer-export`
+#### REVIEW-DATA-DOCS-251 — FIX — package `explorer-data`
 - Finding: Direction fields (`docs/explorer-data.md:252-256`).
 - Change: Direction fields are deleted from the doc and data (6.3).
 
-#### REVIEW-DATA-DOCS-252 — XREF — package `explorer-export`
+#### REVIEW-DATA-DOCS-252 — XREF — package `explorer-data`
 - Finding: Name joins in the explorer (`docs/explorer-data.md:280-293`).
 - Change: Name joins are replaced by key joins (drug_rank, line) and xref files by key (6.3 `xd`, `xl`); the doc describes the keys.
 
-#### REVIEW-DATA-DOCS-255 — FIX — package `explorer-export`
+#### REVIEW-DATA-DOCS-255 — FIX — package `explorer-app`
 - Finding: Arrow wording (`docs/explorer.md:3-5`).
 - Change: docs/explorer.md:3-5 is rewritten without arrows: the site shows the stage numbers, comparisons rows and cross-references (6.6).
 
-#### REVIEW-DATA-DOCS-257 — NUMBERS-ONLY — package `explorer-export`
+#### REVIEW-DATA-DOCS-257 — NUMBERS-ONLY — package `explorer-app`
 - Finding: Judgement words for numbers and flags (`docs/explorer.md:68-70`).
 - Change: docs/explorer.md describes numbers by their definitions and flags as ids with rules (R5, R6).
 
-#### REVIEW-DATA-DOCS-258 — OPTION-OFF — package `explorer-export`
+#### REVIEW-DATA-DOCS-258 — OPTION-OFF — package `explorer-app`
 - Finding: Compiled classes in the search (`docs/explorer.md:91-92`).
 - Change: Classes are searchable only through `xr/search.js` and only with R2; the doc says so.
 
-#### REVIEW-DATA-DOCS-259 — FIX — package `explorer-export`
+#### REVIEW-DATA-DOCS-259 — FIX — package `explorer-app`
 - Finding: Presumed genotype text (`docs/explorer.md:93-95, 212, 314-315, 324`).
 - Change: Genotype text is the recorded value or `no record` (xl, LOOKUPS-EXPLORER-129); the doc follows.
 
-#### REVIEW-DATA-DOCS-260 — FIX — package `explorer-export`
+#### REVIEW-DATA-DOCS-260 — FIX — package `explorer-app`
 - Finding: Truth word for an expression threshold (`docs/explorer.md:147, 221-222, 304`).
 - Change: The expression threshold is described by its rule (`line CPM >= 0.25 x pooled CPM`, core flags), not as truth (LOOKUPS-EXPLORER-92, -176).
 
-#### REVIEW-DATA-DOCS-261 — FIX — package `explorer-export`
+#### REVIEW-DATA-DOCS-261 — FIX — package `explorer-app`
 - Finding: Probable wording (`docs/explorer.md:152`).
 - Change: "probable" is deleted from the doc (R6).
 
-#### REVIEW-DATA-DOCS-262 — XREF — package `explorer-export`
+#### REVIEW-DATA-DOCS-262 — XREF — package `explorer-app`
 - Finding: Xref columns in the numeric table (`docs/explorer.md:153`).
 - Change: Xref columns leave the numeric tables (gene x drug table: LOOKUPS-EXPLORER-165); the doc names the Cross-reference tab.
 
-#### REVIEW-DATA-DOCS-263 — XREF — package `explorer-export`
+#### REVIEW-DATA-DOCS-263 — XREF — package `explorer-app`
 - Finding: Genotype order in a numeric table (`docs/explorer.md:154`).
 - Change: Genotype order leaves the numeric table; genotype is in the line page's Cross-reference tab (xl).
 
-#### REVIEW-DATA-DOCS-264 — FIX — package `explorer-export`
+#### REVIEW-DATA-DOCS-264 — FIX — package `explorer-app`
 - Finding: Arrow pages (`docs/explorer.md:157, 180, 205, 218, 233`).
 - Change: Arrow pages are deleted (LOOKUPS-EXPLORER-151, -158..-160, -190, -206) and the doc lines with them.
 
-#### REVIEW-DATA-DOCS-265 — FIX — package `explorer-export`
+#### REVIEW-DATA-DOCS-265 — FIX — package `explorer-app`
 - Finding: Judgement word (`docs/explorer.md:179`).
 - Change: The judgement word is deleted (R6).
 
-#### REVIEW-DATA-DOCS-267 — FIX — package `explorer-export`
+#### REVIEW-DATA-DOCS-267 — FIX — package `explorer-app`
 - Finding: Explanation claim (`docs/explorer.md:201`).
 - Change: The explanation claim is deleted; the doc states what a value is.
 
-#### REVIEW-DATA-DOCS-268 — FIX — package `explorer-export`
+#### REVIEW-DATA-DOCS-268 — FIX — package `explorer-app`
 - Finding: Surprise word for a class match (`docs/explorer.md:207`).
 - Change: The class-match wording is deleted; class tests are xref numbers with R2.
 
-#### REVIEW-DATA-DOCS-269 — XREF — package `explorer-export`
+#### REVIEW-DATA-DOCS-269 — XREF — package `explorer-app`
 - Finding: Set and class labels and causal word on the module page (`docs/explorer.md:232`).
 - Change: The module page names modules `M<id>`; set and class labels are in its Cross-reference tab (xm, xs); no causal word.
 
-#### REVIEW-DATA-DOCS-270 — OPTION-OFF — package `explorer-export`
+#### REVIEW-DATA-DOCS-270 — OPTION-OFF — package `explorer-app`
 - Finding: Compiled set (`docs/explorer.md:235`).
 - Change: The compiled set appears only with R2 (xs).
 
-#### REVIEW-DATA-DOCS-271 — DELETE — package `explorer-export`
+#### REVIEW-DATA-DOCS-271 — DELETE — package `explorer-app`
 - Finding: Deleted docs (`docs/explorer.md:240`).
 - Change: The doc page links to deleted docs (review.md, direction.md) are removed from `d/docs.js` and docs/explorer.md.
 
-#### REVIEW-DATA-DOCS-272 — TEST — package `explorer-export`
+#### REVIEW-DATA-DOCS-272 — TEST — package `explorer-app`
 - Finding: Tie order depends on source order; test it is label-free (`docs/explorer.md:246`).
 - Change: Every source table is written in key order (6.3), so tied rows keep a label-free order; `test_explorer_rules::ties_label_free` renames labels (variant K) and compares the decoded row order.
 
-#### REVIEW-DATA-DOCS-273 — FIX — package `explorer-export`
+#### REVIEW-DATA-DOCS-273 — FIX — package `explorer-app`
 - Finding: Arrow table helper (`docs/explorer.md:332`).
 - Change: The arrow table helper is deleted from code (84_misc.js) and doc.
 
@@ -3512,7 +3634,7 @@ package does (rule names R1-R18 and section numbers of this file).
 - Finding: Map reads reviews (`tahoemap/html_map.py:264-275, 1451-1487, 1537, 4032-4077`).
 - Change: html_map.py:264-275, 1451-1487, 1537, 4032-4077 (literature data keys, badges, CSS, legend, stamp keys) are deleted (MAP-118).
 
-#### REVIEW-DATA-DOCS-378 — DELETE — package `explorer-export`
+#### REVIEW-DATA-DOCS-378 — DELETE — package `explorer-data`
 - Finding: Explorer inventory lists review files (`tahoemap/explorer.py:347-348`).
 - Change: The review entries of `INVENTORY` (explorer.py:347-348) are deleted; the inventory lists the numeric folders only (6.3).
 
@@ -3535,7 +3657,7 @@ package does (rule names R1-R18 and section numbers of this file).
 - Finding: Vault check expects the class line 'translation inhibitor (blocks the ribosome)' from a code constant (`tests/checks.py:1821-1833`).
 - Change: Retired with `test_vault::suite_lists_off`: class lines appear only with `--with-suite-lists` in `suite_list:` blocks (R2).
 
-#### TESTS-82 — FIX — package `explorer-export`
+#### TESTS-82 — FIX — package `explorer-data`
 - Finding: explorer_pipeline copies all of OUT except three hard-linked folders, next to OUT (`tests/checks.py:2338-2405`).
 - Change: Retired with `test_explorer_rules::pipeline_links`: the explorer test OUT is built by hard-linking every file (copy only when linking fails, and then the test records it), never by copying all of OUT.
 
@@ -3611,171 +3733,171 @@ package does (rule names R1-R18 and section numbers of this file).
 - Finding: Map snippets come from reference/annotations.parquet (`tests/test_surfaces.py:163-192`).
 - Change: Kept: the map snippets read through xref (`reference/genes.parquet`) and the check reads the same file.
 
-#### TESTS-152 — FIX — package `explorer-export`
+#### TESTS-152 — FIX — package `explorer-data`
 - Finding: Explorer real-size dims use 16,643 genes (`tests/test_explorer.py:35-50`).
 - Change: Retired with `test_explorer_rules::dims`: real-size dims are `common.REAL_DIMS` (G = 62,713).
 
-#### TESTS-153 — FIX — package `explorer-export`
+#### TESTS-153 — FIX — package `explorer-data`
 - Finding: Web-size projection uses scratch measurements and magic constants (`tests/test_explorer.py:51-54, 694-761`).
 - Change: Retired with `test_explorer_rules::size_projection`: the web and data sizes are projected from `explorer.need(REAL_DIMS)` (6.7 formula, constants measured), not scratch constants.
 
-#### TESTS-154 — FIX — package `explorer-export`
+#### TESTS-154 — FIX — package `explorer-data`
 - Finding: Explorer test loads five DD arrays fully (`tests/test_explorer.py:62-110 (82)`).
 - Change: Retired with `test_explorer_rules::exact_pooled`: the DD arrays are opened with `mmap_mode="r"` and read per bucket.
 
-#### TESTS-155 — FIX — package `explorer-export`
+#### TESTS-155 — FIX — package `explorer-data`
 - Finding: t_exact_pooled builds D x C dictionaries (about 3.4 GB at real size) (`tests/test_explorer.py:145-178`).
 - Change: Retired with `test_explorer_rules::exact_pooled`: pooled values compared bucket by bucket (16 cols x D), no D x C dictionaries.
 
-#### TESTS-156 — FIX — package `explorer-export`
+#### TESTS-156 — FIX — package `explorer-data`
 - Finding: t_flags builds D x gK index arrays and flag strings for every pooled cell (`tests/test_explorer.py:206-254`).
 - Change: Retired with `test_explorer_rules::flags`: flag-id codes per bucket compared with gene_dd `flag_ids` as arrays.
 
-#### TESTS-158 — FIX — package `explorer-export`
+#### TESTS-158 — FIX — package `explorer-data`
 - Finding: t_drug_effects loops over every row in Python (`tests/test_explorer.py:256-314`).
 - Change: Retired with `test_explorer_rules::rows_complete`: vectorised comparison of decoded `gdd` parts with gene_dd row groups.
 
-#### TESTS-159 — FIX — package `explorer-export`
+#### TESTS-159 — FIX — package `explorer-app`
 - Finding: Gene bucket size 16 is hard-coded (`tests/test_explorer.py:302, 640-641; tests/test_explorer_browser.py:411-413, 816, 1024`).
 - Change: Retired with replacements that read `EXPLORER_PATHS["bucket"]` (no literal 16).
 
-#### TESTS-160 — UNCAP — package `explorer-export`
+#### TESTS-160 — UNCAP — package `explorer-data`
 - Finding: Explorer drug-effect records expect only notable rows (`tests/test_explorer.py:256-314`).
 - Change: Retired with `test_explorer_rules::rows_complete`: every (gene, drug-dose) pair is expected in `gdd` (D5).
 
-#### TESTS-161 — DELETE — package `explorer-export`
+#### TESTS-161 — DELETE — package `explorer-data`
 - Finding: Explorer records and new-column lists include direction views and 'novel' tables (`tests/test_explorer.py:338-379, 459-484`).
 - Change: Retired with `test_explorer_rules::rows_complete` and `no_words`: no direction views and no novel tables are expected.
 
-#### TESTS-162 — OPTION-OFF — package `explorer-export`
+#### TESTS-162 — OPTION-OFF — package `explorer-data`
 - Finding: Drug pages: control sets parsed by regex, arrows by salt base, '⚠ toxic' (`tests/test_explorer.py:381-427`).
 - Change: Retired with `test_explorer_rules::xref_parts`: control sets only in `xr/suite/` with the option, read from structured columns; no arrows; no flag words.
 
-#### TESTS-164 — FIX — package `explorer-export`
+#### TESTS-164 — FIX — package `explorer-data`
 - Finding: NEW_COLUMNS expects annotation and interpretation columns in numeric tables (`tests/test_explorer.py:459-484`).
 - Change: Retired with `test_explorer_rules::rows_complete`: the expected column lists come from `schema` roles of each source FileSpec (numeric parts: key, key_ref, value, twin, statistic, flag; xref parts: xref).
 
-#### TESTS-165 — KEEP — package `explorer-export`
+#### TESTS-165 — KEEP — package `explorer-data`
 - Finding: Completeness checks (new tables, docs, complete views, inventory) (`tests/test_explorer.py:486-562`).
 - Change: Kept (harness file): completeness of tables, docs, complete views and the inventory pass on the converted explorer.
 
-#### TESTS-166 — NUMBERS-ONLY — package `explorer-export`
+#### TESTS-166 — NUMBERS-ONLY — package `explorer-data`
 - Finding: t_planted expects 'toxic', 'position correction uncertain' and level arrows (`tests/test_explorer.py:569-616`).
 - Change: Retired with `test_explorer_rules::planted`: planted numbers and flag ids; no flag words or arrows.
 
-#### TESTS-167 — FIX — package `explorer-export`
+#### TESTS-167 — FIX — package `explorer-data`
 - Finding: TRIM72 (zero reads) is expected in a 'below detection' list instead of every layer (`tests/test_explorer.py:625-629`).
 - Change: Retired with `test_explorer_rules::every_token`: the zero-read token is in every layer (gdd rows, x shard, search) with `no_reads_in_source`.
 
-#### TESTS-169 — KEEP — package `explorer-export`
+#### TESTS-169 — KEEP — package `explorer-data`
 - Finding: MG53 check: the flagged strongest raiser stays first in z order (`tests/test_explorer.py:631-656`).
 - Change: Kept: the flagged strongest raiser stays first in z order (flags never move rows: R3).
 
-#### TESTS-170 — KEEP — package `explorer-export`
+#### TESTS-170 — KEEP — package `explorer-data`
 - Finding: Determinism: two explorer runs give the same manifest sha256 (`tests/test_explorer.py:658-669`).
 - Change: Kept: two explorer runs give the same manifest sha256 (R13: no time in any file).
 
-#### TESTS-171 — KEEP — package `explorer-export`
+#### TESTS-171 — KEEP — package `explorer-data`
 - Finding: Size limits for files, folders and path lengths (`tests/test_explorer.py:671-692`).
 - Change: Kept: size limits per file, folder and path (6.2) hold.
 
-#### TESTS-173 — FIX — package `explorer-export`
+#### TESTS-173 — FIX — package `explorer-data`
 - Finding: Explorer test copies OUT with copy fallback and removes its work dir with ignore_errors (`tests/test_explorer.py:112-133, 905-950`).
 - Change: Retired with `test_explorer_rules::pipeline_links`: the work copy is preceded by a `disk_need` preflight and removed with `common.remove_file` per file, errors counted.
 
-#### TESTS-175 — FIX — package `explorer-export`
+#### TESTS-175 — FIX — package `explorer-app`
 - Finding: _link_tree falls back to copies for six trees (`tests/test_explorer_browser.py:101-112`).
 - Change: Retired with `test_explorer_rules::browser_links`: the copy fallback is refused above 1 GB (the test SKIPs with the reason).
 
-#### TESTS-177 — FIX — package `explorer-export`
+#### TESTS-177 — FIX — package `explorer-app`
 - Finding: Browser test loads four DD arrays fully (`tests/test_explorer_browser.py:188-281 (237)`).
 - Change: Retired with `test_explorer_rules::browser_*`: arrays opened with `mmap_mode="r"`.
 
-#### TESTS-178 — TEST — package `explorer-export`
+#### TESTS-178 — TEST — package `explorer-app`
 - Finding: Browser checks choose Doxorubicin, A549, 'Lung' (5 lines) and plate3 by name (`tests/test_explorer_browser.py:188-281, 476-526, 1933-1956`).
 - Change: Retired with `test_explorer_rules::browser_*`: drug, line, organ and plate chosen by key or by data (largest values), not by names.
 
-#### TESTS-179 — FIX — package `explorer-export`
+#### TESTS-179 — FIX — package `explorer-app`
 - Finding: file URLs built by string concatenation (invalid on Windows) (`tests/test_explorer_browser.py:279, 1102`).
 - Change: Retired with `test_explorer_rules::browser_*`: file URLs by `pathlib.Path(p).as_uri()`.
 
-#### TESTS-181 — FIX — package `explorer-export`
+#### TESTS-181 — FIX — package `explorer-app`
 - Finding: Search expects TRIM72 'below the detection cut' (`tests/test_explorer_browser.py:476-578`).
 - Change: Retired with `test_explorer_rules::browser_search`: the zero-read token is found as a token with `no_reads_in_source`.
 
-#### TESTS-182 — DELETE — package `explorer-export`
+#### TESTS-182 — DELETE — package `explorer-app`
 - Finding: Routes include direction tabs, arrow browse and control-set routes (`tests/test_explorer_browser.py:627-727`).
 - Change: Retired with `test_explorer_rules::browser_routes`: the route list is `links.GENE_TABS` and the other routes of 6.5; no direction, arrows or control-set routes without the option.
 
-#### TESTS-183 — KEEP — package `explorer-export`
+#### TESTS-183 — KEEP — package `explorer-app`
 - Finding: Complete views, downloads and filter banners (`tests/test_explorer_browser.py:729-971`).
 - Change: Kept: complete views, downloads and filter banners pass.
 
-#### TESTS-184 — KEEP — package `explorer-export`
+#### TESTS-184 — KEEP — package `explorer-app`
 - Finding: Correlation checks with threshold tolerances (`tests/test_explorer_browser.py:973-1016`).
 - Change: Kept: correlation checks with tolerances pass.
 
-#### TESTS-187 — DELETE — package `explorer-export`
+#### TESTS-187 — DELETE — package `explorer-app`
 - Finding: Pages: line genetics from direction groups, 'most sensitive lines', comparison arrows (`tests/test_explorer_browser.py:1191-1347`).
 - Change: Retired with `test_explorer_rules::browser_line`: line genetics from `xr/l.js` (xref/genotype records), the response lists by value with k of N, no comparison arrows.
 
-#### TESTS-188 — OPTION-OFF — package `explorer-export`
+#### TESTS-188 — OPTION-OFF — package `explorer-app`
 - Finding: t_wave2 expects drug classes, annotations, resembles box and selective marks (`tests/test_explorer_browser.py:1349-1460`).
 - Change: Retired with `test_explorer_rules::browser_xref`: class parts present only with the option; annotations in the Cross-reference tab; no resembles box; selective lines by sel_z values.
 
-#### TESTS-191 — NUMBERS-ONLY — package `explorer-export`
+#### TESTS-191 — NUMBERS-ONLY — package `explorer-app`
 - Finding: t_review expects 'most like', direction alert labels and tier marks (`tests/test_explorer_browser.py:1471-1712`).
 - Change: Retired with `test_explorer_rules::browser_similar`: cos values and ranks; no "most like", alert labels or tier marks.
 
-#### TESTS-192 — FIX — package `explorer-export`
+#### TESTS-192 — FIX — package `explorer-app`
 - Finding: _reasons runs argwhere over the whole DDL tensors (`tests/test_explorer_browser.py:1816`).
 - Change: Retired with `test_explorer_rules::browser_*`: per-gene blocks of the DDL tensors (`DDL_*[c]` slabs), no argwhere over the whole tensor.
 
-#### TESTS-193 — FIX — package `explorer-export`
+#### TESTS-193 — FIX — package `explorer-app`
 - Finding: Fixed sleeps wait for the page (`tests/test_explorer_browser.py:1545, 1732, 1794, 1946`).
 - Change: Retired with `test_explorer_rules::browser_*`: waits on a page condition (`page.wait_for_function` on the loaded flag), no fixed sleeps.
 
-#### TESTS-196 — DELETE — package `explorer-export`
+#### TESTS-196 — DELETE — package `explorer-app`
 - Finding: Direction tab reasons (`tests/test_explorer_browser.py:1905-1931`).
 - Change: Retired with replacement `-` (the Direction tab is deleted).
 
-#### TESTS-197 — KEEP — package `explorer-export`
+#### TESTS-197 — KEEP — package `explorer-app`
 - Finding: Timing targets, fail beyond 3x (`tests/test_explorer_browser.py:1958-1988`).
 - Change: Kept: timing targets, fail beyond 3x.
 
-#### TESTS-198 — DELETE — package `explorer-export`
+#### TESTS-198 — DELETE — package `explorer-data`
 - Finding: Export test requires the AI review results to be exported (`tests/test_export.py:148-151, 202-298`).
 - Change: Retired with `test_explorer_rules::export_lists`: the REVIEW list and its checks are deleted with the review layer.
 
-#### TESTS-199 — DELETE — package `explorer-export`
+#### TESTS-199 — DELETE — package `explorer-data`
 - Finding: NEVER list holds review cache, key state and review locks (`tests/test_export.py:135-138`).
 - Change: Retired with `test_explorer_rules::export_lists`: the NEVER list keeps run locks and temporaries, without review entries.
 
-#### TESTS-200 — DELETE — package `explorer-export`
+#### TESTS-200 — DELETE — package `explorer-data`
 - Finding: Export test requires direction files and 'probable direction' in the README (`tests/test_export.py:139-142, 269-272`).
 - Change: Retired with `test_explorer_rules::export_lists`: `comparisons/` files expected; README checked for the folder descriptions of 6.8 (no "probable direction").
 
-#### TESTS-201 — OPTION-OFF — package `explorer-export`
+#### TESTS-201 — OPTION-OFF — package `explorer-data`
 - Finding: Second-wave list includes reference/drug_classes.parquet (`tests/test_export.py:143-147`).
 - Change: Retired with `test_explorer_rules::export_lists`: suite-list files are expected only when the run used `--with-suite-lists`.
 
-#### TESTS-203 — FIX — package `explorer-export`
+#### TESTS-203 — FIX — package `explorer-data`
 - Finding: sha() reads whole files into memory (`tests/test_export.py:98-100`).
 - Change: Retired with `test_explorer_rules::export_lists` (sha256 in 1 MiB blocks; export.py uses the same block read).
 
-#### TESTS-206 — KEEP — package `explorer-export`
+#### TESTS-206 — KEEP — package `explorer-data`
 - Finding: Process-global monkeypatches restored in finally (`tests/test_export.py:650-655, 713-717, 774`).
 - Change: Kept: monkeypatches restored in finally.
 
-#### TESTS-207 — KEEP — package `explorer-export`
+#### TESTS-207 — KEEP — package `explorer-data`
 - Finding: Read-only-safe removal and case-insensitive path checks (`tests/test_export.py:153-173, 328-367`).
 - Change: Kept: read-only-safe removal and case-insensitive path checks.
 
-#### TESTS-214 — FIX — package `explorer-export`
+#### TESTS-214 — FIX — package `explorer-data`
 - Finding: Explorer id test uses the old width and direction group ids (`tests/test_windows.py:741-742`).
 - Change: Retired with `test_explorer_rules::ids_real_width`: ids from `links.data_path("x", REAL_DIMS.G - 1)`; no direction group ids.
 
-#### TESTS-215 — DELETE — package `explorer-export`
+#### TESTS-215 — DELETE — package `explorer-data`
 - Finding: cp1252 sample includes an arrow with a grade; file names include direction (`tests/test_windows.py:823-899 (846)`).
 - Change: Retired with replacement `-` (the cp1252 sample of an arrow with a grade tests a deleted feature); the Windows console rule is tested by `test_lookups::console_replace`.
 
@@ -3830,26 +3952,27 @@ above `map_inline_max_mb` (20 MiB) go to `map/gene_map_data/part_<NN>.js` files 
 listed in `map/gene_map_data/index.json` (bytes, sha256, data keys, col ranges); the page loads them by script tags,
 also from `file://` (4.2, 4.5). Test `test_map::parts`.
 
-#### SURFACES-N04 — FIX — package `explorer-export`
-Explorer data volumes. The explorer data at real width (20.7 GB; 35.9 GB with `--line-dd`, 6.7) do not fit one
+#### SURFACES-N04 — FIX — package `explorer-data`
+Explorer data volumes. The explorer data at real width (35.4 GB; 50.6 GB with `--line-dd`, 6.7) do not fit one
 GitHub repository. Data files are cut in path order into volumes `data_<k>` / `data_dd_<k>` of at most
 `DATA_VOLUME_MAX_MB` (4,500 MiB); `d/volumes.js` lists them and `d/hosts.js` gives one base URL per volume; the JS
 loader and `tsf_reader.read_path` find a path's volume by binary search on the first paths; export and the publish
-scripts loop over the volumes (6.2, 6.5, 6.8). Test `test_explorer_rules::volumes`.
+scripts loop over the volumes (6.2, 6.5, 6.8). Test `test_explorer_rules::volumes`. The JS loader's volume search is
+explorer-app's (6.4), reading `d/volumes.js`.
 
-#### SURFACES-N05 — FIX — package `explorer-export`
+#### SURFACES-N05 — FIX — package `explorer-data`
 Comparisons in the explorer. `cmp` parts of the g, p and l files hold every comparisons row of the entity read through
 `comparisons_view` (numbers only, no row cap); gene, drug-dose and line pages get one Comparisons tab listing them,
 sortable, with k of N; it replaces the deleted Direction tabs (6.3, 6.4, R18). Test
 `test_explorer_rules::rows_complete` (cmp rows per entity equal `CV.gene_rows(..., n=None)` rows).
 
-#### SURFACES-N06 — FIX — package `explorer-export`
+#### SURFACES-N06 — FIX — package `explorer-data`
 Export file splitting. Results files above 95 MiB (for example `tables/gene_dd.parquet` at real size) are split into
 `<name>.part<k>` with a `<name>.join.txt` (part names and the sha256 of the whole) and a MANIFEST.tsv row per part,
 instead of being left out; `--no-split` keeps the listing as left out (6.8). Test
 `test_explorer_rules::split_large`.
 
-#### SURFACES-N07 — FIX — package `explorer-export`
+#### SURFACES-N07 — FIX — package `explorer-data`
 Cross-reference files and search. Every cross-reference of the explorer is in `xr/` files (kinds xg, xd, xl, xm, xs)
 read through `xref_registry` and shown in a Cross-reference tab or drawer after the numbers; cross-reference search
 terms are in `xr/search.js`, loaded only when the user ticks "search cross-references" (6.2, 6.3, R1). Test
@@ -3883,5 +4006,31 @@ Test `test_vault::no_mmaps_open` and the same check in `test_map` and `test_expl
 Label-free run identity. `surfaces.run_id(out)` is the sha256 of the stamps' (stage, version, contract, options) and the
 keys tables' `data_digest` columns: equal for a relabelled run, free of times, paths and host names (R13). The vault
 manifest, the map stamp and the explorer meta carry it; the explorer loader checks every file against it
-(LOOKUPS-EXPLORER-135). Checked by the invariance runs of 8.2, which compare the vault manifest and the map stamp
-that carry it.
+(LOOKUPS-EXPLORER-135). Every unit holding it has role `option_record` with `Col.option = "*"` (R13; OBJECTIVITY-4):
+`run_id` is SAME in variants R, N, K, P, S and chunks and OPTION in variant D and in inert mode `min_cells` (the
+options differ there by design). Checked by the invariance and inert runs of 8.2, which compare the vault manifest
+and the map stamp that carry it; the manifests' `bytes` and `sha256` are run facts (R13).
+
+### 14.9 Items disposed in 60-validate-genotype 11 and designed here (COMPLETENESS-3)
+Each id below has its disposition in 60-validate-genotype 11 (package named there); the surface side is designed in
+this spec at the section named. They are not counted again in the totals of this file.
+- VAULT-08 (disposed in 60-validate-genotype 11; designed here in 3.2, line note suite blocks keyed by dd).
+- VAULT-47 (disposed in 60-validate-genotype 11; designed here in 2.4 X9, 3.2 line note).
+- VAULT-91 (disposed in 60-validate-genotype 11; designed here in 2.4 X9, 3.2 line note).
+- VAULT-103 (disposed in 60-validate-genotype 11; designed here in 2.2 X11, 3.2 module note).
+- VAULT-115 (disposed in 60-validate-genotype 11; designed here in 3.2, line note suite blocks keyed by dd).
+- VAULT-117 (disposed in 60-validate-genotype 11; designed here in 2.3 / 2.4 X10, 3.2 line, drug and module notes).
+- VAULT-121 (disposed in 60-validate-genotype 11; designed here in 3.2, line note suite blocks keyed by dd).
+- VAULT-138 (disposed in 60-validate-genotype 11; designed here in 2.4 X9, 3.2 line note).
+- VAULT-139 (disposed in 60-validate-genotype 11; designed here in 2.4 X9, 3.2 line note).
+- VAULT-152 (disposed in 60-validate-genotype 11; designed here in 2.2 X4, 3.2 module note xref block).
+- VAULT-154 (disposed in 60-validate-genotype 11; designed here in 2.2 X11, 3.2 module note).
+- VAULT-155 (disposed in 60-validate-genotype 11; designed here in 2.2 X4, 3.2 module note xref block).
+- VAULT-156 (disposed in 60-validate-genotype 11; designed here in 2.2 X4, 3.2 module note xref block).
+- VAULT-167 (disposed in 60-validate-genotype 11; designed here in 3.2, line note suite blocks keyed by dd).
+- LOOKUPS-EXPLORER-172 (disposed in 60-validate-genotype 11; designed here in 6.3 `xu`, 6.4 gene page "Genotype units").
+- LOOKUPS-EXPLORER-202 (disposed in 60-validate-genotype 11; designed here in 6.3 `xl`, `xu`, 6.4 line page).
+- TESTS-195 (disposed in 60-validate-genotype 11; designed here in 6.4 gene page "Genotype units", 8.1 `browser_units`).
+- DIRECTION-140 (disposed in 60-validate-genotype 11; designed here in 6.3 `xv`, `xs`, 6.4 line page).
+- Tests of these blocks: `test_vault::genotype_units_block`, `test_explorer_rules::genotype_parts`,
+  `test_explorer_app::browser_units` (8.1).

@@ -28,10 +28,11 @@ The tables stage turns the finished numbers of effects and tensor into per-entit
 - the deprecated e1e107c names other modules import stay importable from a legacy module `tahoemap/tables_legacy.py`
   until their importers land (section 6).
 
-Owned files (contract 7.3, plus one new file requested in section 11):
+Owned files (contract 7.3):
 - `tahoemap/tables.py` (converted), `tests/test_tables_rules.py` (rewritten);
 - new: `tahoemap/schema_parts/tables.py`, `tahoemap/data/flags/tables.json`, `docs/flags/tables.md`,
-  `tests/retire/tables.txt`, `tests/synth_plants/tables.py`, `tahoemap/tables_legacy.py` (contract change C1),
+  `tests/retire/tables.txt`, `tests/synth_plants/tables.py`, `tahoemap/tables_legacy.py` (C1, contract 7.3),
+  `tahoemap/surface_parts/tables.py` (dossier section readers, FEASIBILITY-3; section 11),
   `plan/requests/tables--final.md` (standing final request), `plan/notes/tables.md`, `plan/deliveries/tables.md`.
 
 Stage version: `tables.VERSION = 8` (above 7, contract 2.4). `tables.CONTRACT = "2.0.0"`.
@@ -339,7 +340,7 @@ values of effects".
 | abundance_z | float32 | statistic | DD_Az[dd, line] |
 | response_strength | float32 | value | DD_beta[dd, line] |
 | response_r | float32 | statistic | DD_rcor[dd, line] |
-| `<column>_uncorrected` | float32 | twin (`<column>`) | for each of the four columns above, the core array its FileSpec marks as twin (DD_A_uncorrected, ...) |
+| `<column>_uncorrected` | float32 | twin (`<column>`) | for each of the four columns above, the core array its FileSpec marks as twin: `log2_rel_abundance_uncorrected` = DD_A_uncorrected, `abundance_z_uncorrected` = DD_Az_uncorrected (10-core 3.7, OBJECTIVITY-11), `response_strength_uncorrected` = DD_beta_uncorrected, `response_r_uncorrected` = DD_rcor_uncorrected |
 | e1e107c columns not defined above | (L) | (L) | section 6.2 (in_growth_analysis, depleted, abundance_trusted, selective, flags, clean, cell_line_id, cell_name, drug, dose, conc) |
 
 Algorithm: accumulators per (d, l) over the gene chunks of phase B (float64 sums, int64 counts); rel_log2 and sel_z
@@ -1046,7 +1047,7 @@ partition `col` (PartWriter; sidecar `drug_effects_parts.json`). Columns, in the
 | clean | flag | e1e107c rule: no token of `ARTIFACT_FLAGS` in flags |
 | n_lines_measured, n_lines_up, n_lines_down | flag | e1e107c rule: `line_counts` with the `tensor/line_measured.npy` mask (a flag consequence) |
 | lines_up, lines_down | flag (label_field cell_name; key_list ", ") | e1e107c rule: `_line_lists` (masked, at most MAX_LINES_LISTED names) |
-| pattern_up, pattern_down | statistic | e1e107c rule: `dose_patterns` words of the drug's pooled z per dose |
+| pattern_up, pattern_down | flag | e1e107c rule not computed; "" in every row (TABLES-06: a dose-shape word chosen by the thresholds 2.0 / 1.0 / 0.5 grades the numbers; contract 7.2 exception (a), OBJECTIVITY-8). The legacy explorer reads it with `.get` |
 | cc_share | xref | NaN (the share is an xref value from round 5) |
 
 **Legacy units of the other files** (all `legacy: <readers>`; readers from the audits' Dependencies sections):
@@ -1117,7 +1118,7 @@ without glued words or numbers, registry ids instead of tier words).
 `tables_legacy.gene_flag_inputs(out)` reads these from the written files; `_legacy_units` calls the same inner
 function with the in-memory values before the files exist, so both give the same strings.
 
-### 6.4 Units dropped without a legacy copy (contract change C2)
+### 6.4 Units dropped without a legacy copy (tables C2, now contract 7.2 exception (a))
 A unit whose e1e107c content is an xref source value, a name-rule result, text with `BANNED_WORDS`, or a label glued
 to words is not written (a legacy unit holding it would fail A1, A2 or A5 checks of the converted stage): genes
 `noise_rna`, `corr_with_S`, `corr_with_G2M`, `cc_slope_S`, `cc_slope_G2M`; drugdoses `salt_base`,
@@ -1131,7 +1132,8 @@ drivers); info.json `neighbour_rule`, `translation_inhibitors`, `annotations`, `
 add it as a neutral legacy unit (NaN, -1 or "") unless its name is a `check_numeric_tree` literal (then file a
 contract question). Units whose name stays but whose e1e107c meaning was a flag consequence change meaning to the
 flag-free rule (line_effects `n_dd_up`, `n_dd_down`, `best_*`: over every drug-dose; drug_line_top rows: values only;
-TABLES-64, -66); this is the second part of C2.
+TABLES-64, -66); this is the second part of C2. Units written with the neutral value "" because their e1e107c values
+were words chosen by a threshold rule: drug_effects `pattern_up`, `pattern_down` (6.2; OBJECTIVITY-8).
 
 ### 6.5 Retired legacy test blocks (`tests/retire/tables.txt`)
 Block ids are `<file stem>::<block name>` as the harness names the checks (contract 8.6); the names below are the
@@ -1392,26 +1394,24 @@ plate_pairs 91; wells 1,344; well_pairs and dd_pairs at most 127,680; GMT sets 2
 
 ---------------------------------------------------------------------------------------------------------------------
 
-## 11. Contract changes requested
+## 11. Contract changes (C1-C6): applied in `01-contract.md`
 
-- C1: owned files of tables gain `tahoemap/tables_legacy.py` (new, deleted by `tables--final` in round 9). A module
-  without `CONTRACT` listed in the owner's part as legacy (`LEGACY_MODULES = ("tahoemap.tables_legacy",)` in the
-  schema part) is scanned as legacy by ft_scan, deprecated_unused, one_definition and check_numeric_tree (hits LEGACY,
-  never FAIL), and check_numeric_tree does not follow imports into it; integration requires it deleted.
-- C2: an exception to 7.2 file compatibility: a legacy unit whose e1e107c content would break A1, A2 or A5 in the
-  converted stage (xref source values, name-rule results, banned words, labels glued to words) is not written; a
-  unit whose e1e107c meaning was a flag consequence keeps its name with the flag-free meaning. The land pipeline (8.5)
-  verifies the legacy readers; the spec lists the units (6.4).
-- C3: `compare_outputs` maps labels in every unit with `label_field` set, whatever its role (legacy flag-role units
-  hold masked label lists: drug_effects `lines_up`, drugdoses `selective_lines`); entity `line` gains the labels
-  `cell_name`, `depmap_id`, `cellosaurus_id` (cell-line metadata columns `cell_name`, `Cell_ID_DepMap`,
-  `Cell_ID_Cellosaur`, which variant R relabels) so `label_field` may name them.
-- C4: flag record key columns: for a level with two axes of one entity, the first axis's column is the entity's key
-  column and the second is named by its axis (`dd`, `dd_b`; `plate`, `plate_b`); `read_set` returns these names.
-- C5: `test_contract.imports_resolve` accepts a name imported from a module when the module defines a module-level
-  `__getattr__` and lists the name in its `DEPRECATED` dict.
-- C6: `list<int32>` columns with role `key_ref` are mapped element by element (order kept; `multiset` false) like
-  key-list strings, without `key_list`.
+- C1 (`tahoemap/tables_legacy.py`, `LEGACY_MODULES`, legacy scanning, deletion required at integration): C7.3
+  (tables owned files), C6.1 (`LEGACY_MODULES`), C3.5 (`check_numeric_tree`), C4.7 (`ft_scan`), C5.9
+  (`one_definition`), C3.7 (`deprecated_unused` through `DEPRECATED`).
+- C2 (legacy units that would break A1, A2 or A5 are not written; flag consequences keep the name with the flag-free
+  meaning): C7.2 exception (a), stated by meaning (words chosen by a threshold rule included; OBJECTIVITY-8); listed
+  in 6.4.
+- C3 (labels mapped in every unit with `label_field`; line labels `cell_name`, `depmap_id`, `cellosaurus_id`): C5.3,
+  C5.6.2 step 3, C3.3.8 (with `cell_line_id` = `cellosaurus_id` as one label, OBJECTIVITY-1).
+- C4 (key columns of two-axis flag records: `dd`, `dd_b`; `plate`, `plate_b`): C4.4, C3.2 `read_set`.
+- C5 (`__getattr__` + `DEPRECATED` in `imports_resolve`): C3.7, C7.2.
+- C6 (`list<int32>` key_ref columns mapped element by element): C5.6.2 step 4.
+
+Also owned now (FEASIBILITY-3): `tahoemap/surface_parts/tables.py` with `SECTIONS` for the dossier sections G2-G6,
+D1-D2, P4-P5, P7 and L1-L6 of 70-surfaces 2.2-2.4 (the converted readers of 70-surfaces 1.2 move here from
+surfaces-base); test `test_tables_rules::dossier_sections` (each section built from the seed-0 fixture OUT equals the
+rows of its source file in the declared order and cap) and `test_invariance --dossier` in the acceptance.
 
 ---------------------------------------------------------------------------------------------------------------------
 
@@ -1924,16 +1924,16 @@ docs/DESIGN.md: top_up / top_down text becomes `top_up_cols` k of N (section 8).
 docs/DESIGN.md: the vehicle-referenced fold change paragraph of section 8 (vehicle by `common.is_vehicle`; number of
 vehicle wells per plate from plates.parquet).
 
-#### REVIEW-DATA-DOCS-253 — FIX — package `explorer-export`
+#### REVIEW-DATA-DOCS-253 — FIX — package `explorer-data`
 docs/explorer-data.md: `lvd` defined by the section 8 vehicle paragraph.
 
-#### REVIEW-DATA-DOCS-254 — FIX — package `explorer-export`
+#### REVIEW-DATA-DOCS-254 — FIX — package `explorer-data`
 docs/explorer-data.md: the line lists are full key lists with N (section 8).
 
-#### REVIEW-DATA-DOCS-256 — FIX — package `explorer-export`
+#### REVIEW-DATA-DOCS-256 — FIX — package `explorer-app`
 docs/explorer.md: 'vs DMSO (rough)' becomes the section 8 definition of lfc_vs_dmso.
 
-#### REVIEW-DATA-DOCS-266 — LABEL-FREE — package `explorer-export`
+#### REVIEW-DATA-DOCS-266 — LABEL-FREE — package `explorer-app`
 docs/explorer.md: the tier text becomes the flag ids F7-F11 and their numbers (section 8 "Neighbouring wells"); the
 annotation comparison is named as an xref flag.
 
