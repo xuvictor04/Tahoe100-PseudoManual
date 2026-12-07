@@ -105,3 +105,14 @@ Logs: /tmp/claude-0/s/755430931814/scratchpad/work/harness/land/*.log (scratch, 
   test_windows::files RETIRED); test_harness (default workdir) 19 PASS 0 FAIL 2 SKIP (integration only);
   test_windows 43/43; list-blocks 223; invariance 9 SKIP; inert 4 SKIP; test_scale generator PASS (peak 1.117,
   need 1.392, 0.52 GB, 0.8 min) build/effects LEGACY d5 SKIP. Next: delivery 'Land repair 1', final run_tests.
+- 02:1x 49340c24 delivery (section 6 acceptance on the merged tree, section 10 requests, section 12 land repair 1),
+  docs/testing.md (SystemExit in a block, toy tie_rep); texts_numbers_only PASS 0 hits. Final run_tests at 49340c24
+  (clean): 278 PASS 0 FAIL 35 SKIP 1 WARN 14 LEGACY 3 RETIRED 0 PENDING, 283 s, exit 0. da3982bb delivery numbers.
+  LAND REPAIR 1 DONE. Open: harness--1 (to contract, drop test_windows::files retire entry; amendment step).
+
+## Commands that pass (land repair 1, head da3982bb; logs work/harness/repair1/)
+- test_contract --static: 29 checks, 20 PASS, 9 LEGACY, exit 0.
+- run_tests --seed 0: 278 PASS, 0 FAIL, 35 SKIP, 1 WARN, 14 LEGACY, 3 RETIRED, 0 RETIRED_PENDING (283 s).
+- test_harness (default workdir): 19 PASS, 0 FAIL, 2 SKIP (integration-only). compare_controls 64 (0-28), 0 wrong.
+- test_windows 43/43; --list-blocks 223; test_invariance --to explorer 9 SKIP; test_inert --to explorer 4 SKIP;
+  test_scale build,effects at 62713: generator PASS (peak 1.117 GB, need 1.392), build/effects LEGACY, d5 SKIP.
