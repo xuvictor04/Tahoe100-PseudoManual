@@ -38,7 +38,14 @@ Work folder W: /tmp/claude-0/s/755430931814/scratchpad/work/reference
   Request-caused: test_surfaces_rules::legacy_and_converted (reference--6, surfaces-base), test_reference::
   output_fixture (reference--4). Pre-existing (baseline): pipeline (explorer), explorer_command_line,
   deprecated_unused, schema_complete (explorer.tmp), lists_off_on.
-- 09:04 run_tests run2 started (W/logs/rt0_run2.log).
+- 09:04 run_tests run2 on a37670bb (W/logs/rt0_run2.log, 496 s): 146 PASS, 7 FAIL, 262 SKIP, 0 WARN, 15 LEGACY,
+  2 RETIRED, 0 RETIRED_PENDING. FAILs: pipeline, explorer_command_line, lists_off_on (explorer stage stops: request
+  core--4 to explorer-data, open); deprecated_unused (cli/surfaces names, none of reference); schema_complete (1755
+  explorer.tmp problems of the baseline + 6 reference empty list<int32> columns: request reference--4);
+  legacy_and_converted (reference--6); output_fixture (reference--4). The 262 SKIPs are the legacy blocks after the
+  failed pipeline (test_fix_back retire entries of reference included): request core--4.
+- 09:13 final invariance (W/logs/inv5.log) and inert (W/logs/inert2.log) on a37670bb started; probe copy W/probe/src
+  (WT + core--4's explorer change, probe only) prepared to observe the legacy blocks.
 
 ## Decisions
 - Legacy annotations start/end/entrez_id: float64 with NaN for none (e1e107c wrote nullable Int64; the schema
@@ -49,8 +56,14 @@ Work folder W: /tmp/claude-0/s/755430931814/scratchpad/work/reference
   docs/reference.md says 0.25 GB (from need).
 
 ## Done (item ids)
+All 56 of Part E: CORE-26, CORE-143, TABLES-119, -120, VALIDATE-REFERENCE-108..142, -144..147, MAP-66,
+REVIEW-DATA-DOCS-51, -54, -56, -59, -60, TESTS-117, -234, REFERENCE-XREF-N04..N08 (table in the delivery).
 
 ## Commands that pass (TAHOEMAP_TEST_MEMORY_GB=6)
+- python3 tests/test_reference.py: 22 PASS, output_fixture FAIL (reference--4) when the fixture run is converted.
+- python3 tests/test_inert.py --to reference --modes blank,random:1,extreme,min_cells: 4 PASS (inert1).
+- python3 tests/test_invariance.py --to reference: N, K, P, D, S, chunks:min, chunks:7 PASS; R (reference--5) and
+  X (reference--4) FAIL request-caused (inv3/inv4).
 
 ## Left
 - run_tests run2 result; test_scale; final invariance R..chunks on the final code; delivery file.
