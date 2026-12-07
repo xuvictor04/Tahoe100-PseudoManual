@@ -84,3 +84,7 @@ TABLES-112 113 114; DIRECTION-109; VALIDATE-REFERENCE-04 105; VAULT-30; MAP-119;
   Docs updated (stage_records, XREF names, bh_bytes). Commits 5e7f3def, 215914c9.
 - 00:26 R8: combined tree contract+harness (W/fix/combined, branch heads 5e7f3def + obj/harness fb99ae0d), harness
   runner run_tests.py --seed 0 started in the background (log W/fix/combined_run.log).
+- 00:31 combined harness runner killed by the kernel (OOM, exit 137) during the legacy checks block (after
+  "tahoe gene HMOX1"); memory free afterwards (another process vp.py of the shared machine was running). Restarted
+  with --reuse (log W/fix/combined_run.log; first log W/fix/combined_run.oom.log). Review responses written into
+  plan/reviews/contract.md (worktree); delivery decisions and audit rows updated (numbers pending).
