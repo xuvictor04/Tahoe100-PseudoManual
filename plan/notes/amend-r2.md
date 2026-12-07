@@ -7,10 +7,20 @@
 - Deferred (standing final requests, contract 8.3, round 9): contract--final, core--final, harness--final,
   surfaces-base--final. Not landed owners: core--4 (explorer-data: the explorer stage stops on undocumented columns,
   so every full fixture run exits 1 at explorer, the last stage), core--10 (docs).
-- 07:00 committed on obj/amend-r2: core--3 + core--9 (dims_from_data, dims_from_build conc_source), core--6,
+- 06:44 committed on obj/amend-r2: core--3 + core--9 (dims_from_data, dims_from_build conc_source), core--6,
   core--7, core--5, core--2, surfaces-base--2. Uncommitted: core--8 (compare_outputs; needs invariance/inert to test).
   Left: surfaces-base--3 (test_invariance gene names; test_inert --dossier). Then checks: static, run_tests,
   invariance/inert --to tensor, rules tests; amendments.md; land.
 - Checks so far: static 29 (PASS 17, FAIL 2 before surfaces-base--2); fixture OUT /tmp/tahoemap_contract_v105dm6s
   (pipeline exit 1 at explorer, core--4): schema_complete 0 problems outside explorer.tmp (old check 41);
   compare_outputs OUT OUT --mode same EXTRA 0 ok (old EXTRA 30); imports_resolve LEGACY 1 RETIRED 1.
+- 06:46-07:07 worktree checks (logs /tmp/claude-0/s/755430931814/scratchpad/wt/amend-r2-logs): invariance --to tensor 9/9 PASS
+  (R/N/K SAME 597 EXCL_LABEL 4; P 599/2; D 593 OPTION 8; S 601; X 600 OPTION 1; chunks 601); inert 4/4 PASS (changed
+  55/90/52/9). run_tests --seed 0: 124 PASS, 6 FAIL, 262 SKIP, 15 LEGACY, 2 RETIRED (pipeline exit 1 at explorer:
+  core--4; FAILs: run_tests::pipeline, test_export::explorer_command_line, schema_complete (explorer.tmp), lists_off_on
+  (explorer stamp) -- all core--4; deprecated_unused (deferred finals); test_surfaces_rules::line_lists (new request
+  amend-r2--1 to surfaces-base: _genes reads genes.parquet only, n_lines_expressing is in legacy genes.csv)).
+  Stand-in copy (core--4 patch, measurement only, worktree amend-r2-standin): 322 PASS, 2 FAIL (deprecated_unused,
+  line_lists), 34 SKIP, 1 WARN, 17 LEGACY, 11 RETIRED, 15 RETIRED_PENDING; test_core_rules 56 PASS.
+  dims_from_build == dims_of on seed 0 (D 283, VP 20; old code D 95, VP 7). Running: invariance --dossier R, inert
+  --dossier random:1 (chainA).
