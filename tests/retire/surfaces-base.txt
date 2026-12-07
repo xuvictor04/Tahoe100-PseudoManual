@@ -1,0 +1,3 @@
+# surfaces-base (round 2): blocks that import the deleted tahoemap/review modules (70-surfaces 10; D3,
+# REVIEW-DATA-DOCS-01..-05). Format: tests/retire/README.md.
+test_windows::signals	-	-	D3: tahoemap/review/runner.py deleted (REVIEW-DATA-DOCS-01..-05, -20); the block imports it
