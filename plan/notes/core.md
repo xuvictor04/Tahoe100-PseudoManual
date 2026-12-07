@@ -77,3 +77,7 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/core
 - 05:45 UTC: R4, R5, R8 done (worktree commit). build need REAL_DIMS mem 1.747 (60 B/entry). New UNIT checks
   build_workers_memory, streamed_partial, not_copied_kept PASS on wt_req. Request core--10 (docs: README etc.).
   Next: R2 old_method_equivalence (inject old f1 via monkeypatch of atlas_core._raw_fac first call), then R7 plants.
+- 05:57 UTC: R2 done (worktree commit): old_method_equivalence PASS on wt_req (work/core/tcrf/core_rules/old_eq):
+  1179/1198 comparable columns; every 10.2 item equal with the e1e107c f1 injected (subprocess patches
+  atlas_core._raw_fac first call per sweeps); plain run f1 items differ (W2 72 values etc., reported); dd cell flags
+  equal old 'toxic' 2/2 and 'low cells (technical?)' 13/13. Next: R7 plants.
