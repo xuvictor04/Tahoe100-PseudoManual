@@ -60,3 +60,18 @@ TABLES-112 113 114; DIRECTION-109; VALIDATE-REFERENCE-04 105; VAULT-30; MAP-119;
 
 ## Left
 - nothing for round 1; contract--final.md stays open until round 9.
+
+## Fix step (review plan/reviews/contract.md, R1-R9)
+- 00:04 fix step started. Review copied to plan/reviews/contract.md (worktree).
+- 00:20 R1 R2 R3 R6 R7 fixed, committed; branch commits reworded without the model-naming trailer (R9;
+  filter-branch over finalized..obj/contract, content unchanged: old head 090cedfa = new 27c11816 tree).
+  Request plan/requests/contract--1.md (wip_save.sh trailer, plan tooling).
+  - R1: common.stage_records(stage) (FT_ALLOW, SIGNATURES); ft_scan also accepts thresholds_in_effect() whose value
+    goes straight into a 'flag_thresholds' record (dict key, x['flag_thresholds'] =, keyword); reading a threshold
+    back out of such a record in a stage module is a hit. STAMP: info.flag_thresholds.*.* flag_record.
+  - R2: tests/test_contract.py FlagsRefs + ft_scan_tree; 19 negative controls (FT_CONTROLS) inside ft_scan.
+  - R3: xref_registry.scan_module_source, XREF_NAMES, XREF_NAME_USES (flags.flag_folder, schema.check_records);
+    10 negative controls (NT_CONTROLS) inside numeric_tree.
+  - R6: docs reworded; flags_doc checks the wording (suite_list_wording).
+  - R7: bh_log10 rewritten (bit-identical; ~20 B/test float64), common.bh_bytes, BH_BLOCK; check bh_memory.
+- Next: R5 (lists_off), R4 (xref_writes, numeric_beside_xref, lists_on, explorer_paths), R8 (delivery), acceptance.
