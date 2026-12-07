@@ -1,16 +1,13 @@
-"""tlib - the shared library part of the old tahoe_mtap_gankyrin.py that the build and the effects need.
+"""tlib - helpers shared by the stages build (stream), effects (atlas_core) and tensor (package core, contract 2.0.0).
 
-Ported verbatim (function by function, by syntax tree) from tahoe_mtap_gankyrin.py at commit 28cd834 of
-xuvictor04/Tahoe100-PseudoManual (branch claude/tahoe100m-gene-pipeline-lodlx7). Do not edit the copied bodies by
-hand: tests/test_port.py checks that they still match the method they came from. New code goes in other modules.
-"""
+Logging and the run log, keeping the computer awake, the index of the source parquet files (classified by their
+column sets), metadata readers that record missing columns, the parse of drugname_drugconc into every (conc, unit)
+pair, plate positions, the robust centre and scale (one rule, 10-core 1.6) and the NaN-aware median of the stages.
+Numbers depend on counts and the design only: no label text decides a value here."""
 
-import argparse
 import contextlib
 import glob
-import json
 import math
-import multiprocessing as mp
 import os
 import platform
 import re
@@ -20,83 +17,23 @@ import subprocess
 import sys
 import time
 import traceback
-from collections import defaultdict
+import warnings
 
 import numpy as np
 import pandas as pd
-import pyarrow as pa
-import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
-DMSO_PREFIX = "DMSO"            # DMSO_TF marks vehicle controls
+CONTRACT = "2.0.0"
 
+COL_BLOCK = 128                 # gene columns per block of every column chunk (a sizing unit; no value depends on it)
+LINE_ID_MISSING_TEXTS = ("", "none", "nan", "<na>", "null")   # cell_line_id texts that join the no-line-id group
+INDEX_VERSION = 3
+MAD_TO_SD = 1.4826              # the MAD of a normal sample times this is its standard deviation
+WELL_ROWS = "ABCDEFGH"
 
-MIN_CELLS = 30                  # min cells of one cell line in one well to use its expression
-
-
-LFC_MIN = math.log2(1.2)        # min log2 fold change to count a cell line or call a drug (1.2x)
-
-
-NULL_FRAC = 0.30                # MTAP-null fallback cut (fraction of the median line, all wells); see null_threshold
-
-
-MIN_LINE_CELLS = 200            # lines with fewer cells in total are not classified
-
-
-MIN_SLOT_WELLS = 3              # need >= this many other-drug wells to estimate a position effect
-
-
-MIN_LINES = 5                   # a well's effect on a gene needs >= this many measured lines (as tahoe_atlas.py; a
-
-
-METHOD_VERSION = 3              # results/run_info.json; tahoe_gene_panel.py needs >= 3, tahoe_status.py reads it
-
-
-UNRELIABLE_PLATES = ("plate13",)  # default --unreliable-plates (when present): its wells stay in the per-well
-
-
-POS_CLEAN_Z = 3.0               # position correction, pass 2: donor wells only with |first-pass z| < this (per gene)
-
-
-PLATE_SCALE_MIN_WELLS = 20      # a (plate, dose) group with fewer drug wells joins its plate's largest group
-
-
-NOISY_PLATE = 1.2               # flag 'noisy plate (z scaled)' above this plate factor
-
-
-PLATE_SCALE_BAND = 1.3          # a gene whose own spread ratio on a plate group exceeds the group factor x this (about
-
-
-ROW_SHIFT = 0.8                 # a plate row whose other drug wells moved by more (log2 cells) is itself shifted
-
-
-TOXIC_BEST_WELL = -0.5          # 'toxic' of a drug-dose with several used wells: its best well lost cells too (log2)
-
-
-COMPOSITION_FLAG = 0.2          # flag 'composition shift' at |drug-dose composition shift| >= this (log2)
-
-
-S_GENES = """MCM5 PCNA TYMS FEN1 MCM2 MCM4 RRM1 UNG GINS2 MCM6 CDCA7 DTL PRIM1 UHRF1 MLF1IP CENPU
-HELLS RFC2 RPA2 NASP RAD51AP1 GMNN WDR76 SLBP CCNE2 UBR7 POLD3 MSH2 ATAD2 RAD51 RRM2 CDC45 CDC6
-EXO1 TIPIN DSCC1 BLM CASP8AP2 USP1 CLSPN POLA1 CHAF1B BRIP1 E2F8""".split()
-
-
-G2M_GENES = """HMGB2 CDK1 NUSAP1 UBE2C BIRC5 TPX2 TOP2A NDC80 CKS2 NUF2 CKS1B MKI67 TMPO CENPF TACC3
-FAM64A PIMREG SMC4 CCNB2 CKAP2L CKAP2 AURKB BUB1 KIF11 ANP32E TUBB4B GTSE1 KIF20B HJURP CDCA3 HN1
-JPT1 CDC20 TTK CDC25C KIF2C RANGAP1 NCAPD2 DLGAP5 CDCA2 CDCA8 ECT2 KIF23 HMMR AURKA PSRC1 ANLN LBR
-CKAP5 CENPE CTCF NEK2 G2E3 GAS2L3 CBX5 CENPA""".split()
-
-
-PROTEASOME_RE = re.compile(r"^(PSMA[1-7]|PSMB[1-7]|PSMC[1-6]|PSMD[1-9]|PSMD1[0-4])$")
-
-
-PROTEASOME_EXCLUDE = {"PSMD5", "PSMD9", "PSMD10"}  # assembly chaperones; PSMD10 is Gankyrin itself
-
-
-INDEX_VERSION = 2
-
-
-ROWS = "ABCDEFGH"
+# Kept importable with their e1e107c meaning for legacy importers; the converted stages use none of them. Value:
+# the package whose landing ends the need (plan/requests/core--final.md).
+DEPRECATED = {"salt_base": "explorer-export", "slot_from_well": "vault", "fmt_list": "tables"}
 
 
 def _to_log_file(text):
@@ -108,6 +45,16 @@ def _to_log_file(text):
                 fh.write(text + "\n")
         except Exception:  # noqa: BLE001  (logging must never stop a run)
             pass
+
+
+def write_text_atomic(path, text):
+    """Writes text (UTF-8, newline as given) to path through a temporary file and common.replace_file."""
+    import pathlib
+
+    from . import common
+    tmp = path + ".tmp"
+    pathlib.Path(tmp).write_bytes(text.encode("utf-8"))
+    common.replace_file(tmp, path)
 
 
 def log(msg):
@@ -275,82 +222,109 @@ def py_cmd():
 REINDEX_HINT = " (if the download finished after an earlier run, add --reindex)"
 
 
-def data_parquets(data_abs, out_dir):
-    """Every parquet file under data_abs except the outputs of these scripts: out_dir and every folder below
-    data_abs that holds a file_index.json (mtap_gankyrin/, gene_panel/, atlas/, trial folders) or a .not_tahoe_input
-    marker (mg53_p53/run_mg53_p53.py's output folder)."""
-    def norm(p):
-        return os.path.normcase(os.path.abspath(p))
+def _norm(p):
+    return os.path.normcase(os.path.realpath(os.path.abspath(p)))
 
-    skip = [norm(out_dir) + os.sep]
+
+def data_parquets(data_abs, out_dir):
+    """Every parquet file under data_abs except the outputs: out_dir and every folder below data_abs that holds a
+    file_index.json or a .not_tahoe_input marker. Paths are compared as normcase(realpath) (links and case on
+    Windows)."""
+    skip = [_norm(out_dir) + os.sep]
     for f in (glob.glob(os.path.join(data_abs, "**", "file_index.json"), recursive=True)
               + glob.glob(os.path.join(data_abs, "**", ".not_tahoe_input"), recursive=True)):
-        d = norm(os.path.dirname(f))
-        if d != norm(data_abs):
+        d = _norm(os.path.dirname(f))
+        if d != _norm(data_abs):
             skip.append(d + os.sep)
-    return [f for f in sorted(glob.glob(os.path.join(data_abs, "**", "*.parquet"), recursive=True))
-            if not norm(f).startswith(tuple(skip))]
+    files = glob.glob(os.path.join(data_abs, "**", "*.parquet"), recursive=True)
+    keep = [f for f in files if not _norm(f).startswith(tuple(skip))]
+    return sorted(keep, key=_norm)
+
+
+INDEX_CLASSES = ("expression", "pseudobulk", "gene", "sample", "cell_line", "drug", "per_cell_metadata", "other",
+                 "unreadable")
+
+
+def classify_columns(names) -> str:
+    """The index class of a table from its column names (10-core 2.2 step 1)."""
+    names = set(names)
+    if {"genes", "expressions", "sample", "cell_line_id"} <= names:
+        return "expression"
+    if {"gene_name", "log2FoldChange", "drug", "plate"} <= names:
+        return "pseudobulk"
+    if {"token_id", "gene_symbol"} <= names:
+        return "gene"
+    if "BARCODE_SUB_LIB_ID" in names and "genes" not in names:
+        return "per_cell_metadata"
+    if {"sample", "drugname_drugconc"} <= names:
+        return "sample"
+    if {"Cell_ID_Cellosaur", "cell_name"} <= names:
+        return "cell_line"
+    if "drug" in names and "sample" not in names:
+        return "drug"
+    return "other"
 
 
 def discover(data_dir, out_dir, refresh=False):
-    """Find every Tahoe table by its columns, not its file name. Cached in out_dir/file_index.json; indexed again
-    when parquet files appeared or vanished since (e.g. the download finished after an earlier run)."""
+    """Every Tahoe table found by its columns, not its file name. Cached in out_dir/file_index.json (written
+    atomically); indexed again when parquet files appeared or vanished since, or the index has another version."""
+    from . import common
     os.makedirs(out_dir, exist_ok=True)
     cache = os.path.join(out_dir, "file_index.json")
     data_abs = os.path.abspath(data_dir)
     files = data_parquets(data_abs, out_dir)
     if os.path.exists(cache) and not refresh:
-        with open(cache, encoding="utf-8") as fh:
-            idx = json.load(fh)
+        idx = common.read_json(cache) or {}
         if idx.get("data_dir") == data_abs and idx.get("expression") and idx.get("version") == INDEX_VERSION:
-            known = {f for v in idx.values() if isinstance(v, list) for f in v}
-            new, gone = len(set(files) - known), len(known - set(files))
+            known = {_norm(f) for k in INDEX_CLASSES for f in (idx.get(k) or []) if isinstance(f, str)}
+            now = {_norm(f) for f in files}
+            new, gone = len(now - known), len(known - now)
             if not new and not gone:
                 return idx
             log(f"{new} new and {gone} missing parquet files since the last index: indexing again")
-    log("Indexing parquet files (one-time, reads only file footers) ...")
-    idx = {"version": INDEX_VERSION, "data_dir": data_abs, "expression": [], "pseudobulk": [], "gene": [],
-           "sample": [], "cell_line": [], "drug": [], "per_cell_metadata": [], "other": [], "unreadable": []}
+    log("Indexing parquet files (reads only file footers) ...")
+    idx = {"version": INDEX_VERSION, "data_dir": data_abs}
+    idx.update({k: [] for k in INDEX_CLASSES})
+    idx["unreadable_errors"] = {}
     for f in files:
         try:
-            names = set(pq.read_schema(f).names)
-        except Exception as e:  # noqa: BLE001
-            log(f"  skipping unreadable file {f}: {e}")
-            idx["unreadable"].append(f)         # listed, so it does not trigger a new index on every run
+            names = pq.read_schema(f).names
+        except Exception as e:  # noqa: BLE001 - listed with the error text
+            log(f"  unreadable parquet file {common.printable(f)}: {type(e).__name__}: {e}")
+            idx["unreadable"].append(f)
+            idx["unreadable_errors"][f] = f"{type(e).__name__}: {e}"
             continue
-        if {"genes", "expressions", "sample", "cell_line_id"} <= names:
-            idx["expression"].append(f)
-        elif {"gene_name", "log2FoldChange", "drug", "plate"} <= names:
-            idx["pseudobulk"].append(f)
-        elif {"token_id", "gene_symbol"} <= names:
-            idx["gene"].append(f)
-        elif "BARCODE_SUB_LIB_ID" in names:          # obs_metadata: one row per cell, not per sample
-            idx["per_cell_metadata"].append(f)
-        elif {"sample", "drugname_drugconc"} <= names:
-            idx["sample"].append(f)
-        elif {"Cell_ID_Cellosaur", "Organ"} <= names:
-            idx["cell_line"].append(f)
-        elif "drug" in names and "targets" in names:
-            idx["drug"].append(f)
-        else:
-            idx["other"].append(f)
-    with open(cache, "w", encoding="utf-8") as fh:
-        json.dump(idx, fh, indent=1)
-    log("  found: " + ", ".join(f"{k}={len(v)}" for k, v in idx.items() if isinstance(v, list)))
+        idx[classify_columns(names)].append(f)
+    common.write_json(idx, cache)
+    log("  found: " + ", ".join(f"{k}={len(idx[k])}" for k in INDEX_CLASSES))
     return idx
 
 
-def read_tables(files, columns=None):
+def read_tables_checked(files, columns=None):
+    """(table, missing): the tables of `files` concatenated with the asked columns each holds, and {column: [files]}
+    of every asked column absent from at least one file (sorted). (None, {column: []} per asked column) without
+    files."""
     if not files:
-        return None
-    dfs = []
+        return None, {c: [] for c in sorted(columns or [])}
+    dfs, miss = [], {}
     for f in files:
         cols = None
         if columns is not None:
             have = set(pq.read_schema(f).names)
             cols = [c for c in columns if c in have]
+            for c in columns:
+                if c not in have:
+                    miss.setdefault(c, []).append(f)
         dfs.append(pq.read_table(f, columns=cols).to_pandas())
-    return pd.concat(dfs, ignore_index=True)
+    return pd.concat(dfs, ignore_index=True), {c: sorted(v) for c, v in sorted(miss.items())}
+
+
+def read_tables(files, columns=None):
+    """The tables of `files` concatenated (None without files); asked columns no file holds are logged."""
+    df, missing = read_tables_checked(files, columns)
+    if df is not None and missing:
+        log(f"  metadata columns not found: {', '.join(missing)}")
+    return df
 
 
 def to_text(v):
@@ -410,265 +384,225 @@ def auto_workers():
     return min(w, 48)
 
 
-def parse_conc(s):
-    """"[('8-Hydroxyquinoline',0.05,'uM')]" -> (0.05, 'uM')"""
-    if s is None or (isinstance(s, float) and math.isnan(s)):
-        return np.nan, ""
-    m = re.search(r",\s*([-+0-9.eE]+)\s*,\s*['\"]([^'\"]*)['\"]", str(s))
-    if m:
+_PAIR_RE = re.compile(r"\(\s*(?:'(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\")\s*,\s*([^,()]*?)\s*,\s*"
+                      r"(?:'([^']*)'|\"([^\"]*)\"|([^,()]*?))\s*\)")
+
+
+def parse_conc_pairs(text) -> list:
+    """Every (conc, unit) pair of a drugname_drugconc value, in source order: "[('A', 0.05, 'uM'), ('B', 1, 'uM')]"
+    -> [(0.05, 'uM'), (1.0, 'uM')]; a conc that is not a number gives NaN. [] for null or text without a pair."""
+    if text is None or (isinstance(text, float) and math.isnan(text)):
+        return []
+    out = []
+    for m in _PAIR_RE.finditer(str(text)):
+        raw = m.group(1).strip().strip("'\"")
         try:
-            return float(m.group(1)), m.group(2)
+            conc = float(raw)
         except ValueError:
-            pass
-    return np.nan, ""
-
-
-def well_name(slot):
-    if slot is None or not np.isfinite(slot):
-        return ""
-    s = int(slot)
-    if 1 <= s <= 96:
-        return f"{ROWS[(s - 1) // 12]}{(s - 1) % 12 + 1}"
-    return f"slot{s}"
-
-
-def slot_from_well(w):
-    m = re.match(r"^\s*([A-Ha-h])\s*0*([0-9]{1,2})\s*$", str(w))
-    if not m:
-        return np.nan
-    r, c = ROWS.index(m.group(1).upper()), int(m.group(2))
-    return r * 12 + c if 1 <= c <= 12 else np.nan
-
-
-def build_sample_map(smeta, bcf, wl, idx, layout_file):
-    sm = smeta.drop_duplicates("sample").set_index("sample")
-    sm["n_cells"] = wl.groupby("sample")["n_cells"].sum()
-    sm["is_dmso"] = sm["drug"].str.upper().str.startswith(DMSO_PREFIX)
-    sm["plate_num"] = sm["plate"].str.extract(r"(\d+)", expand=False)
-    # dose from sample metadata
-    smd = read_tables(idx["sample"])
-    sm["conc"], sm["unit"] = np.nan, ""
-    if smd is not None and "drugname_drugconc" in smd:
-        smd = smd.drop_duplicates("sample").set_index("sample")
-        cu = smd["drugname_drugconc"].map(parse_conc)
-        sm["conc"] = cu.map(lambda t: t[0]).reindex(sm.index)
-        sm["unit"] = cu.map(lambda t: t[1]).reindex(sm.index).fillna("")
-        for c in ["mean_gene_count", "mean_tscp_count", "mean_pcnt_mito"]:
-            if c in smd:
-                sm[c] = smd[c].reindex(sm.index)
-    else:
-        log("  WARNING: sample metadata not found; doses unknown (plates will be used as dose labels)")
-    sm.loc[sm.is_dmso, "conc"] = 0.0
-    # well position
-    checks = []
-    if layout_file:
-        lay = pd.read_csv(layout_file)
-        lay.columns = [c.strip().lower() for c in lay.columns]
-        if "slot" not in lay:
-            lay["slot"] = lay["well"].map(slot_from_well)
-        sm["slot"] = lay.drop_duplicates("sample").set_index("sample")["slot"].reindex(sm.index)
-        sm["slot_purity"] = 1.0
-        source = f"layout file {layout_file}"
-    else:
-        bc = bcf.groupby(["sample", "field", "value"])["n"].sum().reset_index()
-        best = None
-        for f, g in bc.groupby("field"):
-            tot = g.groupby("sample")["n"].sum()
-            top = g.sort_values("n", ascending=False).drop_duplicates("sample").set_index("sample")
-            purity = (top["n"] / tot.reindex(top.index)).reindex(sm.index)
-            slot = top["value"].reindex(sm.index)
-            dup = (pd.DataFrame({"plate": sm["plate"], "slot": slot}).dropna()
-                   .duplicated(["plate", "slot"]).sum())
-            checks.append({"barcode_field": int(f) + 1, "median_purity": float(purity.median()),
-                           "min_purity": float(purity.min()), "distinct_values": int(slot.nunique()),
-                           "max_value": float(slot.max()), "duplicate_positions_within_plate": int(dup)})
-            score = float(purity.median()) - 0.01 * dup
-            if best is None or score > best[0]:
-                best = (score, int(f), slot, purity)
-        if best is None:
-            sm["slot"], sm["slot_purity"] = np.nan, np.nan
-            source = "none (barcodes could not be parsed)"
-        else:
-            _, f, slot, purity = best
-            if slot.min() == 0:
-                slot = slot + 1
-            sm["slot"], sm["slot_purity"] = slot, purity
-            source = f"barcode field {f + 1} (Parse round-1 well; numbered row-major A1=1 ... H12=96)"
-            if purity.median() < 0.9:
-                log("  WARNING: no barcode field identifies the sample well cleanly; consider --layout")
-    sm["well"] = sm["slot"].map(well_name)
-    return sm.reset_index(), source, pd.DataFrame(checks)
-
-
-def bh(p):
-    p = np.asarray(p, dtype=float)
-    out = np.full(p.shape, np.nan)
-    ok = np.isfinite(p)
-    n = int(ok.sum())
-    if n == 0:
-        return out
-    ps = p[ok]
-    order = np.argsort(ps)
-    ranked = ps[order] * n / np.arange(1, n + 1)
-    ranked = np.minimum.accumulate(ranked[::-1])[::-1]
-    tmp = np.empty(n)
-    tmp[order] = np.minimum(ranked, 1.0)
-    out[ok] = tmp
+            conc = float("nan")
+        unit = next((g for g in (m.group(2), m.group(3), m.group(4)) if g is not None), "")
+        out.append((conc, unit.strip()))
     return out
 
 
-def robust_center_scale(v):
-    v = np.asarray(v, dtype=float)
-    v = v[np.isfinite(v)]
-    if v.size == 0:
-        return 0.0, 1.0
-    c = float(np.median(v))
-    s = 1.4826 * float(np.median(np.abs(v - c)))
-    if not s > 0:
-        s = float(np.std(v)) or 1.0
-    return c, s
+def slot_of_well(text) -> int:
+    """Plate position 0..95 row-major ('A1' = 0, 'A12' = 11, 'H12' = 95) of a well name; -1 when it is not one."""
+    m = re.match(r"^\s*([A-Ha-h])\s*0*([0-9]{1,2})\s*$", str(text))
+    if not m:
+        return -1
+    r, c = WELL_ROWS.index(m.group(1).upper()), int(m.group(2))
+    return r * 12 + c - 1 if 1 <= c <= 12 else -1
 
 
-def unreliable_plates(sm, spec=None):
-    """Plates whose wells are computed (the per-well tables keep them) but left out of the reference spread, the
-    plate-factor peers and every drug-dose that also has a well on another plate. spec: --unreliable-plates
-    ('plate13,plate5', any case; plate numbers also work; 'none' or 'no'); default (no option, or an empty one):
-    UNRELIABLE_PLATES that are in the data. The one definition: tahoe_atlas.py calls this too."""
-    plates = sorted(set(sm["plate"].astype(str)), key=lambda p: (len(p), p))
-    txt = "" if spec is None else str(spec).strip()
-    if txt.lower() in ("none", "no"):
-        return []
-    want = [x.strip() for x in txt.split(",") if x.strip()] if txt else list(UNRELIABLE_PLATES)
-    num = {re.sub(r"\D", "", p): p for p in plates}
-    out = []
-    for w in want:
-        hit = next((p for p in plates if p.lower() == w.lower()), None) or \
-            (num.get(w) if w.isdigit() else None)
-        if hit:
-            out.append(hit)
-        elif txt:
-            log(f"  WARNING: --unreliable-plates: no plate called {w} (plates: {', '.join(plates)})")
-    return sorted(set(out), key=lambda p: (len(p), p))
-
-
-def mark_unreliable(sm, plates):
-    sm = sm.copy()
-    sm["unreliable_plate"] = sm["plate"].astype(str).isin(set(plates))
-    return sm
-
-
-def dose_text(v):
-    """A dose as dose_key writes it ('0.05', '5'); other labels unchanged."""
+def well_of_slot(slot) -> str:
+    """The well name of a plate position 0..95 ('A1' .. 'H12'); '' for -1 or any other value."""
     try:
-        return f"{float(v):.6g}"
+        s = int(slot)
     except (TypeError, ValueError):
-        return str(v)
+        return ""
+    if 0 <= s <= 95:
+        return f"{WELL_ROWS[s // 12]}{s % 12 + 1}"
+    return ""
 
 
-def feature_factors(group_factor, ratio):
-    """The z divisor of one feature per group: the group's factor, raised to the feature's own spread ratio /
-    PLATE_SCALE_BAND where that is larger (a gene over-dispersed on a plate beyond the group's median gene; only
-    ever widens). group_factor, ratio: aligned arrays (ratio NaN: the group's factor)."""
-    f = np.asarray(group_factor, dtype=float)
-    r = np.asarray(ratio, dtype=float) / PLATE_SCALE_BAND
-    return np.where(np.isfinite(r), np.maximum(f, r), f)
+def missing_line_ids(values):
+    """(missing, null) bool arrays: a cell_line_id that is null, or whose stripped lower-case text is one of
+    LINE_ID_MISSING_TEXTS (missing); the null ones among them (null)."""
+    s = pd.Series(values, dtype=object)
+    null = s.isna().to_numpy()
+    txt = s.where(~null, "").astype(str).str.strip().str.lower()
+    miss = null | txt.isin(LINE_ID_MISSING_TEXTS).to_numpy()
+    return miss, null
 
 
-def cells_beyond_row(cells, row):
-    """A well's cell loss that its plate row does not explain (log2 vs the plate): where the row's other drug wells
-    are themselves shifted (|row| > ROW_SHIFT), the smaller loss of the two readings (vs the plate, vs the row);
-    otherwise the plain value (a row of toxic neighbours at a high dose is no reason to subtract their loss). NaN
-    row: the plain value. 'toxic' needs this < -1 in the drug-dose's best used well."""
-    c = np.asarray(cells, dtype=float)
-    r = np.nan_to_num(np.asarray(row, dtype=float))
-    return np.where(np.abs(r) > ROW_SHIFT, np.maximum(c, c - r), c)
+def nanmedian0(V):
+    """Median over axis 0 ignoring NaN, by sorting (NaN sort last); an all-NaN column gives NaN."""
+    V = np.asarray(V)
+    if V.shape[0] == 0:
+        return np.full(V.shape[1:], np.nan, dtype=np.float64 if V.dtype.kind != "f" else V.dtype)
+    S = np.sort(V, axis=0)
+    n = np.sum(~np.isnan(V), axis=0)
+    lo = np.clip((n - 1) // 2, 0, V.shape[0] - 1)
+    hi = np.clip(n // 2, 0, V.shape[0] - 1)
+    a = np.take_along_axis(S, lo[None, ...], axis=0)[0]
+    b = np.take_along_axis(S, hi[None, ...], axis=0)[0]
+    out = (a + b) / 2
+    return np.where(n > 0, out, np.nan).astype(out.dtype)
+
+
+def robust_center_scale(M, rows):
+    """(c, s, src) per column of M over the given rows, ignoring NaN: c = median; s = 1.4826 x median |x - c| where
+    that is > 0 and finite (src 0), else the standard deviation (ddof 0) where > 0 (src 1), else NaN (src 2)."""
+    X = np.asarray(M)[np.asarray(rows)]
+    X = np.asarray(X, dtype=np.float64)
+    if X.ndim == 1:
+        X = X[:, None]
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        c = np.nanmedian(X, axis=0) if X.shape[0] else np.full(X.shape[1:], np.nan)
+        mad = MAD_TO_SD * np.nanmedian(np.abs(X - c), axis=0) if X.shape[0] else np.full(X.shape[1:], np.nan)
+        sd = np.nanstd(X, axis=0) if X.shape[0] else np.full(X.shape[1:], np.nan)
+    use_mad = np.isfinite(mad) & (mad > 0)
+    use_sd = ~use_mad & np.isfinite(sd) & (sd > 0)
+    s = np.where(use_mad, mad, np.where(use_sd, sd, np.nan))
+    src = np.where(use_mad, 0, np.where(use_sd, 1, 2)).astype(np.int8)
+    return c, s, src
+
+
+# ----------------------------------------------------------------------------- deprecated (e1e107c meaning)
+def slot_from_well(w):
+    """Deprecated (vault, tables): the 1-based e1e107c slot of a well name (A1 = 1 .. H12 = 96), NaN otherwise."""
+    s = slot_of_well(w)
+    return float(s + 1) if s >= 0 else np.nan
 
 
 def salt_base(name):
-    """A drug name without its trailing salt / form in brackets ('Topotecan (hydrochloride)' -> 'Topotecan';
-    one level of nested brackets, '(R)-Verapamil (hydrochloride)' -> '(R)-Verapamil'): the drugs listed twice as
-    salt forms share it."""
+    """Deprecated: a drug name without its trailing bracketed part ('Topotecan (hydrochloride)' -> 'Topotecan'; one
+    level of nested brackets)."""
     return re.sub(r"\s*\((?:[^()]|\([^()]*\))*\)\s*$", "", str(name)).strip()
 
 
-def dose_key(sm):
-    """String key for a dose; falls back to the plate when the dose is unknown."""
-    return pd.Series([f"{c:.6g}" if np.isfinite(c) else f"plate:{p}"
-                      for c, p in zip(sm["conc"].astype(float), sm["plate"])], index=sm.index)
-
-
 def fmt_list(vals, fmt="{:.2f}"):
+    """Deprecated (tables): numbers joined by ' / ', NA for a value that is not finite."""
     return " / ".join("NA" if not np.isfinite(v) else fmt.format(v) for v in vals)
 
 
-def null_threshold(ratio):
-    """MTAP-deleted lines keep only background RNA from the other lines pooled in the well (roughly 10-25% of
-    the median line). Cut at the largest gap between 15% and 50% of the median; else fall back to NULL_FRAC."""
-    v = np.sort(np.asarray(ratio.dropna(), dtype=float))
-    v = v[v > 0]
-    best = None
-    for a, b in zip(v[:-1], v[1:]):
-        mid, gap = math.sqrt(a * b), math.log2(b / a)
-        if 0.15 <= mid <= 0.5 and gap >= 0.4 and (best is None or gap > best[1]):
-            best = (mid, gap)
-    return best if best else (NULL_FRAC, float("nan"))
+# ----------------------------------------------------------------------------- reading rows of saved arrays
+ROW_READ_BYTES = 16_000_000        # bytes read per block by read_npy_rows (no value depends on it)
 
 
-def load_cell_lines(idx):
-    cl = read_tables(idx["cell_line"])
-    if cl is None or "Cell_ID_Cellosaur" not in cl:
+def npy_layout(path):
+    """(shape, dtype, data offset) of a C-order .npy file, from its header (the file is closed again)."""
+    with open(path, "rb") as fh:
+        version = np.lib.format.read_magic(fh)
+        if version == (1, 0):
+            shape, fortran, dtype = np.lib.format.read_array_header_1_0(fh)
+        else:
+            shape, fortran, dtype = np.lib.format.read_array_header_2_0(fh)
+        off = fh.tell()
+    if fortran:
+        raise ValueError(f"{path}: Fortran-order arrays are not read here")
+    return tuple(shape), np.dtype(dtype), off
+
+
+def col_range(cols):
+    """(c0, c1) when cols is an ascending run of consecutive column indices, else None."""
+    if cols is None:
         return None
-    rows = []
-    for cid, g in cl.groupby("Cell_ID_Cellosaur"):
-        drivers = []
-        if "Driver_Gene_Symbol" in g:
-            for _, r in g.iterrows():
-                sym = to_text(r.get("Driver_Gene_Symbol"))
-                if sym:
-                    vt = to_text(r.get("Driver_VarType", ""))
-                    drivers.append(f"{sym}({vt})" if vt else sym)
-        first = g.iloc[0]
-        rows.append({"cell_line_id": cid, "cell_name": to_text(first.get("cell_name", "")),
-                     "Cell_ID_DepMap": to_text(first.get("Cell_ID_DepMap", "")),
-                     "Organ": to_text(first.get("Organ", "")),
-                     "drivers": "; ".join(sorted(set(drivers)))})
-    return pd.DataFrame(rows).set_index("cell_line_id")
+    c = np.asarray(cols, dtype=np.int64).reshape(-1)
+    if c.size and int(c[-1]) - int(c[0]) + 1 == c.size and (c.size == 1 or bool(np.all(np.diff(c) == 1))):
+        return int(c[0]), int(c[-1]) + 1
+    return None
 
 
-def load_drugs(idx):
-    dm = read_tables(idx["drug"])
-    if dm is None:
-        return pd.DataFrame(columns=["targets", "moa_fine"])
-    dm = dm.drop_duplicates("drug").set_index("drug")
-    out = pd.DataFrame(index=dm.index)
-    out["targets"] = dm["targets"].map(to_text) if "targets" in dm else ""
-    out["moa_fine"] = dm["moa-fine"].map(to_text) if "moa-fine" in dm else ""
-    out["moa_broad"] = dm["moa-broad"].map(to_text) if "moa-broad" in dm else ""
-    if "human-approved" in dm:
-        out["approved"] = dm["human-approved"].map(to_text)
-    return out
+def iter_npy_rows(path, rows, cols=None):
+    """Blocks (i, j, array) of rows[i:j] of a 2-D .npy file read with plain file reads (no memory map stays open):
+    `rows` ascending, `cols` the columns kept (None: all). A run of consecutive columns that covers at most half a row
+    is read as that byte range of each row only (strided reads, 10-core 4.2 step 1); other column sets read whole rows
+    and keep the columns. At most ROW_READ_BYTES are read per block. The arrays keep the file's dtype."""
+    shape, dt, off = npy_layout(path)
+    n_cols = shape[1]
+    rows = np.asarray(rows, dtype=np.int64)
+    rb = n_cols * dt.itemsize
+    rng = col_range(cols)
+    if rng is not None and (rng[1] - rng[0]) * dt.itemsize * 2 > rb:
+        rng = None
+    with open(path, "rb") as fh:
+        if rng is not None:
+            c0, c1 = rng
+            nb = (c1 - c0) * dt.itemsize
+            per = max(1, ROW_READ_BYTES // max(1, nb))
+            for i in range(0, rows.size, per):
+                j = min(rows.size, i + per)
+                blk = np.empty((j - i, c1 - c0), dtype=dt)
+                for k in range(j - i):
+                    fh.seek(off + int(rows[i + k]) * rb + c0 * dt.itemsize)
+                    if fh.readinto(blk[k]) != nb:
+                        raise OSError(f"{path}: short read at row {int(rows[i + k])}")
+                yield i, j, blk
+            return
+        per = max(1, ROW_READ_BYTES // max(1, rb))
+        i = 0
+        while i < rows.size:
+            j = i + 1                                       # a run of consecutive rows, at most `per` long
+            while j < rows.size and j - i < per and rows[j] == rows[j - 1] + 1:
+                j += 1
+            fh.seek(off + int(rows[i]) * rb)
+            blk = np.fromfile(fh, dtype=dt, count=(j - i) * n_cols).reshape(j - i, n_cols)
+            yield i, j, (blk if cols is None else blk[:, cols])
+            i = j
 
 
-def is_toxic(cells, row, best_well=float("nan"), higher_keeps=False):
-    """'toxic' (method v3, one definition with tahoe_atlas.flags_for): the drug-dose's mean cell count is < -1 log2
-    vs the plate, also beyond its plate row where that row is itself shifted (cells_beyond_row), its best used well
-    lost cells too (best_well = the largest cells_beyond_row of the used wells < TOXIC_BEST_WELL: a well of several
-    that kept its cells means the loss did not replicate; NaN: not known), and no higher dose of the drug keeps
-    >= half the plate's cells. For a drug-dose of one well this is: its loss beyond a shifted row < -1."""
-    if not cells < -1 or not float(cells_beyond_row(cells, row)) < -1 or higher_keeps:
-        return False
-    return not (math.isfinite(best_well) and best_well >= TOXIC_BEST_WELL)
+def token_chunks(token_of, k_cols):
+    """Column chunks as runs of consecutive token ids (the group files' column order), so that a chunk reads one byte
+    range of every profile row (10-core 4.2 step 1): [(gene-key columns of the chunk, their token ids)]. Every column
+    is computed on its own, so the chunking changes no value."""
+    tok = np.asarray(token_of, dtype=np.int64)
+    order = np.argsort(tok, kind="stable")
+    k = max(1, int(k_cols))
+    return [(order[i:i + k], tok[order[i:i + k]]) for i in range(0, order.size, k)]
 
 
-def find_failed_wells(sm):
-    """Wells that recovered < 1/8 of the plate's typical cell count while the same drug recovered at least half
-    at the same or a higher dose elsewhere. Treated as technical failures and excluded from every analysis."""
-    s = sm.copy()
-    med = s.loc[~s["is_dmso"]].groupby("plate")["n_cells"].median()
-    s["cells_log2_vs_plate"] = np.log2(s["n_cells"] / s["plate"].map(med))
-    failed = []
-    for _, r in s[s["cells_log2_vs_plate"] < -3].iterrows():
-        other = s[(s["drug"] == r["drug"]) & (s["sample"] != r["sample"]) & (s["conc"] >= r["conc"])]
-        if (other["cells_log2_vs_plate"] > -1).any():
-            failed.append(r["sample"])
-    return s[s["sample"].isin(failed)]
+def read_npy_rows(path, rows, cols=None, into=None, at=None):
+    """Rows of a 2-D .npy file (iter_npy_rows): returns float32 (len(rows), n_cols); with `into`, adds row i into
+    into[at[i]] instead (np.add.at, so rows of one profile split over files are summed)."""
+    rows = np.asarray(rows, dtype=np.int64)
+    res = None
+    if into is None:
+        width = npy_layout(path)[0][1] if cols is None else len(cols)
+        res = np.empty((rows.size, width), dtype=np.float32)
+    for i, j, blk in iter_npy_rows(path, rows, cols):
+        if into is not None:
+            np.add.at(into, np.asarray(at)[i:j], blk.astype(np.float32, copy=False))
+        else:
+            res[i:j] = blk
+    return res
+
+
+# ----------------------------------------------------------------------------- disk of flag files (need(), C4.4)
+NPY_HEADER = 128                   # bytes of a .npy header
+RECORD_FIXED = 4_096               # bytes of an empty parquet record file (schema and footer)
+RECORD_ROWS_MAX = 2_000_000        # levels up to this many positions count one record row per position
+
+
+def flag_disk_bytes(stage, dims) -> dict:
+    """disk_bytes entries of the flag files a stage writes at dims (C4.4), one per file, from the registry: the mask
+    <id>.npy (one byte per position plus the header) when the level is dense at dims; <id>_record.parquet when the
+    entry has fields or the level is sparse (one row per position counted for levels of at most RECORD_ROWS_MAX
+    positions, the empty file otherwise: a sparse record holds the set positions only)."""
+    from . import flags, schema
+    sch = schema._merged_parts()
+    res = {}
+    for fid in flags.ids(stage=stage):
+        e = flags.entry(fid)
+        n = 1
+        for a in e.level:
+            n *= int(schema.dims_expr(str(sch.axes[a].size), dims) or 1)
+        folder = flags.flag_folder(fid)
+        dense = n <= flags.storage_dense_max()
+        if dense:
+            res[f"{folder}/{fid}.npy"] = n + NPY_HEADER
+        if e.fields or not dense:
+            row = 4 * len(e.level) + sum(np.dtype(f["dtype"]).itemsize for f in e.fields.values())
+            res[f"{folder}/{fid}_record.parquet"] = RECORD_FIXED + (n * row if n <= RECORD_ROWS_MAX else 0)
+    return res

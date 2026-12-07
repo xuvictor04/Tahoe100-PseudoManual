@@ -1,0 +1,952 @@
+{
+ "part": "core",
+ "flags": [
+  {
+   "id": "no_reads_in_source",
+   "level": [
+    "gene"
+   ],
+   "stage": "effects",
+   "source": "numeric",
+   "function": "tahoemap.atlas_core.flag_genes",
+   "rule": "reads_total == 0",
+   "definition": "the token has no read in any profile of the source",
+   "inputs": [
+    "atlas/effects/keys/genes.parquet:reads_total"
+   ],
+   "thresholds": {},
+   "fields": {},
+   "template": "no reads in the source (reads_total == 0: 0 reads in every profile)"
+  },
+  {
+   "id": "gene_pooled_cpm_lt_min",
+   "level": [
+    "gene"
+   ],
+   "stage": "effects",
+   "source": "numeric",
+   "function": "tahoemap.atlas_core.flag_genes",
+   "rule": "pooled_cpm < {min_cpm}",
+   "definition": "counts per million of the token over every profile pooled are below min_cpm",
+   "inputs": [
+    "atlas/effects/genes.parquet:pooled_cpm"
+   ],
+   "thresholds": {
+    "min_cpm": {
+     "value": 2.0,
+     "option": null,
+     "unit": "CPM",
+     "definition": "pooled counts per million below which the flag is set"
+    }
+   },
+   "fields": {
+    "pooled_cpm": {
+     "dtype": "float32",
+     "definition": "pooled counts per million"
+    }
+   },
+   "template": "pooled CPM {pooled_cpm:.3g}; flag rule pooled_cpm < {min_cpm}"
+  },
+  {
+   "id": "line_cells_lt_min_line_cells",
+   "level": [
+    "line"
+   ],
+   "stage": "effects",
+   "source": "numeric",
+   "function": "tahoemap.atlas_core.flag_lines",
+   "rule": "n_cells < {min_line_cells}",
+   "definition": "the line holds fewer cells over every well than min_line_cells",
+   "inputs": [
+    "atlas/effects/lines.parquet:n_cells"
+   ],
+   "thresholds": {
+    "min_line_cells": {
+     "value": 200,
+     "option": null,
+     "unit": "cells",
+     "definition": "cells per line below which the flag is set"
+    }
+   },
+   "fields": {
+    "n_cells": {
+     "dtype": "int64",
+     "definition": "cells of the line"
+    }
+   },
+   "template": "{n_cells} cells in the line; flag rule n_cells < {min_line_cells}"
+  },
+  {
+   "id": "line_without_line_id",
+   "level": [
+    "line"
+   ],
+   "stage": "effects",
+   "source": "design",
+   "function": "tahoemap.atlas_core.flag_lines",
+   "rule": "no_line_id",
+   "definition": "the line groups the cells whose cell_line_id is null or one of '', none, nan, <na>, null",
+   "inputs": [
+    "atlas/effects/lines.parquet:no_line_id"
+   ],
+   "thresholds": {},
+   "fields": {
+    "n_cells": {
+     "dtype": "int64",
+     "definition": "cells in the group"
+    }
+   },
+   "template": "{n_cells} cells without a cell_line_id in the source, kept as one line"
+  },
+  {
+   "id": "line_cells_lt_frac_median_line",
+   "level": [
+    "line"
+   ],
+   "stage": "effects",
+   "source": "numeric",
+   "function": "tahoemap.atlas_core.flag_lines",
+   "rule": "n_cells < {frac} * median over lines of n_cells",
+   "definition": "the line holds fewer cells than frac times the median line",
+   "inputs": [
+    "atlas/effects/lines.parquet:n_cells"
+   ],
+   "thresholds": {
+    "frac": {
+     "value": 0.02,
+     "option": null,
+     "unit": "fraction",
+     "definition": "fraction of the median line's cells below which the flag is set"
+    }
+   },
+   "fields": {
+    "n_cells": {
+     "dtype": "int64",
+     "definition": "cells of the line"
+    },
+    "median_n_cells": {
+     "dtype": "float64",
+     "definition": "median over lines of n_cells"
+    }
+   },
+   "template": "{n_cells} cells; median line {median_n_cells:.0f}; flag rule n_cells < {frac} x median"
+  },
+  {
+   "id": "line_composition_shift_not_computed",
+   "level": [
+    "line"
+   ],
+   "stage": "effects",
+   "source": "numeric",
+   "function": "tahoemap.atlas_core.flag_lines",
+   "rule": "n_comp_genes < COMP_MIN_GENES (shift set to 0)",
+   "definition": "fewer composition genes than COMP_MIN_GENES: the composition shift of the line's profiles is 0",
+   "inputs": [
+    "atlas/effects/lines.parquet:n_comp_genes"
+   ],
+   "thresholds": {},
+   "fields": {
+    "n_comp_genes": {
+     "dtype": "int32",
+     "definition": "composition genes of the line"
+    },
+    "comp_min_genes": {
+     "dtype": "int32",
+     "definition": "method parameter COMP_MIN_GENES"
+    }
+   },
+   "template": "{n_comp_genes} composition genes < {comp_min_genes}: shift 0 for every profile of the line"
+  },
+  {
+   "id": "line_cpm_lt_frac_median_line",
+   "level": [
+    "line",
+    "gene"
+   ],
+   "stage": "effects",
+   "source": "numeric",
+   "function": "tahoemap.atlas_core.flag_line_genes",
+   "rule": "line_cpm < {frac} * median over lines of line_cpm",
+   "definition": "the line's CPM of the token is below frac times the median line's CPM",
+   "inputs": [
+    "atlas/effects/line_cpm.npy:value",
+    "atlas/effects/genes.parquet:median_line_cpm"
+   ],
+   "thresholds": {
+    "frac": {
+     "value": 0.25,
+     "option": null,
+     "unit": "fraction",
+     "definition": "fraction of the median line's CPM below which the flag is set"
+    }
+   },
+   "fields": {},
+   "template": "line CPM < {frac} x median line CPM"
+  },
+  {
+   "id": "line_no_reads",
+   "level": [
+    "line",
+    "gene"
+   ],
+   "stage": "effects",
+   "source": "numeric",
+   "function": "tahoemap.atlas_core.flag_line_genes",
+   "rule": "line_sum == 0",
+   "definition": "no read of the token in any profile of the line",
+   "inputs": [
+    "atlas/effects/line_cpm.npy:value"
+   ],
+   "thresholds": {},
+   "fields": {},
+   "template": "0 reads of the token in the line"
+  },
+  {
+   "id": "profile_cells_lt_min_cells",
+   "level": [
+    "profile"
+   ],
+   "stage": "effects",
+   "source": "numeric",
+   "function": "tahoemap.atlas_core.flag_profiles",
+   "rule": "n_cells < {min_cells}",
+   "definition": "the profile (one well, one line) holds fewer cells than min_cells",
+   "inputs": [
+    "atlas/effects/keys/profiles.parquet:n_cells"
+   ],
+   "thresholds": {
+    "min_cells": {
+     "value": 30,
+     "option": "min_cells",
+     "unit": "cells",
+     "definition": "cells per profile below which the flag is set"
+    }
+   },
+   "fields": {
+    "n_cells": {
+     "dtype": "int32",
+     "definition": "cells in the profile"
+    }
+   },
+   "template": "{n_cells} cells in the profile; flag rule n_cells < {min_cells}"
+  },
+  {
+   "id": "well_cells_lt_low_same_drug_gt_high",
+   "level": [
+    "well"
+   ],
+   "stage": "effects",
+   "source": "numeric",
+   "function": "tahoemap.atlas_core.flag_wells",
+   "rule": "cells_log2_vs_plate < {low} and max over other wells of the drug at conc >= this conc of cells_log2_vs_plate > {high}",
+   "definition": "log2 cells of the well vs its plate is below low while another well of the same drug at an equal or larger conc is above high",
+   "inputs": [
+    "atlas/effects/wells.parquet:cells_log2_vs_plate",
+    "atlas/effects/wells.parquet:conc"
+   ],
+   "thresholds": {
+    "low": {
+     "value": -3.0,
+     "option": null,
+     "unit": "log2",
+     "definition": "log2 cells vs plate below which the well counts as low"
+    },
+    "high": {
+     "value": -1.0,
+     "option": null,
+     "unit": "log2",
+     "definition": "log2 cells vs plate above which another well counts as not low"
+    }
+   },
+   "fields": {
+    "cells_log2_vs_plate": {
+     "dtype": "float64",
+     "definition": "log2 cells of the well vs the plate's median non-vehicle well"
+    },
+    "max_other": {
+     "dtype": "float64",
+     "definition": "max cells_log2_vs_plate of the other wells of the drug at conc >= this"
+    }
+   },
+   "template": "log2 cells vs plate {cells_log2_vs_plate:.2f} < {low}; same drug at >= dose {max_other:.2f} > {high}"
+  },
+  {
+   "id": "well_position_tie",
+   "level": [
+    "well"
+   ],
+   "stage": "effects",
+   "source": "numeric",
+   "function": "tahoemap.atlas_core.flag_wells",
+   "rule": "slot_top_n == slot_second_n",
+   "definition": "two barcode values of the chosen field have the top cell count of the sample; the smaller value gives the slot",
+   "inputs": [
+    "atlas/sample_map.csv:slot_top_n",
+    "atlas/sample_map.csv:slot_second_n"
+   ],
+   "thresholds": {},
+   "fields": {
+    "slot_top_n": {
+     "dtype": "int64",
+     "definition": "cells with the top barcode value"
+    }
+   },
+   "template": "{slot_top_n} cells with each of two barcode values; slot from the smaller value"
+  },
+  {
+   "id": "well_slot_purity_lt_min",
+   "level": [
+    "well"
+   ],
+   "stage": "effects",
+   "source": "numeric",
+   "function": "tahoemap.atlas_core.flag_wells",
+   "rule": "slot_purity < {min_purity}",
+   "definition": "the share of the sample's cells with the top barcode value is below min_purity",
+   "inputs": [
+    "atlas/effects/wells.parquet:slot_purity"
+   ],
+   "thresholds": {
+    "min_purity": {
+     "value": 0.9,
+     "option": null,
+     "unit": "fraction",
+     "definition": "share below which the flag is set"
+    }
+   },
+   "fields": {
+    "slot_purity": {
+     "dtype": "float64",
+     "definition": "share of cells with the top barcode value"
+    }
+   },
+   "template": "slot purity {slot_purity:.3f}; flag rule slot_purity < {min_purity}"
+  },
+  {
+   "id": "well_position_donors_lt_min",
+   "level": [
+    "well"
+   ],
+   "stage": "effects",
+   "source": "numeric",
+   "function": "tahoemap.atlas_core.flag_wells",
+   "rule": "position_n_donors < MIN_SLOT_WELLS (position_effect 0)",
+   "definition": "fewer non-vehicle wells of other drugs at the same slot than MIN_SLOT_WELLS: position effect 0 in every column",
+   "inputs": [
+    "atlas/effects/wells.parquet:position_n_donors"
+   ],
+   "thresholds": {},
+   "fields": {
+    "position_n_donors": {
+     "dtype": "int32",
+     "definition": "other-drug wells at the slot"
+    },
+    "min_slot_wells": {
+     "dtype": "int32",
+     "definition": "method parameter MIN_SLOT_WELLS"
+    }
+   },
+   "template": "{position_n_donors} other-drug wells at the slot < {min_slot_wells}: position effect 0"
+  },
+  {
+   "id": "well_gene_lines_lt_n_lines_min",
+   "level": [
+    "well",
+    "gene"
+   ],
+   "stage": "effects",
+   "source": "numeric",
+   "function": "tahoemap.atlas_core.flag_well_genes",
+   "rule": "W1_n_lines < {n_lines_min}",
+   "definition": "W1 of the well and token is the median over fewer lines than n_lines_min",
+   "inputs": [
+    "atlas/effects/W1_n_lines.npy:value"
+   ],
+   "thresholds": {
+    "n_lines_min": {
+     "value": 5,
+     "option": null,
+     "unit": "lines",
+     "definition": "lines with a value below which the flag is set"
+    }
+   },
+   "fields": {},
+   "template": "W1 from fewer than {n_lines_min} lines"
+  },
+  {
+   "id": "well_gene_position_donors_lt_min",
+   "level": [
+    "well",
+    "gene"
+   ],
+   "stage": "effects",
+   "source": "numeric",
+   "function": "tahoemap.atlas_core.flag_well_genes",
+   "rule": "position_n_donors >= MIN_SLOT_WELLS and position_n_donors_used < MIN_SLOT_WELLS (position_effect 0)",
+   "definition": "pass-2 donors with a value and |pass-1 z| < POS_CLEAN_Z fewer than MIN_SLOT_WELLS: position effect 0 for this token",
+   "inputs": [
+    "atlas/effects/position_n_donors_used.npy:value",
+    "atlas/effects/wells.parquet:position_n_donors"
+   ],
+   "thresholds": {},
+   "fields": {},
+   "template": "pass-2 donors with a value fewer than MIN_SLOT_WELLS: position effect 0"
+  },
+  {
+   "id": "well_line_fit_n_lt_min",
+   "level": [
+    "well",
+    "line"
+   ],
+   "stage": "effects",
+   "source": "numeric",
+   "function": "tahoemap.atlas_core.flag_well_lines",
+   "rule": "beta_n < {n_min}",
+   "definition": "the per-line slope of the well uses fewer called tokens with values than n_min",
+   "inputs": [
+    "atlas/effects/beta_n.npy:value"
+   ],
+   "thresholds": {
+    "n_min": {
+     "value": 10,
+     "option": null,
+     "unit": "tokens",
+     "definition": "tokens below which the flag is set"
+    }
+   },
+   "fields": {},
+   "template": "slope from fewer than {n_min} tokens"
+  },
+  {
+   "id": "dd_cells_lt_row_well_dose_rules",
+   "level": [
+    "dd"
+   ],
+   "stage": "effects",
+   "source": "numeric",
+   "function": "tahoemap.atlas_core.flag_dds",
+   "rule": "cells < {cells_max} and b(cells, row) < {cells_max} and not cells_higher >= {higher_min} and not b_well_max >= {well_min}; b(c, r) = max(c, c - r) if |r| > {row_shift} else c; NaN r as 0",
+   "definition": "mean log2 cells vs plate of the used wells is below cells_max, also after the row term b, the largest b over used wells is below well_min, and no larger conc of the drug reaches higher_min",
+   "inputs": [
+    "atlas/effects/drugdoses.parquet:cells_log2_vs_plate",
+    "atlas/effects/drugdoses.parquet:row_cells_log2",
+    "atlas/effects/drugdoses.parquet:cells_log2_max_higher_dose",
+    "atlas/effects/wells.parquet:cells_log2_vs_plate",
+    "atlas/effects/wells.parquet:row_cells_log2"
+   ],
+   "thresholds": {
+    "cells_max": {
+     "value": -1.0,
+     "option": null,
+     "unit": "log2",
+     "definition": "log2 cells vs plate below which the drug-dose counts as low"
+    },
+    "row_shift": {
+     "value": 0.8,
+     "option": null,
+     "unit": "log2",
+     "definition": "|row value| above which the row counts as shifted"
+    },
+    "higher_min": {
+     "value": -1.0,
+     "option": null,
+     "unit": "log2",
+     "definition": "larger-dose value at or above which the flag is not set"
+    },
+    "well_min": {
+     "value": -0.5,
+     "option": null,
+     "unit": "log2",
+     "definition": "largest used-well value at or above which the flag is not set"
+    }
+   },
+   "fields": {
+    "cells": {
+     "dtype": "float64",
+     "definition": "mean cells_log2_vs_plate of the used wells"
+    },
+    "row": {
+     "dtype": "float64",
+     "definition": "mean row_cells_log2 of the used wells"
+    },
+    "b_well_max": {
+     "dtype": "float64",
+     "definition": "max over used wells of b(cells, row)"
+    },
+    "cells_higher": {
+     "dtype": "float64",
+     "definition": "cells_log2_max_higher_dose"
+    }
+   },
+   "template": "log2 cells vs plate {cells:.2f} < {cells_max}, beyond row; largest used well {b_well_max:.2f} < {well_min}; larger dose {cells_higher:.2f} < {higher_min}"
+  },
+  {
+   "id": "dd_cells_lt_other",
+   "level": [
+    "dd"
+   ],
+   "stage": "effects",
+   "source": "numeric",
+   "function": "tahoemap.atlas_core.flag_dds",
+   "rule": "cells < {cells_max} and dd_cells_lt_row_well_dose_rules not set",
+   "definition": "mean log2 cells vs plate of the used wells is below cells_max and the row, well and dose conditions of dd_cells_lt_row_well_dose_rules do not all hold",
+   "inputs": [
+    "atlas/effects/drugdoses.parquet:cells_log2_vs_plate"
+   ],
+   "thresholds": {
+    "cells_max": {
+     "value": -1.0,
+     "option": null,
+     "unit": "log2",
+     "definition": "log2 cells vs plate below which the flag can be set"
+    }
+   },
+   "fields": {
+    "cells": {
+     "dtype": "float64",
+     "definition": "mean cells_log2_vs_plate of the used wells"
+    }
+   },
+   "template": "log2 cells vs plate {cells:.2f} < {cells_max}"
+  },
+  {
+   "id": "dd_plate_row_shift",
+   "level": [
+    "dd"
+   ],
+   "stage": "effects",
+   "source": "numeric",
+   "function": "tahoemap.atlas_core.flag_dds",
+   "rule": "|row_cells_log2| > {row_shift} or row_umi_per_cell_log2 < {row_umi_max}",
+   "definition": "the other non-vehicle wells of the plate rows of the used wells differ from the plate in cells or UMI per cell",
+   "inputs": [
+    "atlas/effects/drugdoses.parquet:row_cells_log2",
+    "atlas/effects/drugdoses.parquet:row_umi_per_cell_log2"
+   ],
+   "thresholds": {
+    "row_shift": {
+     "value": 0.8,
+     "option": null,
+     "unit": "log2",
+     "definition": "|row log2 cells| above which the flag is set"
+    },
+    "row_umi_max": {
+     "value": -0.4,
+     "option": null,
+     "unit": "log2",
+     "definition": "row log2 UMI per cell below which the flag is set"
+    }
+   },
+   "fields": {
+    "row_cells_log2": {
+     "dtype": "float64",
+     "definition": "mean row log2 cells"
+    },
+    "row_umi_per_cell_log2": {
+     "dtype": "float64",
+     "definition": "mean row log2 UMI per cell"
+    }
+   },
+   "template": "row log2 cells {row_cells_log2:.2f} (|x| > {row_shift}) or row log2 UMI/cell {row_umi_per_cell_log2:.2f} (< {row_umi_max})"
+  },
+  {
+   "id": "dd_umi_or_genes_per_cell_lt",
+   "level": [
+    "dd"
+   ],
+   "stage": "effects",
+   "source": "numeric",
+   "function": "tahoemap.atlas_core.flag_dds",
+   "rule": "(gpc < {gpc_max} and gpc - row_gpc < {gpc_max}) or (upc < {upc_max} and upc - row_upc < {upc_max}); NaN row as 0",
+   "definition": "log2 genes per cell or log2 UMI per cell of the used wells vs the plate is below its threshold, also after subtracting the row value",
+   "inputs": [
+    "atlas/effects/drugdoses.parquet:genes_per_cell_log2_vs_plate",
+    "atlas/effects/drugdoses.parquet:umi_per_cell_log2_vs_plate",
+    "atlas/effects/drugdoses.parquet:row_genes_per_cell_log2",
+    "atlas/effects/drugdoses.parquet:row_umi_per_cell_log2"
+   ],
+   "thresholds": {
+    "gpc_max": {
+     "value": -0.3,
+     "option": null,
+     "unit": "log2",
+     "definition": "log2 genes per cell below which the condition holds"
+    },
+    "upc_max": {
+     "value": -0.5,
+     "option": null,
+     "unit": "log2",
+     "definition": "log2 UMI per cell below which the condition holds"
+    }
+   },
+   "fields": {
+    "gpc": {
+     "dtype": "float64",
+     "definition": "mean genes_per_cell_log2_vs_plate"
+    },
+    "upc": {
+     "dtype": "float64",
+     "definition": "mean umi_per_cell_log2_vs_plate"
+    }
+   },
+   "template": "log2 genes/cell {gpc:.2f} (< {gpc_max}) or log2 UMI/cell {upc:.2f} (< {upc_max}), also against the row"
+  },
+  {
+   "id": "dd_composition_shift_abs_ge",
+   "level": [
+    "dd"
+   ],
+   "stage": "effects",
+   "source": "numeric",
+   "function": "tahoemap.atlas_core.flag_dds",
+   "rule": "|composition_shift_log2| >= {shift_min}",
+   "definition": "the mean composition shift of the used wells is at least shift_min in absolute value",
+   "inputs": [
+    "atlas/effects/drugdoses.parquet:composition_shift_log2"
+   ],
+   "thresholds": {
+    "shift_min": {
+     "value": 0.2,
+     "option": null,
+     "unit": "log2",
+     "definition": "|shift| at or above which the flag is set"
+    }
+   },
+   "fields": {
+    "composition_shift_log2": {
+     "dtype": "float64",
+     "definition": "mean composition shift"
+    }
+   },
+   "template": "composition shift {composition_shift_log2:+.3f} log2; flag rule |x| >= {shift_min}"
+  },
+  {
+   "id": "dd_plate_factor_gt",
+   "level": [
+    "dd"
+   ],
+   "stage": "effects",
+   "source": "numeric",
+   "function": "tahoemap.atlas_core.flag_dds",
+   "rule": "plate_factor > {factor_max}",
+   "definition": "the mean plate factor (z divisor of the plate-dose group) of the used wells is above factor_max",
+   "inputs": [
+    "atlas/effects/drugdoses.parquet:plate_factor"
+   ],
+   "thresholds": {
+    "factor_max": {
+     "value": 1.2,
+     "option": null,
+     "unit": "ratio",
+     "definition": "factor above which the flag is set"
+    }
+   },
+   "fields": {
+    "plate_factor": {
+     "dtype": "float64",
+     "definition": "mean plate factor of the used wells"
+    }
+   },
+   "template": "plate factor {plate_factor:.3f}; flag rule > {factor_max}"
+  },
+  {
+   "id": "dd_all_wells_on_excluded_plates",
+   "level": [
+    "dd"
+   ],
+   "stage": "effects",
+   "source": "option",
+   "function": "tahoemap.atlas_core.flag_dds",
+   "rule": "every well of the drug-dose is on a plate named in --exclude-plates",
+   "definition": "the excluded view pools every well of this drug-dose because none is on a plate left in",
+   "inputs": [
+    "atlas/effects/wells.parquet:plate",
+    "atlas/effects/flags/plate_excluded_by_option.npy:mask"
+   ],
+   "thresholds": {},
+   "fields": {
+    "n_wells_all": {
+     "dtype": "int32",
+     "definition": "wells of the drug-dose"
+    }
+   },
+   "template": "all {n_wells_all} wells on plates named in --exclude-plates"
+  },
+  {
+   "id": "dd_well_position_donors_lt_min",
+   "level": [
+    "dd"
+   ],
+   "stage": "effects",
+   "source": "numeric",
+   "function": "tahoemap.atlas_core.flag_dds",
+   "rule": "any used well set in well_position_donors_lt_min",
+   "definition": "at least one used well has fewer other-drug wells at its slot than MIN_SLOT_WELLS",
+   "inputs": [
+    "atlas/effects/flags/well_position_donors_lt_min.npy:mask"
+   ],
+   "thresholds": {},
+   "fields": {
+    "n_wells_set": {
+     "dtype": "int32",
+     "definition": "used wells set in well_position_donors_lt_min"
+    }
+   },
+   "template": "{n_wells_set} used wells with position effect 0 (too few other-drug wells at the slot)"
+  },
+  {
+   "id": "dd_replicate_r_lt",
+   "level": [
+    "dd"
+   ],
+   "stage": "effects",
+   "source": "numeric",
+   "function": "tahoemap.atlas_core.flag_dds",
+   "rule": "n_wells >= {min_wells} and n_sig_genes >= {min_sig} and replicate_r < {r_max}",
+   "definition": "the mean pairwise Pearson r of the used wells' z over the top tokens by |DD_z| is below r_max",
+   "inputs": [
+    "atlas/effects/drugdoses.parquet:replicate_r",
+    "atlas/effects/drugdoses.parquet:n_sig_genes",
+    "atlas/effects/drugdoses.parquet:n_wells"
+   ],
+   "thresholds": {
+    "min_wells": {
+     "value": 2,
+     "option": null,
+     "unit": "wells",
+     "definition": "used wells needed"
+    },
+    "min_sig": {
+     "value": 100,
+     "option": null,
+     "unit": "tokens",
+     "definition": "called tokens needed"
+    },
+    "r_max": {
+     "value": 0.1,
+     "option": null,
+     "unit": "r",
+     "definition": "r below which the flag is set"
+    }
+   },
+   "fields": {
+    "replicate_r": {
+     "dtype": "float64",
+     "definition": "mean pairwise r"
+    },
+    "n_sig_genes": {
+     "dtype": "int32",
+     "definition": "called tokens"
+    },
+    "n_wells": {
+     "dtype": "int32",
+     "definition": "used wells"
+    }
+   },
+   "template": "replicate r {replicate_r:.3f} < {r_max} over {n_wells} wells; {n_sig_genes} called tokens"
+  },
+  {
+   "id": "dd_called_genes_lt_min",
+   "level": [
+    "dd"
+   ],
+   "stage": "effects",
+   "source": "numeric",
+   "function": "tahoemap.atlas_core.flag_dds",
+   "rule": "n_sig_genes < {min_called_genes}",
+   "definition": "the per-line slopes of the drug-dose use fewer called tokens than min_called_genes",
+   "inputs": [
+    "atlas/effects/drugdoses.parquet:n_sig_genes"
+   ],
+   "thresholds": {
+    "min_called_genes": {
+     "value": 20,
+     "option": null,
+     "unit": "tokens",
+     "definition": "called tokens below which the flag is set"
+    }
+   },
+   "fields": {
+    "n_sig_genes": {
+     "dtype": "int32",
+     "definition": "called tokens"
+    }
+   },
+   "template": "{n_sig_genes} called tokens; flag rule < {min_called_genes}"
+  },
+  {
+   "id": "dd_gene_position_donors_lt_min",
+   "level": [
+    "dd",
+    "gene"
+   ],
+   "stage": "effects",
+   "source": "numeric",
+   "function": "tahoemap.atlas_core.flag_dd_genes",
+   "rule": "any used well set in well_gene_position_donors_lt_min for the token",
+   "definition": "at least one used well has position effect 0 for the token because of too few pass-2 donors",
+   "inputs": [
+    "atlas/effects/flags/well_gene_position_donors_lt_min.npy:mask"
+   ],
+   "thresholds": {},
+   "fields": {},
+   "template": "a used well with too few pass-2 donors for this token (position effect 0)"
+  },
+  {
+   "id": "plate_excluded_by_option",
+   "level": [
+    "plate"
+   ],
+   "stage": "effects",
+   "source": "option",
+   "function": "tahoemap.atlas_core.flag_plates",
+   "rule": "plate label named in --exclude-plates",
+   "definition": "the plate is left out of the reference spread, the peers and the pooled wells of the excluded view",
+   "inputs": [
+    "atlas/effects/plates.parquet:plate_label"
+   ],
+   "thresholds": {},
+   "fields": {},
+   "template": "named in --exclude-plates"
+  },
+  {
+   "id": "vp_plate_factor_no_peers",
+   "level": [
+    "vp"
+   ],
+   "stage": "effects",
+   "source": "numeric",
+   "function": "tahoemap.atlas_core.flag_vps",
+   "rule": "n_peer_groups == 0 (factor 1)",
+   "definition": "no group of the same conc on another plate: the plate factor of the group is 1",
+   "inputs": [
+    "atlas/effects/vps.parquet:n_peer_groups"
+   ],
+   "thresholds": {},
+   "fields": {},
+   "template": "no group of the same dose on another plate: factor 1"
+  },
+  {
+   "id": "line_cpm_lt_frac_pooled_cpm",
+   "level": [
+    "line",
+    "gene"
+   ],
+   "stage": "tensor",
+   "source": "numeric",
+   "function": "tahoemap.tensor.flag_line_genes",
+   "rule": "line_cpm < {frac} * pooled_cpm",
+   "definition": "the line's CPM of the token is below frac times the token's pooled CPM",
+   "inputs": [
+    "atlas/effects/line_cpm.npy:value",
+    "atlas/effects/genes.parquet:pooled_cpm"
+   ],
+   "thresholds": {
+    "frac": {
+     "value": 0.25,
+     "option": null,
+     "unit": "fraction",
+     "definition": "fraction of pooled CPM below which the flag is set"
+    }
+   },
+   "fields": {},
+   "template": "line CPM < {frac} x pooled CPM"
+  },
+  {
+   "id": "profile_expected_count_lt_expected_min",
+   "level": [
+    "profile"
+   ],
+   "stage": "tensor",
+   "source": "numeric",
+   "function": "tahoemap.tensor.flag_profiles",
+   "rule": "n_tokens_below > 0 with n_tokens_below = #tokens with line_cpm * umi / 1e6 < {expected_min}",
+   "definition": "tokens whose expected count in the profile (line CPM x profile UMI / 1e6) is below expected_min; per token: line_cpm < cpm_cut",
+   "inputs": [
+    "atlas/effects/line_cpm.npy:value",
+    "tensor/well_line_umi.npy:value"
+   ],
+   "thresholds": {
+    "expected_min": {
+     "value": 2.0,
+     "option": null,
+     "unit": "counts",
+     "definition": "expected count below which a token counts"
+    }
+   },
+   "fields": {
+    "umi": {
+     "dtype": "float64",
+     "definition": "UMI of the profile"
+    },
+    "cpm_cut": {
+     "dtype": "float64",
+     "definition": "expected_min x 1e6 / umi"
+    },
+    "n_tokens_below": {
+     "dtype": "int32",
+     "definition": "tokens with line_cpm < cpm_cut"
+    }
+   },
+   "template": "{n_tokens_below} tokens with expected count < {expected_min} (line CPM < {cpm_cut:.3g}; profile UMI {umi:.0f})"
+  },
+  {
+   "id": "ddl_value_clipped_float16",
+   "level": [
+    "gene",
+    "dd",
+    "line"
+   ],
+   "stage": "tensor",
+   "source": "numeric",
+   "function": "tahoemap.tensor.flag_clipped",
+   "rule": "|value| > 65504 before the float16 cast",
+   "definition": "a DDL value outside the float16 range was stored as +-65504 (--tensor-dtype float16)",
+   "inputs": [
+    "tensor/DDL_lfc.npy:value",
+    "tensor/DDL_z.npy:value"
+   ],
+   "thresholds": {},
+   "fields": {
+    "array": {
+     "dtype": "int8",
+     "definition": "0 DDL_lfc, 1 DDL_lfc_W0, 2 DDL_lfc_raw, 3 DDL_z, 4 DDL_z_unscaled"
+    },
+    "value": {
+     "dtype": "float64",
+     "definition": "value before the cast"
+    }
+   },
+   "template": "value {value:.6g} stored as +-65504 (float16; array code {array})"
+  },
+  {
+   "id": "r_value_clipped_float16",
+   "level": [
+    "gene",
+    "well",
+    "line"
+   ],
+   "stage": "tensor",
+   "source": "numeric",
+   "function": "tahoemap.tensor.flag_clipped",
+   "rule": "|value| > 65504 before the float16 cast",
+   "definition": "an R or R_W0 value outside the float16 range was stored as +-65504 (--tensor-dtype float16)",
+   "inputs": [
+    "tensor/R.npy:value",
+    "tensor/R_W0.npy:value"
+   ],
+   "thresholds": {},
+   "fields": {
+    "array": {
+     "dtype": "int8",
+     "definition": "0 R, 1 R_W0"
+    },
+    "value": {
+     "dtype": "float64",
+     "definition": "value before the cast"
+    }
+   },
+   "template": "value {value:.6g} stored as +-65504 (float16; array code {array})"
+  }
+ ]
+}
