@@ -71,3 +71,8 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/surfaces-base
 - 03:58 surfaces.py fixes for F1-F7 written and committed (tests not yet): token-only gene frame (_module_cols,
   _token_pos, _module_note), DD twins (DD_TWINS), L7 component tokens, L3 counts, _baseline per row group + block
   median, G7/G8/G9/D1 notes, source() with E1E107C_VERSION and _run through source(), per-KIND docstring.
+- 04:20 tests for F1-F7 written: kinds (+ _tokens_only), twins_beside, line_lists, notes, peak_real_width,
+  legacy_and_converted (F7 cases + source() rule). On W/rt1: all 5 new PASS (11 s). Negative control on the delivered
+  tree c119233a (W/fix/old_tree with the new test file): all 6 FAIL (line peak 0.504 GB there). Keyed reads of a
+  non-partition key now go row group by row group (_scan_rows): line dossier at G = 62,713 peaks 0.26 GB (was 0.48).
+  Commit after this line; next: full rules test, test_contract, run_tests fresh (W/rt2), delivery + review answers.
