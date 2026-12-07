@@ -57,3 +57,19 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/tables
   flag's own record). random:1 tables stage reruns clean. inv_inert.sh rerunning (logs inv4 / inert4).
   New requests: tables--3 (surfaces-base legacy_and_converted fixture assumption), tables--4 (harness tie markers).
   Next: delivery file from W/draft, commit, wip_save, StructuredOutput.
+- 2026-12-07 09:50 3235054e + 46c6948c: alert / nb_shared moved into the flag-unit writer _flag_units_dd (ft_scan
+  FAILed on flags.read_set in phase_e and on the '_record.parquet' literal in need(); static contract back to 17 PASS,
+  1 FAIL deprecated_unused (core's names), 11 LEGACY); alert fields read by column (iloc row turned ints into
+  '2.0'). Normal-mode drugdoses equal to the d1d3ebb4 base in every column. inv_inert.sh restarted (inv6 / inert6).
+  After it: run_tests fresh (rt4), test_tables_rules, delivery.
+- 2026-12-07 10:00 inert6 (HEAD 46c6948c): blank, extreme, min_cells PASS; random:1 FAIL: line_effects symbol, tie
+  group 1201 rows paired by flag-role values in compare_outputs._value_order (files identical in every non-flag
+  column, checked with --keep) -> request tables--5 (harness), commit 631997d5. inv6: R PASS, N/K FAIL (tables--2),
+  rest SKIP for disk (4 GB free; the other builder) -> removed rt3, gen, inert dirs; inv7 (P,D,S,X,chunks) and rt4
+  (run_tests) running. test_tables_rules fresh on final code: 25 PASS (149 s).
+- 2026-12-07 10:08 DELIVERED: 573e79c4 obj/tables: delivery (plan/deliveries/tables.md). Final numbers: static
+  contract PASS 17 / FAIL 1 (deprecated_unused, core) / LEGACY 11; run_tests rt4 110 PASS, 6 FAIL (pipeline +
+  schema_complete + lists_off_on: tables--1; explorer_command_line and deprecated_unused as on finalized;
+  legacy_and_converted: tables--3), 286 SKIP, 16 LEGACY, 2 RETIRED; test_tables_rules 25 PASS; invariance R, D, S, X,
+  chunks:min, chunks:7 PASS, N/K FAIL (tables--2), P FAIL (tables--4); inert blank, extreme, min_cells PASS,
+  random:1 FAIL (tables--5); scale DEFERRED (disk). Requests: tables--1..5, tables--final.
