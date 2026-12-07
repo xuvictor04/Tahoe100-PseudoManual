@@ -94,3 +94,22 @@ TABLES-112 113 114; DIRECTION-109; VALIDATE-REFERENCE-04 105; VAULT-30; MAP-119;
   basic, SystemExit in run_block). Also harness test_surfaces lookup_wave3 FAILs on the combined output (harness-only
   tree too; contract's e1e107c test_surfaces passes) - noted in the request.
   Full combined run with a scratch patch (setup outside basic) running: log W/fix/combined_run.full.log.
+- 01:00 full combined run 1 (scratch patch): 246 PASS, 47 FAIL. 41 FAILs were "unrecognised item": test_contract.run
+  returned Results of tests._helpers (a second module object; the runner imports `_helpers`) with block '' and the
+  block id in `test`; so the retire replacements test_contract::stage_order "did not run". test_windows::files ran
+  and failed: its retire entry had until=harness (harness lands first -> entry ignored). Harness-only checks failing
+  only with contract present: compare_controls (compare_outputs toy mode calls keys.tie_rep -> KeysMissing -> 24
+  NOT_COMPARED), compare_memory (wait4 ru_maxrss of a child includes the runner's resident pages; measured
+  python -c pass 0.019 GB fresh vs 0.361 GB after 0.35 GB in the parent).
+- 01:10 fixed in contract files (commit af02f762): runner_items (sys.modules['_helpers'].Result, test
+  'test_contract', block 'test_contract::<check>'), child_rows (checks in a child process, --json), new static checks
+  runner_items and retire_entries (until must be a later round than the contract, packages.json; negative controls);
+  test_windows::files until '-'. Request plan/requests/contract--3.md (harness: compare_outputs toy keys, child peak
+  RSS, test_windows files line).
+- 01:15 full combined run 2: 269 PASS, 3 FAIL, 37 SKIP, 1 WARN, 14 LEGACY, 3 RETIRED, 0 RETIRED_PENDING (226 s);
+  contract rows PASS 23 SKIP 6 LEGACY 14; FAILs: compare_controls, compare_memory (1.053 GB), lookup_wave3.
+  Harness alone full run: 250 PASS, 1 FAIL (lookup_wave3), 32 SKIP, 1 WARN; compare_memory SKIP at 0.998 GB.
+- 01:40 acceptance on the worktree: static 29 checks PASS 20 LEGACY 9; fresh W/tc_fix 43 checks PASS 23 SKIP 6
+  LEGACY 14; legacy run_tests 167 passed 9 warnings 1 failed (stage order, retired); test_windows 48/1 (files,
+  retired); test_export 71/2 (basic README lines, retired); test_port 2/2; test_direction 58/0. Delivery: test
+  results, requests, decisions, Review responses section; review file R8 updated.
