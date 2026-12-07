@@ -20,3 +20,11 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/core
 ## Left
 
 ## Commands that pass (TAHOEMAP_TEST_MEMORY_GB=6)
+
+## 03:50 UTC (build step round 2, continued)
+- Committed e8acb2ee / 7a8db796 (test_core_rules with 48 checks, synth_plants/core.py with 3 metadata plants,
+  atomic text writes via tlib.write_text_atomic, quiet_block via catch_warnings + np.errstate, TokenOverflow names
+  ids and file, metadata_columns_missing as {column: [files]}). wip_save done 03:42.
+- test_core_rules standalone on W/tcr (data_p0 + outp): all PASS except old_method_equivalence SKIP (cut).
+- test_contract --static: 14 PASS, 9 LEGACY, 1 FAIL deprecated_unused (cli uses; request core--final).
+- run_tests --seed 0 running in W/rt (expect preflight stop: request core--3).
