@@ -30,10 +30,17 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/harness
   rule two-sided (contract 9 item 6 wins over area 7.2).
 - Baseline must use the short default workdir (/tmp/tahoemap_test_<hash8>).
 
+- 2026-12-07 00:1x commits 87518073 (cutter, fixture README, harness--final, reference_fixture check), ad5fddef
+  (real_os windows block), 6619973e (invariance dossier/lookups/unread, disk precheck, heavy lock), 26e24c71
+  (launcher_stop reaper), fb99ae0d (delivery). DELIVERED.
+
 ## Left
-- cut_reference_fixture.py + fixture README; harness--final.md request; acceptance runs; delivery.
+- nothing for round 1; open: generator_unchanged rule-caused FAIL (spec 4.1 vs 4.3), harness--final in round 9.
 
 ## Commands that pass (with counts)
+- FINAL (head 26e24c71): run_tests --seed 0: 252 PASS, 1 FAIL (generator_unchanged, rule-caused), 30 SKIP, 1 WARN,
+  257.8 s. test_harness 13 PASS / 1 FAIL / 3 SKIP. list-blocks 223. invariance 9 SKIP, inert 4 SKIP. test_scale
+  generator PASS, build/effects LEGACY, d5 SKIP. test_windows 43/43. Browser (private venv) 18 PASS.
 - run_tests --seed 0 at 9ff8c07c: 246 PASS, 6 FAIL (test_harness, fixed since except generator_unchanged), 30 SKIP,
   1 WARN, 401.7 s.
 - test_windows standalone: 44 checks, 44 PASS.
