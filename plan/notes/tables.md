@@ -77,3 +77,13 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/tables
 ## Fix step (review of 573e79c4)
 - 2026-12-07 10:23 start of fix step; review at scratchpad/review/tables/review.md: TABLES-R1 (scale holds), R2
   (unscaled twins of chosen summaries), R3 (rules skip on pipeline_ok), R4 (gene label = core's first symbol).
+- 2026-12-07 11:20 fix step commits 2c6648ec (R3 stage_gate), c78a41ee (R2 twins, unscaled_twins check, arrow
+  writer), a741e7e0 / a5e3092a / 0e947577 (R1: s3 freed before D1, pair fields per flag, _write_pairs before B,
+  chunked-array row groups, dictionary pages only for non-float columns, NaN as null, GMT line by line, DD_ROWS 16,
+  _holds with every item, phase_memory check), 8f7185ba (disk constants re-measured, label_rule, requests tables--6
+  core label rule, tables--7 harness d5 LEGACY head). R4 answered "not a problem": core's _first is not label-free
+  (N: SYNTH0955 -> SNS4, SYNTH0955B -> SKM2). need(REAL_DIMS) mem 0.427 (peak E: genes table 2,401 B/gene measured),
+  disk 5.18 GB. Benches at real D: B +0.091 GB (was +0.188), D1 flag_neighbour +0.160 (was +0.226). test_scale
+  g2500 PASS (peak 0.213, need 0.173, disk 0.043 vs 0.049); g4000 run on the earlier snapshot PASS (0.223 vs 0.172).
+  Running: W/scripts/final_runs.sh (snap3 = HEAD 0e947577: scale g2500 / g4000, inv8, inert8), run_tests W/rt5,
+  test_tables_rules fresh W/trw (rules_fresh_s.log). Answers appended to plan/reviews/tables.md; delivery next.
