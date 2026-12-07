@@ -1,7 +1,7 @@
 # Notes: package reference (round 3)
 
-Worktree: /tmp/claude-0/s/755430931814/scratchpad/wt/reference (branch obj/reference, from finalized ee668e8d)
-Work folder W: /tmp/claude-0/s/755430931814/scratchpad/work/reference
+Worktree: <scratch>/wt/reference (branch obj/reference, from finalized ee668e8d)
+Work folder W: <scratch>/work/reference (<scratch>: the session scratchpad folder)
 
 ## Status
 - FIX STEP started 11:33 (review plan/reviews/reference.md: REF-R1..R5; copied into the worktree).
@@ -11,6 +11,15 @@ Work folder W: /tmp/claude-0/s/755430931814/scratchpad/work/reference
     'memory of the STRING, Compara...'): 0.570 (0.25), 1.482 (1.0; legacy units phase); outputs identical to the old
     code at 0.25 (cmp_out: every table same; sources.json new keys only). Next: legacy phase memory, need() holds,
     disk sizes (REF-R3), memory test in test_reference, docs.
+  - 12:05 ba1eb227 (legacy units in blocks, heap trimmed): peak 0.459 (0.25), 1.109 (1.0). Outputs unchanged.
+  - 12:13 a9f61a74 need by phases (need_phases: gene_tables, string, compara, legacy; NEED_PLAN, MEM_BYTES,
+    OUT_BYTES + disk bounds; counts from sidecars written after each read, n_members for GMT). s025 peak 0.463 /
+    need 0.468; s100 1.103 / 1.259; s100 without Compara 0.859 / 0.978 (logs fix_phases*_h.log). TR::memory_rule
+    (0.1 x full cache, 2 runs): run2 0.324 / 0.343; chunks=min 0.307 / 0.300.
+  - 105e5593 TR::source_rows_counted (REF-R4). ac35bb39/54b6d990 flag record files as bounds (no '_record.parquet'
+    literal: ft_scan). docs/reference.md memory by phase. a8b4f4b7 review responses + delivery sections 7/9/11.
+  - 12:17 by-hand scale3 (W/scale3, log W/logs/scale3.log) and run_tests (W/rt_fix, log W/logs/rt_fix.log) running.
+    Then: invariance, inert, fill the delivery section 6 and the scale3 row, StructuredOutput.
 - DELIVERED 11:20 (d4aba045): plan/deliveries/reference.md in the worktree.
 - 2026-12-07 07:48 started; worktree created from finalized ee668e8d; spec read (brief, read/reference.md).
 - No open requests addressed to reference (plan/requests: none with OWNER PACKAGE: reference).
