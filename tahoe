@@ -4,8 +4,8 @@
 #   tahoe setup        Python environment (~/tahoe-venv) and the `tahoe` command on your PATH
 #   tahoe run          everything, in the background (safe to log out); `tahoe run --stream` needs no download
 #   tahoe              where things stand (= tahoe status)
-#   tahoe gene MDM2    which drugs raise / lower MDM2, in which cell lines, which genes move with it
-#   tahoe review ...   literature-review agents on a finished run (docs/review.md); tahoe duplicate DEST copies a run
+#   tahoe gene MDM2    the drug-doses with the largest MDM2 changes, per cell line, and the genes that correlate
+#   tahoe duplicate DEST   a copy of a finished run (big arrays hard-linked)
 #   tahoe export DEST  the shareable results of a finished run, ready to be pushed to a GitHub branch
 #   tahoe open         the explorer (searchable pages over every result) in a browser; tahoe explorer rebuilds it
 #   tahoe export DEST --explorer    the explorer, ready to publish (GitHub Pages + a data repository)
@@ -51,7 +51,7 @@ PY="python3"
 [ -x "$VENV/bin/python" ] && PY="$VENV/bin/python"
 PIDF="$OUT/.job.pid"             # the job's pid; the job removes it when it ends (tahoemap/cli.py, JOB_PID)
 CONSOLE="$OUT/console.log"
-PKGS="numpy pandas pyarrow scipy scikit-learn networkx psutil huggingface_hub hf_xet brotli>=1.2.0 anthropic"
+PKGS="numpy pandas pyarrow scipy scikit-learn networkx psutil huggingface_hub hf_xet brotli>=1.2.0"
 SAME=""                          # the folder options to repeat in the commands suggested to the user
 [ -n "$DATA_ARG" ] && SAME="$SAME --data $(printf %q "$DATA")"
 [ -n "$OUT_ARG" ] && SAME="$SAME --out $(printf %q "$OUT")"
@@ -107,8 +107,7 @@ start_job() {                    # run `python -m tahoemap ARGS` detached; its o
       say "  stop it:             tahoe stop$SAME"
       say "  where things stand:  tahoe$SAME"
     fi
-  elif grep -qs "Run done\|nothing to do\|Nothing to review\|Nothing to check again\|Dry run:\|^\[[0-9:]*\] Review run:" \
-       "$CONSOLE"; then
+  elif grep -qs "Run done\|nothing to do" "$CONSOLE"; then
     tail -n 3 "$CONSOLE"
   else
     say "The job ended at once. Its output:"
@@ -139,36 +138,47 @@ cmd_setup() {
   esac
 }
 
-cmd_download() {                 # the expression files and the four small metadata tables (~338 GB)
+BUILTIN_INCLUDES=("data/*.parquet" "metadata/gene_metadata.parquet" "metadata/sample_metadata.parquet"
+                  "metadata/cell_line_metadata.parquet" "metadata/drug_metadata.parquet")
+
+download_includes() {            # one --include per path: `python -m tahoemap sources --list` when that command
+  local list line                # exists (the reference package declares it), else the built-in list
+  INCLUDES=()
+  if list="$(cd "$REPO" && "$PY" -m tahoemap sources --list 2>/dev/null)" && [ -n "$list" ]; then
+    while IFS= read -r line; do
+      [ -n "$line" ] && INCLUDES+=(--include "$line")
+    done <<<"$list"
+  fi
+  if [ ${#INCLUDES[@]} -eq 0 ]; then
+    for line in "${BUILTIN_INCLUDES[@]}"; do INCLUDES+=(--include "$line"); done
+  fi
+}
+
+cmd_download() {                 # the expression files and the metadata tables (~338 GB)
   [ -x "$VENV/bin/hf" ] || die "run 'tahoe setup' first"
   if job_pid >/dev/null; then die "a job is running; wait for it or 'tahoe stop$SAME'"; fi
   mkdir -p "$DATA" "$OUT"
-  df -hP "$DATA" | tail -1 | awk '{print "Free space at " $6 ": " $4 " (the download needs ~340 GB; or use: tahoe run --stream)"}'
+  download_includes
+  df -hP "$DATA" | tail -1 |
+    awk '{print "Free space at " $6 ": " $4 " (the download needs ~340 GB; or use: tahoe run --stream)"}'
   # the last line of download.log says how it ended (DOWNLOAD DONE / FAILED; tahoe stop adds STOPPED)
   ("${LAUNCH[@]}" env PATH="$VENV/bin:$PATH" bash -c '
      ok=1
      for i in 1 2 3; do
-       hf download tahoebio/Tahoe-100M --repo-type dataset --local-dir "$0" \
-         --include "data/*.parquet" --include "metadata/gene_metadata.parquet" \
-         --include "metadata/sample_metadata.parquet" --include "metadata/cell_line_metadata.parquet" \
-         --include "metadata/drug_metadata.parquet" && { ok=0; break; }
+       hf download tahoebio/Tahoe-100M --repo-type dataset --local-dir "$0" "${@:2}" && { ok=0; break; }
        sleep 10
      done
      if [ $ok = 0 ]; then echo "DOWNLOAD DONE $(date "+%Y-%m-%d %H:%M:%S")"
      else echo "DOWNLOAD FAILED after 3 tries $(date "+%Y-%m-%d %H:%M:%S")"; fi
      [ "$(cat "$1" 2>/dev/null)" = "$$" ] && rm -f "$1"
-     exit $ok' "$DATA" "$PIDF" </dev/null >"$OUT/download.log" 2>&1 & echo $! >"$PIDF")
+     exit $ok' "$DATA" "$PIDF" "${INCLUDES[@]}" </dev/null >"$OUT/download.log" 2>&1 & echo $! >"$PIDF")
   say "Downloading into $DATA in the background (resumes if restarted). Log: tahoe log download$SAME"
 }
 
-job_is_review() { case "$(job_cmd "$1")" in *"tahoemap review"*) return 0 ;; esac; return 1; }
-
 cmd_log() {
-  local f="$OUT/run.log" p
+  local f="$OUT/run.log"
   case "${1:-}" in
     download) f="$OUT/download.log" ;;
-    review) f="$OUT/review/review.log" ;;
-    *) if p="$(job_pid)" && job_is_review "$p"; then f="$CONSOLE"; fi ;;   # a review job: its whole console
   esac
   [ -f "$f" ] || f="$CONSOLE"
   [ -f "$f" ] || die "no log yet in $OUT"
@@ -176,36 +186,21 @@ cmd_log() {
   exec tail -n 30 -F "$f"
 }
 
-review_lock_pid() {              # a review run in the foreground on $OUT: the live pid its review/.run.lock names
-  local f="$OUT/review/.run.lock" p h
-  [ -f "$f" ] || return 1
-  p="$(sed -n 's/.*"pid": *\([0-9][0-9]*\).*/\1/p' "$f" 2>/dev/null | head -n 1)"
-  h="$(sed -n 's/.*"host": *"\([^"]*\)".*/\1/p' "$f" 2>/dev/null | head -n 1)"
-  case "$p" in ''|*[!0-9]*) return 1 ;; esac
-  [ -z "$h" ] || [ "$h" = "$(uname -n)" ] || return 1     # another computer's run: not ours to stop
-  kill -0 "$p" 2>/dev/null || return 1
-  job_is_review "$p" || return 1                           # (a pid reused by another program)
-  echo "$p"
-}
-
 cmd_stop() {
-  local p g kind=job log="$OUT/run.log" wait=15 where=""
+  local p g kind=job log="$OUT/run.log" wait=15
   if ! p="$(job_pid)"; then
     rm -f "$PIDF"
-    # no job: a `tahoe review run` in the foreground of another terminal stops the same way (SIGTERM)
-    p="$(review_lock_pid)" || { say "Nothing is running."; return 0; }
-    where=" running in the foreground of another terminal"
+    say "Nothing is running."
+    return 0
   fi
-  # a review gives its entities in progress 15 s to stop, then writes the ledger and its tables: wait longer for it
   case "$(job_cmd "$p")" in
     *"hf download"*) kind=download; log="$OUT/download.log" ;;
-    *"tahoemap review"*) kind=review; log="$OUT/review/review.log"; wait=90 ;;
   esac
   g="$(ps -o pgid= -p "$p" 2>/dev/null | tr -d ' ')"
   local target=("$p")
   [ "$g" = "$p" ] && target=(-- "-$p")        # it leads its own process group: its workers and downloads too
   alive() { kill -0 "${target[@]}" 2>/dev/null; }
-  say "Stopping the $kind$where (pid $p) ..."
+  say "Stopping the $kind (pid $p) ..."
   kill -TERM "${target[@]}" 2>/dev/null
   for _ in $(seq 1 "$wait"); do alive || break; sleep 1; done
   if alive; then
@@ -224,10 +219,7 @@ cmd_stop() {
   fi
   echo "[$(date +%H:%M:%S)] STOPPED by tahoe stop" >>"$log"
   rm -f "$PIDF"
-  if [ $kind = review ]; then
-    say "Stopped. Finished reviews are kept and the ones in progress are marked paused: the same 'tahoe review" \
-        "run ...$SAME' resumes it ('tahoe review status$SAME' says where it stands)."
-  elif streamed_build_unfinished; then
+  if streamed_build_unfinished; then
     say "Stopped. Finished plates are kept: 'tahoe run$SAME' continues the streamed build (it keeps streaming," \
         "as 'tahoe run --stream$SAME' does)."
   else
@@ -242,9 +234,6 @@ cmd_status() {
     case "$(job_cmd "$p")" in
       *"hf download"*) say "Downloading into $DATA (pid $p). Last lines of its log:"
                        tail -n 4 "$OUT/download.log" 2>/dev/null | sed 's/^/  /' ;;
-      *"tahoemap review"*) say "Literature review running (pid $p; 'tahoe review status$SAME' for counts and" \
-                               "spend). Last lines of its log:"
-                           tail -n 4 "$CONSOLE" 2>/dev/null | sed 's/^/  /' ;;
       *) say "Running (pid $p). Last lines of the log:"
          tail -n 4 "$OUT/run.log" 2>/dev/null | sed 's/^/  /' ;;
     esac
@@ -260,79 +249,11 @@ cmd_status() {
   tm status "$@"
 }
 
-cmd_test() {
+cmd_test() {                     # the test runner (tests/run_tests.py): every registered test on synthetic data
   need_packages
   local wd="${TAHOE_TEST_DIR:-${TMPDIR:-/tmp}/tahoemap_test}"
-  say "Synthetic data and the whole pipeline in $wd (a few minutes) ..."
-  (cd "$REPO" && "$PY" tests/run_tests.py --workdir "$wd" "$@") || return 1
-  say ""
-  say "The literature-review layer on that output (fake client: no API key, no network) ..."
-  (cd "$REPO" && "$PY" tests/test_review.py --out "$wd/out_seed0") || return 1
-  (cd "$REPO" && "$PY" tests/test_port.py) || return 1
-}
-
-ABS=()
-not_a_key() {                    # a key given to --keys-file / --fake by mistake: refused, never echoed (no path)
-  local what="the path of a FILE with one key a line"
-  [ "$1" = --fake ] && what="the path of a fake script (a JSON file)"
-  case "$2" in *sk-ant-*)
-    die "$1 expects $what; the value given looks like an API key itself (not shown). Put the key in a file" \
-        "(chmod 600) or in ANTHROPIC_API_KEY, and clear it from your shell history." ;;
-  esac
-}
-abs_paths() {                    # path options made absolute (tm runs in the repository folder): ABS=(...)
-  ABS=()
-  while [ $# -gt 0 ]; do
-    case "$1" in
-      --keys-file|--fake|--repo)
-        [ $# -ge 2 ] || die "$1 needs a path"
-        [ "$1" = --repo ] || not_a_key "$1" "$2"
-        ABS+=("$1" "$(absolute "$2")"); shift 2 ;;
-      --keys-file=*|--fake=*|--repo=*)
-        case "$1" in --keys-file=*|--fake=*) not_a_key "${1%%=*}" "${1#*=}" ;; esac
-        ABS+=("${1%%=*}=$(absolute "${1#*=}")"); shift ;;
-      --only)
-        [ $# -ge 2 ] || die "--only needs names (or @FILE)"
-        case "$2" in @*) ABS+=("$1" "@$(absolute "${2#@}")") ;; *) ABS+=("$1" "$2") ;; esac
-        shift 2 ;;
-      --only=@*) ABS+=("--only=@$(absolute "${1#--only=@}")"); shift ;;
-      *) ABS+=("$1"); shift ;;
-    esac
-  done
-}
-
-cmd_review() {                   # tahoe review [plan|run|status|tables|stop] [--background] [options]
-  need_packages
-  local bg=0 action=status a p args=()
-  for a in "$@"; do
-    if [ "$a" = --background ]; then bg=1; else args+=("$a"); fi
-  done
-  case "${args[0]:-}" in plan|run|status|tables|stop) action="${args[0]}" ;; -*|'') ;;
-    *) die "review: unknown action '${args[0]}' (plan, run, status, tables or stop; tahoe help)" ;; esac
-  abs_paths ${args[@]+"${args[@]}"}
-  if [ "$action" = run ]; then          # plan / status / tables (and the dossiers) need no SDK
-    "$PY" -c "import anthropic" 2>/dev/null || die "the Anthropic SDK is missing: $PY -m pip install anthropic"
-  fi
-  if [ $bg = 1 ]; then
-    [ "$action" = run ] || die "only 'tahoe review run' goes to the background (--background)"
-    case " ${ABS[*]} " in
-      *" --keys-file "*|*" --keys-file="*|*" --dry-run "*|*" --fake "*|*" --fake="*) ;;
-      *) [ -n "${ANTHROPIC_API_KEYS:-}${ANTHROPIC_API_KEY:-}" ] ||
-           die "a background review cannot ask for a new key when one runs out: give --keys-file FILE (one key a" \
-               "line, readable only by you) or set ANTHROPIC_API_KEY / ANTHROPIC_API_KEYS, or run it in the" \
-               "foreground (without --background)" ;;
-    esac
-    start_job review ${ABS[@]+"${ABS[@]}"}
-    return
-  fi
-  if [ "$action" = run ]; then
-    if p="$(job_pid)"; then
-      die "a job is running on $OUT (pid $p): wait for it, or 'tahoe stop$SAME' first"
-    fi
-    say "(in the foreground: Ctrl-C pauses the review and the same command resumes it; when every key has run out" \
-        "it asks for a new one; --background runs it as a job)"
-  fi
-  tm review ${ABS[@]+"${ABS[@]}"}
+  say "Synthetic data and the tests in $wd (tests/run_tests.py) ..."
+  (cd "$REPO" && "$PY" tests/run_tests.py --workdir "$wd" "$@")
 }
 
 cmd_duplicate() {                # tahoe duplicate DEST [--repo DIR]: DEST and DIR as typed, from this folder
@@ -395,54 +316,84 @@ cmd_open() {                     # the explorer in a browser; where the map, the
   fi
 }
 
-cmd_update() {
+
+GATE_FILE="plan/deliveries/integration.md"
+
+cmd_update() {                   # tahoe update [--force]: the branch, the incoming commits, then git pull
+  local force=0 a branch remote_ref head
+  for a in "$@"; do
+    case "$a" in --force) force=1 ;; *) die "update: unknown option '$a' (--force)" ;; esac
+  done
   if job_pid >/dev/null; then die "a job is running; wait for it or 'tahoe stop$SAME' first"; fi
+  branch="$(git -C "$REPO" rev-parse --abbrev-ref HEAD 2>/dev/null)" || die "$REPO is not a git repository"
+  git -C "$REPO" fetch --quiet origin || die "git fetch failed"
+  remote_ref="origin/$branch"
+  git -C "$REPO" rev-parse --verify -q "$remote_ref" >/dev/null || die "the remote has no branch $branch"
+  say "Branch: $branch"
+  if [ -z "$(git -C "$REPO" rev-list "HEAD..$remote_ref")" ]; then
+    say "No incoming commits: this code is up to date with $remote_ref."
+    return 0
+  fi
+  say "Incoming commits ($(git -C "$REPO" rev-list --count "HEAD..$remote_ref")):"
+  git -C "$REPO" log --oneline --no-decorate "HEAD..$remote_ref" | head -n 40 | sed 's/^/  /'
+  if [ "$branch" = finalized ] && [ $force = 0 ]; then
+    head="$(git -C "$REPO" show "$remote_ref:$GATE_FILE" 2>/dev/null | head -n 1)"
+    case "$head" in
+      "STATUS: PASS"*) ;;
+      *) say "Not pulled: $remote_ref:$GATE_FILE does not start with 'STATUS: PASS'" \
+             "(its first line: ${head:-the file is missing}). The integration of the packages has not passed yet;" \
+             "'tahoe update --force' pulls anyway."
+         return 1 ;;
+    esac
+  fi
   git -C "$REPO" pull --ff-only || die "git pull failed"
   say "Updated. 'tahoe run' redoes the first stage whose method changed and every stage after it."
 }
 
+stage_list() {                   # the stages in the order a run computes them (tahoemap.common.active_stages)
+  (cd "$REPO" && "$PY" -c 'from tahoemap import common; print(" ".join(common.active_stages()))') 2>/dev/null ||
+    echo "build effects tensor tables embed relations graph comparisons reference xref validate vault map explorer"
+}
+
 cmd_help() {
-  cat <<EOF
+  local stages
+  stages="$(stage_list)"
+  cat <<HELP
 tahoe - every gene, drug and cell line of Tahoe-100M in one map
   setup                 Python environment ($VENV) and this command on your PATH
   download              Tahoe-100M into $DATA (~340 GB; resumes)    [or skip it: run --stream]
   run [--stream]        every stage that is missing or out of date, in the background
   status                what is done and what runs next (also just: tahoe)
-  log [download|review] follow the running job's log            stop    stop it (finished stages are kept)
-  gene SYMBOL           drugs that raise / lower it, in which lines, genes that move with / opposite it,
-                        what probably acts on it and what it probably acts on (probable direction)
+  log [download]        follow the running job's log            stop    stop it (finished stages are kept)
+  gene SYMBOL           the drug-doses with the largest changes of the gene, per cell line, and the genes whose
+                        values correlate with it
   drug NAME | line NAME | pair GENE1 GENE2 | module N        the same for a drug, a cell line, two genes
   similar DRUG [DOSE]   the drug-doses with the most similar signature (--top N or --top all)
-  signature --up A,B[,...] [--down C,D] [--lines]     which drug-doses mimic or reverse a gene signature
-                        (--up @FILE reads the names from a file; p values from random gene sets)
+  signature --up A,B[,...] [--down C,D] [--lines]     drug-doses ranked by their correlation with a gene
+                        signature (--up @FILE reads the names from a file; p values from random gene sets)
+  dossier KIND NAME     the numbers of one gene, drug, drug-dose or line
   open                  the explorer in a browser (searchable pages: every gene, drug, drug-dose and cell
                         line, every value exact); also says where the map, the vault and the report are
   explorer              build the explorer again now, in the foreground (tahoe run does it after the map)
-  review plan           AI literature-review agents (docs/review.md): the queue, in priority order, and its cost
-  review run [options]  review genes / drugs / lines: needs --max-usd X or --limit N (or --no-cap); --kinds
-                        gene,drug,line  --only NAMES|@FILE  --keys-file FILE  --dry-run (sends nothing)  --model
-                        --effort  --verify llm|ids|off  --no-web  --concurrency N  --redo  --retry-failed
-                        --recheck (only the verification stored reviews lack). In the foreground:
-                        Ctrl-C pauses, the same command resumes, a new key is asked for when all have run out;
-                        --background: as a job (stop, log; needs --keys-file or ANTHROPIC_API_KEY(S))
-  review status|tables  counts, spend and projected cost of the rest / rebuild review/connections + findings
-  duplicate DEST [--repo DIR]     copy this output for review work (big arrays hard-linked; --repo DIR: also
-                        clone this code repository there); then: tahoe review ... --out DEST
+  duplicate DEST [--repo DIR]     copy this output (big arrays hard-linked; --repo DIR: also clone this code
+                        repository there)
   export DEST [--with-effects] [--include FILE ...] [--force]     the shareable results (vault, map, tables, ...;
                         no file over 95 MiB) with README.md and MANIFEST.tsv, ready to push to a GitHub branch;
                         it prints the git commands. --force updates an earlier export there
   export DEST --explorer [--force] [--with-line-dd] [--github OWNER/REPO]     the explorer, ready to publish:
                         DEST/site (GitHub Pages), DEST/data (a data repository), publish.sh / publish.ps1 and
                         PUBLISH.md (the one-time GitHub steps). It never pushes; publish.sh does
-  test                  the whole pipeline on synthetic data with planted answers (a few minutes)
-  update                newest scripts (git pull)
-  <stage> [options]     one stage now, in the foreground: build effects tensor reference tables embed
-                        relations graph direction validate vault map explorer
+  test                  the tests on synthetic data with planted answers (tests/run_tests.py)
+  update [--force]      the branch and its incoming commits, then git pull (branch finalized: only once
+                        $GATE_FILE on the remote starts with STATUS: PASS; --force pulls anyway)
+  <stage> [options]     one stage now, in the foreground; the stages in run order:
+                        $stages
+  any other command     passed to python -m tahoemap (e.g. tahoe sources --list)
 Folders: data $DATA   output $OUT
   (change them with --data DIR / --out DIR on every command, or set TAHOE_DATA / TAHOE_OUT)
-Options go to python -m tahoemap (e.g. tahoe run --dims 96 --offline); see README.md.
+Options go to python -m tahoemap (e.g. tahoe run --offline --memory-gb 12); see README.md.
   run --from reference  fetch the public annotations again (a source that failed is retried by any run online)
-EOF
+HELP
 }
 
 main() {
@@ -456,16 +407,12 @@ main() {
     log|logs) cmd_log "$@" ;;
     stop) cmd_stop ;;
     test) cmd_test "$@" ;;
-    update) cmd_update ;;
+    update) cmd_update "$@" ;;
     help|-h|--help) cmd_help ;;
-    gene|drug|line|pair|module|similar|signature) need_packages; tm "$c" "$@" ;;
-    review) cmd_review "$@" ;;
     duplicate) cmd_duplicate "$@" ;;
     export) cmd_export "$@" ;;
     open|where) cmd_open ;;
-    build|effects|tensor|tables|embed|reference|relations|graph|direction|validate|vault|map|explorer)
-      need_packages; tm "$c" "$@" ;;
-    *) die "unknown command '$c' (tahoe help)" ;;
+    *) need_packages; tm "$c" "$@" ;;             # stages, look-ups, dossier and the commands of schema parts
   esac
 }
 

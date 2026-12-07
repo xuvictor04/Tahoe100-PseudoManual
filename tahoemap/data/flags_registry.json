@@ -1,0 +1,13 @@
+{
+ "format": 1,
+ "sources": [
+  "numeric",
+  "design",
+  "option",
+  "xref:<part>",
+  "xref:reference",
+  "suite_list:<list>"
+ ],
+ "storage_dense_max": 268435456,
+ "flags": []
+}

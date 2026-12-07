@@ -3,6 +3,8 @@ import sys
 
 from . import cli
 
+CONTRACT = "2.0.0"
+
 if __name__ == "__main__":
     cli.main()
     if cli.LOOKUP_DONE:

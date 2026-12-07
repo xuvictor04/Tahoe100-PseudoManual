@@ -22,5 +22,5 @@ __pycache__/
 .obsidian/hotkeys.json
 .trash/
 
-# Temporary git worktrees made by Claude Code sessions
-.claude/worktrees/
+# Temporary git worktrees of editor and assistant tools (a hidden tool folder holding worktrees/)
+.*/worktrees/
