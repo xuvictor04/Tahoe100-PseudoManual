@@ -70,3 +70,20 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/harness
 - test_windows standalone: 44 checks, 44 PASS.
 - test_scale --stages build,effects --genes 62713: generator PASS (peak 1.096 GB, need 1.392 GB, 0.8 min, 1.59 GB),
   build/effects LEGACY, d5_tokens SKIP.
+
+## Land attempt round 1 (2026-12-07): NOT landed
+Squash of obj/harness 41e3b130 onto finalized 28660cba (contract landed) failed land checks; finalized reset.
+Logs: /tmp/claude-0/s/755430931814/scratchpad/work/harness/land/*.log (scratch, may be lost).
+- test_contract --static: 29 checks, PASS 20, LEGACY 9 (exit 0) - fine.
+- test_harness: 15 PASS, 2 FAIL, 4 SKIP. compare_controls: 30 of 62 wrong, mostly NOT_COMPARED "keys of gene
+  missing": with tahoemap.keys now importable, CompareCtx.rep() calls keys.tie_rep on the toy OUT, gets
+  FileNotFoundError and raises LookupError; before contract landed ImportError gave identity (r=None) in toy mode.
+  Fix: in toy mode (specs given) treat the missing keys file as identity, or give the toy controls a tie_rep.
+  Also control 5 (edge stored (b,a), sided cols swapped) gave DIFF instead of SAME. compare_memory: table side
+  NOT_COMPARED x5 (same cause).
+- test_windows: 42 of 43; files: FileInUse message check wants "review run" and "Excel"; contract's
+  tahoemap/common.py message no longer contains "review run". Update the expectation to the landed wording.
+- run_tests --seed 0: exit 1 without a summary, stopped in test_export "force" (export --include: RUN_REPORT.md
+  does not exist); before it test_export::review_copy and ::refusals FAIL (DEST/README.md missing; non-empty
+  DEST without --force not refused). Check whether these follow contract's changes or the harness's test edits.
+- --list-blocks: 223 blocks, exit 0.
