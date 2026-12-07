@@ -12,6 +12,11 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/harness
 - 2026-12-07 00:0x commit 8db9b1f5: test_harness, test_invariance, test_inert, test_scale, docs/testing.md,
   schema_parts/harness.py, requirements-test.txt.
 
+- 2026-12-07 00:46 FIX STEP started (review plan/reviews/harness.md, H1-H12).
+- 00:55 a19990cb H1 fixed (generator_unchanged checks generator.file / generator_sha1 by their new definition).
+- 01:05 93d5d088 H2 fixed (run_streamed: /proc VmHWM/VmRSS of the child's tree; peak_measure check; compare_memory
+  SKIP when nothing compared).
+
 ## Decisions
 - contract is not landed (round 1, parallel build): harness imports contract modules lazily; missing ->
   SKIP "contract module missing" (80-harness-docs 18.1). test_contract.py absent -> DEFERRED (request-caused).
