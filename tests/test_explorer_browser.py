@@ -8,9 +8,10 @@ and from the optional data_dd volume), page contents against the sources, layout
     python tests/test_explorer_browser.py --out OUT [--data DATA] [--work DIR] [--keep] [--shots DIR] [--only TEXT]
 
 check(out, data=None, report=None, work=None, keep=False) runs every check. report: run_tests.py's
-check(stage, name, fn) (each fn returns (ok, detail); ok "warn" is a warning); without it each result is printed.
-When Playwright for Python is not installed, one WARN says so and nothing else runs
-(pip install playwright && python -m playwright install chromium).
+check(stage, name, fn, block=...) (each fn returns (ok, detail); ok True, False or "skip"); each check function is
+one block test_explorer_browser::<function name>; without report each result is printed. The browser comes from
+tests/_helpers.browser() (Playwright's Chromium, else an installed Chrome / Edge); without one every block is SKIP
+(pip install -r tests/requirements-test.txt && python -m playwright install chromium).
 
 The pages are the current tahoemap/explorer_app files: the test copies OUT/explorer (hard links where possible) to
 a scratch folder and writes the app files there, so OUT is never changed. Modes:
@@ -146,23 +147,29 @@ def _rewrite(path, fn):
         fh.write(t)
 
 
-ANN_FIXTURE = {   # a small annotations fixture (the synthetic run's reference stage is offline: no annotations)
-    "CDKN1A": {"hgnc_id": "HGNC:1784", "hgnc_symbol": "CDKN1A", "name": "cyclin dependent kinase inhibitor 1A",
-               "locus_group": "protein-coding gene", "locus_type": "gene with protein product", "location": "6p21.2",
-               "chrom": "6", "start": 36676460, "end": 36687339, "strand": "+", "biotype": "protein_coding",
-               "aliases": "P21|CIP1|SDI1|WAF1|CAP20", "prev_symbols": "CDKN1",
-               "gene_groups": "Cyclin dependent kinase inhibitors",
-               "entrez_id": 1026, "uniprot": "P38936", "protein_name": "Cyclin-dependent kinase inhibitor 1",
-               "function": ("May be involved in p53/TP53 mediated inhibition of cellular proliferation in response "
-                           "to DNA damage; binds to and inhibits cyclin-dependent kinase activity. " * 12).strip(),
-               "ncbi_summary": "This gene encodes a potent cyclin-dependent kinase inhibitor. " * 8,
+# ANN_FIXTURE: made-up fixture text. The synthetic run's reference stage is offline (no annotations), so these records
+# stand in for reference/annotations.parquet; every value is a neutral placeholder and the checks that read them assert
+# structure only (which fields are shown, in what order, which aliases redirect), never what the text says. The alias
+# tokens P21, WAF1 (CDKN1A) and HDAC (POLH) and the previous symbol CDKN1 are the inputs of the redirect and search
+# cases; "HDAC" equals the start of a mechanism label of the synthetic drugs.
+_FIX = "made-up fixture text"
+ANN_FIXTURE = {
+    "CDKN1A": {"hgnc_id": "HGNC:000001", "hgnc_symbol": "CDKN1A", "name": f"{_FIX}: name 1",
+               "locus_group": f"{_FIX}: locus group", "locus_type": f"{_FIX}: locus type", "location": "0p0.1",
+               "chrom": "6", "start": 1000, "end": 2000, "strand": "+", "biotype": "protein_coding",
+               "aliases": "P21|WAF1|ALIAS1C|ALIAS1D|ALIAS1E", "prev_symbols": "CDKN1",
+               "gene_groups": f"{_FIX}: gene group 1",
+               "entrez_id": 1, "uniprot": "X00001", "protein_name": f"{_FIX}: protein name 1",
+               "function": (f"{_FIX}: function field, a sentence of fixed length repeated to make a long field. "
+                            * 12).strip(),
+               "ncbi_summary": f"{_FIX}: summary field, one sentence repeated. " * 8,
                "matched_by": "symbol"},
-    "NQO1": {"hgnc_id": "HGNC:2874", "hgnc_symbol": "NQO1", "name": "NAD(P)H quinone dehydrogenase 1",
-             "aliases": "DTD|QR1|DHQU", "prev_symbols": "DIA4|NMOR1", "location": "16q22.1", "chrom": "16",
-             "matched_by": "symbol"},
-    # a gene with the alias "HDAC", as HDAC9 has in the real annotations: "HDAC inhibitor" must open the four drugs
-    # whose mechanism is exactly that, never one gene x drug page
-    "POLH": {"aliases": "HDAC|XPV|RAD30A", "matched_by": "symbol"}}
+    "NQO1": {"hgnc_id": "HGNC:000002", "hgnc_symbol": "NQO1", "name": f"{_FIX}: name 2",
+             "aliases": "ALIAS2A|ALIAS2B|ALIAS2C", "prev_symbols": "PREV2A|PREV2B", "location": "0p0.2",
+             "chrom": "16", "matched_by": "symbol"},
+    # an alias equal to a mechanism word: "HDAC inhibitor" must open the four drugs whose mechanism is exactly that,
+    # never one gene x drug page
+    "POLH": {"aliases": "HDAC|ALIAS3B|ALIAS3C", "matched_by": "symbol"}}
 
 
 def _alias_out(out, dst):
@@ -259,16 +266,15 @@ class Ctx:
 
     # ---- browser
     def start(self):
-        from playwright.sync_api import sync_playwright
-        self.pw = sync_playwright().start()
-        self.browser = self.pw.chromium.launch()
+        import _helpers
+        cm = _helpers.browser()
+        self.browser = cm.__enter__()
+        self.pw = cm
 
     def stop(self):
         try:
-            if self.browser:
-                self.browser.close()
             if self.pw:
-                self.pw.stop()
+                self.pw.__exit__(None, None, None)
         finally:
             for s in (getattr(self, "raw_srv", None), getattr(self, "pages_srv", None)):
                 if s:
@@ -474,8 +480,9 @@ def _py_search_counts(c, q):
 
 
 def t_search(c):
-    """Search: symbol, Ensembl id, drug by target and by MoA, 'hydrochloride', line by organ and by driver; hit
-    counts equal the Python counts; TRIM72 below detection; 'NQO1 A549' two terms; Enter opens the first hit."""
+    """Search: symbol, Ensembl id, drug by target and by MoA, 'hydrochloride', line by organ and by recorded-variant
+    gene; hit counts equal the Python counts; TRIM72 below detection; 'NQO1 A549' two terms; Enter opens the first
+    hit."""
     pg = c.page(1, "#/")
     c.wait(pg, "home")
     out, ok = [], True
@@ -1016,8 +1023,8 @@ def t_corr(c):
 
 
 def t_mg53(c):
-    """MG53-like genes (the highest-z drug-dose carries an artifact flag): that row is the first of the Drugs tab
-    and shows the warning sign and the flag text."""
+    """MG53-like genes (the highest-z drug-dose carries a flag of `ARTIFACT_FLAGS`): that row is the first of the Drugs
+    tab and shows the warning sign and the flag text."""
     art = ~c.flags["clean"].to_numpy(dtype=bool)
     fs = c.flags["s"].astype(object).to_numpy()
     cases = []
@@ -1088,11 +1095,11 @@ def t_map(c):
     web = c.modes[1][0]
     p = os.path.join(web, "map", "gene_map.html")
     if not os.path.exists(p):
-        return "warn", "map/gene_map.html is not in the web volume (the map stage did not run)"
+        return "skip", "map/gene_map.html is not in the web volume (the map stage did not run)"
     with open(p, encoding="utf-8") as fh:
         t = fh.read()
     if '"explorer_base"' not in t:
-        return "warn", ("the map has no explorer_base key yet (map stage before its explorer links): the header's "
+        return "skip", ("the map has no explorer_base key yet (map stage before its explorer links): the header's "
                         "Map link opens the copy, which exists")
     key = '"explorer_base":"../"' in t
     sym = "CDKN1A"
@@ -1348,7 +1355,7 @@ def t_pages(c):
 
 def t_wave2(c):
     """The second wave's blocks and tabs against the sources: the drug page's Annotations block (Tahoe and ChEMBL
-    side by side, the mechanism classes with their sources; the disagreement line on a drug whose annotations
+    side by side, the MoA classes with their sources; the disagreement line on a drug whose annotations
     disagree), the neighbouring-well block on the drug-dose page of the planted copy (tier, alert, a link to its
     partner), the 'Similar drug-doses' tab (every stored row, the resemblance box), the 'Lines: response and growth'
     tab (every line, sel_z bit for bit, the selective rows marked) and the line page's tab (every drug-dose), the
@@ -1357,7 +1364,7 @@ def t_wave2(c):
     S = c.out
     ann_p = os.path.join(S, "reference", "drug_annotations.parquet")
     if not os.path.exists(ann_p):
-        return "warn", "this run has no reference/drug_annotations.parquet (reference stage older than version 2)"
+        return "skip", "this run has no reference/drug_annotations.parquet (reference stage older than version 2)"
     ann = pd.read_parquet(ann_p)
     cls = pd.read_parquet(os.path.join(S, "reference", "drug_classes.parquet"))
     dds = c.core[2]["drugdoses"]
@@ -1471,18 +1478,18 @@ HEADS_JS = """sel => Array.from(document.querySelectorAll(sel + ' thead th')).ma
 def t_review(c):
     """The third wave's review fixes against the sources. F8/R6: a q of 0 reads '< 1e-45' in the table cell and the
     overview (title 'stored as 0'), '0 (< 1e-45)' in the row drawer, and the CSV keeps the stored 0. R2: the
-    drug-dose header names each mechanism with its source (Tahoe, ChEMBL) and carries the disagreement alert with a
+    drug-dose header names each MoA with its source (Tahoe, ChEMBL) and carries the disagreement alert with a
     link to the drug's Annotations section (?at=annotations scrolls there); the browse drug-doses list and the gene's
-    Drugs tab have ChEMBL's mechanism and the alert for every row (CSV equals tables/drugs), and the Tahoe class
+    Drugs tab have ChEMBL's MoA and the alert for every row (CSV equals tables/drugs), and the Tahoe class
     filter names the drugs ChEMBL disagrees with. R3: a drug-dose with no pooled signature says so above its stored
     similarity rows, in its tab label and in every empty cos_pooled; one with a signature keeps "most like". R4: the
     rough DMSO-referenced value is a shown column of the drug-dose, drug and gene gene tables, and the drug-dose CSV
     equals tables/drug_effects lfc_vs_dmso bit for bit. R8: no alert-reason label of the arrow lists is a compound's
-    name. R10: the top-dose neighbouring-well tier is an alert (not an artifact flag) with a non-red marker on the
-    drug-dose and drug headers and in its block; the artifact tier keeps the red sign. A module's label alert badge
-    carries one ⚠ (module_labels label_alert already starts with it). Tables version 7: the browse drug-doses list
-    shows tables/drugdoses' own chembl_mechanisms and annotation_alert once each (CSV equal to the table), and a
-    drug-dose's QC page shows both."""
+    name. R10: the top-dose neighbouring-well tier is an alert (not a flag of `ARTIFACT_FLAGS`) with a non-red marker on
+    the drug-dose and drug headers and in its block; the `ARTIFACT_FLAGS` tier keeps the red sign. A module's label
+    alert badge carries one alert sign (module_labels label_alert already starts with it). Tables version 7: the browse
+    drug-doses list shows tables/drugdoses' own chembl_mechanisms and annotation_alert once each (CSV equal to the
+    table), and a drug-dose's QC page shows both."""
     out, ok = [], True
     S = c.out
     dds = c.core[2]["drugdoses"]
@@ -2005,29 +2012,32 @@ CHECKS = [("modes: local, raw-like host, Pages-like, unreachable, other run", t_
 
 def check(out, data=None, report=None, work=None, keep=False, shots=None, only=None):
     """Run every check on OUT (a finished synthetic run; its explorer is built in a copy when missing). report:
-    run_tests.py's check(stage, name, fn); else each result is printed. Returns [(name, PASS / WARN / FAIL, detail)]."""
+    run_tests.py's check(stage, name, fn, block=...); else each result is printed. Returns [(name, PASS / SKIP / FAIL,
+    detail)]."""
     results = []
 
     def run_one(name, fn):
         try:
             ok, detail = fn()
-            st = "WARN" if ok == "warn" else ("PASS" if ok else "FAIL")
+            st = {"skip": "SKIP", "warn": "WARN"}.get(ok, "FAIL") if isinstance(ok, str) else ("PASS" if ok else "FAIL")
         except BaseException as e:  # noqa: BLE001
             ok, st, detail = False, "FAIL", f"{type(e).__name__}: {e}\n{traceback.format_exc(limit=4)}"
         results.append((name, st, detail))
         return ok, detail
 
-    def emit(name, fn):
+    def emit(name, fn, bname):
         if report is not None:
-            report("explorer-browser", name, lambda: run_one(name, fn))
+            report("explorer-browser", name, lambda: run_one(name, fn), block=f"test_explorer_browser::{bname}")
         else:
             run_one(name, fn)
             print(f"  [{results[-1][1]}] explorer-browser: {name} -- {results[-1][2]}", flush=True)
 
-    import importlib.util
-    if importlib.util.find_spec("playwright") is None:
-        emit("Playwright", lambda: ("warn", "Playwright for Python is not installed: the browser checks are skipped "
-                                            "(pip install playwright && python -m playwright install chromium)"))
+    import _helpers
+    pw_ok, why = _helpers.playwright_available()
+    if not pw_ok:
+        emit("set-up: copies for the five modes, the app files, the servers, Chromium", lambda: ("skip", why), "setup")
+        for name, fn in CHECKS:
+            emit(name, lambda: ("skip", "browser: " + why), fn.__name__)
         return results
     out = os.path.abspath(out)
     own = work is None
@@ -2040,15 +2050,23 @@ def check(out, data=None, report=None, work=None, keep=False, shots=None, only=N
         def setup():
             c = Ctx(out, data, work, shots)
             c.timings = {}
-            c.start()
+            try:
+                c.start()
+            except _helpers.Skip as e:
+                holder["skip"] = e.reason
+                c.stop()
+                return "skip", e.reason
             holder["c"] = c
             return True, f"copies of {c.src} in {work}; {c.app_note}; run {c.run}"
-        emit("set-up: copies for the five modes, the app files, the servers, Chromium", setup)
+        emit("set-up: copies for the five modes, the app files, the servers, Chromium", setup, "setup")
         if "c" in holder:
             for name, fn in CHECKS:
                 if only and only not in name:
                     continue
-                emit(name, lambda fn=fn: fn(holder["c"]))
+                emit(name, lambda fn=fn: fn(holder["c"]), fn.__name__)
+        elif "skip" in holder:
+            for name, fn in CHECKS:
+                emit(name, lambda: ("skip", holder["skip"]), fn.__name__)
     finally:
         if "c" in holder:
             holder["c"].stop()
@@ -2071,8 +2089,8 @@ def main():
     ap.add_argument("--only", default=None, help="run only the checks whose name contains this text (and the set-up)")
     a = ap.parse_args()
     res = check(a.out, a.data, work=a.work, keep=a.keep, shots=a.shots, only=a.only)
-    n = {s: sum(r[1] == s for r in res) for s in ("PASS", "WARN", "FAIL")}
-    print(f"\nexplorer-browser: {n['PASS']} passed, {n['WARN']} warnings, {n['FAIL']} failed")
+    n = {s: sum(r[1] == s for r in res) for s in ("PASS", "SKIP", "WARN", "FAIL")}
+    print(f"\nexplorer-browser: {n['PASS']} passed, {n['SKIP']} skipped, {n['WARN']} warnings, {n['FAIL']} failed")
     sys.exit(1 if n["FAIL"] else 0)
 
 

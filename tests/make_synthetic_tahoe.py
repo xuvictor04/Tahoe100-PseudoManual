@@ -1,50 +1,46 @@
 #!/usr/bin/env python3
 """
-make_synthetic_tahoe.py - a small synthetic Tahoe-100M download with planted ground truth, for smoke tests.
+make_synthetic_tahoe.py - a small synthetic Tahoe-100M download with planted signals and a truth file, for tests.
 
     python tests/make_synthetic_tahoe.py OUTDIR [--seed 0] [--plates 6] [--lines 18] [--cells 35] [--genes 1200]
+        [--plants all|core|<pkg>[,<pkg>...]] [--extra-tokens N] [--zero-read-tokens N] [--low-read-tokens N]
+        [--print-need]
 
 Writes a folder laid out like a real download (same file names, column names and dtypes as the real tables):
-  OUTDIR/data/train-00000-of-000NN.parquet       per-cell expression; one plate per file, rows grouped by sample
-  OUTDIR/metadata/cell_line_metadata.parquet     real rows of the chosen cell lines
-  OUTDIR/metadata/drug_metadata.parquet          real rows of the chosen drugs
-  OUTDIR/metadata/gene_metadata.parquet          real symbols / Ensembl ids for named genes, SYNTH0001... fillers
+  OUTDIR/data/train-00000-of-000NN.parquet       per-cell expression; one plate per file group, rows grouped by sample
+  OUTDIR/metadata/cell_line_metadata.parquet     source rows of the chosen cell lines
+  OUTDIR/metadata/drug_metadata.parquet          source rows of the chosen drugs
+  OUTDIR/metadata/gene_metadata.parquet          source symbols / Ensembl ids for named genes, SYNTH0001... fillers
   OUTDIR/metadata/sample_metadata.parquet        one row per well
-  OUTDIR/metadata/pseudobulk_differential_expression/train-00000-of-00001.parquet   naive DE vs the plate's DMSO
-  OUTDIR/ground_truth.json                       everything planted (lines per group, drugs, wells, effects)
+  OUTDIR/metadata/pseudobulk_differential_expression/train-00000-of-00001.parquet   per-well test vs the plate's
+                                                 vehicle wells (152 genes), as in the source layout
+  OUTDIR/ground_truth.json                       every planted number by base identity (sections generator, entities,
+                                                 plants, added_tokens; the e1e107c sections kept for legacy readers)
 
-Design (defaults): 6 plates of 96 wells, 94 drugs + 2 DMSO wells (H11, H12) per plate; every plate holds one dose
-(plates 1-2 = 0.05 uM, 3-4 = 0.5 uM, 5-6 = 5 uM), every drug sits on every plate at a different well position;
-18 real cell lines pooled in every well (some rarer than others); ~1,000 UMIs per cell; Poisson counts with ambient
-RNA (each cell gets 8-14% of its counts from the well-average profile); per-well log-normal noise on every gene.
-Planted effects follow the ground truth of the gene-panel spec (see GROUND TRUTH below and ground_truth.json).
-On top of that, the traps that method v3 fixes, as in the real data (ground_truth.json 'method_v3'): a noisy 5 uM
-plate (plate6), an unreliable mixed-dose plate13 whose wells carry other drugs' biology, a strong and an inert drug
-taking turns in the same two wells (B11/B12), a strong drug's 5 uM well among the position donors of an inert drug
-(enough clean donors), a reference drug in H10 of every plate (no other drug there: position not
-correctable), a composition-shift drug, a plate-row cell loss and a low-dose-only cell loss.
-The efflux pumps ABCB1 / ABCG2 are expressed in a few lines each (emitted as extra output columns from a separate
-random stream, so the other genes and all cell numbers are byte-identical to a run without them; only expression,
-not a growth effect, is planted).
-Direction plants (ground_truth.json 'direction'; put on the counts of their genes from separate random streams, so
-every other gene and all cell numbers stay byte-identical, as for the efflux pumps): NFE2L2's natural level across
-the lines sets how strongly the NRF2 targets (NRF2_CORE, HMOX1, SLC7A11 and 25 SYNTH genes, set NRF2_EXT) respond to
-the NRF2 activators (dimethyl fumarate, auranofin, bortezomib): level edges NFE2L2 -> its targets, with a clear
-direction (NFE2L2 rises a little with them, in every line alike), and a co-activator of the glucocorticoid
-programme (the first GLUCO SYNTH gene) is absent - ambient RNA only - from 6 lines spread over the four organs,
-where the other GLUCO genes respond 0.25x as strongly (log scale): a natural knockout with partner effects.
-Second-wave plants (PLANT_STREAM; each from its own random stream, on the counts of its own genes, so every earlier
-plant reads as before; ground_truth.json says what each should give): a neighbouring-well copy ('neighbour_copy': an
-inert filler's signature copied into the adjacent wells of two other inert fillers at 0.5 and 5 uM), a translation
-inhibitor ('translation_inhibitor': Harringtonine), the other TOP2 poisons' p53 response at 5 uM, a promiscuous
-glucocorticoid gene, KRAS codon-12 selectivity of Trametinib, a one-dose line-selective response (Bergenin), a tissue
-programme of genes absent from overlapping line sets, a falling p53 target (TIGAR) (all under 'direction'), lineage
-genes made by 3 lines only ('lineage_plant') and their broadly expressed twins ('broad_twin'). The drugs given a role
-leave method_v3.inert_drugs and are listed in method_v3.drugs_with_a_role; the new SYNTH sets are in 'synthetic gene
-sets'.
-Self-contained: the real metadata rows it needs are in tahoe_meta_snapshot.py next to this file.
-Deterministic for a given --seed. Needs numpy and pyarrow only.
+Design (defaults): 6 plates of 96 wells, 94 drugs + 2 vehicle wells (DMSO_TF in H11, H12) per plate; one dose per
+plate (plates 1-2 = 0.05 uM, 3-4 = 0.5 uM, 5-6 = 5 uM); every drug on every plate at a different well position;
+18 cell lines pooled in every well (relative abundance 0.45-1.4); ~1,000 UMIs per cell; Poisson counts with 8-14 %
+of each cell's counts drawn from the well-average profile; per-well log-normal noise (sd 0.08, line sd 0.05) on
+every gene. A 7th plate (plate13) holds mixed doses with the drug labels of one well swapped against the biology of
+another. Planted numbers (ground_truth.json): fold changes per gene set, line group and dose (dose scale 0.05, 0.4,
+1.0 of the top-dose log2 effect), cell-number factors per drug-dose and line, a 3x noise plate (plate6), a
+mixed-dose plate13, a well pair (B11/B12) shared by two drugs, a 0.03x cell-number well, a 0.33x cell-number plate
+row (row E), a 0.35x cell-number factor at 0.05 uM only, and well-position offsets (H1 MTAP 1.6x, D10 PSMD10 1.5x,
+A12 CHAC1 1.5x).
+ABCB1 and ABCG2 are side-columns from a separate random stream (stream 850 + plate). The second-wave plants
+(PLANT_STREAM 1101-1110, one stream per plant and well) change only the counts of their own genes.
+Random streams: design 1, layout 31, plate p 100 + p, side-columns 850 + p, direction plants 900 + p, a co-location
+signature 500 + p, sample metadata 7. Options of this version (all off by default, so every file is byte-identical to
+e1e107c's for a seed): plug-ins of tests/synth_plants/ (streams of their package, 80-harness-docs 4.2); --extra-tokens
+N unplanted tokens after the base tokens, each with weight exp(N(0, 1.5)) (stream 1101 with sub-stream 0; per well
+1101 with sub-stream 1), 10 % of each cell's base reads drawn over them; --zero-read-tokens N tokens with a gene
+metadata row only; --low-read-tokens N tokens with 1-10 reads in total, one read per cell drawn uniformly over all
+cells (stream 1102). The choices are fixed for a seed and are not part of the label-free (A6) test: variants
+relabel the generated files (tests/relabel_synthetic.py).
+Self-contained: the source metadata rows it needs are in tahoe_meta_snapshot.py next to this file. Needs numpy and
+pyarrow only.
 """
+
 
 import argparse
 import hashlib
@@ -64,6 +60,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import tahoe_meta_snapshot as SNAP  # noqa: E402
+import synth_plants as PLANTS_API  # noqa: E402
 
 # ----------------------------------------------------------------------------- gene sets (as in the panel spec)
 PANEL = ("PTGS2 CHAC1 SLC7A11 GPX4 ACSL4 LPCAT3 AIFM2 NFE2L2 HMOX1 TFRC FTH1 FTL NCOA4 GSDMD GSDME NLRP3 AIM2 "
@@ -104,6 +101,10 @@ FIRST_SAMPLE = 1495                                 # real plate1 starts at smp_
 LIB_BASE = 1101
 ROWS_PER_FILE = 8000
 ROW_GROUP = 1000
+GENERATOR_VERSION = 2
+EXTRA_SHARE = 0.10                                  # extra-token reads per cell = 10 % of its base reads (rounded)
+EXTRA_STREAM, LOW_STREAM = 1101, 1102               # harness streams (seeded with a sub-stream part; 4.1)
+N_DE = 152                                          # genes of the pseudobulk DE table
 
 # ----------------------------------------------------------------------------- cell lines
 # Priority order (with --lines N the first N are used). Per line: relative abundance (cells), library-size factor,
@@ -889,8 +890,8 @@ class Design:
         return a, b, c, wells
 
     def reference_line_sets(self):
-        """The recorded line sets a new expression pattern must not resemble: the planted groups and every driver
-        gene's lines (any record, and loss / gain of function apart), as boolean masks over the lines."""
+        """The recorded line sets a new expression pattern must not resemble: the planted groups and every gene's
+        recorded-variant lines (any record, and loss / gain of function apart), as boolean masks over the lines."""
         L = self.lines
         sets = [self.mtap_null, self.gsdme_sil, self.casp1_abs, self.cdkn2a_del, self.cdkn2b_del, self.tp53_deleted,
                 self.tp53_alt, self.tp53_wt, self.gluco_null, self.abcb1_high, self.abcg2_high, self.il1b_expr]
@@ -1160,6 +1161,13 @@ def simulate_plate(ds, p, de_cols):
         C = direction_plants(ds, p, slot, k, s, C, line_of_cell, lib, amb_frac, amb)
         C = extra_plants(ds, p, slot, k, s, conc, C, line_of_cell, lib, amb_frac, Pc)
         del rate, Pc
+        added = None
+        if ds.plugins:                                    # plug-in well hooks (their own streams; 4.2)
+            cells_ = {"counts": C, "added": np.zeros((n, ds.n_plugin_tokens), np.float32), "line": line_of_cell,
+                      "drug": drug, "conc": conc, "plate": plate, "slot": slot}
+            for mod in ds.plugins:
+                PLANTS_API.call(ds.gctx, mod, "well", plate, slot, cells_)
+            C, added = cells_["counts"], cells_["added"]
         # ---- barcodes: round-1 well = this slot; rounds 2-3 unique within the well; two sublibraries per plate
         code = np.sort(rng.choice(192 * 192, size=n, replace=False)) if n else np.zeros(0, dtype=np.int64)
         perm = rng.permutation(n)                             # cells in barcode order, lines shuffled
@@ -1170,8 +1178,12 @@ def simulate_plate(ds, p, de_cols):
         else:
             Cout = C
         rr, cc = np.nonzero(Cout)
+        vv = Cout[rr, cc]
+        n_more = np.zeros(n, dtype=np.int64)
+        if ds.n_extra or added is not None:
+            rr, cc, vv, n_more = added_entries(ds, p, slot, Cout, None if added is None else added[perm], rr, cc, vv)
         csr_ind.append(cc.astype(np.int32))
-        csr_val.append(Cout[rr, cc])
+        csr_val.append(vv)
         nnz.append(np.bincount(rr, minlength=n))
         cell_line.append(line_of_cell)
         cell_slot.append(np.full(n, slot, dtype=np.int32))
@@ -1189,6 +1201,8 @@ def simulate_plate(ds, p, de_cols):
             line_sum_dmso += S
         genes_per_cell = nnz[-1]
         umi = C.sum(axis=1)
+        if n_more.any():                                  # added reads, in the dtype of the base sums
+            umi = umi + n_more.astype(umi.dtype)
         wells.append({"slot": slot, "drug": drug, "conc": conc, "biology": bio, "n_cells": n,
                       "mean_gene_count": float(genes_per_cell.mean()) if n else 0.0,
                       "mean_tscp_count": float(umi.mean()) if n else 0.0})
@@ -1210,6 +1224,120 @@ def simulate_plate(ds, p, de_cols):
             "sums_de": sums_de, "tot": tot, "ncell": ncell, "line_sum": line_sum, "line_sum_dmso": line_sum_dmso}
 
 
+def added_entries(ds, p, slot, Cout, added, rr, cc, vv):
+    """The CSR entries of one well with the added tokens: the extra tokens (EXTRA_SHARE x each cell's base reads,
+    drawn over the extra tokens with probabilities w / sum w; stream EXTRA_STREAM, sub-stream 1, plate, slot) and the
+    plug-in tokens (the well hooks' "added" counts), after each cell's base entries (token ids ascending).
+    Returns (rows, cols, values, added reads per cell)."""
+    n = Cout.shape[0]
+    rows, cols, vals = [rr], [cc], [vv]
+    more = np.zeros(n, dtype=np.int64)
+    if ds.n_extra:
+        E = ds.n_extra
+        nx = np.rint(EXTRA_SHARE * Cout.sum(axis=1, dtype=np.float64)).astype(np.int64)
+        tot = int(nx.sum())
+        if tot:
+            xr = np.random.default_rng([ds.args.seed, EXTRA_STREAM, 1, p, slot])
+            toks = xr.choice(E, size=tot, p=ds.extra_p)
+            key = np.repeat(np.arange(n, dtype=np.int64), nx) * E + toks
+            u, cnt = np.unique(key, return_counts=True)
+            rows.append(u // E)
+            cols.append(ds.extra_col0 + u % E)
+            vals.append(cnt.astype(np.float32))
+            ds.extra_totals += np.bincount(toks, minlength=E)
+        more += nx
+    if added is not None and added.size:
+        ar, ac = np.nonzero(added)
+        rows.append(ar)
+        cols.append(ds.plugin_col0 + ac)
+        vals.append(added[ar, ac].astype(np.float32))
+        more += np.rint(added.sum(axis=1)).astype(np.int64)
+        ds.plugin_totals += added.sum(axis=0).astype(np.float64)
+    r = np.concatenate(rows)
+    order = np.argsort(r, kind="stable")                   # base entries first in each cell, then the added ones
+    return r[order], np.concatenate(cols)[order], np.concatenate(vals)[order].astype(np.float32), more
+
+
+def add_low_reads(ds, parts):
+    """--low-read-tokens: token t gets r_t reads (uniform 1..10; stream LOW_STREAM), one read in each of r_t cells
+    drawn uniformly over all cells of every file; the files holding those cells are rewritten (entries appended
+    after each cell's last entry, so token ids stay ascending)."""
+    W = ds.n_low
+    lr = np.random.default_rng([ds.args.seed, LOW_STREAM, 0])
+    rows_per = np.array([pq.ParquetFile(f).metadata.num_rows for f in parts], dtype=np.int64)
+    N = int(rows_per.sum())
+    r_t = lr.integers(1, 11, size=W)
+    cells, toks = [], []
+    for t in range(W):
+        c = lr.choice(N, size=int(min(r_t[t], N)), replace=False)
+        cells.append(c)
+        toks.append(np.full(c.size, ds.low_tok0 + t, dtype=np.int64))
+    cells = np.concatenate(cells) if cells else np.zeros(0, np.int64)
+    toks = np.concatenate(toks) if toks else np.zeros(0, np.int64)
+    ds.low_totals = np.bincount(toks - ds.low_tok0, minlength=W) if toks.size else np.zeros(W, np.int64)
+    starts = np.concatenate([[0], np.cumsum(rows_per)])
+    fi = np.searchsorted(starts, cells, side="right") - 1
+    for f in np.unique(fi):
+        sel = fi == f
+        rows = cells[sel] - starts[f]
+        tk = toks[sel]
+        order = np.lexsort((tk, rows))
+        rows, tk = rows[order], tk[order]
+        path = parts[int(f)]
+        tbl = pq.read_table(path)
+        nrow = tbl.num_rows
+        g = tbl.column("genes").combine_chunks()
+        e = tbl.column("expressions").combine_chunks()
+        offs = g.offsets.to_numpy().astype(np.int64)
+        gv = g.values.to_numpy()
+        ev = e.values.to_numpy()
+        cnt = np.bincount(rows, minlength=nrow)
+        before = np.concatenate([[0], np.cumsum(cnt)])
+        new_offs = offs + before
+        ng = np.empty(gv.size + tk.size, dtype=np.int64)
+        ne = np.empty(gv.size + tk.size, dtype=np.float32)
+        pos = np.arange(gv.size) + np.repeat(before[:-1], np.diff(offs))
+        ng[pos] = gv
+        ne[pos] = ev
+        first = np.repeat(new_offs[1:] - cnt, cnt)
+        k_in = np.arange(tk.size) - np.repeat(before[:-1][cnt > 0], cnt[cnt > 0])
+        apos = first + k_in
+        ng[apos] = tk
+        ne[apos] = 1.0
+        o32 = pa.array(new_offs.astype(np.int32))
+        tbl = tbl.set_column(tbl.schema.get_field_index("genes"), "genes",
+                             pa.ListArray.from_arrays(o32, pa.array(ng), type=LIST_I64))
+        tbl = tbl.set_column(tbl.schema.get_field_index("expressions"), "expressions",
+                             pa.ListArray.from_arrays(o32, pa.array(ne), type=LIST_F32))
+        tmp = path + ".tmp"
+        pq.write_table(tbl.cast(EXPR_SCHEMA), tmp, row_group_size=ROW_GROUP, compression="snappy")
+        os.replace(tmp, path)
+
+
+def gen_need(args, n_tokens_extra=0):
+    """Memory plan of the generator in GB (TESTS-03; 80-harness-docs 4.4, measured terms): 0.35 (interpreter,
+    numpy, pyarrow, the design) + the drug effects E (drugs x lines x genes float32) + two dense per-well count blocks
+    (C_max cells x genes, float32 and float64 rates) + one plate's cells in CSR (int32 + float32 per entry, two
+    copies while sorted) + the pseudobulk DE table (rows x 330 B) + the added-token arrays."""
+    L = args.lines
+    G = args.genes + len(EFFLUX_PANEL)
+    D = 95                                                # 94 drugs + the vehicle
+    c_line = args.cells * 0.7                            # cells of an average line per well
+    c_max = int(round(3.0 * c_line * L))                 # the largest well (0.15 sd, abundance up to 1.4 / 1.15)
+    cells_plate = 96 * c_line * L * 1.05
+    genes_cell = min(G, 0.42 * G)                         # non-zero base entries per cell at ~1,000 UMIs
+    extra_cell = EXTRA_SHARE * 1000.0 if n_tokens_extra else 0.0
+    nnz_plate = cells_plate * (genes_cell + extra_cell)
+    de_rows = 96 * L * (args.plates + 1) * N_DE * 0.95
+    gb = 0.35
+    gb += 4.0 * D * L * G / 1e9                          # E
+    gb += 2.0 * 8.0 * c_max * G / 1e9                     # C (float32) and its float64 rates / profiles
+    gb += 2.0 * 8.0 * nnz_plate / 1e9                     # one plate's CSR, two copies while sorted
+    gb += 330.0 * de_rows / 1e9                           # the DE table (Python lists, numpy and arrow copies)
+    gb += 24.0 * n_tokens_extra / 1e9                     # weights, probabilities, totals
+    return gb
+
+
 # ============================================================================= writing
 LIST_I64 = pa.list_(pa.field("element", pa.int64()))
 LIST_F32 = pa.list_(pa.field("element", pa.float32()))
@@ -1228,7 +1356,7 @@ def write_plate_files(ds, res, p, tmpdir, file_no):
     c = res["cells"]
     order = c["order"]
     paths = []
-    tok = ds.out_tokens                       # main genes + the efflux side-columns
+    tok = ds.tok_all                          # main genes + the efflux side-columns (+ added tokens, 4.1)
     drug_of_slot = res["by_slot"]
     meta = {}
     for slot, drug in drug_of_slot.items():
@@ -1376,9 +1504,11 @@ def write_metadata(ds, results, outdir, de_genes):
     dcols = SNAP.DRUG_COLUMNS
     t = {c: pa.array([r[c] for r in ds.drug_rows], pa.float64() if c == "pubchem_cid" else S) for c in dcols}
     pq.write_table(pa.table(t), os.path.join(md, "drug_metadata.parquet"))
-    # genes
-    pq.write_table(pa.table({"gene_symbol": pa.array(ds.out_genes, S), "ensembl_id": pa.array(ds.out_ens, S),
-                             "token_id": pa.array(ds.out_tokens, pa.int64())}),
+    # genes (+ the added tokens of 4.1 and of the plug-ins, after the base tokens)
+    pq.write_table(pa.table({"gene_symbol": pa.array(ds.out_genes + ds.add_symbols, S),
+                             "ensembl_id": pa.array(ds.out_ens + ds.add_ens, S),
+                             "token_id": pa.array(np.concatenate([ds.out_tokens, ds.add_tokens]).astype(np.int64),
+                                                  pa.int64())}),
                    os.path.join(md, "gene_metadata.parquet"))
     # samples
     rng = np.random.default_rng([ds.args.seed, 7])
@@ -1408,6 +1538,20 @@ def write_metadata(ds, results, outdir, de_genes):
                    os.path.join(md, "sample_metadata.parquet"))
     pb = pseudobulk_table(ds, results, de_genes)
     pq.write_table(pb, os.path.join(md, "pseudobulk_differential_expression", "train-00000-of-00001.parquet"))
+    if any(hasattr(m, "metadata") for m in ds.plugins):       # plug-in metadata hooks (tables as DataFrames)
+        names = {"cell_line_metadata": "cell_line_metadata.parquet", "drug_metadata": "drug_metadata.parquet",
+                 "gene_metadata": "gene_metadata.parquet", "sample_metadata": "sample_metadata.parquet"}
+        tabs = {k: pq.read_table(os.path.join(md, f)) for k, f in names.items()}
+        frames = {k: t.to_pandas() for k, t in tabs.items()}
+        for mod in ds.plugins:
+            PLANTS_API.call(ds.gctx, mod, "metadata", frames)
+        for k, f in names.items():
+            t = pa.Table.from_pandas(frames[k], preserve_index=False)
+            try:
+                t = t.cast(tabs[k].schema)
+            except (pa.ArrowInvalid, ValueError):
+                pass
+            pq.write_table(t, os.path.join(md, f))
     return pb.num_rows
 
 
@@ -1599,7 +1743,10 @@ def ground_truth(ds, results, n_cells, files, de_rows, outdir):
     fp = ds.failed_plate
     fslot = next(s for s, v in ds.layout[fp].items() if v[0] == FAILED_DRUG)
     gt = {
-        "generator": "tests/make_synthetic_tahoe.py",
+        "generator": {"version": GENERATOR_VERSION, "file": "tests/make_synthetic_tahoe.py", "seed": ds.args.seed,
+                      "argv": ds.argv, "n_tokens": int(len(ds.out_tokens) + len(ds.add_tokens)),
+                      "G_base": int(len(ds.out_tokens)), "labels_of": "base",
+                      "plants": [m.__name__.rsplit(".", 1)[-1] for m in ds.plugins]},
         "generator_sha1": source_hash(),
         "params": {k: getattr(ds.args, k) for k in ["seed", "plates", "lines", "cells", "genes"]},
         "n_cells": int(n_cells), "n_expression_files": files, "pseudobulk_rows": int(de_rows),
@@ -1651,6 +1798,7 @@ def ground_truth(ds, results, n_cells, files, de_rows, outdir):
         },
         "toxic_drug_doses": [{"drug": "Bortezomib", "conc": 5.0, "cells_x": 0.3},
                              {"drug": "Doxorubicin (hydrochloride)", "conc": 5.0, "cells_x": 0.4}],
+        "cell_number_drop_drug_doses": cell_number_drop(ds),
         "transcription_drop_drug_doses": [{"drug": "Bortezomib", "conc": 5.0, "umi_per_cell_x": 0.6},
                                           {"drug": "Dinaciclib", "conc": 5.0, "umi_per_cell_x": 0.65}],
         "well_position_artifacts": {w: {"gene": g, "fold": f} for w, (g, f) in ARTIFACT_WELLS.items()},
@@ -1706,13 +1854,127 @@ def ground_truth(ds, results, n_cells, files, de_rows, outdir):
         **second,
         "layout": layout,
     }
+    gt["entities"] = truth_entities(ds, gt)
+    gt["added_tokens"] = added_token_records(ds)
+    plants = {}
+    for mod in ds.plugins:
+        name = mod.__name__.rsplit(".", 1)[-1]
+        sec = PLANTS_API.call(ds.gctx, mod, "truth")
+        if sec is None:
+            continue
+        if name in plants:
+            raise PLANTS_API.PlantError(f"truth section {name} written twice")
+        plants[name] = sec
+    gt["plants"] = plants
     with open(os.path.join(outdir, "ground_truth.json"), "w", encoding="utf-8") as fh:
         json.dump(gt, fh, indent=1)
     return gt
 
 
+def cell_number_drop(ds):
+    """The drug-doses with an all-line cell-number factor (renamed from toxic_drug_doses; TESTS-06): drug, conc,
+    cells_x (cells of the drug-dose x the plate's other wells) and lib_x (UMIs per cell x)."""
+    di = {d: k for k, d in enumerate(ds.drugs)}
+    out = []
+    for drug, cells_x in (("Bortezomib", 0.3), ("Doxorubicin (hydrochloride)", 0.4)):
+        out.append({"drug": drug, "conc": 5.0, "cells_x": cells_x, "lib_x": round(float(2.0 ** ds.LIB[di[drug]]), 4)})
+    return out
+
+
+def truth_entities(ds, gt):
+    """Every planted entity by base identity, grouped by plant name (80-harness-docs 4.3): genes by token id, drugs
+    by label, drug-doses as [drug, conc], lines by cell_line_id, plates by label, wells as [plate, well], samples."""
+    tok = {g: int(t) for g, t in zip(ds.out_genes, ds.out_tokens)}
+    lid = dict(zip(ds.lines, ds.line_id))
+
+    def genes(names):
+        return sorted({tok[g] for g in names if g in tok})
+    ent = {}
+    for name, members in sorted(gt["gene_sets"].items()):
+        ent[f"gene_set:{name}"] = {"genes": genes(members)}
+    for name, members in sorted(ds.synth_sets.items()):
+        ent[f"synthetic_set:{name}"] = {"genes": genes(members)}
+    for name, idx in sorted(getattr(ds, "plant_genes", {}).items()):
+        ent[f"plant_genes:{name}"] = {"genes": sorted({int(ds.out_tokens[c]) for c in idx})}
+    for name, members in sorted(gt["groups"].items()):
+        ent[f"line_group:{name}"] = {"lines": [lid[n] for n in members if n in lid]}
+    for key in gt["planted_drug_effects_top_dose"]:
+        ent[f"drug_effect:{key}"] = {"drugs": [d for d in key.split("|") if d in ds.drugs]}
+    for name, members in (("hdac", HDAC), ("mtor", MTORI), ("gluco", GLUCO), ("statins", STATINS),
+                          ("cdk46", CDK46)):
+        ent[f"drug_group:{name}"] = {"drugs": [d for d in members if d in ds.drugs]}
+    fw = gt["failed_well"]
+    ent["failed_well"] = {"wells": [[fw["plate"], fw["well"]]], "samples": [fw["sample"]],
+                          "dd": [[fw["drug"], fw["conc"]]], "plates": [fw["plate"]]}
+    ent["cell_number_drop_drug_doses"] = {"dd": [[r["drug"], r["conc"]] for r in gt["cell_number_drop_drug_doses"]]}
+    ent["well_position_offsets"] = {
+        "wells": [[pl, w] for pl in ds.plate_names for w in sorted(ARTIFACT_WELLS)],
+        "genes": genes([g for g, _f in ARTIFACT_WELLS.values()])}
+    ent["noise_plate"] = {"plates": [ds.plate_names[ds.noisy_plate]] if ds.noisy_plate is not None else []}
+    ent["mixed_dose_plate"] = {"plates": [UNRELIABLE_PLATE]}
+    ent["lines"] = {"lines": list(ds.line_id)}
+    ent["vehicle"] = {"drugs": [DMSO]}
+    return ent
+
+
+def added_token_records(ds):
+    """Every added token (4.1): token id, symbol, kind (extra, zero_read, low_read, plant:<module>) and total reads."""
+    out = []
+    for i, t in enumerate(ds.add_tokens.tolist()):
+        kind = ds.add_kind[i]
+        if kind == "extra":
+            reads = int(ds.extra_totals[i])
+        elif kind == "low_read":
+            reads = int(ds.low_totals[t - ds.low_tok0]) if ds.low_totals is not None else 0
+        elif kind.startswith("plant:"):
+            reads = int(round(float(ds.plugin_totals[t - ds.plugin_tok0])))
+        else:
+            reads = 0
+        out.append({"token_id": int(t), "symbol": ds.add_symbols[i], "kind": kind, "reads": reads})
+    return out
+
+
+def setup_added(ds, args):
+    """The added tokens of 4.1 and the plug-ins: ids after the base tokens (extra, zero-read, low-read, then the
+    plug-in tokens), symbols XTRA<n>, ZERO<n>, LOWR<n>, Ensembl ids ENSGX<n> (n counts all added tokens)."""
+    E, Z, W = args.extra_tokens, args.zero_read_tokens, args.low_read_tokens
+    t0 = int(ds.out_tokens[-1]) + 1
+    ds.n_extra, ds.n_zero, ds.n_low = E, Z, W
+    syms = [f"XTRA{i:05d}" for i in range(1, E + 1)] + [f"ZERO{i:05d}" for i in range(1, Z + 1)] + \
+        [f"LOWR{i:05d}" for i in range(1, W + 1)]
+    kinds = ["extra"] * E + ["zero_read"] * Z + ["low_read"] * W
+    ds.extra_col0 = len(ds.out_tokens)
+    ds.low_tok0 = t0 + E + Z
+    ds.extra_totals = np.zeros(E, dtype=np.int64)
+    ds.low_totals = None
+    if E:
+        w = np.exp(1.5 * np.random.default_rng([args.seed, EXTRA_STREAM, 0]).standard_normal(E))
+        ds.extra_p = w / w.sum()
+    ds.plugins = PLANTS_API.load(args.plants)
+    ds.gctx = PLANTS_API.GenCtx(args.seed, design={
+        "drugs": ds.drugs, "lines": ds.lines, "layout": ds.layout, "genes": ds.genes, "plate_names": ds.plate_names,
+        "plate_dose": ds.plate_dose, "design": ds}, genes=ds.genes, token_ids=[int(t) for t in ds.tokens],
+        lines=[{"cell_name": n, "cell_line_id": ds.line_id[i], "depmap_id": ds.line_depmap[i], "organ": ds.organ[i]}
+               for i, n in enumerate(ds.lines)], drugs=ds.drugs, next_token=t0 + E + Z + W)
+    for mod in ds.plugins:
+        PLANTS_API.call(ds.gctx, mod, "design")
+    K = len(ds.gctx.added_tokens)
+    ds.n_plugin_tokens = K
+    ds.plugin_tok0 = t0 + E + Z + W
+    ds.plugin_col0 = ds.extra_col0 + E                   # CSR columns of the plug-in tokens (after the extra ones)
+    ds.plugin_totals = np.zeros(K)
+    syms += list(ds.gctx.added_symbols)
+    kinds += ["plant:" + m for m in ds.gctx.added_owner]
+    ds.add_symbols = syms
+    ds.add_kind = kinds
+    ds.add_ens = [f"ENSGX{i:011d}" for i in range(1, len(syms) + 1)]
+    ds.add_tokens = np.arange(t0, t0 + len(syms), dtype=np.int64)
+    # the token id of every CSR column: base (+ side-columns), extra, then the plug-in tokens
+    ds.tok_all = np.concatenate([ds.out_tokens, ds.add_tokens[:E], ds.add_tokens[E + Z + W:]]).astype(np.int64)
+
+
 # ============================================================================= main
-def main():
+def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("outdir")
     ap.add_argument("--seed", type=int, default=0)
@@ -1721,7 +1983,20 @@ def main():
     ap.add_argument("--lines", type=int, default=18, help="cell lines (10-18)")
     ap.add_argument("--cells", type=float, default=35, help="cells per line per well for a line of average abundance")
     ap.add_argument("--genes", type=int, default=1200, help="genes in total (named genes + SYNTH fillers)")
-    args = ap.parse_args()
+    ap.add_argument("--plants", default="all", help="plug-ins of tests/synth_plants/: all (default), none, core, or "
+                                                    "a comma list of package names")
+    ap.add_argument("--extra-tokens", type=int, default=0, help="unplanted tokens after the base tokens (4.1)")
+    ap.add_argument("--zero-read-tokens", type=int, default=0, help="tokens with a gene metadata row and no read")
+    ap.add_argument("--low-read-tokens", type=int, default=0, help="tokens with 1-10 reads in total")
+    ap.add_argument("--print-need", action="store_true", help="print the memory plan (GB) and exit")
+    args = ap.parse_args(argv)
+    if min(args.extra_tokens, args.zero_read_tokens, args.low_read_tokens) < 0:
+        sys.exit("--extra-tokens, --zero-read-tokens and --low-read-tokens must be >= 0")
+    if args.extra_tokens > 99999 or args.zero_read_tokens > 99999 or args.low_read_tokens > 99999:
+        sys.exit("at most 99,999 added tokens of each kind (symbols XTRA00001 .. XTRA99999)")
+    if args.print_need:
+        print(f"gen_need {gen_need(args, args.extra_tokens):.3f} GB")
+        return
     if not 3 <= args.plates <= 12:
         sys.exit("--plates must be 3..12 (plate13 is the unreliable plate on top)")
     if not 10 <= args.lines <= len(LINE_DESIGN):
@@ -1735,12 +2010,14 @@ def main():
     tmp = os.path.join(out, "data", "_tmp")
     os.makedirs(tmp, exist_ok=True)
     ds = Design(args)
+    ds.argv = [a for a in (sys.argv[1:] if argv is None else list(argv)) if os.path.abspath(a) != out]
+    setup_added(ds, args)
     log(f"Design: {ds.P} plates + {UNRELIABLE_PLATE}, {len(ds.drugs)} drugs + DMSO, {ds.L} lines, {ds.G} genes"
         + (f" + {len(ds.efflux)} efflux side-columns ({', '.join(ds.efflux)})" if ds.efflux else ""))
     named_de = ANCHORS + [g for g in ds.sets["PROTEASOME"]] + PANEL + ds.sets["S_PHASE"][:10] + \
         ds.sets["G2M_PHASE"][:10]
     named_de = list(dict.fromkeys(named_de))
-    de_genes = named_de + [ds.genes[i] for i in ds.synth[:max(0, 152 - len(named_de))]]
+    de_genes = named_de + [ds.genes[i] for i in ds.synth[:max(0, N_DE - len(named_de))]]
     de_cols = [ds.gi[g] for g in de_genes]
     results, parts, n_cells = [], [], 0
     for p in range(ds.n_plates):
@@ -1752,16 +2029,23 @@ def main():
         results.append(res)
         dose = "mixed doses" if ds.plate_dose[p] is None else f"{ds.plate_dose[p]:g} uM"
         log(f"  {ds.plate_names[p]} ({dose}): {nc:,} cells, {len(parts)} files so far")
+    if ds.n_low:
+        add_low_reads(ds, parts)
     N = len(parts)
     for i, f in enumerate(parts):
         os.replace(f, os.path.join(out, "data", f"train-{i:05d}-of-{N:05d}.parquet"))
     os.rmdir(tmp)
     de_rows = write_metadata(ds, results, out, de_genes)
+    for mod in ds.plugins:
+        PLANTS_API.call(ds.gctx, mod, "files", out)
     gt = ground_truth(ds, results, n_cells, N, de_rows, out)
     m = gt["measured_expression"]["MTAP"]["vs_median_line"]
     log(f"Done in {time.time() - t0:.0f} s: {n_cells:,} cells in {N} files, {de_rows:,} pseudobulk rows -> {out}")
     log("  MTAP vs median line in MTAP-null lines: " + ", ".join(f"{n} {m[n]:.2f}" for n in ds.mtap_null))
     log(f"  failed well: {gt['failed_well']}")
+    if len(ds.add_tokens):
+        log(f"  added tokens: {ds.n_extra:,} extra, {ds.n_zero:,} zero-read, {ds.n_low:,} low-read, "
+            f"{ds.n_plugin_tokens:,} plug-in (gene metadata rows {gt['generator']['n_tokens']:,})")
 
 
 if __name__ == "__main__":

@@ -11,7 +11,7 @@ stand-ins) and adds what an export must leave alone - review caches, key state, 
 raw reference downloads, hf/ - and a few literature-review results it must copy. No network; a few seconds.
 
 Checks: the folders and files copied (direction/ whole, and described; the second wave's files: the drugs' ChEMBL
-annotations, mechanisms and classes, gene coordinates, drug_line_response, the GMT files, drug_similarity,
+annotations, MoA records and classes, gene coordinates, drug_line_response, the GMT files, drug_similarity,
 gene_tests, selectivity, line_controls) and the ones never copied; --include; MANIFEST.tsv (every file, bytes and
 sha256, nothing else in DEST); .gitattributes ('* -text'); README.md (folders, provenance, stage states, what was
 left out and why, the files too large for GitHub, how to cite the dataset, the output folder named `<out>`, never by
@@ -40,6 +40,8 @@ Prints PASS / FAIL per check; exit code 1 if anything fails.
 """
 
 import argparse
+import contextlib
+import functools
 import hashlib
 import json
 import os
@@ -64,18 +66,21 @@ RESULTS = []
 
 
 def check(case, name, ok, detail=""):
-    status = "PASS" if ok else "FAIL"
+    """One printed line of a case; ok True, False or "skip" (a missing tool or input: the line is SKIP)."""
+    status = "SKIP" if isinstance(ok, str) and ok == "skip" else ("PASS" if ok else "FAIL")
     RESULTS.append((case, name, status))
     print(f"  [{status}] {case}: {name}" + (f" -- {detail}" if detail else ""), flush=True)
     return ok
 
 
 def case(fn):
+    """A case: its exceptions, SystemExit of a refused export included, are a FAIL line of that case."""
+    @functools.wraps(fn)
     def wrapped(*a, **k):
         print(f"\n== {fn.__name__}", flush=True)
         try:
             return fn(*a, **k)
-        except Exception as e:  # noqa: BLE001
+        except (Exception, SystemExit) as e:  # noqa: BLE001
             check(fn.__name__, "ran without an exception", False, f"{type(e).__name__}: {e}\n{traceback.format_exc()}")
     return wrapped
 
@@ -176,8 +181,8 @@ def make_copy(src, work):
     """OUT for the test: the finished output without its big arrays, plus the files an export must leave alone."""
     base = os.path.join(work, "export_test")
     if not rm_tree(base):
-        sys.exit(f"test_export.py: could not remove {base} (left by an earlier run): close what has a file of it "
-                 "open, or remove it yourself, and run again")
+        raise RuntimeError(f"test_export.py: could not remove {base} (left by an earlier run): close what has a file "
+                           "of it open, or remove it yourself, and run again")
     out = os.path.join(base, "out")
 
     def ignore(d, names):
@@ -198,23 +203,34 @@ def make_copy(src, work):
 
 
 # ----------------------------------------------------------------------------- cases
-@case
-def basic(base, out):
+def first_export(base, out):
+    """The session's first export, made before the blocks (review_copy, refusals and force read it, and basic checks
+    it; request contract--2): DEST = BASE/dest with --include BASE/RUN_REPORT.md (Windows line ends). Returns (dest,
+    the export's record, None), or (dest, None, the error) when the export raised or exited."""
     dest = os.path.join(base, "dest")
     inc = os.path.join(base, "RUN_REPORT.md")
     write(inc, "# Run report\r\nwith Windows line ends\r\n")
-    rec = quiet(X.export, out, dest, include=[inc])
+    try:
+        return dest, quiet(X.export, out, dest, include=[inc]), None
+    except (Exception, SystemExit) as e:  # noqa: BLE001
+        return dest, None, f"{type(e).__name__}: {e}"
+
+
+@case
+def basic(base, out, dest, rec):
+    """The session's first export (first_export): what it copied and left out, MANIFEST.tsv, .gitattributes,
+    README.md, --include."""
     got = files_under(dest)
     must = ["vault/Home.md", "map/gene_map.html", "tables/drug_effects.parquet", "tables/README.md",
             "validation/report.md", "graph/nodes.parquet", "relations/gene_relations.parquet", "embed/genes.parquet",
             "embed/info.json", "reference/annotations.parquet", "reference/sources.json", "stages/embed.json",
-            "run_options.json", "run.log", "RUN_REPORT.md", "README.md", "MANIFEST.tsv", ".gitattributes"] + REVIEW
+            "run_options.json", "run.log", "RUN_REPORT.md", "README.md", "MANIFEST.tsv", ".gitattributes"]
     must += DIRECTION
     must = [m for m in must if os.path.exists(os.path.join(out, *m.split("/"))) or m in X.WRITTEN
             or m == "RUN_REPORT.md"]
     miss = [m for m in must if m not in got]
     check("basic", "the shareable results are copied (vault, map, tables, validation, direction, graph, relations, "
-          "embed, reference tables, stages, run files, review results, --include)", not miss, f"missing {miss}")
+          "embed, reference tables, stages, run files, --include)", not miss, f"missing {miss}")
     have2 = [m for m in SECOND_WAVE if os.path.exists(os.path.join(out, *m.split("/")))]
     miss2 = [m for m in have2 if m not in got]
     check("basic", "the second wave's files are copied: the drugs' ChEMBL annotations, mechanisms and classes, gene "
@@ -230,11 +246,11 @@ def basic(base, out):
     n_vault = sum(1 for f in files_under(os.path.join(out, "vault")) if not f.endswith((".tmp", ".part")))
     check("basic", "every vault note is copied", sum(1 for f in got if f.startswith("vault/")) == n_vault,
           f"{n_vault} in OUT")
-    bad = [g for g in got if g.split("/")[0] in ("atlas", "tensor", "hf") or g in NEVER
-           or g.startswith(("reference/downloads/", "review/cache/", "review/dry_run/"))
+    bad = [g for g in got if g.split("/")[0] in ("atlas", "tensor", "hf")
+           or (g in NEVER and not g.startswith("review/")) or g.startswith("reference/downloads/")
            or g.endswith((".tmp", ".part"))]
-    check("basic", "never copied: atlas/ (without --with-effects), tensor/, hf/, raw downloads, review caches and "
-          "dry runs, key state, unwritten ledger lines, lock / stop / job / temporary files", not bad, f"{bad[:8]}")
+    check("basic", "never copied: atlas/ (without --with-effects), tensor/, hf/, raw downloads, lock / job / "
+          "temporary files", not bad, f"{bad[:8]}")
     head, man = manifest(dest)
     listed = set(man)
     check("manifest", "MANIFEST.tsv: header path / bytes / sha256, one row per file in DEST (itself excepted)",
@@ -269,8 +285,7 @@ def basic(base, out):
     want = ["## What each folder holds", "`vault`", "`map`", "`direction`", "probable direction", "Obsidian",
             "gene_map.html", "## Provenance", "| direction |",
             "tahoemap version", "code commit", "| embed |", "## What was left out, and why", "`tensor`",
-            "`atlas/pseudobulk`", "`reference/downloads`", "`review/cache`", "`review/keys_state.json`",
-            "MANIFEST.tsv"]
+            "`atlas/pseudobulk`", "`reference/downloads`", "MANIFEST.tsv"]
     check("readme", "README.md: folders, how to open the vault and the map, provenance, stage stamps, what was left "
           "out and why", all(w in rd for w in want), f"missing {[w for w in want if w not in rd]}")
     check("readme", "README.md names the code commit (or says git was not found)",
@@ -293,7 +308,25 @@ def basic(base, out):
     msg = refused(quiet, X.export, out, os.path.join(base, "dest_inc2"), include=[os.path.join(base, "nope.md")])
     check("include", "--include of a file that does not exist is refused", bool(msg and "does not exist" in msg),
           msg or "")
-    return dest, rec
+
+
+@case
+def review_copy(base, out, dest):
+    """The review folder of an output in an export (the review package's files; retired by explorer-data, D3): the
+    review results copied; caches, dry runs, key state, unwritten ledger lines, run lock and stop files not; README.md
+    lists the left-out review files."""
+    got = files_under(dest)
+    miss = [m for m in REVIEW if m not in got]
+    check("review_copy", f"the {len(REVIEW)} review result files are copied", not miss, f"missing {miss}")
+    bad = [g for g in got if (g in NEVER and g.startswith("review/"))
+           or g.startswith(("review/cache/", "review/dry_run/"))]
+    check("review_copy", "never copied: review caches and dry runs, key state, unwritten ledger lines, run lock and "
+          "stop files", not bad, f"{bad[:8]}")
+    with open(os.path.join(dest, "README.md"), encoding="utf-8") as fh:
+        rd = fh.read()
+    want = ["`review/cache`", "`review/keys_state.json`"]
+    check("review_copy", "README.md lists the left-out review files", all(w in rd for w in want),
+          f"missing {[w for w in want if w not in rd]}")
 
 
 @case
@@ -813,9 +846,28 @@ def publish_end_to_end(base, out, dest):
     git = find_git()
     bash = shutil.which("bash")
     if not (git and bash and dest and os.path.exists(os.path.join(dest, "publish.sh")) and os.name != "nt"):
-        check("publish", "(bash, git or an explorer export missing: the end-to-end publish check is skipped)", True)
+        why = ("Windows (publish_ps1_end_to_end runs there)" if os.name == "nt" else
+               "bash missing" if not bash else "git missing" if not git else "no explorer export")
+        check("publish", f"publish.sh end to end: {why}", "skip")
         return
-    e2e = os.path.join(base, "e2e")
+    _publish_e2e(base, out, dest, git, "sh", [bash])
+
+
+@case
+def publish_ps1_end_to_end(base, out, dest):
+    """publish.ps1 against local bare repositories (no network; platform windows): the same checks as publish.sh."""
+    git = find_git()
+    ps = shutil.which("powershell") or shutil.which("pwsh")
+    if not (git and ps and dest and os.path.exists(os.path.join(dest, "publish.ps1"))):
+        why = "PowerShell missing" if not ps else "git missing" if not git else "no explorer export"
+        check("publish", f"publish.ps1 end to end: {why}", "skip")
+        return
+    _publish_e2e(base, out, dest, git, "ps1", [ps, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File"])
+
+
+def _publish_e2e(base, out, dest, git, kind, shell):
+    """publish.<kind> run twice against two local bare repositories that stand in for GitHub's."""
+    e2e = os.path.join(base, "e2e_" + kind)
     home = os.path.join(e2e, "home")
     os.makedirs(home)
     env = dict(os.environ, HOME=home, GIT_CONFIG_NOSYSTEM="1", TAHOE_PYTHON=sys.executable, TAHOE_GIT=git)
@@ -842,15 +894,21 @@ def publish_end_to_end(base, out, dest):
     g("push", "-q", site_r, "HEAD:refs/heads/results", cwd=seed)
     g("symbolic-ref", "HEAD", "refs/heads/finalized", cwd=site_r)
     before = g("for-each-ref", "--format=%(refname) %(objectname)", cwd=site_r).stdout
-    sp = os.path.join(dest, "publish.sh")
+    sp = os.path.join(dest, "publish." + kind)
     with open(sp, encoding="utf-8") as fh:
         txt = fh.read()
     keep = txt
     txt = txt.replace("https://github.com/tahoe-test/Tahoe100-PseudoManual-data.git", data_r)
-    txt = txt.replace("SITE_REMOTE=https://github.com/tahoe-test/Tahoe100-PseudoManual.git", f"SITE_REMOTE={site_r}")
+    if kind == "sh":
+        txt = txt.replace("SITE_REMOTE=https://github.com/tahoe-test/Tahoe100-PseudoManual.git",
+                          f"SITE_REMOTE={site_r}")
+    else:
+        txt = txt.replace("$SiteRemote = 'https://github.com/tahoe-test/Tahoe100-PseudoManual.git'",
+                          "$SiteRemote = '" + site_r.replace("'", "''") + "'")
     write(sp, txt)
+    name = "publish." + kind
     try:
-        r1 = subprocess.run([bash, sp], cwd=e2e, capture_output=True, text=True, env=env)
+        r1 = subprocess.run(shell + [sp], cwd=e2e, capture_output=True, text=True, env=env)
         refs1 = g("for-each-ref", "--format=%(refname) %(objectname)", cwd=site_r).stdout
         n_parts = json.load(open(os.path.join(dest, "EXPLORER_EXPORT.json"), encoding="utf-8"))["parts"]["data"][
             "lists"]
@@ -861,14 +919,14 @@ def publish_end_to_end(base, out, dest):
         n_data = len([x for x in g("ls-tree", "-r", "--name-only", "main", cwd=data_r).stdout.split("\n") if x])
         co = dict(ln.split(": ", 1) for ln in g("count-objects", "-v", cwd=os.path.join(dest, "data")).stdout
                   .splitlines() if ": " in ln)
-        check("publish", f"publish.sh: no repack while the {n_parts_now(dest)} data parts are committed (gc.auto 0 in "
+        check("publish", f"{name}: no repack while the {n_parts_now(dest)} data parts are committed (gc.auto 0 in "
               "the data repository; the git copies stay loose objects)",
               g("config", "gc.auto", cwd=os.path.join(dest, "data")).stdout.strip() == "0" and co.get("packs") == "0"
               and int(co.get("count", 0)) > 0, f"{co}")
         dm = _vol_manifest(os.path.join(out, "explorer", "data"))
         wm = _vol_manifest(os.path.join(out, "explorer", "web"))
         kept = [ln for ln in before.split("\n") if ln and ln not in refs1.split("\n")]
-        check("publish", "publish.sh: the data in parts to the data repository's main, the pages pinned to that "
+        check("publish", f"{name}: the data in parts to the data repository's main, the pages pinned to that "
               "commit on the branch site; results and finalized untouched; nothing else pushed",
               r1.returncode == 0 and not kept and f"/{main1}/" in hosts and count1 == str(n_parts)
               and n_site == len(wm) + 1 and n_data == len(dm) + 1
@@ -876,14 +934,174 @@ def publish_end_to_end(base, out, dest):
                   "refs/heads/finalized", "refs/heads/results", "refs/heads/site"],
               f"exit {r1.returncode}; {n_parts} part(s), main has {count1} commit(s); {n_site} site files, {n_data} "
               f"data files; refs {refs1.split()}; {(r1.stderr or '')[-300:]}")
-        r2 = subprocess.run([bash, sp], cwd=e2e, capture_output=True, text=True, env=env)
+        r2 = subprocess.run(shell + [sp], cwd=e2e, capture_output=True, text=True, env=env)
         count2 = g("rev-list", "--count", "main", cwd=data_r).stdout.strip()
         site2 = g("rev-list", "--count", "site", cwd=site_r).stdout.strip()
-        check("publish", "publish.sh again: both branches replaced (one snapshot each: the data branch keeps "
+        check("publish", f"{name} again: both branches replaced (one snapshot each: the data branch keeps "
               f"{n_parts} commit(s), the site one)", r2.returncode == 0 and count2 == str(n_parts) and site2 == "1",
               f"exit {r2.returncode}; data main {count2} commits, site {site2}; {(r2.stderr or '')[-300:]}")
     finally:
         write(sp, keep)
+
+
+@case
+def duplicate(src, work):
+    """`tahoemap duplicate SRC DEST --repo R` (cli.duplicate) on the finished output SRC (only read): big arrays
+    hard-linked by inode on one file system, notes copied, duplicated_from.json, the --repo clone, the copy
+    independent of SRC; a temporary file left out, a symbolic link kept, a non-empty DEST refused."""
+    import contextlib
+    import glob
+    import io
+    from tahoemap import cli
+    from tahoemap.common import git_out
+    c = "duplicate"
+    dest, repo = os.path.join(work, "dup_out"), os.path.join(work, "dup_repo")
+    for p in (dest, repo):
+        rm_tree(p)
+    with contextlib.redirect_stdout(io.StringIO()):
+        rec = cli.duplicate(src, dest, repo)
+    arrays = sorted(glob.glob(os.path.join(src, "tensor", "*.npy")))
+    same_fs = os.stat(src).st_dev == os.stat(work).st_dev
+    linked = [a for a in arrays if os.stat(a).st_ino == os.stat(os.path.join(dest, "tensor", os.path.basename(a))
+                                                               ).st_ino]
+    notes = sorted(glob.glob(os.path.join(src, "vault", "**", "*.md"), recursive=True))[:1]
+    copied = [n for n in notes if os.stat(n).st_ino != os.stat(os.path.join(dest, os.path.relpath(n, src))).st_ino]
+    check(c, "the output duplicated: tensor/*.npy hard-linked (same st_ino; same file system), notes copied",
+          bool(arrays) and (len(linked) == len(arrays) if same_fs else not linked) and rec["files"]["hard_linked"] > 0
+          and copied == notes, f"{rec['files']}; {rec['bytes']['hard_linked'] / 1e6:.0f} MB shared, "
+                               f"{rec['bytes']['copied'] / 1e6:.0f} MB copied; {len(linked)} of {len(arrays)} linked")
+    with open(os.path.join(dest, "duplicated_from.json"), encoding="utf-8") as fh:
+        rec2 = json.load(fh)
+    git = find_git()
+    head = git_out(git, REPO, "rev-parse", "HEAD")
+    stamps = sorted(os.path.basename(f)[:-5] for f in glob.glob(os.path.join(src, "stages", "*.json")))
+    check(c, "duplicated_from.json: source, date, code commit, stage stamps",
+          rec2["source"] == os.path.abspath(src) and bool(rec2["date"]) and rec2["code"]["commit"] == head
+          and set(rec2["stages"]) == set(stamps) and len(stamps) >= 5,
+          f"date {rec2.get('date')}; {len(rec2['stages'])} stamps of {len(stamps)}")
+    clone_head = git_out(git, repo, "rev-parse", "HEAD")
+    check(c, "--repo: the code repository cloned at HEAD", head is not None and clone_head == head
+          and (rec2.get("repo_clone") or {}).get("commit") == head, f"{rec2.get('repo_clone')}")
+    probe = os.path.join(dest, "notes_written_in_the_copy.txt")
+    write(probe, "x\n")
+    check(c, "a file written into the copy is not in SRC",
+          not os.path.exists(os.path.join(src, os.path.basename(probe))), probe)
+    gone = [os.path.basename(p) for p in (dest, repo) if rm_tree(p)]
+    check(c, "the copy and the clone removed (the clone's read-only git objects too)", len(gone) == 2,
+          f"removed {gone}")
+    # a small output with a temporary file, a symbolic link and a destination in use
+    s2, dest = os.path.join(work, "dup_src"), os.path.join(work, "dup_dest")
+    for p in (s2, dest):
+        rm_tree(p)
+    for d in ("stages", "tensor", "atlas", os.path.join("vault", "genes")):
+        os.makedirs(os.path.join(s2, d))
+    shutil.copy(glob.glob(os.path.join(src, "stages", "*.json"))[0], os.path.join(s2, "stages"))
+    write(os.path.join(s2, "tensor", "R.npy"), b"\x93NUMPY" + b"0" * 4096)
+    write(os.path.join(s2, "tensor", "R.npy.tmp"), b"partial")
+    write(os.path.join(s2, "vault", "genes", "NQO1.md"), "# NQO1\n")
+    os.makedirs(os.path.join(work, "elsewhere"), exist_ok=True)
+    try:
+        os.symlink(os.path.join(work, "elsewhere"), os.path.join(s2, "atlas", "pseudobulk"))
+        has_link = True
+    except OSError:                                   # Windows without symlink rights (junctions: test_windows.py)
+        has_link = False
+    with contextlib.redirect_stdout(io.StringIO()):
+        rec3 = cli.duplicate(s2, dest)
+    check(c, "temporary files left out (1 skipped), symbolic links kept as links" +
+          ("" if has_link else " (no symlink rights: links not tested)"),
+          not os.path.exists(os.path.join(dest, "tensor", "R.npy.tmp")) and rec3["files"]["skipped"] == 1
+          and (not has_link or (os.path.islink(os.path.join(dest, "atlas", "pseudobulk"))
+                                and rec3["files"]["symlinks"] == 1)), f"{rec3['files']}")
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            cli.duplicate(s2, dest)
+        was_refused = False
+    except SystemExit:
+        was_refused = True
+    check(c, "refuses a destination that is not empty", was_refused)
+    for p in (s2, dest, os.path.join(work, "elsewhere")):
+        rm_tree(p)
+
+
+# ----------------------------------------------------------------------------- blocks
+CASES = ("basic", "review_copy", "too_large", "refusals", "force", "with_effects", "command_line", "git_commit",
+         "explorer_export", "results_readme_explorer", "publish_end_to_end", "publish_ps1_end_to_end",
+         "explorer_command_line", "duplicate")
+
+
+def blocks():
+    """The case functions, each one block test_export::<name>, in run order."""
+    return list(CASES)
+
+
+def _block(fn, *args):
+    """Runs one case; its printed lines decide the block: any FAIL -> (False, the failed lines); else any SKIP ->
+    ("skip", the skipped lines); else (True, the number of lines). No line at all is a FAIL."""
+    start = len(RESULTS)
+    fn(*args)
+    mine = RESULTS[start:]
+    if not mine:
+        return False, "the case printed no check"
+    fails = [f"{c}: {n}" for c, n, st in mine if st == "FAIL"]
+    skips = [f"{c}: {n}" for c, n, st in mine if st == "SKIP"]
+    if fails:
+        return False, f"{len(fails)} of {len(mine)} lines failed: " + " | ".join(fails)
+    if skips:
+        return "skip", " | ".join(skips)
+    return True, f"{len(mine)} lines passed"
+
+
+@contextlib.contextmanager
+def block_session(ctx, keep=False):
+    """The cases as [(name, fn)] on ctx.out (a finished output, only read) with the test copy in
+    ctx.workdir/export_test (removed afterwards unless keep)."""
+    src = os.path.abspath(ctx.out)
+    if not os.path.exists(os.path.join(src, "stages", "tables.json")):
+        raise RuntimeError(f"test_export.py needs a finished tahoemap output: {src} has none")
+    work = os.path.abspath(ctx.workdir)
+    os.makedirs(work, exist_ok=True)
+    base, out = make_copy(src, work)
+    print(f"test_export.py: output {src} (read only), copy {out}", flush=True)
+    dest, rec, err = first_export(base, out)
+    print(f"test_export.py: first export {dest}: " + (f"FAILED {err}" if err else f"{rec.get('copied')} copied"),
+          flush=True)
+    st = {"cli": os.path.join(base, "dest_cli"), "pub": None}
+
+    def on_first(name, fn):
+        """A case that reads the first export: one FAIL line naming the error when that export failed."""
+        def go():
+            if err:
+                print(f"\n== {name}", flush=True)
+                check(name, "the session's first export (DEST with --include RUN_REPORT.md) was made", False, err)
+                return None
+            return fn(base, out, dest, *([rec] if name == "basic" else []))
+        return go
+
+    def b_command_line():
+        st["cli"] = command_line(base, out) or st["cli"]
+
+    def b_explorer_export():
+        st["pub"] = explorer_export(base, out)
+
+    def b_cleanup_free_duplicate():
+        duplicate(src, os.path.join(base, "dup"))
+    steps = {"basic": on_first("basic", basic), "review_copy": on_first("review_copy", review_copy),
+             "too_large": lambda: too_large(base, out), "refusals": on_first("refusals", refusals),
+             "force": on_first("force", force), "with_effects": lambda: with_effects(base, out),
+             "command_line": b_command_line, "git_commit": lambda: git_commit(st["cli"]),
+             "explorer_export": b_explorer_export,
+             "results_readme_explorer": lambda: results_readme_explorer(base, out),
+             "publish_end_to_end": lambda: publish_end_to_end(base, out, st["pub"]),
+             "publish_ps1_end_to_end": lambda: publish_ps1_end_to_end(base, out, st["pub"]),
+             "explorer_command_line": lambda: explorer_command_line(base, out),
+             "duplicate": b_cleanup_free_duplicate}
+    os.makedirs(os.path.join(base, "dup"), exist_ok=True)
+    try:
+        yield [(name, (lambda f=steps[name]: _block(f))) for name in CASES]
+    finally:
+        if not keep:
+            if not rm_tree(base):
+                print(f"  test_export.py: {base} could not be removed", flush=True)
 
 
 def main():
@@ -896,28 +1114,17 @@ def main():
     if not os.path.exists(os.path.join(src, "stages", "tables.json")):
         sys.exit(f"test_export.py needs a finished tahoemap output: {src} has none (run tests/run_tests.py first, "
                  "or give --out)")
-    work = os.path.abspath(a.workdir)
-    os.makedirs(work, exist_ok=True)
     t0 = time.time()
-    base, out = make_copy(src, work)
-    print(f"test_export.py: output {src} (read only), copy {out}")
-    res = basic(base, out)
-    dest = res[0] if res else os.path.join(base, "dest")
-    too_large(base, out)
-    refusals(base, out, dest)
-    force(base, out, dest)
-    with_effects(base, out)
-    cli_dest = command_line(base, out)
-    git_commit(cli_dest or os.path.join(base, "dest_cli"))
-    pub = explorer_export(base, out)
-    results_readme_explorer(base, out)
-    publish_end_to_end(base, out, pub)
-    explorer_command_line(base, out)
-    if not a.keep:
-        check("cleanup", "DEST copies and their git repository removed (read-only git objects too)", rm_tree(base),
-              base)
+    ns = type("Ctx", (), {"out": src, "workdir": a.workdir})()
+    counts = {}
+    with block_session(ns, keep=a.keep) as items:
+        for name, fn in items:
+            ok, detail = fn()
+            stt = "SKIP" if ok == "skip" else ("PASS" if ok is True else "FAIL")
+            counts[stt] = counts.get(stt, 0) + 1
+            print(f"[{stt}] test_export::{name} -- {detail[:300]}", flush=True)
     n_fail = sum(1 for r in RESULTS if r[2] == "FAIL")
-    print(f"\n{len(RESULTS)} checks, {n_fail} failed ({time.time() - t0:.0f} s)")
+    print(f"\n{len(RESULTS)} checks, {n_fail} failed; blocks {counts} ({time.time() - t0:.0f} s)")
     sys.exit(1 if n_fail else 0)
 
 

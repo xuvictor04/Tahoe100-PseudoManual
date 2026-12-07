@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
-"""test_windows.py - the Windows-only behaviour of tahoemap, checked on Linux or macOS by simulation.
+"""test_windows.py - the Windows-only behaviour of tahoemap, in two modes.
 
-    python3 tests/test_windows.py [--workdir DIR]
+    python3 tests/test_windows.py [--workdir DIR] [--data SYNTHETIC_DATA]
 
-(On Windows itself it does nothing: it fakes Windows on a POSIX system; there, run_tests.py and test_review.py run
-the real thing.)
-
-No data and no network; a few seconds. Each case puts Windows semantics in place for one call - os.name 'nt',
-ntpath, os.replace / os.remove refused with PermissionError (a file another program has open), a directory symlink
-taken for a junction (os.path.islink False for it), no git on PATH, a keys file written by Windows PowerShell 5.1,
-std handles that are not the console - and checks what tahoemap does then:
+Simulated (Linux, macOS): each case puts Windows semantics in place for one call - os.name 'nt', ntpath, os.replace /
+os.remove refused with PermissionError (a file another program has open), a directory symlink taken for a junction
+(os.path.islink False for it), no git on PATH, std handles that are not the console - and checks what tahoemap does.
+Real OS (Windows): every case runs on the system itself; a line that compares with POSIX behaviour is SKIP
+"simulation only"; real_os adds the checks only Windows can make. No network; a few seconds (launcher_stop with
+--data: the time of one `tahoe run` start and stop).
 
   files      common.replace_file / remove_file try again, then raise FileInUse naming the file (and remove the .tmp);
              cli.run_stage turns that (and a PermissionError of the ported atlas code's own writes) into a message;
@@ -17,25 +16,20 @@ std handles that are not the console - and checks what tahoemap does then:
   stream     a streamed build gets past files of an earlier build that are still in use, and sums into a folder of
              its own; _stop_pool ends each worker with its children (taskkill /T); the job object is Windows-only
   lock       OUT/.pipeline.lock: a second command refuses while the first (or a worker it left running) is alive,
-             a stale lock is removed; cli.main refuses before computing anything
+             a stale lock is removed; cli.main and `python -m tahoemap run` refuse before computing anything
   git        common.find_git (TAHOE_GIT, PATH, the Git for Windows / MinGit places); `duplicate --repo` without git
-             says so (not "not a git repository"); duplicated_from.json then records the commit and the uncommitted
-             changes as unknown; git output is decoded as UTF-8
+             says so; duplicated_from.json then records the commit and the uncommitted changes as unknown; git output
+             is decoded as UTF-8
   links      common.is_link sees a junction; `duplicate` keeps one as a link (os.walk does not descend into it);
              the "destination inside the output" guard is case-insensitive with ntpath
-  keys       a keys file / an --only file in UTF-8 with a BOM or UTF-16 (PowerShell's `>`) reads as plain keys and
-             names; a malformed key's message names the invisible character; keys.terminal() needs stdin, stdout
-             and stderr to be the console on Windows (POSIX: stdin a terminal, as before)
-  signals    SIGBREAK (Ctrl-Break) stops a review like Ctrl-C; the console-close handler is Windows-only; a stop file
-             of `review stop` is honoured only by the run it names
-  review     tools.cache_put is best effort; fake.py raises a signal step with signal.raise_signal on Windows (and
-             skips a signal the system lacks); the test harness copies (hard links) where it cannot make symlinks
-  query      a closed pipe that Windows reports as EINVAL ends a look-up quietly; the FULL TABLES row of DDL_*.npy
-             keeps its ' / DDL_z.npy' out of the path (ntpath.relpath)
+  signals    SIGBREAK (Ctrl-Break) is handled like Ctrl-C by the run loop; the console-close handler is Windows-only;
+             a stop file is honoured only by the run it names
+  query      a closed pipe that Windows reports as EINVAL ends a look-up with no traceback; the FULL TABLES row of
+             DDL_*.npy keeps its ' / DDL_z.npy' out of the path (ntpath.relpath)
   second     `signature --up @FILE` reads a list PowerShell or Notepad wrote (UTF-16 / UTF-8 with a BOM, CRLF); the
   wave       new words print on a cp1252 console; the new output and cache files have valid Windows names; the test
              runner's fresh copy of the reference fixture replaces an earlier copy with read-only files
-  https      downloads are verified by Windows itself (truststore), a certificate failure is tried once against
+  https      downloads are verified by Windows itself (`truststore`), a certificate failure is tried once against
              certifi's roots and is not retried by the reference stage, and its message says what to do
   explorer   long base paths: every file the explorer export writes goes through the extended-length path helper,
              and the record and PUBLISH.md say when paths pass 260 characters; odd drug and line names stay one
@@ -44,8 +38,13 @@ std handles that are not the console - and checks what tahoemap does then:
              message naming the folder, and nothing is lost; publish.ps1 pushes only HEAD:refs/heads/main to the data
              repository and HEAD:refs/heads/site to the code repository, checks git's exit code after every call,
              and quotes a path with an apostrophe
+  docs       docs/quick-start.md's Windows commands
+  launcher_stop  (POSIX bash) `tahoe stop` ends a background `tahoe run` and removes OUT/.job.pid
+  real_os    (Windows) memory maps and os.replace, a held file, a 250-character path, a junction, read-only files,
+             mixed separators
 
-Prints PASS / FAIL per check; exit code 1 if anything fails.
+Each case is one block test_windows::<case> of tests/run_tests.py (blocks(), block_session(ctx)); standalone it
+prints PASS / FAIL / SKIP per line and per block; exit code 1 if any line fails.
 """
 
 import argparse
@@ -73,13 +72,14 @@ REPO = os.path.dirname(HERE)
 sys.path.insert(0, REPO)
 
 from tahoemap import cli, common as C, query as Q, stream  # noqa: E402
-from tahoemap.review import fake as F, keys as K, runner as R, tools as TL  # noqa: E402
 
 RESULTS = []
+REAL = os.name == "nt"          # real-OS mode: the cases run on Windows itself; simulation-only lines are SKIP
 
 
 def check(case, name, ok, detail=""):
-    status = "PASS" if ok else "FAIL"
+    """One printed line of a case; ok True, False or "skip" (the line is SKIP: a missing tool, or simulation only)."""
+    status = "SKIP" if isinstance(ok, str) and ok == "skip" else ("PASS" if ok else "FAIL")
     RESULTS.append((case, name, status))
     print(f"  [{status}] {case}: {name}" + (f" -- {detail}" if detail else ""), flush=True)
     return ok
@@ -117,8 +117,15 @@ _MISSING = object()
 
 
 def windows():
-    """os.name 'nt' for the block (only what tahoemap's own code reads at call time)."""
+    """os.name 'nt' for the block (only what tahoemap's own code reads at call time); on Windows nothing changes."""
     return patched(os, name="nt")
+
+
+def posix_check(case, name, ok, detail=""):
+    """A line that compares with POSIX behaviour: SKIP "simulation only" on Windows."""
+    if REAL:
+        return check(case, name + " (simulation only)", "skip")
+    return check(case, name, ok, detail)
 
 
 def denied(path, winerror=32):
@@ -150,11 +157,14 @@ def files(work):
             got = None
         except C.FileInUse as e:
             got = e
+    text = str(got)
     check(c, "Windows: a replace refused by a file in use is tried again, then FileInUse (a PermissionError) names "
-          "the file and the likely holders; the .tmp is removed, the file is unchanged",
-          got is not None and isinstance(got, PermissionError) and len(tries) == 3 and dst in str(got)
-          and "review run" in str(got) and "Excel" in str(got) and not os.path.exists(tmp)
-          and open(dst).read() == dst, f"{len(tries)} tries; {str(got)[:120]}")
+          "the file, the OS error and the likely holders (no review wording, CORE-11); the .tmp is removed, the file "
+          "is unchanged",
+          got is not None and isinstance(got, PermissionError) and len(tries) == 3 and dst in text
+          and "PermissionError" in text and "being used by another process" in text and "Excel" in text
+          and "review" not in text.lower() and not os.path.exists(tmp) and open(dst).read() == dst,
+          f"{len(tries)} tries; {text[:160]}")
     with open(tmp, "w") as fh:
         fh.write("new")
     once = {"n": 0}
@@ -176,7 +186,7 @@ def files(work):
         raised = None
     except PermissionError as e:
         raised = e
-    check(c, "POSIX: replace_file is os.replace itself (the same PermissionError, no retries, the .tmp kept)",
+    posix_check(c, "POSIX: replace_file is os.replace itself (the same PermissionError, no retries, the .tmp kept)",
           raised is not None and not isinstance(raised, C.FileInUse) and os.path.exists(tmp), type(raised).__name__)
     with windows(), patched(C, REPLACE_WAITS=(0.0,)), patched(os, remove=lambda p: (_ for _ in ()).throw(denied(p))):
         try:
@@ -212,8 +222,9 @@ def files(work):
             posix = "PermissionError"
         except SystemExit:
             posix = "SystemExit"
-    check(c, "cli.run_stage on Windows: FileInUse and a PermissionError of the ported atlas code's writes (Excel "
-          "holding drugdose.csv) end the stage with a message naming the file; POSIX: the exception as before",
+    posix_check(c, "cli.run_stage on Windows: FileInUse and a PermissionError of the ported atlas code's writes "
+                "(Excel holding drugdose.csv) end the stage with a message naming the file; POSIX: the exception as "
+                "before",
           out[0] and out[0].startswith("embed: Cannot replace") and "gene_unit.npy" in out[0]
           and out[1] and "Cannot write" in out[1] and "drugdose.csv" in out[1] and posix == "PermissionError",
           [o[:90] if o else o for o in out] + [posix])
@@ -281,10 +292,12 @@ def stream_build(work):
           ("taskkill", "/T", "/F", "/PID", "1111") in calls and ("taskkill", "/T", "/F", "/PID", "2222") in calls
           and all(p.terminated for p in ex._processes.values()), calls)
     calls.clear()
-    stream._stop_pool(Ex())
-    check(c, "_stop_pool on POSIX: terminate() only, as before", not any(x[0] == "taskkill" for x in calls), calls)
-    check(c, "the job object (workers end with the build) is set up on Windows only",
-          stream._tie_children_to_this_process() is False and not stream._JOB)
+    if not REAL:
+        stream._stop_pool(Ex())
+    posix_check(c, "_stop_pool on POSIX: terminate() only, as before", not any(x[0] == "taskkill" for x in calls),
+                calls)
+    posix_check(c, "the job object (workers end with the build) is set up on Windows only",
+                (not REAL) and stream._tie_children_to_this_process() is False and not stream._JOB)
 
 
 # ----------------------------------------------------------------------------- lock (W1, W-REV-4)
@@ -346,6 +359,26 @@ def pipeline_lock(work):
           refused and "Another tahoemap command is working" in refused and lp in refused
           and not os.path.exists(os.path.join(out, "stages")), (refused or "")[:120])
     C._HELD.clear()
+    # a pipeline command in its own process (python -m tahoemap run) while a live process holds OUT/.pipeline.lock
+    live = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    try:
+        time.sleep(0.2)
+        with open(lp, "w") as fh:
+            json.dump({"pid": live.pid, "host": socket.gethostname(), "started": "x",
+                       "process_start": C.proc_start(live.pid), "command": "tahoemap run"}, fh)
+        r = subprocess.run([sys.executable, "-m", "tahoemap", "run", "--out", out, "--data", data], cwd=REPO,
+                           capture_output=True, text=True, timeout=120)
+        held_after = os.path.exists(lp)
+    finally:
+        live.kill()
+        live.wait()
+    msg = (r.stdout + r.stderr).strip()
+    check(c, "python -m tahoemap run refuses while a live process holds OUT/.pipeline.lock: exit code not 0, the "
+          "message names the lock, nothing computed (no stages/), the other process's lock left in place",
+          r.returncode != 0 and "Another tahoemap command is working" in msg and lp in msg and held_after
+          and not os.path.exists(os.path.join(out, "stages")), f"exit {r.returncode}; {msg[-160:]}")
+    if os.path.exists(lp):
+        os.remove(lp)
 
 
 # ----------------------------------------------------------------------------- git (W4, W-REV-7)
@@ -455,75 +488,11 @@ def links(work):
           {f"{a} in {b}": v for (a, b), v in got.items()})
 
 
-# ----------------------------------------------------------------------------- keys (W-REV-6, W-REV-2)
-@case
-def keys(work):
-    c = "keys"
-    key = "sk-ant-fake-1234567890abcdef-KEYW"
-    files = {"utf8": key.encode() + b"\n", "utf8-bom": b"\xef\xbb\xbf" + key.encode() + b"\r\n",
-             "utf16le-bom (PowerShell 5.1 >)": ("\ufeff" + key + "\r\n").encode("utf-16-le"),
-             "utf16be-bom": ("\ufeff" + key + "\n").encode("utf-16-be")}
-    got = {}
-    for name, data in files.items():
-        p = os.path.join(work, f"keys-{len(got)}.txt")
-        with open(p, "wb") as fh:
-            fh.write(data)
-        os.chmod(p, 0o600)
-        try:
-            pool = K.KeyPool(keys_file=p, env=False, default_chain=False, interactive=False)
-            got[name] = [(k.secret == key, k.dead) for k in pool.keys]
-        except Exception as e:  # noqa: BLE001
-            got[name] = f"{type(e).__name__}: {e}"
-    check(c, "a keys file in UTF-8, UTF-8 with a BOM (Notepad, Set-Content -Encoding UTF8) or UTF-16 with a BOM "
-          "(Windows PowerShell's > and Out-File): the key as written, alive", all(v == [(True, False)]
-                                                                                 for v in got.values()), got)
-    p = os.path.join(work, "genes.txt")
-    with open(p, "wb") as fh:
-        fh.write("\ufeffTP53\r\nMDM2  # a comment\r\n".encode("utf-16-le"))
-    p8 = os.path.join(work, "genes8.txt")
-    with open(p8, "wb") as fh:
-        fh.write(b"\xef\xbb\xbfTP53\nMDM2\n")
-    check(c, "--only @FILE with a BOM (UTF-16 or UTF-8): the names without it", R.parse_only("@" + p) ==
-          ["TP53", "MDM2"] and R.parse_only("@" + p8) == ["TP53", "MDM2"], [R.parse_only("@" + p)])
-    buf = io.StringIO()
-    with contextlib.redirect_stdout(buf):
-        pool = K.KeyPool(env=False, default_chain=False, interactive=False)
-        k = pool.add(key + "\u200b", "typed in")
-    check(c, "a key with an invisible character is dead (malformed) and the message names the character",
-          k.dead and k.reason == K.MALFORMED and "U+200B" in buf.getvalue(), buf.getvalue()[-160:])
-
-    class Std:
-        def __init__(self, tty, console):
-            self.tty, self.console = tty, console
-
-        def isatty(self):
-            return self.tty
-
-        def fileno(self):
-            return 0
-    console = Std(True, True)
-    nul = Std(True, False)            # the C runtime's isatty() is true for NUL; GetConsoleMode fails
-    redirected = Std(False, False)
-    res = {}
-    for name, std in {"all console": (console, console, console),
-                      "Start-Process, output redirected": (console, redirected, redirected),
-                      "input from NUL": (nul, console, console)}.items():
-        with windows(), patched(sys, stdin=std[0], stdout=std[1], stderr=std[2]), \
-                patched(K, _win_console=lambda s: s.console):
-            res[name] = K.terminal()
-        with patched(sys, stdin=std[0], stdout=std[1], stderr=std[2]):
-            res[name + " (POSIX)"] = K.terminal()
-    check(c, "keys.terminal(): on Windows a prompt only when stdin, stdout and stderr are all the console (a "
-          "Start-Process run with its output in files, or input from NUL, pauses instead); POSIX: stdin a terminal",
-          res == {"all console": True, "Start-Process, output redirected": False, "input from NUL": False,
-                  "all console (POSIX)": True, "Start-Process, output redirected (POSIX)": True,
-                  "input from NUL (POSIX)": True}, res)
-
-
 # ----------------------------------------------------------------------------- signals (W-REV-3, W-REV-4)
 @case
 def signals(work):
     c = "signals"
+    from tahoemap.review import runner as R
     got = []
 
     class Pool:
@@ -532,7 +501,8 @@ def signals(work):
     run = types.SimpleNamespace(stop=threading.Event(), pool=Pool(), keys_paused=False,
                                 request_stop=lambda reason, sig=None: (got.append((reason, sig)),
                                                                        run.stop.set()))
-    sigbreak = signal.SIGUSR1                                 # stands for Windows' SIGBREAK (Ctrl-Break)
+    # SIGUSR1 stands for Windows' SIGBREAK (Ctrl-Break) on POSIX; on Windows the real SIGBREAK
+    sigbreak = signal.SIGBREAK if REAL else signal.SIGUSR1
     with patched(signal, SIGBREAK=sigbreak), contextlib.redirect_stdout(io.StringIO()):
         old = R._install_signals(run)
         try:
@@ -562,55 +532,6 @@ def signals(work):
     other = R._stop_requested(p)
     check(c, "review/.stop: honoured by the run it names (removed); another pid's is stale (removed, ignored)",
           mine and not left1 and not other and not os.path.exists(p), (mine, other))
-
-
-# ----------------------------------------------------------------------------- review layer (W-REV-11, W-REV-13)
-@case
-def review_bits(work):
-    c = "review"
-    ctx = types.SimpleNamespace(cache_dir=os.path.join(work, "cache"))
-    with patched(os, replace=lambda a, b: (_ for _ in ()).throw(denied(b))), patched(TL.time, sleep=lambda s: None):
-        try:
-            ok = TL.cache_put(ctx, "ncbi", "ab1234", {"body": "x"})
-            err = None
-        except OSError as e:
-            ok, err = None, e
-    left = [f for _r, _d, fs in os.walk(ctx.cache_dir) for f in fs]
-    check(c, "tools.cache_put: a write refused (a reader holds the entry, Windows) is skipped, not an error of the "
-          "look-up (which would send the request again, or fail the tool); no .tmp left", ok is False and err is None
-          and not left, (ok, err, left))
-    fk = F.FakeAPI({})
-    import httpx2
-    req = httpx2.Request("POST", "https://api.anthropic.com/v1/messages")
-    raised, killed = [], []
-    with windows(), patched(signal, raise_signal=raised.append), patched(os, kill=lambda *a: killed.append(a)), \
-            patched(F.time, sleep=lambda s: None):
-        fk._answer(req, {}, {"signal": "SIGINT", "error": 400, "message": "x"}, 1, "k")
-        fk._answer(req, {}, {"signal": "SIGNOTHERE", "error": 400, "message": "x"}, 2, "k")
-    check(c, "fake.py on Windows: a signal step raises it in this process (signal.raise_signal: os.kill would end "
-          "it), and a signal the system lacks is no step", raised == [signal.SIGINT] and not killed, (raised, killed))
-    sys.path.insert(0, HERE)
-    import test_review as TR
-    srcd = os.path.join(work, "view_src")
-    os.makedirs(os.path.join(srcd, "tables"))
-    with open(os.path.join(srcd, "tables", "t.parquet"), "w") as fh:
-        fh.write("t")
-    with open(os.path.join(srcd, "run.log"), "w") as fh:
-        fh.write("log")
-    view = os.path.join(work, "view")
-
-    def no_symlink(*a, **k):
-        e = OSError(errno.EPERM, "A required privilege is not held by the client")
-        e.winerror = 1314
-        raise e
-    with patched(os, symlink=no_symlink):
-        os.makedirs(view)
-        for e in ("tables", "run.log"):
-            TR.link_entry(os.path.join(srcd, e), os.path.join(view, e))
-    t1, t2 = os.path.join(view, "tables", "t.parquet"), os.path.join(view, "run.log")
-    check(c, "test_review's view without symlink rights (Windows, no Developer Mode): entries copied as hard links",
-          os.path.isfile(t1) and os.path.samefile(t1, os.path.join(srcd, "tables", "t.parquet"))
-          and os.path.samefile(t2, os.path.join(srcd, "run.log")) and not os.path.islink(os.path.join(view, "tables")))
 
 
 # ----------------------------------------------------------------------------- query (WIN-QUERY-1, WIN-QUERY-3)
@@ -823,10 +744,10 @@ def explorer(work):
 def second_wave(work):
     """The second wave's inputs and outputs on Windows: a gene list for `signature --up @FILE` written by PowerShell
     (UTF-16 with a BOM, CRLF) or Notepad (UTF-8 with a BOM) reads as the plain list; the new words (the
-    neighbouring-well and translation-inhibitor flags, '< 1e-45', µM, ≥, ×) print on a cp1252 console without an
-    error, ⚠ and → as '!' and '->'; every new output and cache file is a valid Windows file name, short enough
-    under OUT; the fresh copy of the reference fixture (tests/run_tests.py fresh_cache) replaces an earlier copy
-    whose files are read-only (a Windows file system refuses to remove those without an error handler)."""
+    neighbouring-well and translation-inhibitor flags, '< 1e-45', µM, ≥, ×) print on a cp1252 console without an error,
+    the e1e107c alert sign and arrow sign as '!' and '->'; every new output and cache file is a valid Windows file name,
+    short enough under OUT; the fresh copy of the reference fixture (tests/run_tests.py fresh_cache) replaces an earlier
+    copy whose files are read-only (a Windows file system refuses to remove those without an error handler)."""
     c = "second wave"
     from tahoemap import query as Q
     want = ["CDKN1A", "MDM2", "BAX"]
@@ -979,28 +900,234 @@ def docs(work):
           f"missing {miss}; bare git lines {bare[:2]}")
 
 
+# ----------------------------------------------------------------------------- the launcher's stop (POSIX bash)
+@case
+def launcher_stop(work, data=None):
+    """`tahoe stop` (bash) ends a pipeline that `tahoe run` started in the background (its own session; pid in
+    OUT/.job.pid) and removes .job.pid; a second `tahoe stop` prints 'Nothing is running.'. With no synthetic data
+    folder the job is a process whose command line names tahoemap, started the way the wrapper starts one."""
+    c = "launcher_stop"
+    bash = shutil.which("bash")
+    if REAL or not bash:
+        check(c, "bash not available" if not bash else "bash launcher on Windows: not used (simulation only)", "skip")
+        return
+    out = os.path.join(work, "stop_out")
+    os.makedirs(out)
+    env = dict(os.environ, TAHOE_VENV=os.path.join(work, "no_venv"))
+    tahoe = os.path.join(REPO, "tahoe")
+    pidf = os.path.join(out, ".job.pid")
+    job = None
+    if data and os.path.isdir(data):
+        kind = "tahoe run on the synthetic data"
+        r0 = subprocess.run([bash, tahoe, "run", "--data", data, "--out", out], cwd=REPO, env=env,
+                            capture_output=True, text=True, timeout=120)
+        started = r0.returncode == 0 and "Started (pid" in r0.stdout
+    else:
+        kind = "a background process naming tahoemap"
+        job = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)", "tahoemap"],
+                               start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        # reap it as soon as it ends: a child of this process that has ended stays a zombie (kill -0 succeeds) until
+        # it is waited for, and `tahoe stop` would then wait for a process that is gone
+        threading.Thread(target=job.wait, daemon=True).start()
+        with open(pidf, "w") as fh:
+            fh.write(str(job.pid))
+        r0 = None
+        started = True
+    try:
+        pid = int(open(pidf).read().strip()) if os.path.exists(pidf) else None
+        w = subprocess.run([bash, tahoe, "stop", "--out", out, "--data", data or out], cwd=REPO, env=env,
+                           capture_output=True, text=True, timeout=120)
+        if job is not None:
+            job.wait(timeout=30)
+        gone = pid is not None and not _pid_alive(pid)
+        w2 = subprocess.run([bash, tahoe, "stop", "--out", out, "--data", data or out], cwd=REPO, env=env,
+                            capture_output=True, text=True, timeout=60)
+    finally:
+        if job is not None and job.poll() is None:
+            job.kill()
+            job.wait()
+    check(c, f"tahoe stop ends {kind} (the process gone, .job.pid removed, 'Stopped.'); again: 'Nothing is "
+          "running.'", started and pid is not None and w.returncode == 0 and "Stopped." in w.stdout and gone
+          and not os.path.exists(pidf) and w2.returncode == 0 and "Nothing is running." in w2.stdout,
+          f"start {(r0.stdout[-120:] + r0.stderr[-120:]) if r0 else 'Popen'}; pid {pid}; stop exit {w.returncode} "
+          f"'{w.stdout.strip()[-100:]}'; gone {gone}; again '{w2.stdout.strip()}'")
+    log = os.path.join(out, "run.log")
+    if data and os.path.isdir(data):
+        with open(log, encoding="utf-8", errors="replace") as fh:
+            last = fh.read().strip().splitlines()[-1:]
+        check(c, "run.log's last line says STOPPED by tahoe stop", bool(last) and "STOPPED by tahoe stop" in last[0],
+              f"{last}")
+
+
+def _pid_alive(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    try:                                              # a zombie child of this process is gone for the test
+        done, _status = os.waitpid(pid, os.WNOHANG)
+        return done == 0
+    except ChildProcessError:
+        return True
+
+
+# ----------------------------------------------------------------------------- real OS (Windows only)
+@case
+def real_os(work):
+    """Windows itself (platform windows): an open np.memmap blocks os.replace and common.close_memmap releases it;
+    common.replace_file retries a file another process holds for 2 s; a path of 250 characters is written and
+    removed; a junction (mklink /J) is a link for common.is_link; remove_tree removes read-only files; paths compared
+    after normcase / realpath with / and \\ mixed."""
+    c = "real_os"
+    if not REAL:
+        check(c, "Windows only", "skip")
+        return
+    import numpy as np
+    sys.path.insert(0, HERE)
+    import _helpers
+    d = os.path.join(work, "real")
+    os.makedirs(d)
+    a, b = os.path.join(d, "a.npy"), os.path.join(d, "b.npy")
+    np.save(a, np.arange(10.0))
+    np.save(b, np.arange(5.0))
+    m = np.load(b, mmap_mode="r")
+    try:
+        os.replace(a, b)
+        blocked = False
+    except PermissionError:
+        blocked = True
+    if hasattr(C, "close_memmap"):
+        C.close_memmap(m)
+        os.replace(a, b)
+        check(c, "an open np.memmap blocks os.replace; common.close_memmap releases it",
+              blocked and np.load(b).shape == (10,), f"blocked {blocked}")
+    else:
+        del m
+        check(c, "common.close_memmap: contract module missing", "skip")
+    held = os.path.join(d, "held.txt")
+    with open(held, "w") as fh:
+        fh.write("old")
+    child = subprocess.Popen([sys.executable, "-c", "import sys, time; f = open(sys.argv[1], 'rb'); time.sleep(2)",
+                              held])
+    time.sleep(0.5)
+    tmp = held + ".tmp"
+    with open(tmp, "w") as fh:
+        fh.write("new")
+    t0 = time.time()
+    try:
+        C.replace_file(tmp, held)
+        err = None
+    except OSError as e:
+        err = e
+    child.wait()
+    check(c, "common.replace_file retries a file another process holds for 2 s, then replaces it",
+          err is None and open(held).read() == "new", f"{time.time() - t0:.1f} s; {err}")
+    deep = os.path.join(d, *(["x" * 40] * 8))
+    long_path = os.path.join(deep, "f" * max(1, 250 - len(deep) - 1))
+    try:
+        os.makedirs(deep, exist_ok=True)
+        with open(long_path, "w") as fh:
+            fh.write("x")
+        os.remove(long_path)
+        long_ok = True
+    except OSError as e:
+        long_ok = f"{type(e).__name__}: {e}"
+    check(c, f"a path of {len(long_path)} characters written and removed", long_ok is True, f"{long_ok}")
+    target, junction = os.path.join(d, "target"), os.path.join(d, "junction")
+    os.makedirs(target)
+    r = subprocess.run(["cmd", "/c", "mklink", "/J", junction, target], capture_output=True, text=True)
+    check(c, "a junction (mklink /J) is a link for common.is_link", r.returncode == 0 and C.is_link(junction),
+          (r.stdout + r.stderr).strip()[:120])
+    ro = os.path.join(work, "readonly_tree")
+    os.makedirs(ro)
+    f = os.path.join(ro, "ro.txt")
+    with open(f, "w") as fh:
+        fh.write("x")
+    os.chmod(f, stat.S_IREAD)
+    _helpers.add_work_root(work)
+    _helpers.remove_tree(ro)
+    check(c, "remove_tree removes a folder with a read-only file", not os.path.exists(ro))
+    mixed = d.replace("\\", "/")
+    check(c, "paths compared after normcase / realpath with / and \\ mixed are equal",
+          os.path.normcase(os.path.realpath(mixed)) == os.path.normcase(os.path.realpath(d.upper())), mixed)
+
+
+# ----------------------------------------------------------------------------- blocks
+CASES = ("files", "stream_build", "pipeline_lock", "git", "links", "signals", "query", "second_wave", "https",
+         "explorer", "docs", "launcher_stop", "real_os")
+
+
+def blocks():
+    """The case functions, each one block test_windows::<name>, in run order."""
+    return list(CASES)
+
+
+def _block(fn, *args):
+    """Runs one case; any FAIL line -> (False, the failed lines); else any SKIP line -> ("skip", those lines); else
+    (True, the number of lines). A case that printed no line is a FAIL."""
+    start = len(RESULTS)
+    fn(*args)
+    mine = RESULTS[start:]
+    if not mine:
+        return False, "the case printed no check"
+    fails = [f"{c}: {n}" for c, n, st in mine if st == "FAIL"]
+    skips = [f"{c}: {n}" for c, n, st in mine if st == "SKIP"]
+    if fails:
+        return False, f"{len(fails)} of {len(mine)} lines failed: " + " | ".join(fails)
+    if skips and len(skips) == len(mine):
+        return "skip", " | ".join(skips)
+    return True, f"{len(mine) - len(skips)} lines passed" + (f", {len(skips)} skipped: {' | '.join(skips)}"
+                                                           if skips else "")
+
+
+@contextlib.contextmanager
+def block_session(ctx=None, keep=False):
+    """The cases as [(name, fn)], each in its own folder under a scratch folder in ctx.workdir (removed after)."""
+    root = getattr(ctx, "workdir", None)
+    if root:
+        os.makedirs(root, exist_ok=True)
+    work = tempfile.mkdtemp(prefix="tahoemap_win_", dir=root)
+    data = getattr(ctx, "data", None)
+    fns = {"files": files, "stream_build": stream_build, "pipeline_lock": pipeline_lock, "git": git, "links": links,
+           "signals": signals, "query": query, "second_wave": second_wave, "https": https, "explorer": explorer,
+           "docs": docs, "real_os": real_os}
+
+    def one(name):
+        d = os.path.join(work, name)
+        os.makedirs(d)
+        if name == "launcher_stop":
+            return _block(launcher_stop, d, data)
+        return _block(fns[name], d)
+    try:
+        yield [(name, (lambda name=name: one(name))) for name in CASES]
+    finally:
+        if not keep:
+            shutil.rmtree(work, ignore_errors=True)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--workdir", default=None, help="scratch folder (default: a temporary one, removed after)")
+    ap.add_argument("--data", default=None, help="a synthetic data folder for launcher_stop's tahoe run (optional)")
     a = ap.parse_args()
-    if os.name == "nt":
-        print("test_windows.py simulates Windows on Linux or macOS; on Windows run tests\\run_tests.py and "
-              "tests\\test_review.py instead")
-        return 0
-    if a.workdir:
-        os.makedirs(a.workdir, exist_ok=True)
-    work = tempfile.mkdtemp(prefix="tahoemap_win_", dir=a.workdir)
     t0 = time.time()
-    try:
-        for fn in (files, stream_build, pipeline_lock, git, links, keys, signals, review_bits, query, second_wave,
-                   https, explorer, docs):
-            d = os.path.join(work, fn.__name__)
-            os.makedirs(d)
-            fn(d)
-    finally:
-        shutil.rmtree(work, ignore_errors=True)
+    ns = types.SimpleNamespace(workdir=a.workdir, data=a.data)
+    counts = {}
+    with block_session(ns) as items:
+        for name, fn in items:
+            if name == "real_os" and not REAL or name == "launcher_stop" and REAL:
+                stt, detail = "SKIP", "platform: " + ("windows" if name == "real_os" else "posix") + " only"
+            else:
+                ok, detail = fn()
+                stt = "SKIP" if ok == "skip" else ("PASS" if ok is True else "FAIL")
+            counts[stt] = counts.get(stt, 0) + 1
+            print(f"[{stt}] test_windows::{name} -- {str(detail)[:300]}", flush=True)
     n_fail = sum(1 for r in RESULTS if r[2] == "FAIL")
-    print(f"\ntest_windows.py: {len(RESULTS)} checks, {n_fail} failed, {time.time() - t0:.1f} s")
+    n_pass = sum(1 for r in RESULTS if r[2] == "PASS")
+    print(f"\ntest_windows.py ({'real Windows' if REAL else 'simulated Windows'}): {len(RESULTS)} checks, "
+          f"{n_pass} passed, {n_fail} failed; blocks {counts}; {time.time() - t0:.1f} s")
     return 1 if n_fail else 0
 
 

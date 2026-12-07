@@ -1,0 +1,7 @@
+# Packages the tests need beyond requirements.txt (80-harness-docs HD-C1).
+# The browser tests (tests/test_explorer_browser.py) drive Chromium through Playwright; without it they are SKIP.
+#   python -m pip install -r tests/requirements-test.txt
+#   python -m playwright install chromium
+playwright>=1.40
+# peak memory of child processes on Windows (tests/_helpers.run_streamed; test_scale reports SKIP without it there)
+psutil>=5.9

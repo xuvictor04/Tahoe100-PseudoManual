@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """test_explorer - checks of the explorer stage (OUT/explorer) on a finished synthetic run (design section 11.1,
 items 1-7): exact values, flags, records (drug pages: arrows found by salt base, control sets by whole name;
-one driver row per line and gene), completeness, the planted answers, determinism, sizes, and the memory of the
+one `drivers` row per line and gene), completeness, the planted answers, determinism, sizes, and the memory of the
 per-line pass (the tensor read in blocks, not mapped).
 
     python tests/test_explorer.py --out OUT --data DATA [--work DIR] [--keep]
@@ -427,8 +427,8 @@ def t_drug_pages(c):
 
 
 def t_drivers(c):
-    """core.js drivers: one row per (line, driver gene) with every variant type of the gene ('; '-joined) and every
-    protein change of the gene, so no change is shown under a type the source does not tie it to."""
+    """core.js `drivers`: one row per (line, recorded-variant gene) with every variant type of the gene ('; '-joined)
+    and every protein change of the gene, so no change is shown under a type the source does not tie it to."""
     import re
     t = c.core[2]["drivers"]
     ln = c.S.df("tables/lines.parquet")
@@ -615,8 +615,10 @@ def t_planted(c):
     ok &= all(hit) and len(hit) > 0 and low
     out.append(f"MTAP position flag at {sum(hit)} of {len(hit)} H1 drug-doses; low baseline in {len(null)} null "
                f"lines: {low}")
-    # the planted failed well (ground_truth.json 'failed_well': plate3 smp_1727 on seed 0; another well on other seeds)
-    fwt = T.get("failed_well") or {"sample": "smp_1727", "plate": "plate3"}
+    # the planted failed well: ground_truth.json 'failed_well' (plate, sample); absent -> KeyError (no default well)
+    if "failed_well" not in T:
+        raise KeyError("failed_well: not in ground_truth.json")
+    fwt = T["failed_well"]
     fw = c.core[2]["failed_wells"]
     f_ok = bool(((fw["sample"].astype(str) == str(fwt["sample"])) & (fw["plate"].astype(str) == str(fwt["plate"])))
                 .any())
@@ -882,7 +884,8 @@ def t_memory(c):
     finally:
         os.remove(p)
     if m["before"] is None or m["after"] is None:
-        return True, "peak memory cannot be read on this system; blocks exact: " + str(m["same"])
+        return (("skip" if m["same"] else False),
+                "peak memory cannot be read on this system; blocks exact: " + str(m["same"]))
     grow = m["after"] - m["before"]
     return (m["same"] and m["rows"] == 6000 and grow < 100,
             f"300 MB tensor read in blocks of {c.E.LINE_CHUNK} rows: peak memory {m['before']} -> {m['after']} MB "
@@ -916,15 +919,16 @@ def check(out, data, report=None, work=None, keep=False):
     def run_one(name, fn):
         try:
             ok, detail = fn()
-            st = "PASS" if ok else "FAIL"
+            st = {"skip": "SKIP", "warn": "WARN"}.get(ok, "PASS" if ok else "FAIL") if isinstance(ok, str) else \
+                ("PASS" if ok else "FAIL")
         except BaseException as e:  # noqa: BLE001  (SystemExit included: a stage that stops is a failure here)
             ok, st, detail = False, "FAIL", f"{type(e).__name__}: {e}\n{traceback.format_exc(limit=4)}"
         results.append((name, st, detail))
         return ok, detail
 
-    def emit(name, fn):
+    def emit(name, fn, bname):
         if report is not None:
-            report("explorer", name, lambda: run_one(name, fn))
+            report("explorer", name, lambda: run_one(name, fn), block=f"test_explorer::{bname}")
         else:
             ok, detail = run_one(name, fn)
             print(f"  [{results[-1][1]}] explorer: {name} -- {detail}", flush=True)
@@ -935,10 +939,10 @@ def check(out, data, report=None, work=None, keep=False):
         def setup():
             holder["c"] = Ctx(out, data, work)
             return True, f"read {holder['c'].root}"
-        emit("set-up: read the explorer (or build it in a copy)", setup)
+        emit("set-up: read the explorer (or build it in a copy)", setup, "setup")
         if "c" in holder:
             for name, fn in CHECKS:
-                emit(name, lambda fn=fn: fn(holder["c"]))
+                emit(name, lambda fn=fn: fn(holder["c"]), fn.__name__)
     finally:
         if own and not keep:
             shutil.rmtree(work, ignore_errors=True)

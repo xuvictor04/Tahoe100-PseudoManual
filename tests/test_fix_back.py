@@ -4,13 +4,13 @@ R11, PC-1, PC-2, PC-4, PC-5). Offline; the unit checks take a few seconds.
 
     python tests/test_fix_back.py [--out OUT]
 
-Unit checks (toy inputs): a named value carries its caveats (vault.value_marks); per-line cells read the
+Unit checks (toy inputs): a named value carries its marks (vault.value_marks); per-line cells read the
 translation-inhibitor token from their own sign (tables.flag_strings with a per-line rise); a genotype baseline arrow
-whose target is absent from many lines is kept from grade A, and a co-absent target reads 'a shared deletion' only
-near the source (direction._baseline_rows); the notes of changed rules are a note tier (direction.reason_tier); the
+whose target is absent from many lines is kept out of the top tier, and a co-absent target reads 'a shared deletion'
+only near the source (direction._baseline_rows); the notes of changed rules are a note tier (direction.reason_tier); the
 'dose response' neighbouring-well tier and the chance rate in the top-dose alert (tables.neighbour_wells); class
 names as plural noun phrases (validate.class_plural); the selective lines of a line card (html_map.selective_by_line);
-a ChEMBL mechanism 'Unknown' is no mechanism (mechanisms.assign_classes); the report's read-sharing words
+a ChEMBL MoA 'Unknown' is no MoA class (mechanisms.assign_classes); the report's read-sharing words
 (validate._read_sharing_words); Compara and ChEMBL progress lines (reference._compara_stream, reference._Req); a ChEMBL
 fetch without PubChem is 'failed (...)' and fetched again (reference.fetch_chembl).
 
@@ -141,9 +141,9 @@ def changed_notes():
 
 # ----------------------------------------------------------------------------- F6: neighbouring wells
 def dose_response_tier():
-    import test_tables_rules as TT
+    from _helpers import toy_tables
     from tahoemap import tables as TB
-    dd, wells, sig, z, ix = TT.toy()
+    dd, wells, sig, z, ix = toy_tables()
     d5, d05 = ix[("Ddrug", 5.0)], ix[("Ddrug", 0.5)]
     z2 = z.copy()
     z2[d05, 60:64] = 4.0                                   # its lower dose already moves 4 of its top shared genes

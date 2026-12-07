@@ -33,16 +33,17 @@ What is checked:
              a site URL the notes name the local explorer; Home's module table says 'k of N' (modules and arms)
   validation module_enrichment.csv names every overlapping gene; report.md marks a cut name with '…'
   look-ups   `gene X --top 0` and --top all print every row (no '... more'); a capped list prints 'all N: <url>';
-             query.parse_top; whether cli.py takes '--top all' (warn until it does)
-  second wave (tables VERSION 5 and later; 'warn' on an older output)
+             query.parse_top; whether cli.py takes '--top all' (FAIL until it does)
+  second wave (tables VERSION 5 and later; SKIP on an older output)
              vault: a translation inhibitor's class line with its source and both annotations; every
              neighbouring-well drug-dose named in its drug's note with its alert and a link to the neighbour; gene
              notes with 'Pattern over the doses (each on its own plate)', 'vs DMSO (rough)' and the wells; no
              '0e+00'; the per-line cut with 2 decimals; TP53 never 'wt'; the lineage module's tag; 'false (group)'
-             look-ups: within 120 characters, no '0e+00'; the class and both annotations; TP53 'not recorded
-             (presumed wild type, not confirmed)'; `similar` (the other glucocorticoids first); `signature` (the
-             planted glucocorticoid genes rank the glucocorticoids first; random signatures give ~5% at p <= 0.05)
-             map: no '0e+00'; TP53 values; 'wild type' only in the caveat; the flag words; partner preservation;
+             look-ups: within 120 characters, no '0e+00'; the class and both annotations; TP53 of a line without a
+             record (the e1e107c sentence query.py prints); `similar` (the other glucocorticoids first); `signature`
+             (the planted glucocorticoid genes rank the glucocorticoids first; random signatures give ~5% at p <= 0.05)
+             map: no '0e+00'; TP53 values; the e1e107c TP53 status word of html_map.py only in the sentence
+             that `not recorded` differs from it; the flag words; partner preservation;
              in a browser: Spread 1 at load, search of drugs, drug-doses and lines with their panels, the help and
              the tour's axis names
   third wave (query, vault 9, map 11; 'warn' on an output without the tables of version 5)
@@ -53,10 +54,10 @@ What is checked:
              vault: the same for a drug note ('(k of 50 stored; N other drug-doses, all in the explorer's Vector
              space tab: ...)'), Vault.similar_block on emptied rows; every gene of a drug note's lists with 'vs DMSO
              (rough)'
-             map: upd / dnd decode to each row's rough DMSO-referenced fold; labels and module drug lists in µM;
-             the drug records' annotation alert; in a browser: the 'vs DMSO (rough)' column of a gene's drug
-             table, the search's line under a drug ('(Tahoe) <moa>', '⚠ annotations disagree'), 'uM' and 'µm' typed
-             find the drug-dose, one ⚠ on a module card
+             map: upd / dnd decode to each row's rough DMSO-referenced fold; labels and module drug lists in µM; the
+             drug records' annotation alert; in a browser: the 'vs DMSO (rough)' column of a gene's drug table, the
+             search's line under a drug ('(Tahoe) <moa>' and the e1e107c disagreement alert), 'uM' and 'µm' typed find
+             the drug-dose, one alert sign on a module card
 """
 
 import argparse
@@ -249,10 +250,10 @@ def map_explorer_order_checks(out):
     exactly those N drug-doses as its first N rows."""
     sp = _browser()
     if sp is None:
-        return "warn", "Playwright not installed: browser check skipped"
+        return "skip", "browser: Playwright not installed: browser check skipped"
     page_p = os.path.join(out, "explorer", "web", "map", "gene_map.html")
     if not os.path.exists(page_p) or not os.path.exists(os.path.join(out, "explorer", "web", "app.js")):
-        return "warn", "no explorer (or its page files) in this output: check skipped"
+        return "skip", "no explorer (or its page files) in this output"
     import pathlib
     _txt, D = map_data(out)
     de = pd.read_parquet(os.path.join(out, "tables", "drug_effects.parquet"), columns=["col", "dd", "z"])
@@ -295,7 +296,7 @@ def map_explorer_order_checks(out):
                 b.close()
     except Exception as e:  # noqa: BLE001
         if "Executable doesn't exist" in str(e) or "playwright install" in str(e):
-            return "warn", "Playwright's Chromium is not installed: browser check skipped"
+            return "skip", "browser: Playwright's Chromium is not installed: browser check skipped"
         raise
     return (bool(done) and not bad and not errs,
             f"{len(done)} lists opened in the explorer ({done}); the N listed drug-doses are its first N rows"
@@ -329,7 +330,7 @@ def validation_full_checks(out):
 def map_line_checks(out):
     """Each line row of the side panel: the strongest drug-dose up AND down (the *_all columns when the tables stage
     has them), each dd -1 below the per-line cut, and when one carries an alert the strongest without one that way
-    (the clean best_* columns) when it reaches the cut."""
+    (the `best_*` columns without a flag of `ARTIFACT_FLAGS`) when it reaches the cut."""
     _txt, D = map_data(out)
     W = int(D.get("lnw") or 0)
     if W != 19:
@@ -450,7 +451,7 @@ def map_panel_checks(out, work):
     to the gene's explorer page; the same with explorer_base '' (links to ../explorer/web/index.html)."""
     sp = _browser()
     if sp is None:
-        return "warn", "Playwright not installed: browser check skipped"
+        return "skip", "browser: Playwright not installed: browser check skipped"
     import pathlib
     from tahoemap import direction_view as DV
     from tahoemap import html_map as HM
@@ -531,7 +532,7 @@ def map_panel_checks(out, work):
                 b.close()
     except Exception as e:  # noqa: BLE001
         if "Executable doesn't exist" in str(e) or "playwright install" in str(e):
-            return "warn", "Playwright's Chromium is not installed: browser check skipped"
+            return "skip", "browser: Playwright's Chromium is not installed: browser check skipped"
         raise
     finally:
         if os.path.exists(nolink):
@@ -697,9 +698,10 @@ def _section(txt, head):
 
 
 def query_checks(out, data=None):
-    """`gene X --top 0` and --top all (query.main) print every row of every list: RAISED BY lists every drug_effects
-    row with z > 0, MOVES WITH every partner on that side; no '... more'. The default prints 'all N: <url>' under a
-    capped list. query.parse_top. cli.py and '--top all' (warn until cli.py takes it: type=query.parse_top)."""
+    """`gene X --top 0` and --top all (query.main) print every row of every list: the e1e107c up-list (query.py line
+    1349) lists every drug_effects row with z > 0, MOVES WITH every partner on that side; no '... more'. The default
+    prints 'all N: <url>' under a capped list. query.parse_top. cli.py and '--top all' (FAIL until cli.py takes it:
+    type=query.parse_top)."""
     from tahoemap import query as Q
     de = pd.read_parquet(os.path.join(out, "tables", "drug_effects.parquet"), columns=["col", "z"])
     g = pd.read_parquet(os.path.join(out, "tables", "genes.parquet"), columns=["col", "label"])
@@ -769,16 +771,16 @@ def _tl_drug(info):
 
 def vault_wave2_checks(out):
     """The vault's second-wave texts: a translation inhibitor's note has its class line with the source and both
-    annotations; each neighbouring-well drug-dose is named in its drug's note ('⚠ Like a neighbouring well: <the
-    alert>' for the artifact tier, 'Neighbouring well: ...' for the top-dose tier) with a link to the neighbour's
-    drug; gene notes have 'Pattern over the doses (each on its own plate)', the 'vs DMSO (rough)' column and the
-    wells ('· 2 wells', '· one well'); no note prints '0e+00' (a q of 0 is '< 1e-45'); the per-line cut prints with 2
-    decimals; no line note's TP53 cell reads 'wt' or 'wild type'; the lineage-restricted module's title carries its
-    tag and its alert line; the direction tables have 'false (group)', and a tested gene without arrows says so."""
+    annotations; each neighbouring-well drug-dose is named in its drug's note (the e1e107c alert line vault.py writes
+    for the `ARTIFACT_FLAGS` tier, 'Neighbouring well: ...' for the top-dose tier) with a link to the neighbour's drug;
+    gene notes have 'Pattern over the doses (each on its own plate)', the 'vs DMSO (rough)' column and the wells ('· 2
+    wells', '· one well'); no note prints '0e+00' (a q of 0 is '< 1e-45'); the per-line cut prints with 2 decimals; no
+    line note's TP53 cell reads `wt` or the e1e107c status word; the lineage-restricted module's title carries its tag
+    and its alert line; the direction tables have 'false (group)', and a tested gene without arrows says so."""
     sw = _second_wave(out)
     vt = os.path.join(out, "vault")
     if sw is None or not os.path.isdir(vt):
-        return "warn", "an older output (no tables VERSION 5 or no vault): not checked"
+        return "skip", "an older output (no tables VERSION 5 or no vault): not checked"
     dd, drugs, info = sw
     bad, notes = [], {}
     for root, _d, files in os.walk(vt):
@@ -847,13 +849,13 @@ def vault_wave2_checks(out):
 def lookup_wave2_checks(out, data=None):
     """The look-ups' second-wave texts: `gene`, `drug`, `line` and `module` stay within 120 characters and never
     print '0e+00'; `drug` of a translation inhibitor names its class and both annotations; `line` of a line without a
-    TP53 record says 'not recorded (presumed wild type, not confirmed)'; `similar` of a glucocorticoid at 5 µM lists
+    TP53 record prints the e1e107c sentence query.py writes for it; `similar` of a glucocorticoid at 5 µM lists
     the other glucocorticoid receptor agonists first; `signature` with the planted glucocorticoid genes ranks the
     four glucocorticoids at 5 µM first (p <= 0.001); random 20-gene signatures give about 5% of the drug-doses at
     p <= 0.05 (the null is calibrated)."""
     sw = _second_wave(out)
     if sw is None:
-        return "warn", "an older output (no tables VERSION 5): not checked"
+        return "skip", "an older output (no tables VERSION 5): not checked"
     dd, drugs, info = sw
     from tahoemap import mechanisms as MC
     from tahoemap import query as Q
@@ -911,17 +913,18 @@ def lookup_wave2_checks(out, data=None):
 
 
 def map_wave2_checks(out):
-    """The map's second-wave data: no '0e+00' anywhere on the page (a q of 0 is '< 1e-45'); the lines' TP53 values
-    are 'altered' / 'not recorded' / 'unknown', and 'wild type' appears only in the caveat that 'not recorded' is not
-    'wild type'; the flag words of the five new tokens; the partner-preservation figures of graph/info.json; every
-    drug, drug-dose and line searchable. In a headless browser: the page opens at Spread 1; the search finds a
-    translation inhibitor, a drug-dose and a line; the drug's panel shows both annotations and its class with the
-    source, a drug whose annotations disagree says so, a drug-dose highlights its genes, a line says 'TP53: not
-    recorded (presumed wild type)'; the help gives the measured partner preservation and never says 'replicated' or
-    'faithfully'; the tour's axes are named by drug-doses; no script errors."""
+    """The map's second-wave data: no '0e+00' anywhere on the page (a q of 0 is '< 1e-45'); the lines' TP53 values are
+    'altered' / 'not recorded' / 'unknown', and the e1e107c TP53 status word appears only in the sentence that 'not
+    recorded' differs from it; the flag words of the five new tokens; the partner-preservation figures of
+    graph/info.json; every drug, drug-dose and line searchable. In a headless browser: the page opens at Spread 1; the
+    search finds a translation inhibitor, a drug-dose and a line; the drug's panel shows both annotations and its class
+    with the source, a drug whose annotations disagree says so, a drug-dose highlights its genes, a line says the
+    e1e107c TP53 sentence html_map.py writes for a line without a record; the help gives the measured partner
+    preservation and never says 'replicated' or 'faithfully'; the tour's axes are named by drug-doses; no script
+    errors."""
     sw = _second_wave(out)
     if sw is None:
-        return "warn", "an older output (no tables VERSION 5): not checked"
+        return "skip", "an older output (no tables VERSION 5): not checked"
     dd, drugs, info = sw
     from tahoemap import common as CM
     txt, D = map_data(out)
@@ -948,7 +951,8 @@ def map_wave2_checks(out):
         bad.append(f"{len(D.get('drg') or [])} drugs searchable of {drugs['drug'].nunique()}")
     sp = _browser()
     if sp is None:
-        return ("warn" if not bad else False), f"Playwright not installed: browser part skipped; problems {bad[:3]}"
+        return (("skip" if not bad else False),
+                f"browser: Playwright not installed: browser part skipped; problems {bad[:3]}")
     import pathlib
     tl = _tl_drug(info)
     dis = drugs[drugs["annotation_alert"] != ""]["drug"].tolist()
@@ -1003,7 +1007,7 @@ def map_wave2_checks(out):
                 b.close()
     except Exception as e:  # noqa: BLE001
         if "Executable doesn't exist" in str(e) or "playwright install" in str(e):
-            return "warn", "Playwright's Chromium is not installed: browser part skipped"
+            return "skip", "browser: Playwright's Chromium is not installed: browser part skipped"
         raise
     if res.get("spread") and res["spread"][0] and res["spread"][1] != 1:
         bad.append(f"opens at Spread {res['spread'][1]}")
@@ -1055,7 +1059,7 @@ def lookup_wave3_checks(out, data=None):
     sw = _second_wave(out)
     sim, nos = _sim_no_signature(out)
     if sw is None or sim is None:
-        return "warn", "an older output (no tables VERSION 5 or no embed/drug_similarity.parquet): not checked"
+        return "skip", "an older output (no tables VERSION 5 or no embed/drug_similarity.parquet): not checked"
     dd, drugs, _info = sw
     from tahoemap import query as Q
     bad, res = [], {}
@@ -1205,15 +1209,15 @@ def vault_wave3_checks(out):
     sim, nos = _sim_no_signature(out)
     vt = os.path.join(out, "vault")
     if sw is None or sim is None or not os.path.isdir(vt):
-        return "warn", "an older output (no tables VERSION 5, no drug similarity or no vault): not checked"
+        return "skip", "an older output (no tables VERSION 5, no drug similarity or no vault): not checked"
     dd, drugs, _info = sw
     n_other = len(dd) - 1
     bad, res = [], {}
     tail = f"stored; {n_other:,} other drug-doses, all in the explorer's Vector space tab: "
     n_nos, n_rank, n_items, n_dmso = 0, 0, 0, 0
     item_re = re.compile(r"\]\](?: ⚠)? \d+\.\d\d× \(z ")
-    dmso_re = re.compile(r"\]\](?: ⚠)? \d+\.\d\d× \(z [^,]+, (?:vs DMSO \(rough\) \d+\.\d\d×(?: · other sign against "
-                         r"DMSO)?|no DMSO value), ")
+    dmso_re = re.compile(r"\]\](?: ⚠)? \d+\.\d\d× \(z [^,]+, "
+                         r"(?:vs DMSO \(rough\) \d+\.\d\d×(?: · other sign against DMSO)?|no DMSO value), ")
     # each item's value against vault.fdmso of its own tables/drug_effects row (gene by its note name, dose by the
     # paragraph's '**<dose> µM**')
     val_re = re.compile(r"\[\[([^\]|]+)(?:\|[^\]]*)?\]\](?: ⚠)? \d+\.\d\d× \(z [^,]+, (?:vs DMSO \(rough\) ([^,]+)|"
@@ -1238,10 +1242,10 @@ def vault_wave3_checks(out):
         n_b = int((sim["dd"] == bdd).sum())
         if bdd in nos:
             n_nos += 1
-            ok = (f"(its best dose) moves no gene at |z| ≥ 3 or q < 0.10 (no pooled signature); the {n_b} stored rows "
-                  "are the first other drug-doses in row order, not a ranking. None of them is listed here as "
-                  "similar." in sec and f"(0 of {n_b} {tail}" in sec and "| # |" not in sec
-                  and f"#/dd/{bdd}/similar" in sec and f"#/dd/{bdd}/space" in sec)
+            ok = (f"(its best dose) moves no gene at |z| ≥ 3 or q < 0.10 (no pooled signature); the {n_b} "
+                  "stored rows are the first other drug-doses in row order, not a ranking. "
+                  "None of them is listed here as similar." in sec and f"(0 of {n_b} {tail}" in sec
+                  and "| # |" not in sec and f"#/dd/{bdd}/similar" in sec and f"#/dd/{bdd}/space" in sec)
         elif n_b:
             n_rank += 1
             k_ = min(V.N_SIMILAR, n_b)
@@ -1298,17 +1302,17 @@ def vault_wave3_checks(out):
 
 
 def map_wave3_checks(out):
-    """The map after the third wave. upd / dnd hold one code per row of up / dn, each the row's rough DMSO-referenced
-    fold (tables/drug_effects lfc_vs_dmso: 2^x x100 rounded from the 2-decimal text; -(that) - 2 when it is at least
-    1.2x the other way, the vault's rule; -1 = no DMSO value); every drug-dose label ends in ' µM' (as the tables,
-    explorer, vault and report) and so does every item of the graph's module drug lists; each drug record carries
-    tables/drugs annotation_alert. In a browser: a gene's 'Drug-doses that raise it' table has the 'vs DMSO (rough)'
-    column and its legend; the search's line under a drug reads '(Tahoe) <moa>' and, for a drug whose annotations
-    disagree, '⚠ annotations disagree'; 'Drug 5 uM' and 'drug 5 µm' both find the drug-dose first; a module card
-    with an alert shows one ⚠ before it."""
+    """The map after the third wave. upd / dnd hold one code per row of up / dn, each the row's
+    rough DMSO-referenced fold (tables/drug_effects lfc_vs_dmso: 2^x x100 rounded from the 2-decimal text; -(that) - 2
+    when it is at least 1.2x the other way, the vault's rule; -1 = no DMSO value); every drug-dose label ends in ' µM'
+    (as the tables, explorer, vault and report) and so does every item of the graph's module drug lists; each drug
+    record carries tables/drugs annotation_alert. In a browser: a gene's 'Drug-doses that raise it' table has the 'vs
+    DMSO (rough)' column and its legend; the search's line under a drug reads '(Tahoe) <moa>' and, for a drug whose
+    annotations disagree, the e1e107c disagreement alert html_map.py writes; 'Drug 5 uM' and 'drug 5 µm' both find the
+    drug-dose first; a module card with an alert shows one alert sign before it."""
     sw = _second_wave(out)
     if sw is None:
-        return "warn", "an older output (no tables VERSION 5): not checked"
+        return "skip", "an older output (no tables VERSION 5): not checked"
     dd, drugs, _info = sw
     txt, D = map_data(out)
     bad, res = [], {}
@@ -1355,8 +1359,8 @@ def map_wave3_checks(out):
         bad.append("drug records' al differ from tables/drugs annotation_alert")
     sp = _browser()
     if sp is None:
-        return ("warn" if not bad else False), (f"Playwright not installed: browser part skipped; {res}; problems "
-                                                f"{bad[:3]}")
+        return (("skip" if not bad else False),
+                f"browser: Playwright not installed: browser part skipped; {res}; problems {bad[:3]}")
     import pathlib
     dis = drugs[drugs["annotation_alert"].fillna("") != ""]
     agree = drugs[(drugs["annotation_alert"].fillna("") == "") & (drugs["moa_fine"].fillna("") != "")]
@@ -1415,14 +1419,40 @@ def map_wave3_checks(out):
                 b.close()
     except Exception as ex:  # noqa: BLE001
         if "Executable doesn't exist" in str(ex) or "playwright install" in str(ex):
-            return "warn", "Playwright's Chromium is not installed: browser part skipped"
+            return "skip", "browser: Playwright's Chromium is not installed: browser part skipped"
         raise
     return not bad and not errs, f"map {res}; problems {bad[:4]}; script errors {errs[:2]}"
 
 
 # ----------------------------------------------------------------------------- driver
-def check(out, data=None):
-    """Every check of this file on a finished output: [(name, ok, detail)], ok True, False or 'warn'."""
+def _block_name(fn):
+    """The check function a list entry calls (its name is the block name test_surfaces::<name>)."""
+    if fn.__name__ != "<lambda>":
+        return fn.__name__
+    names = [n for n in fn.__code__.co_names if n.endswith("_checks")]
+    return names[0] if names else fn.__name__
+
+
+def _worst(entries):
+    """One block of several printed lines: status = the worst of FAIL, SKIP, WARN, PASS; detail = every line."""
+    rank = {False: 3, "skip": 2, "warn": 1, True: 0}
+    worst, lines = True, []
+    for name, fn in entries:
+        try:
+            ok, detail = fn()
+        except Exception as ex:  # noqa: BLE001
+            ok, detail = False, f"{type(ex).__name__}: {ex}"
+        ok = ok if ok in rank else bool(ok)
+        if rank[ok] > rank[worst]:
+            worst = ok
+        lines.append(f"{name}: {detail}" if len(entries) > 1 else str(detail))
+    return worst, " | ".join(lines)
+
+
+def check(out, data=None, report=None):
+    """Every check of this file on a finished output. report(stage, label, fn, block=...) (run_tests' block
+    callback): each check function is one block test_surfaces::<function name>; without it returns
+    [(name, ok, detail)], ok True, False, 'warn' or 'skip'."""
     work = tempfile.mkdtemp(prefix="tahoe_surfaces_")
     tests = [("links: quoting of labels, git remotes, no site", links_checks),
              ("map: no shortening (stamp, code)", lambda: map_stamp_checks(out)),
@@ -1457,6 +1487,14 @@ def check(out, data=None):
               "(browser)", lambda: map_wave3_checks(out))]
     res = []
     try:
+        if report is not None:
+            groups = {}
+            for name, fn in tests:
+                groups.setdefault(_block_name(fn), []).append((name, fn))
+            for bname, entries in groups.items():
+                report("surfaces", entries[0][0], lambda entries=entries: _worst(entries),
+                       block=f"test_surfaces::{bname}", aliases=tuple(n for n, _f in entries))
+            return res
         for name, fn in tests:
             try:
                 ok, detail = fn()

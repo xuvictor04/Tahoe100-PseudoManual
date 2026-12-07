@@ -1,7 +1,7 @@
 FROM: contract
 TARGET FILE: tests/test_export.py, tests/_helpers.py
 OWNER PACKAGE: harness
-STATUS: open
+STATUS: applied
 ROUND: 1
 ITEM: contract 8.6 (a retired block is not executed), 8.5 step 2; tests/retire/contract.txt entry test_export::basic
   (TESTS-202, until explorer-data); review of contract, R8
@@ -23,4 +23,22 @@ TEST: on obj/contract + obj/harness: TAHOEMAP_TEST_MEMORY_GB=6 python3 tests/run
 NOTE: in the same combined run, test_surfaces::lookup_wave3_checks FAILs ('similar (no signature)': False) with the
   harness's tests/test_surfaces.py; the contract tree's e1e107c test_surfaces.py passes on the same output, and the
   harness-only tree's test_surfaces.py fails on it too (so not caused by contract; for the harness's own check).
-ANSWER:
+ANSWER: applied by harness in land repair 1 (commits 95539426, ff70391b on obj/harness).
+  1. tests/test_export.py: `first_export(base, out)` makes the first export (BASE/dest, --include RUN_REPORT.md with
+     Windows line ends) in `block_session` before the blocks; `basic(base, out, dest, rec)` only checks it;
+     review_copy, refusals and force read it whether basic runs or is retired; if that export raises or exits, each
+     of the four blocks FAILs with one line naming the error. The `case` wrapper also turns a SystemExit into the
+     case's FAIL line.
+  2. tests/_helpers.py: `BLOCK_ERRORS = (Exception, SystemExit)`; `run_block` gives a SystemExit raised inside a
+     block the block's FAIL with its message and traceback; tests/run_tests.py catches BLOCK_ERRORS at every
+     in-process call (legacy output blocks, test_export / test_windows sessions, discovered tests' import and run).
+     KeyboardInterrupt still ends the run. Check: test_harness::status_mapping runs a block that calls
+     sys.exit("export --include: RUN_REPORT.md does not exist") and requires FAIL with that message (on the old
+     helper the check ends the test run with exit 1 and that message only).
+  TEST as written, on finalized 94764d58 + obj/harness: `TAHOEMAP_TEST_MEMORY_GB=6 python3 tests/run_tests.py
+  --seed 0`: test_export::basic RETIRED (test_contract::stage_order PASS), the other 13 test_export blocks PASS
+  (publish_ps1_end_to_end platform SKIP); the summary is printed: 278 PASS, 0 FAIL, 35 SKIP, 1 WARN, 14 LEGACY,
+  3 RETIRED, 0 RETIRED_PENDING. Standalone `tests/test_export.py` (no retire file read) still FAILs basic on its two
+  README lines, the ones the contract's entry retires until explorer-data.
+  NOTE (test_surfaces::lookup_wave3_checks): not reproduced on the harness's fix-step head: PASS in the land run of
+  round 1 and in this run ('similar (no signature)': True).

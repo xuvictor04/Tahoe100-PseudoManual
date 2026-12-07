@@ -1,0 +1,2 @@
+# harness: no entries. Round 1 changes block ids, status mapping and entity look-ups only, never what a block
+# asserts (80-harness-docs 10.3). Format: tests/retire/README.md.

@@ -6,9 +6,9 @@ that point into the explorer, and their second-wave texts) and tests/test_explor
 stage: exact values, flags, records, completeness, planted answers, determinism, sizes).
 
 wave2_checks follows every rule the second wave added to its planted answer (ground_truth.json): only atlas_core.py,
-common.py and tests/test_port.py use atlas_core's flag list (a syntax-tree scan); clean = not common.has_artifact on
+common.py and tests/test_port.py use atlas_core's flag list (a syntax-tree scan); `clean` = not `common.has_artifact` on
 every table; the neighbouring-well tiers and their per-gene reading (W2 (a)-(f)), with the validation section, the
-module drug lists and the direction drug-dose lists; the translation-inhibitor caveat (g), with the drug note's class
+module drug lists and the direction drug-dose lists; the translation-inhibitor note (g), with the drug note's class
 line and the validation words; the DMSO sign check (h), drug_line_response and selectivity (i), TP53 'not recorded'
 (j), dose = plate (k), the annotations and classes (l), the tables README (m), the drug's annotation columns on
 drugdoses.parquet and the validation README's word for the top-dose tier (n); the direction VERSION 5 rules D1-D17
@@ -38,14 +38,20 @@ def _sets(truth):
     return truth["extra_not_in_panel_spec"]["synthetic gene sets"]
 
 
-def run_all(out, data, truth, check):
+def run_all(out, data, truth, check, planted=None):
+    """check(stage, text, fn[, block=]) is the runner's block callback; planted = _helpers.Planted of this data
+    folder (entity look-ups by base identity: symbols and cell names of a relabelled folder map to its labels)."""
+    if planted is None:
+        import _helpers
+        planted = _helpers.Planted(data, out)
     fx = os.path.join(out, "atlas", "effects")
     from tahoemap.common import read_effects_index
     ix = read_effects_index(fx)
     genes, dd, lines = ix["genes"], ix["drugdose"], ix["lines"]
     gK = int((genes["kind"] == "gene").sum())
-    col = {s: int(c) for s, c in zip(genes["symbol"][:gK], genes["col"][:gK])}
-    wt = {ln["cell_name"] for ln in truth["lines"] if str(ln.get("tp53", "")).lower() in ("wt", "wild type")}
+    col = {planted.base_symbol(s): int(c) for s, c in zip(genes["symbol"][:gK], genes["col"][:gK])}
+    wt = {planted.cell_name(ln["cell_name"]) for ln in truth["lines"]
+          if str(ln.get("tp53", "")).lower() in ("wt", "wild type")}
 
     # ---------------------------------------------------------------- effects (the verbatim port)
     check("effects", "method v3 complete", lambda: (
@@ -274,7 +280,7 @@ def run_all(out, data, truth, check):
 
     def nrf2_partners():
         """the planted NRF2 programme: NRF2_CORE and, since the direction plants, the SYNTH NRF2 targets NRF2_EXT
-        (they respond to the same activators as the core by construction, so they are HMOX1's partners too)"""
+        (they respond to the same drugs as the core by construction, so they are HMOX1's partners too)"""
         nrf2 = set(truth["gene_sets"].get("NRF2_CORE", [])) if isinstance(truth.get("gene_sets"), dict) else set()
         ext = set(sets.get("NRF2_EXT", []))
         top = rel[(rel["symbol_a"] == "HMOX1") & (rel["cos"] > 0)].nsmallest(10, "rank")["symbol_b"].tolist()
@@ -426,8 +432,8 @@ def run_all(out, data, truth, check):
             try:
                 from playwright.sync_api import sync_playwright
             except ImportError:
-                return "warn", ("Playwright not installed: browser check skipped (optional: pip install playwright, "
-                                "then python -m playwright install chromium)")
+                return "skip", ("browser: Playwright not installed: browser check skipped "
+                                "(optional: pip install playwright, then python -m playwright install chromium)")
             up, dn = set(sets["HDAC_UP"]), set(sets["HDAC_DOWN"])
 
             def split(s, sym):
@@ -463,7 +469,7 @@ def run_all(out, data, truth, check):
                         b.close()
             except Exception as e:  # noqa: BLE001  (no browser binary, sandbox, ...)
                 if "Executable doesn't exist" in str(e) or "playwright install" in str(e):
-                    return "warn", ("Playwright's Chromium is not installed: browser check skipped (optional: "
+                    return "skip", ("browser: Playwright's Chromium is not installed: browser check skipped (optional: "
                                     "python -m playwright install chromium)")
                 raise
             return (not errs and r1[0] > 2 * r0[0] and r1[0] > 1.5,
@@ -499,14 +505,15 @@ def run_all(out, data, truth, check):
 
         def map_alerts_not_removed():
             """the side panel's drug-dose lists hold every row of tables/drug_effects.parquet in its ranked place,
-            flagged ones too, cut at n_drugs plus any unflagged ones of the first n_drugs beyond them; a row with an
-            artifact flag carries an alert naming its flags; the planted toxic drug-doses show up with '⚠ toxic'"""
+            flagged ones too, cut at n_drugs plus any unflagged ones of the first n_drugs beyond them; a row with a
+            flag of `ARTIFACT_FLAGS` carries an alert naming its flags; the planted cell-number-drop drug-doses show
+            up with the e1e107c alert of their flag (the sign and flag word html_map.py writes)"""
             _, D = map_data()
             de = pd.read_parquet(os.path.join(out, "tables", "drug_effects.parquet"))
             ent = {c: i for i, c in enumerate(D["col"])}
             fl, nd = D["fl"], D["n_drugs"]
             bad, n_alert, seen_toxic = [], 0, set()
-            tox = {(t["drug"], float(t["conc"])) for t in truth.get("toxic_drug_doses", [])}
+            tox = {(t["drug"], float(t["conc"])) for t in truth["cell_number_drop_drug_doses"]}
             dlab = {r["dd"]: (r["drug"], float(r["conc"])) for r in de[["dd", "drug", "conc"]].drop_duplicates("dd")
                     .to_dict("records")}
             for sign, key in ((1, "up"), (-1, "dn")):
@@ -540,8 +547,8 @@ def run_all(out, data, truth, check):
                         if alert and "toxic" in fl[code - 1][0] and dlab.get(dd_) in tox:
                             seen_toxic.add(dlab[dd_])
             return (not bad and n_alert > 0 and seen_toxic == tox,
-                    f"{n_alert} listed rows with an alert; planted toxic drug-doses shown with '⚠ toxic': "
-                    f"{sorted(seen_toxic)} of {sorted(tox)}; mismatches: {bad[:3]}")
+                    f"{n_alert} listed rows with an alert; planted cell-number-drop drug-doses shown with the "
+                    f"e1e107c alert: {sorted(seen_toxic)} of {sorted(tox)}; mismatches: {bad[:3]}")
         check("map", "flagged drug-doses stay in the side panel's lists, with an alert", map_alerts_not_removed)
 
         # the line rows (the strongest drug-dose up and down, and each way the strongest without an alert) are
@@ -554,7 +561,7 @@ def run_all(out, data, truth, check):
             try:
                 from playwright.sync_api import sync_playwright
             except ImportError:
-                return "warn", "Playwright not installed: browser check skipped"
+                return "skip", "browser: Playwright not installed: browser check skipped"
             res = {}
             try:
                 with sync_playwright() as p:
@@ -628,7 +635,7 @@ def run_all(out, data, truth, check):
                         b.close()
             except Exception as e:  # noqa: BLE001
                 if "Executable doesn't exist" in str(e) or "playwright install" in str(e):
-                    return "warn", "Playwright's Chromium is not installed: browser check skipped"
+                    return "skip", "browser: Playwright's Chromium is not installed: browser check skipped"
                 raise
             sp, tr, ax, dp = res["spread"], res["tour"], res["axes"], res["depth"]
             dflt = res.get("default") or (None, None)
@@ -648,9 +655,9 @@ def run_all(out, data, truth, check):
 
     # ---------------------------------------------------------------- look-ups
     def lookup_gene():
-        """`tahoe gene HMOX1` names the NRF2 activators among the drugs that raise it, and NRF2 targets among the
-        genes that move with it: NRF2_CORE, or (since the direction plants) the SYNTH NRF2 targets NRF2_EXT, which
-        respond to the same activators by construction and can fill its partner list (on seed 1 they push NQO1 out
+        """`tahoe gene HMOX1` names the drugs of the NRF2 plant among the drugs that raise it, and NRF2 targets among
+        the genes that move with it: NRF2_CORE, or (since the direction plants) the SYNTH NRF2 targets NRF2_EXT, which
+        respond to the same drugs by construction and can fill its partner list (on seed 1 they push NQO1 out
         of the 15 shown)"""
         r = subprocess.run([sys.executable, "-m", "tahoemap", "gene", "HMOX1", "--data", data, "--out", out],
                            cwd=REPO, capture_output=True, text=True, encoding="utf-8")
@@ -683,7 +690,7 @@ def run_all(out, data, truth, check):
 
 def fix_back_checks(out, check):
     """tests/test_fix_back.py: its unit checks (toy inputs) and its checks of this output, each a 'fix-back' check:
-    caveats next to named values, per-line signs, the line cards' selective drug-doses, the report's wording, the
+    marks next to named values, per-line signs, the line cards' selective drug-doses, the report's wording, the
     direction notes of changed rules, Tahoe's annotation without the metadata file, the ChEMBL / Compara progress and
     the PubChem retry."""
     sys.path.insert(0, os.path.join(REPO, "tests"))
@@ -693,13 +700,15 @@ def fix_back_checks(out, check):
         check("fix-back", "tests/test_fix_back.py", lambda e=e: (False, f"not importable: {e}"))
         return
     for name, fn in FB.UNIT + FB.output_checks(out):
-        check("fix-back", name, fn)
+        check("fix-back", name, fn, block=f"test_fix_back::{fn.__name__}")
 
 
-def _report(check, stage, results):
-    """Each (name, ok, detail) of a package's check(...) as one run_tests check (ok True, False or 'warn')."""
+def _report(check, stage, results, stem):
+    """Each (name, ok, detail) of a package's check(...) as one block <stem>::<name> (ok True, False, 'warn' or
+    'skip')."""
     for name, ok, detail in results:
-        check(stage, name, lambda ok=ok, detail=detail: ("warn" if ok == "warn" else ok is True, detail))
+        check(stage, name, lambda ok=ok, detail=detail: (ok if ok in ("warn", "skip") else ok is True, detail),
+              block=f"{stem}::{name}")
 
 
 def package_checks(out, data, check):
@@ -708,16 +717,13 @@ def package_checks(out, data, check):
     if os.path.exists(os.path.join(out, "direction", "edges.parquet")):
         try:
             import test_direction as TD
-            _report(check, "direction", TD.check(out, data))
+            _report(check, "direction", TD.check(out, data), "test_direction")
         except Exception as e:  # noqa: BLE001
-            check("direction", "tests/test_direction.py check(out)", lambda e=e: (False, f"{type(e).__name__}: {e}"))
+            check("direction", "tests/test_direction.py check(out)", lambda e=e: (False, f"{type(e).__name__}: {e}"),
+                  block="test_direction::check")
     if os.path.exists(os.path.join(out, "map", "gene_map.html")):
-        try:
-            import test_surfaces as TS
-            _report(check, "surfaces", TS.check(out, data))
-        except Exception as e:  # noqa: BLE001
-            check("surfaces", "tests/test_surfaces.py check(out, data)",
-                  lambda e=e: (False, f"{type(e).__name__}: {e}"))
+        import test_surfaces as TS
+        TS.check(out, data, report=check)
     if os.path.exists(os.path.join(out, "stages", "explorer.json")):
         import test_explorer as TX
         TX.check(out, data, report=check)
@@ -730,13 +736,14 @@ def package_checks(out, data, check):
 
 # ---------------------------------------------------------------- look-ups: probable direction (tahoemap/query.py)
 def _planted_null(data):
-    """The planted natural knockout's gene (ground_truth.json 'direction' 'gluco_coactivator_null'; the first GLUCO
-    gene, which differs between seeds: SYNTH0881 on seed 0)."""
+    """The planted null gene of ground_truth.json direction.gluco_coactivator_null.source (seed dependent); a
+    missing entry raises KeyError (no fixed fallback)."""
+    with open(os.path.join(data, "ground_truth.json"), encoding="utf-8") as fh:
+        t = json.load(fh)
     try:
-        with open(os.path.join(data, "ground_truth.json"), encoding="utf-8") as fh:
-            return json.load(fh)["direction"]["gluco_coactivator_null"]["source"]
-    except (OSError, ValueError, KeyError, TypeError):
-        return "SYNTH0881"
+        return t["direction"]["gluco_coactivator_null"]["source"]
+    except (KeyError, TypeError) as e:
+        raise KeyError("direction.gluco_coactivator_null.source not in ground_truth.json") from e
 
 
 def _tp53_cells_drug(dv):
@@ -751,11 +758,11 @@ def _tp53_cells_drug(dv):
 
 
 def lookup_direction(out, data):
-    """the look-ups' probable direction (direction stage) on the synthetic run: `gene` lists upstream, downstream and
-    cells rows as direction_view orders, caps (the cap rule) and words them (edge line, counts, more text), with the
-    legend and the caveat; `drug` the genes that set how the cells fare under it and its drug-target arrows; `line` the
-    TP53 loss-of-function group and the planted natural knockout (SYNTH0881 on seed 0) with their arrows; `pair` the
-    arrow either way with every alert in full and a shared upstream gene (its arrows marked when they carry an alert);
+    """the look-ups' `direction` lists (direction stage) on the synthetic run: `gene` lists `upstream`, `downstream` and
+    `cells` rows as direction_view orders, caps (the cap rule) and words them (edge line, counts, more text), with the
+    legend and the note; `drug` the genes that set how the cells fare under it and its drug-target arrows; `line` the
+    TP53 loss-of-function group and the planted gene loss (`ground_truth.json` names it) with their arrows; `pair` the
+    arrow either way with every alert in full and a shared `upstream` gene (its arrows marked when they carry an alert);
     `gene` of a drug target that is no measured gene lists that target's arrows (all of them with a large --top, which
     its capped list names), and `pair` of it with a measured gene gives the arrows with every alert in full; a cp1252
     console (a Windows redirect) gets '->' and '!' with every line <= 120 characters; an output without the stage
@@ -780,7 +787,7 @@ def lookup_direction(out, data):
         return t.split(head, 1)[1].split(stop, 1)[0] if head in t else ""
 
     def blocks(t):
-        """{rank: the row's text, whitespace-normalised} of a probable-direction list."""
+        """{rank: the row's text, whitespace-normalised} of a `direction` list."""
         out_, cur = {}, None
         for ln in t.splitlines():
             m = re.match(r"^  ( {0,2}\d{1,3})  (\S.*)$", ln)
@@ -948,12 +955,12 @@ def lookup_direction(out, data):
 
 # ---------------------------------------------------------------- map: probable direction (tahoemap/html_map.py)
 def map_direction(out, html):
-    """the map's probable direction (direction stage): the page holds every display row of direction_view that touches
-    one of its genes (the others are counted); in a headless browser every gene's upstream, downstream and cells lists
-    are direction_view's rows in its order and words (edge_line), cut by its cap rule with its counts, and 'show all'
-    lists them all; a gene link in a row selects that gene; the neighbourhood draws one arrow per ordered pair of genes
-    shown (its strongest row), '+ its genes' adds a gene's up- and downstream genes and 'off' removes the arrows; a
-    page without the stage says so; no script errors"""
+    """the map's `direction` lists (direction stage): the page holds every display row of direction_view that touches
+    one of its genes (the others are counted); in a headless browser every gene's `upstream`, `downstream` and
+    `cells` lists are direction_view's rows in its order and words (edge_line), cut by its cap rule with its counts, and
+    'show all' lists them all; a gene link in a row selects that gene; the neighbourhood draws one arrow per ordered
+    pair of genes shown (its strongest row), '+ its genes' adds a gene's `upstream` and `downstream` genes and 'off'
+    removes the arrows; a page without the stage says so; no script errors"""
     from tahoemap import direction_view as DV
     from tahoemap import html_map as HM
     dv = DV.load(out, cache=False)
@@ -970,7 +977,7 @@ def map_direction(out, html):
     try:
         from playwright.sync_api import sync_playwright
     except ImportError:
-        return "warn", "Playwright not installed: browser check skipped"
+        return "skip", "browser: Playwright not installed: browser check skipped"
     cap, res, errs = int(dr.get("cap") or 8), {}, []
     want = {}                                    # entry -> {list: [edge_line], ...} from direction_view
     for e, c in enumerate(D["col"]):
@@ -1079,7 +1086,7 @@ def map_direction(out, html):
                 b.close()
     except Exception as e:  # noqa: BLE001
         if "Executable doesn't exist" in str(e) or "playwright install" in str(e):
-            return "warn", "Playwright's Chromium is not installed: browser check skipped"
+            return "skip", "browser: Playwright's Chromium is not installed: browser check skipped"
         raise
     finally:
         if os.path.exists(old):
@@ -1108,8 +1115,8 @@ def _table_wide(e):
 
 def direction_checks(out, truth, check, col):
     """The direction stage on the synthetic run: its stamp and outputs, the format of every edge, the planted answers
-    (TP53 -> p53 targets and -> cells under DNA-damaging drugs; NFE2L2's level -> the NRF2 targets; a natural knockout
-    of the glucocorticoid co-activator -> its partners), the negative controls, direction_view's rows and wording, its
+    (TP53 -> p53 targets and -> cells under DNA-damaging drugs; NFE2L2's level -> the NRF2 targets; a planted loss
+    of the glucocorticoid coregulator -> its partners), the negative controls, direction_view's rows and wording, its
     place among the stages, and its section of the validation report."""
     from tahoemap import direction as Dm
     from tahoemap import direction_view as DV
@@ -1383,14 +1390,14 @@ NFE2L2_MIN = 6              # level edges NFE2L2 -> NRF2 targets the synthetic r
 
 
 # ---------------------------------------------------------------- the vault's direction sections (tahoemap/vault.py)
-def vault_direction(out, col, gK, null_src="SYNTH0881"):
+def vault_direction(out, col, gK, null_src):
     """The vault's direction sections on the synthetic run: the concept note (generated, linked from Home, with the
-    controls of direction/controls.json); every gene note has 'Direction (probable)', its arrows are those of
-    direction_view (vault.direction_positions == upstream / downstream / cells for every gene; the frontmatter
-    counts); CDKN1A's upstream table has TP53 at its grade with its sign words (and At a glance says so); TP53's
-    downstream list follows the cap rule and names the cells under a drug-dose; a drug note lists the genes that set
-    how its cells fare and its drug-target arrows; a line note lists its genotype groups and natural knockouts with
-    their arrows; an output without the stage reads 'has not run' in each section, without a crash."""
+    controls of direction/controls.json); every gene note has the e1e107c direction heading vault.py writes, its arrows
+    are those of direction_view (vault.direction_positions == `upstream` / `downstream` / `cells` for every gene; the
+    frontmatter counts); CDKN1A's `upstream` table has TP53 at its grade with its sign words (and At a glance says so);
+    TP53's `downstream` list follows the cap rule and names the cells under a drug-dose; a drug note lists the genes
+    that set how its cells fare and its drug-target arrows; a line note lists its genotype groups and planted gene
+    losses with their arrows; an output without the stage reads 'has not run' in each section, without a crash."""
     import contextlib
     import io
     from tahoemap import direction_view as DV
@@ -1565,14 +1572,14 @@ def _tokens(flags):
 
 def wave2_checks(out, data, truth, check, col, gK):
     """The rules the second wave added (packages W1-W7), on the planted answers of ground_truth.json: the shared
-    artifact-flag list; clean = not common.has_artifact on every table; the neighbouring-well rule (tiers, tokens,
-    the per-gene reading, the validation section, the module and direction drug lists); the translation-inhibitor
-    caveat; dose and plate; the rough DMSO-referenced fold change; drug_line_response (growth, response strength,
-    selectivity); TP53 'not recorded'; Tahoe and ChEMBL annotations and mechanism classes; the tables README; the
-    direction VERSION 5 rules (test_direction.v5_checks, D1-D17), the drug-target classes and the stage order; the
-    relations, embed and graph rules (lineage pairs, read-sharing copies, counts in two units, drug-dose similarity,
-    covariates, partner preservation, modules.gmt); and the validation report's new sections and labels. A planted
-    effect that the synthetic data make too small to detect is a WARN with the reason (named in the detail)."""
+    `ARTIFACT_FLAGS` list; `clean` = not `common.has_artifact` on every table; the neighbouring-well rule (tiers,
+    tokens, the per-gene reading, the validation section, the module and direction drug lists); the
+    translation-inhibitor note; dose and plate; the rough DMSO-referenced fold change; drug_line_response (growth,
+    response strength, selectivity); TP53 'not recorded'; Tahoe and ChEMBL annotations and MoA classes; the tables
+    README; the direction VERSION 5 rules (test_direction.v5_checks, D1-D17), the drug-target classes and the stage
+    order; the relations, embed and graph rules (lineage pairs, read-sharing copies, counts in two units, drug-dose
+    similarity, covariates, partner preservation, modules.gmt); and the validation report's new sections and labels. A
+    planted effect that the synthetic data make too small to detect is a WARN with the reason (named in the detail)."""
     from tahoemap import common as CM
     from tahoemap import tables as TB
     tb = os.path.join(out, "tables")
@@ -1995,8 +2002,8 @@ def wave2_checks(out, data, truth, check, col, gK):
     def dd_annotations():
         """tables VERSION 7: drugdoses.parquet carries the drug's chembl_mechanisms and annotation_alert, equal to
         drugs.parquet by drug on every row (the same for each dose), documented in the drugdoses section of the README;
-        the validation README calls the top-dose tier 'an alert, not an artifact flag' and 'translation inhibitor' a
-        caveat (validate VERSION 9)."""
+        the validation README calls the top-dose tier an alert and not a flag of `ARTIFACT_FLAGS` (the e1e107c sentence
+        validate.py writes) and 'translation inhibitor' a note (validate VERSION 9)."""
         st = json.load(open(os.path.join(out, "stages", "tables.json"), encoding="utf-8"))
         cols = [c for c in TB.DD_FROM_DRUGS if c in dd]
         ref = drugs.set_index("drug")
@@ -2030,7 +2037,7 @@ def wave2_checks(out, data, truth, check, col, gK):
             sys.path.insert(0, os.path.join(REPO, "tests"))
             import test_direction as TD
             for name, fn in TD.v5_checks(out, data, e, g, ctl, dinfo, truth):
-                check("direction", name, fn)
+                check("direction", name, fn, block=f"test_direction::{name}")
         except Exception as ex:  # noqa: BLE001
             check("direction", "the VERSION 5 rules (tests/test_direction.py v5_checks)",
                   lambda ex=ex: (False, f"{type(ex).__name__}: {ex}"))
@@ -2298,9 +2305,9 @@ def _validation_checks(out, vd, truth, check):
           report_order)
 
     def line_controls():
-        """The planted KRAS lines rank first by sel_z; the planted TP53-wild-type response ranks first by one of the
-        two measures: response strength (NaN with fewer than 20 significant genes: Topotecan 5 µM on seed 0, both
-        drugs on seed 1) or sel_z (the lines move 0-2 genes past the per-line cut: 0.52 / 0.71 on seed 0)."""
+        """The planted KRAS lines rank first by sel_z; the planted response of the TP53-not-altered lines ranks first
+        by one of the two measures: response strength (NaN with fewer than 20 significant genes: Topotecan 5 µM on seed
+        0, both drugs on seed 1) or sel_z (the lines move 0-2 genes past the per-line cut: 0.52 / 0.71 on seed 0)."""
         lc = pd.read_csv(os.path.join(vd, "line_controls.csv"))
         tr = lc[lc["control"].str.contains("Trametinib")]
         tp = lc[lc["control"].str.contains("tp53_wt")]

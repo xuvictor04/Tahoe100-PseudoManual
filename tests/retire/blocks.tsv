@@ -1,0 +1,224 @@
+block_id	file	e1e107c_lines	owner	aliases	required	platform
+checks::method v3 complete	tests/checks.py	51-53	core	effects: method v3 complete	land	any
+checks::plate13 unreliable, failed well removed	tests/checks.py	54-57	core	effects: plate13 unreliable, failed well removed	land	any
+checks::per-line residuals reproduce the atlas exactly	tests/checks.py	64-64	core	tensor: per-line residuals reproduce the atlas exactly	land	any
+checks::per-line fold changes collapse to the atlas's	tests/checks.py	97-97	core	tensor: per-line fold changes collapse to the atlas's	land	any
+checks::ambient-only lines and low-count profiles are NaN	tests/checks.py	109-109	core	tensor: ambient-only lines and low-count profiles are NaN	land	any
+checks::a gene made by few lines is measured only in those (ambient rule)	tests/checks.py	120-120	core	tensor: a gene made by few lines is measured only in those (ambient rule)	land	any
+checks::p53 targets rise only in TP53-wild-type lines	tests/checks.py	132-132	core	tensor: p53 targets rise only in TP53-wild-type lines	land	any
+checks::CDKN1A best clean raiser is a DNA-damage drug	tests/checks.py	147-149	tables	tables: CDKN1A best clean raiser is a DNA-damage drug	land	any
+checks::HMOX1 best clean raiser is an NRF2 / proteotoxic drug	tests/checks.py	150-151	tables	tables: HMOX1 best clean raiser is an NRF2 / proteotoxic drug	land	any
+checks::FTH1 / FTL lowered by ciclopirox	tests/checks.py	158-158	tables	tables: FTH1 / FTL lowered by ciclopirox	land	any
+checks::line_effects has every gene x line	tests/checks.py	159-161	tables	tables: line_effects has every gene x line	land	any
+checks::per-line |z| cut is calibrated and used	tests/checks.py	180-180	tables	tables: per-line |z| cut is calibrated and used	land	any
+checks::un-planted genes rarely pass the per-line cut	tests/checks.py	192-192	tables	tables: un-planted genes rarely pass the per-line cut	land	any
+checks::per-line p53 response is in drug_line_top, TP53-WT lines only	tests/checks.py	202-202	tables	tables: per-line p53 response is in drug_line_top, TP53-WT lines only	land	any
+checks::'expressed' is the tensor's line_measured	tests/checks.py	210-210	tables	tables: 'expressed' is the tensor's line_measured	land	any
+checks::lines.n_dd_depleted: abundance-trusted drug-doses, -1 = not measured	tests/checks.py	232-232	tables	tables: lines.n_dd_depleted: abundance-trusted drug-doses, -1 = not measured	land	any
+checks::planted modules are tight in the vector space	tests/checks.py	257-257	space	embed: planted modules are tight in the vector space	land	any
+checks::random gene pairs are unrelated	tests/checks.py	265-265	space	embed: random gene pairs are unrelated	land	any
+checks::opposite modules point opposite ways	tests/checks.py	270-270	space	embed: opposite modules point opposite ways	land	any
+checks::HMOX1 moves with the NRF2 core	tests/checks.py	285-285	space	relations: HMOX1 moves with the NRF2 core	land	any
+checks::sign-concordance FDR is calibrated and monotone	tests/checks.py	292-292	space	relations: sign-concordance FDR is calibrated and monotone	land	any
+checks::un-planted genes rarely form strong relations	tests/checks.py	304-304	space	relations: un-planted genes rarely form strong relations	land	any
+checks::opposite modules share a module, on opposite arms	tests/checks.py	322-322	space	graph: opposite modules share a module, on opposite arms	land	any
+checks::opposite genes: together on the nodal map, apart on the signed map	tests/checks.py	344-344	space	graph: opposite genes: together on the nodal map, apart on the signed map	land	any
+checks::report written	tests/checks.py	352-354	validate-genotype	validate: report written	land	any
+checks::a note per gene and no unresolved links	tests/checks.py	377-377	vault	vault: a note per gene and no unresolved links	land	any
+checks::direction sections: gene, drug and line notes, the concept note, an output without the stage	tests/checks.py	378-379	vault	vault: direction sections: gene, drug and line notes, the concept note, an output without the stage	land	any
+checks::self-contained HTML map	tests/checks.py	384-388	map	map: self-contained HTML map	land	any
+checks::tabs, and the graph edges for the physics tabs	tests/checks.py	421-421	map	map: tabs, and the graph edges for the physics tabs	land	any
+checks::physics tabs run; the sign switch parts the planted HDAC arms	tests/checks.py	472-472	map	map: physics tabs run; the sign switch parts the planted HDAC arms	land	any
+checks::the spread layouts move the modules apart	tests/checks.py	498-498	map	map: the spread layouts move the modules apart	land	any
+checks::flagged drug-doses stay in the side panel's lists, with an alert	tests/checks.py	545-545	map	map: flagged drug-doses stay in the side panel's lists, with an alert	land	any
+checks::opens at Spread 1; spread slider, tour, axis mode, neighbourhood depth, alerts in the side panel	tests/checks.py	644-645	map	map: opens at Spread 1; spread slider, tour, axis mode, neighbourhood depth, alerts in the side panel	land	any
+checks::probable direction: side-panel lists = direction_view, arrows and their toggles, an older output	tests/checks.py	646-647	map	map: probable direction: side-panel lists = direction_view, arrows and their toggles, an older output	land	any
+checks::tahoe gene HMOX1 answers the question	tests/checks.py	666-666	lookups	query: tahoe gene HMOX1 answers the question	land	any
+checks::probable direction in gene / drug / line / pair: direction_view's rows, order, cap rule and words; a cp1252 console; an output without the stage	tests/checks.py	667-668	lookups	query: probable direction in gene / drug / line / pair: direction_view's rows, order, cap rule and words; a cp1252 console; an output without the stage	land	any
+checks::--redo removes the finished plates before the build (a run without it resumes from them)	tests/checks.py	670-671	core	run: --redo removes the finished plates before the build (a run without it resumes from them)	land	any
+checks::tests/test_fix_back.py	tests/checks.py	693-693	harness	fix-back: tests/test_fix_back.py	land	any
+checks::tests/test_direction.py check(out)	tests/checks.py	713-713	comparisons	direction: tests/test_direction.py check(out)	land	any
+checks::registered after map: when only its page files (tahoemap/explorer_app) change, run copies only them (the data files are not touched); status shows its volumes, row counts and checks	tests/checks.py	724-726	explorer-data	explorer: registered after map: when only its page files (tahoemap/explorer_app) change, run copies only them (the data files are not touched); status shows its volumes, row counts and checks	land	any
+checks::the explorer stage ran (stages/explorer.json)	tests/checks.py	728-728	explorer-data	explorer: the explorer stage ran (stages/explorer.json)	land	any
+checks::stage stamp and outputs (edges, groups, controls, info, README with every column)	tests/checks.py	1130-1130	comparisons	direction: stage stamp and outputs (edges, groups, controls, info, README with every column)	land	any
+checks::every edge has p, q, grade, kind, sign and alerts in the right format (and the grade rules)	tests/checks.py	1186-1187	comparisons	direction: every edge has p, q, grade, kind, sign and alerts in the right format (and the grade rules)	land	any
+checks::rise or fall: rise_share, the mixed alert, a one-way target's headline drug-dose in its main direction	tests/checks.py	1226-1227	comparisons	direction: rise or fall: rise_share, the mixed alert, a one-way target's headline drug-dose in its main direction	land	any
+checks::TP53 -> CDKN1A and other p53 targets (sign +1, grade A or B)	tests/checks.py	1236-1236	comparisons	direction: TP53 -> CDKN1A and other p53 targets (sign +1, grade A or B)	land	any
+checks::TP53 -> cells under the DNA-damaging drugs (sign -1)	tests/checks.py	1245-1245	comparisons	direction: TP53 -> cells under the DNA-damaging drugs (sign -1)	land	any
+checks::a gene's natural level -> its partners' response (NFE2L2 -> NRF2 targets; no reverse or unplanted edge called 'direction clear')	tests/checks.py	1275-1276	comparisons	direction: a gene's natural level -> its partners' response (NFE2L2 -> NRF2 targets; no reverse or unplanted edge called 'direction clear')	land	any
+checks::a natural knockout -> its partners respond less (null_response, sign +1, grade B)	tests/checks.py	1294-1295	comparisons	direction: a natural knockout -> its partners respond less (null_response, sign +1, grade B)	land	any
+checks::negative controls (random pseudo-groups, permuted levels) are not above what is expected	tests/checks.py	1309-1310	comparisons	direction: negative controls (random pseudo-groups, permuted levels) are not above what is expected	land	any
+checks::direction_view: every edge in one display row, in order, look-ups, cap rule, wording	tests/checks.py	1344-1344	comparisons	direction: direction_view: every edge in one display row, in order, look-ups, cap rule, wording	land	any
+checks::registered after graph: a finished older output runs direction, validate, vault, map, explorer	tests/checks.py	1363-1365	comparisons	direction: registered after graph: a finished older output runs direction, validate, vault, map, explorer	land	any
+checks::validation report: the Direction section (controls, expected false edges, planted answers)	tests/checks.py	1378-1379	comparisons	direction: validation report: the Direction section (controls, expected false edges, planted answers)	land	any
+checks::only atlas_core.py, common.py and tests/test_port.py use atlas_core's has_artifact / ARTIFACT_FLAGS (every other module reads common's list of 8)	tests/checks.py	1589-1590	core	code: only atlas_core.py, common.py and tests/test_port.py use atlas_core's has_artifact / ARTIFACT_FLAGS (every other module reads common's list of 8)	land	any
+checks::second-wave tables (tables VERSION 5)	tests/checks.py	1593-1594	tables	tables: second-wave tables (tables VERSION 5)	land	any
+checks::clean == not common.has_artifact(flags) on every drug_effects, drug_line_top and line_effects *_all row	tests/checks.py	1631-1632	tables	tables: clean == not common.has_artifact(flags) on every drug_effects, drug_line_top and line_effects *_all row	land	any
+checks::(a) neighbouring wells: the planted copy is tier 'artifact' with its partner, wells and token (flags of record, not the atlas flags)	tests/checks.py	1650-1651	tables	tables: (a) neighbouring wells: the planted copy is tier 'artifact' with its partner, wells and token (flags of record, not the atlas flags)	land	any
+checks::(b) the per-gene reading: the artifact token only on the genes the neighbour moves the same way; the other genes read '(not this gene)' and keep their clean	tests/checks.py	1684-1685	tables	tables: (b) the per-gene reading: the artifact token only on the genes the neighbour moves the same way; the other genes read '(not this gene)' and keep their clean	land	any
+checks::(c) a copy at the drug's top dose is tier 'top dose': a caveat token, the rows stay clean	tests/checks.py	1694-1695	tables	tables: (c) a copy at the drug's top dose is tier 'top dose': a caveat token, the rows stay clean	land	any
+checks::(d) the source well and the copy's other doses have no tier; no other artifact tier	tests/checks.py	1706-1706	tables	tables: (d) the source well and the copy's other doses have no tier; no other artifact tier	land	any
+checks::(e) the flagged copy is never a planted gene's best clean raiser	tests/checks.py	1714-1714	tables	tables: (e) the flagged copy is never a planted gene's best clean raiser	land	any
+checks::(f) tables VERSION 5: info.json neighbour_rule names the same tiers, partners and wells as drugdoses.parquet	tests/checks.py	1731-1732	tables	tables: (f) tables VERSION 5: info.json neighbour_rule names the same tiers, partners and wells as drugdoses.parquet	land	any
+checks::section 4 (neighbouring wells): the planted artifact and top-dose tiers, one row per drug-dose with a tier, the counts of tables/info.json	tests/checks.py	1753-1754	validate-genotype	validate: section 4 (neighbouring wells): the planted artifact and top-dose tiers, one row per drug-dose with a tier, the counts of tables/info.json	land	any
+checks::the module drug lists mark the neighbouring-well copy with '⚠ ... like a neighbouring well'	tests/checks.py	1764-1765	space	graph: the module drug lists mark the neighbouring-well copy with '⚠ ... like a neighbouring well'	land	any
+checks::the direction drug-dose lists name 'like a neighbouring well' (artifact flags) for the copy	tests/checks.py	1787-1788	comparisons	direction: the direction drug-dose lists name 'like a neighbouring well' (artifact flags) for the copy	land	any
+checks::neighbouring wells: planted answers	tests/checks.py	1790-1791	tables	tables: neighbouring wells: planted answers	land	any
+checks::(g) translation inhibitor: the drug-dose token, 'rise under a translation inhibitor' on its rising rows only, caveats never change clean	tests/checks.py	1818-1819	tables	tables: (g) translation inhibitor: the drug-dose token, 'rise under a translation inhibitor' on its rising rows only, caveats never change clean	land	any
+checks::the translation inhibitor's drug note shows its class line with the source, and both annotations	tests/checks.py	1829-1830	vault	vault: the translation inhibitor's drug note shows its class line with the source, and both annotations	land	any
+checks::sections 1 and 9: the translation-inhibitor caveat words and the raisers without translation inhibitors	tests/checks.py	1845-1846	validate-genotype	validate: sections 1 and 9: the translation-inhibitor caveat words and the raisers without translation inhibitors	land	any
+checks::(h) the rough DMSO-referenced fold change: lfc_vs_dmso = lfc + the plates' DMSO offset	tests/checks.py	1868-1869	tables	tables: (h) the rough DMSO-referenced fold change: lfc_vs_dmso = lfc + the plates' DMSO offset	land	any
+checks::(i) drug_line_response: growth and response strength bit for bit, the depleted counts, the selectivity rule	tests/checks.py	1902-1903	tables	tables: (i) drug_line_response: growth and response strength bit for bit, the depleted counts, the selectivity rule	land	any
+checks::(i) KRAS codon-12 selectivity: the planted MEK inhibitor is selective in the KRAS codon-12 lines	tests/checks.py	1932-1933	tables	tables: (i) KRAS codon-12 selectivity: the planted MEK inhibitor is selective in the KRAS codon-12 lines	land	any
+checks::(j) TP53 'not recorded' (never 'wild type')	tests/checks.py	1944-1944	tables	tables: (j) TP53 'not recorded' (never 'wild type')	land	any
+checks::(k) dose = plate: dose_plates, doses_share_a_plate, n_wells	tests/checks.py	1965-1965	tables	tables: (k) dose = plate: dose_plates, doses_share_a_plate, n_wells	land	any
+checks::(l) Tahoe and ChEMBL annotations side by side, mechanism classes (offline fixture: 93 of 94 drugs matched)	tests/checks.py	1980-1981	tables	tables: (l) Tahoe and ChEMBL annotations side by side, mechanism classes (offline fixture: 93 of 94 drugs matched)	land	any
+checks::(m) tables/README.md documents every column and the new rules; the GMT of call sets	tests/checks.py	1993-1993	tables	tables: (m) tables/README.md documents every column and the new rules; the GMT of call sets	land	any
+checks::(n) drugdoses carries the drug's chembl_mechanisms and annotation_alert (= tables/drugs by drug), documented; the validation README's words for the top-dose tier	tests/checks.py	2019-2020	tables	tables: (n) drugdoses carries the drug's chembl_mechanisms and annotation_alert (= tables/drugs by drug), documented; the validation README's words for the top-dose tier	land	any
+checks::the VERSION 5 rules (tests/test_direction.py v5_checks)	tests/checks.py	2035-2036	comparisons	direction: the VERSION 5 rules (tests/test_direction.py v5_checks)	land	any
+checks::drug-target classes: NR3C1 -> GLUCO and HMGCR -> CHOL >= 40%, MTOR -> RIBI >= 7; readings say 'compounds annotated to ...'	tests/checks.py	2053-2054	comparisons	direction: drug-target classes: NR3C1 -> GLUCO and HMGCR -> CHOL >= 40%, MTOR -> RIBI >= 7; readings say 'compounds annotated to ...'	land	any
+checks::stage order: reference right after tensor; without it every later stage runs again (tables reads its drug annotations)	tests/checks.py	2076-2077	core	run: stage order: reference right after tensor; without it every later stage runs again (tables reads its drug annotations)	land	any
+checks::lineage pairs: the planted lineage-restricted genes are marked, their broad twin is not	tests/checks.py	2102-2103	space	relations: lineage pairs: the planted lineage-restricted genes are marked, their broad twin is not	land	any
+checks::counts in two units (rows and pairs); read-sharing copies not assessed without HGNC and Compara	tests/checks.py	2122-2123	space	relations: counts in two units (rows and pairs); read-sharing copies not assessed without HGNC and Compara	land	any
+checks::drug-dose similarity (50 per drug-dose), flags of record, salt-form and resemblance notes, broad components named	tests/checks.py	2161-2162	space	embed: drug-dose similarity (50 per drug-dose), flags of record, salt-form and resemblance notes, broad components named	land	any
+checks::module covariates, partner preservation of the four layouts, modules.gmt	tests/checks.py	2184-2184	space	graph: module covariates, partner preservation of the four layouts, modules.gmt	land	any
+checks::(a) the HDAC module is named by its driving class (HDAC inhibitors), not by Carbamazepine (Tahoe calls it an HDAC inhibitor; ChEMBL does not)	tests/checks.py	2217-2218	validate-genotype	validate: (a) the HDAC module is named by its driving class (HDAC inhibitors), not by Carbamazepine (Tahoe calls it an HDAC inhibitor; ChEMBL does not)	land	any
+checks::(b) the glucocorticoid module: 'raised by glucocorticoid receptor agonist' (>= 3 of the 4)	tests/checks.py	2227-2228	validate-genotype	validate: (b) the glucocorticoid module: 'raised by glucocorticoid receptor agonist' (>= 3 of the 4)	land	any
+checks::(c) the ribosome-biogenesis module: 'lowered by' an mTOR class (>= 3 of the 5)	tests/checks.py	2251-2251	validate-genotype	validate: (c) the ribosome-biogenesis module: 'lowered by' an mTOR class (>= 3 of the 5)	land	any
+checks::(d) curated control sets keep their labels (NRF2, DREAM, E2F, proteasome)	tests/checks.py	2259-2259	validate-genotype	validate: (d) curated control sets keep their labels (NRF2, DREAM, E2F, proteasome)	land	any
+checks::(e) every label row has label_weak, label_drugs, label_display, label_alert	tests/checks.py	2267-2267	validate-genotype	validate: (e) every label row has label_weak, label_drugs, label_display, label_alert	land	any
+checks::(f) the lineage-restricted module carries its alert and tag; the others do not	tests/checks.py	2286-2286	validate-genotype	validate: (f) the lineage-restricted module carries its alert and tag; the others do not	land	any
+checks::report: sections 1-10 then Caveats and Files; section 3 by Tahoe and by ChEMBL classes	tests/checks.py	2297-2298	validate-genotype	validate: report: sections 1-10 then Caveats and Files; section 3 by Tahoe and by ChEMBL classes	land	any
+checks::section 8: line-selective positive controls (KRAS plant by sel_z, TP53 by response strength or sel_z)	tests/checks.py	2312-2313	validate-genotype	validate: section 8: line-selective positive controls (KRAS plant by sel_z, TP53 by response strength or sel_z)	land	any
+checks::section 10: the p53 control counts rises only (the planted falling target is not counted); the natural knockouts' random-gene rates	tests/checks.py	2322-2323	validate-genotype	validate: section 10: the p53 control counts rises only (the planted falling target is not counted); the natural knockouts' random-gene rates	land	any
+checks::novel_edges.csv has the lineage and read-sharing columns; metrics.json counts them	tests/checks.py	2334-2335	validate-genotype	validate: novel_edges.csv has the lineage and read-sharing columns; metrics.json counts them	land	any
+test_fix_back::value_marks	tests/test_fix_back.py	62-70	vault	F1 a named value carries its caveats (vault.value_marks)	land	any
+test_fix_back::per_line_rise	tests/test_fix_back.py	74-82	tables	F2 a per-line cell reads the translation-inhibitor token from its own sign	land	any
+test_fix_back::baseline_absent	tests/test_fix_back.py	109-115	comparisons	F4 baseline grade A needs the target expressed in most lines of each side	land	any
+test_fix_back::coabsent_distance	tests/test_fix_back.py	118-127	comparisons	F3 'a shared deletion' (grade C) only near the source; else lineage or the source's loss	land	any
+test_fix_back::changed_notes	tests/test_fix_back.py	131-139	comparisons	F5 the notes of changed rules are a note tier	land	any
+test_fix_back::dose_response_tier	tests/test_fix_back.py	143-158	tables	F6 neighbouring wells: 'dose response' tier and the chance rate of the top-dose alert	land	any
+test_fix_back::class_plural	tests/test_fix_back.py	162-169	xref	F7 class names as plural noun phrases	land	any
+test_fix_back::selective_lines	tests/test_fix_back.py	173-185	vault	R1 a line card's selective drug-doses	land	any
+test_fix_back::unknown_mechanism	tests/test_fix_back.py	189-206	xref	R9 a ChEMBL mechanism 'Unknown' is no mechanism	land	any
+test_fix_back::report_words	tests/test_fix_back.py	210-217	validate-genotype	R11 the validation report's words	land	any
+test_fix_back::compara_progress	tests/test_fix_back.py	240-260	reference	PC-1 the Compara stream logs its progress	land	any
+test_fix_back::chembl_progress	tests/test_fix_back.py	263-273	reference	PC-4 the ChEMBL fetch logs each request	land	any
+test_fix_back::pubchem_failed	tests/test_fix_back.py	276-296	reference	PC-5 a ChEMBL fetch without PubChem is 'failed' and fetched again	land	any
+test_fix_back::f2	tests/test_fix_back.py	319-341	tables	F2 per-line cells read their own sign (drug_line_top, line_effects)	land	any
+test_fix_back::f1	tests/test_fix_back.py	343-359	vault	F1 'At a glance' names the caveat of the strongest value	land	any
+test_fix_back::map_page	tests/test_fix_back.py	361-372	map	R1 R5 R7 the map: selective lines, the per-line cut, the help, the caveats	land	any
+test_fix_back::report	tests/test_fix_back.py	374-382	validate-genotype	R11 F7 the validation report's wording and the module labels	land	any
+test_fix_back::direction_notes	tests/test_fix_back.py	384-393	comparisons	F5 trap-class arrows say what they read before	land	any
+test_fix_back::tahoe_fallback	tests/test_fix_back.py	395-414	xref	PC-2 Tahoe's annotation from drugdose.csv when the metadata file is gone	land	any
+test_direction::(a) the edges, grades, signs and q equal the direction fixture of the output's version (VERSION 2 or 5 and later, seed 0)	tests/test_direction.py	345-346	comparisons		land	any
+test_direction::(b) every reason of alerts_all is in exactly one tier (the multiset of the four tiers), in order	tests/test_direction.py	373-374	comparisons		land	any
+test_direction::(c) each graded reason is in the tier its threshold gives (an independent reading of the numbers), every other reason in its fixed tier	tests/test_direction.py	399-400	comparisons		land	any
+test_direction::art_share and drugdoses_all of the response edges agree with the artifact-flag reason	tests/test_direction.py	428-428	comparisons		land	any
+test_direction::(d) some edges carry no alert, so the warning sign tells rows apart (and the cap rule can add unalerted rows)	tests/test_direction.py	440-441	comparisons		land	any
+test_direction::(e) an output of direction VERSION 2 (no tier columns) still reads through direction_view: alerts = every reason, the other tiers empty	tests/test_direction.py	445-446	comparisons		land	any
+test_direction::(f) the names in a reason equal the full set it describes (every shared target, every co-occurring gene: no list is cut)	tests/test_direction.py	450-451	comparisons		land	any
+test_direction::group {i}	tests/test_direction.py	367-367	comparisons		land	any
+test_direction::group {i}	tests/test_direction.py	367-367	comparisons		land	any
+test_direction::edges: p, q, grade, kind, sign; the written-edge, grade and alert rules	tests/test_direction.py	588-589	comparisons		land	any
+test_direction::D1: TOP1 / TOP2 poisons are trap classes (sign 0, grade C, 'compounds that trap'); TOP1 poisons = Irinotecan and Topotecan; stabilisers never pooled with destabilisers	tests/test_direction.py	1072-1073	comparisons		land	any
+test_direction::D1: TOP2A -> CDKN1A or MDM2 from the planted poisons	tests/test_direction.py	1088-1088	comparisons		land	any
+test_direction::D2: one test for several targets: test_id, n_same_test, the note; the display collapse	tests/test_direction.py	1116-1116	comparisons		land	any
+test_direction::D3: the top-j test finds the promiscuous glucocorticoid gene; contrast = median fold; ties by |effect|	tests/test_direction.py	1150-1151	comparisons		land	any
+test_direction::D4: Triamcinolone joins the NR3C1 activators by ChEMBL's action; Carbamazepine in no HDAC class	tests/test_direction.py	1165-1166	comparisons		land	any
+test_direction::D5-D7: heavily mutated lines, group false shares, the family caveat	tests/test_direction.py	1195-1195	comparisons		land	any
+test_direction::D8: the p53 control counts only rises with the mean contrast agreeing (the planted falling target is not counted)	tests/test_direction.py	1207-1208	comparisons		land	any
+test_direction::D9: same locus (CDKN2B -> CDKN2A: sign 0, grade C, the alert); the knockouts' cells keep their sign	tests/test_direction.py	1226-1227	comparisons		land	any
+test_direction::D10: an expression programme (> 10 overlapping line sets): sign 0, grade C; the planted natural knockout stays B	tests/test_direction.py	1251-1252	comparisons		land	any
+test_direction::D11: the natural knockouts' random controls (rates per bin, shares, line sets)	tests/test_direction.py	1270-1270	comparisons		land	any
+test_direction::D12: allele groups (KRAS codon G12, KRAS G13D; no G12C group of 2 lines)	tests/test_direction.py	1281-1281	comparisons		land	any
+test_direction::D13: KRAS codon 12 -> response to the planted MEK inhibitor at its two planted doses; one dose only; selectivity.parquet	tests/test_direction.py	1314-1315	comparisons		land	any
+test_direction::D14: gene_tests.parquet counts each gene's tests and edges	tests/test_direction.py	1333-1333	comparisons		land	any
+test_direction::D15: group words with the composition of the lines and the missense note	tests/test_direction.py	1345-1345	comparisons		land	any
+test_direction::D16: natural knockouts and drug targets say 'may'; genotype readings keep 'activity'	tests/test_direction.py	1357-1357	comparisons		land	any
+test_direction::D17: translation inhibitors' share of the evidence and their alert	tests/test_direction.py	1368-1368	comparisons		land	any
+test_direction::README documents selectivity.parquet and gene_tests.parquet and the distinct tests	tests/test_direction.py	1376-1376	comparisons		land	any
+test_surfaces::links_checks	tests/test_surfaces.py	99-136	explorer-data	links: quoting of labels, git remotes, no site	land	any
+test_surfaces::map_stamp_checks	tests/test_surfaces.py	140-149	map	map: no shortening (stamp, code)	land	any
+test_surfaces::map_base_checks	tests/test_surfaces.py	152-160	map	map: the explorer_base key	land	any
+test_surfaces::map_snippet_checks	tests/test_surfaces.py	163-191	map	map: function snippets end in '…' when cut	land	any
+test_surfaces::map_line_checks	tests/test_surfaces.py	329-368	map	map: line rows carry the strongest drug-dose up AND down	land	any
+test_surfaces::map_values_checks	tests/test_surfaces.py	194-243	map	map: module labels whole; folds rounded from the stored value	land	any
+test_surfaces::map_explorer_order_checks	tests/test_surfaces.py	246-302	map	map: the explorer links of the drug lists open those drug-doses first (browser)	land	any
+test_surfaces::validation_full_checks	tests/test_surfaces.py	305-326	validate-genotype	validation: every overlapping gene; cut names marked	land	any
+test_surfaces::map_direction_checks	tests/test_surfaces.py	397-436	map	map: every direction row with its edge line; capped rows with their reading	land	any
+test_surfaces::map_panel_checks	tests/test_surfaces.py	447-540	map	map: 'k of N shown · all N in the explorer' on every preview list (browser)	land	any
+test_surfaces::vault_paths_checks	tests/test_surfaces.py	544-573	vault	vault: .tahoemap-paths.json lists every note	land	any
+test_surfaces::vault_link_checks	tests/test_surfaces.py	584-636	vault	vault: explorer links and counts	land	any
+test_surfaces::vault_nosite_checks	tests/test_surfaces.py	668-680	vault	vault: without a site URL the notes name the local explorer	land	any
+test_surfaces::vault_home_checks	tests/test_surfaces.py	639-665	vault	vault: Home's module table says 'k of N'	land	any
+test_surfaces::query_checks	tests/test_surfaces.py	699-745	lookups	look-ups: --top all prints every row; capped lists print 'all N: <url>'	land	any
+test_surfaces::vault_wave2_checks	tests/test_surfaces.py	770-844	vault	vault: second-wave texts (classes, annotations, neighbouring wells, wells, DMSO, q, cut, TP53, module alerts, false (group))	land	any
+test_surfaces::lookup_wave2_checks	tests/test_surfaces.py	847-910	lookups	look-ups: second-wave texts (classes, TP53 not recorded, no '0e+00'), similar and signature	land	any
+test_surfaces::map_wave2_checks	tests/test_surfaces.py	913-1013	map	map: second-wave data and panels (q, TP53, flag words, partner preservation, search of drugs, drug-doses and lines, help, tour axes; browser)	land	any
+test_surfaces::lookup_wave3_checks	tests/test_surfaces.py	1042-1190	lookups	look-ups: no similarity ranking without a pooled signature; vs DMSO in TOP GENES	land	any
+test_surfaces::vault_wave3_checks	tests/test_surfaces.py	1193-1297	vault	vault: no similarity ranking without a pooled signature, 'k of 50 stored'; vs DMSO in drug notes	land	any
+test_surfaces::map_wave3_checks	tests/test_surfaces.py	1300-1420	map	map: vs DMSO in the drug-dose tables, µM labels, the search's drug lines, one ⚠ on a module card (browser)	land	any
+test_explorer::setup	tests/test_explorer.py	-	explorer-data	set-up: read the explorer (or build it in a copy)	land	any
+test_explorer::t_exact_pooled	tests/test_explorer.py	145-177	explorer-data	1 exact: pooled values in g/ and p/	land	any
+test_explorer::t_exact_lines	tests/test_explorer.py	180-202	explorer-data	1 exact: per-line and per-well values in x/	land	any
+test_explorer::t_flags	tests/test_explorer.py	206-253	explorer-data	2 flags: every (drug-dose, gene) string	land	any
+test_explorer::t_drug_effects	tests/test_explorer.py	256-313	explorer-data	2 flags: every drug_effects row	land	any
+test_explorer::t_nl_counts	tests/test_explorer.py	316-334	explorer-data	2 flags: nl and line_effects counts	land	any
+test_explorer::t_records	tests/test_explorer.py	338-378	explorer-data	3 records equal their sources	land	any
+test_explorer::t_drug_pages	tests/test_explorer.py	381-426	explorer-data	3 drug pages: arrows by salt base, control sets by whole name	land	any
+test_explorer::t_drivers	tests/test_explorer.py	429-456	explorer-data	3 drivers: one row per line and gene	land	any
+test_explorer::t_new_tables	tests/test_explorer.py	486-516	explorer-data	3 new tables counted row for row	land	any
+test_explorer::t_docs	tests/test_explorer.py	519-539	explorer-data	3 every shown column documented	land	any
+test_explorer::t_complete	tests/test_explorer.py	543-547	explorer-data	4 completeness: stamp row counts	land	any
+test_explorer::t_inventory	tests/test_explorer.py	550-560	explorer-data	4 completeness: INVENTORY covers OUT	land	any
+test_explorer::t_planted	tests/test_explorer.py	569-654	explorer-data	5 planted answers	land	any
+test_explorer::t_determinism	tests/test_explorer.py	658-668	explorer-data	6 determinism	land	any
+test_explorer::t_sizes	tests/test_explorer.py	671-691	explorer-data	7 sizes and limits	land	any
+test_explorer::t_memory	tests/test_explorer.py	871-889	explorer-data	7 memory: the per-line tensor is read in blocks, not mapped	land	any
+test_explorer::t_guard	tests/test_explorer.py	763-818	explorer-data	7 size guard moves and loses nothing	land	any
+test_explorer::t_options	tests/test_explorer.py	821-841	explorer-data	options: data_dd and pooled r	land	any
+test_explorer_browser::t_modes	tests/test_explorer_browser.py	342-404	explorer-app	modes: local, raw-like host, Pages-like, unreachable, other run	land	any
+test_explorer_browser::t_search	tests/test_explorer_browser.py	476-525	explorer-app	search: fields, ranking, counts, below the cut, two terms	land	any
+test_explorer_browser::t_alias	tests/test_explorer_browser.py	580-619	explorer-app	search: aliases and full annotation text (fixture)	land	any
+test_explorer_browser::t_routes	tests/test_explorer_browser.py	627-726	explorer-app	routes: every page, back and forward, deep links, unknown names	land	any
+test_explorer_browser::t_complete	tests/test_explorer_browser.py	729-797	explorer-app	completeness in the page	land	any
+test_explorer_browser::t_downloads	tests/test_explorer_browser.py	800-856	explorer-app	downloads are bit-exact	land	any
+test_explorer_browser::t_filters	tests/test_explorer_browser.py	953-970	explorer-app	filters say what they hide	land	any
+test_explorer_browser::t_corr	tests/test_explorer_browser.py	973-1015	explorer-app	correlations equal relations	land	any
+test_explorer_browser::t_mg53	tests/test_explorer_browser.py	1018-1044	explorer-app	MG53-like genes: the flagged strongest raiser is the first row	land	any
+test_explorer_browser::t_moved	tests/test_explorer_browser.py	1047-1083	explorer-app	size guard: moved parts load from the data volume, or say they cannot	land	any
+test_explorer_browser::t_map	tests/test_explorer_browser.py	1086-1125	explorer-app	map link	land	any
+test_explorer_browser::t_perline	tests/test_explorer_browser.py	1128-1188	explorer-app	per-line values of a drug-dose: gene by gene, and from data_dd	land	any
+test_explorer_browser::t_pages	tests/test_explorer_browser.py	1191-1346	explorer-app	page contents against the sources	land	any
+test_explorer_browser::t_wave2	tests/test_explorer_browser.py	1349-1458	explorer-app	second wave: annotations, neighbouring wells, similar drug-doses, line response, citation	land	any
+test_explorer_browser::t_review	tests/test_explorer_browser.py	1471-1711	explorer-app	review fixes: q below 1e-45, both annotations, no pooled signature, vs DMSO, alert labels, top dose	land	any
+test_explorer_browser::t_layout	tests/test_explorer_browser.py	1933-1955	explorer-app	layout at 1280, 420 and 390 px	land	any
+test_explorer_browser::t_timings	tests/test_explorer_browser.py	1958-1987	explorer-app	timings (design 5.6)	land	any
+test_export::basic	tests/test_export.py	202-296	explorer-data		land	any
+test_export::review_copy	tests/test_export.py	-	explorer-data		land	any
+test_export::too_large	tests/test_export.py	300-324	explorer-data		land	any
+test_export::refusals	tests/test_export.py	328-365	explorer-data		land	any
+test_export::force	tests/test_export.py	369-418	explorer-data		land	any
+test_export::with_effects	tests/test_export.py	422-432	explorer-data		land	any
+test_export::command_line	tests/test_export.py	436-450	explorer-data		land	any
+test_export::git_commit	tests/test_export.py	473-496	explorer-data		land	any
+test_export::explorer_export	tests/test_export.py	544-732	explorer-data		land	any
+test_export::results_readme_explorer	tests/test_export.py	792-803	explorer-data		land	any
+test_export::publish_end_to_end	tests/test_export.py	811-886	explorer-data		land	any
+test_export::publish_ps1_end_to_end	tests/test_export.py	-	explorer-data		land	windows
+test_export::explorer_command_line	tests/test_export.py	454-469	explorer-data		land	any
+test_export::duplicate	tests/test_export.py	-	explorer-data		land	any
+test_windows::files	tests/test_windows.py	133-219	harness		land	any
+test_windows::stream_build	tests/test_windows.py	224-287	harness		land	any
+test_windows::pipeline_lock	tests/test_windows.py	292-348	harness		land	any
+test_windows::git	tests/test_windows.py	353-396	harness		land	any
+test_windows::links	tests/test_windows.py	409-455	harness		land	any
+test_windows::signals	tests/test_windows.py	525-564	harness		land	any
+test_windows::query	tests/test_windows.py	618-656	harness		land	any
+test_windows::second_wave	tests/test_windows.py	823-896	harness		land	any
+test_windows::https	tests/test_windows.py	901-956	harness		land	any
+test_windows::explorer	tests/test_windows.py	697-818	harness		land	any
+test_windows::docs	tests/test_windows.py	960-979	harness		land	any
+test_windows::launcher_stop	tests/test_windows.py	-	harness		land	posix
+test_windows::real_os	tests/test_windows.py	-	harness		land	windows
