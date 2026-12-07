@@ -29,6 +29,16 @@ Work folder W: /tmp/claude-0/s/755430931814/scratchpad/work/reference
   R FAIL DIFF 1 (drug_chembl_parents_ge_record n_chembl_candidates; request reference--5); X FAIL schema_complete
   9 empty list<int32> columns (request reference--4).
 - rt0/harness deleted (1.5 GB) for disk (invariance needs base + 5 GB free).
+- 08:58 test_inert --to reference: 4 of 4 PASS (blank changed 62, random:1 113, extreme 74, min_cells 9; DIFF 0);
+  reference flag files and flag_ids columns among the changed units in blank, random:1, extreme.
+- 09:03 run_tests run1 (W/logs/rt0_run1.log): 143 PASS, 11 FAIL, 262 SKIP, 14 LEGACY, 2 RETIRED. New FAILs fixed in
+  a37670bb: ft_scan (flags.read_mask outside the flag-unit writer), identifiers:output ('drug_mechanisms',
+  'chembl mechanisms' now SOURCE_IDENTIFIERS), source_text_not_copied (DRUG_META_NOT_READ derived from
+  xref_registry.XREF_SOURCE_COLUMNS: the column named once), test_reference::hgnc_steps (stale import in the run).
+  Request-caused: test_surfaces_rules::legacy_and_converted (reference--6, surfaces-base), test_reference::
+  output_fixture (reference--4). Pre-existing (baseline): pipeline (explorer), explorer_command_line,
+  deprecated_unused, schema_complete (explorer.tmp), lists_off_on.
+- 09:04 run_tests run2 started (W/logs/rt0_run2.log).
 
 ## Decisions
 - Legacy annotations start/end/entrez_id: float64 with NaN for none (e1e107c wrote nullable Int64; the schema
@@ -43,5 +53,4 @@ Work folder W: /tmp/claude-0/s/755430931814/scratchpad/work/reference
 ## Commands that pass (TAHOEMAP_TEST_MEMORY_GB=6)
 
 ## Left
-- test_inert (running, log W/logs/inert1.log), run_tests --seed 0 (W/rt0), test_reference with the fixture output,
-  test_scale; delivery file.
+- run_tests run2 result; test_scale; final invariance R..chunks on the final code; delivery file.
