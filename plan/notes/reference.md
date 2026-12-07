@@ -19,18 +19,29 @@ Work folder W: /tmp/claude-0/s/755430931814/scratchpad/work/reference
   columns label-mapped (label_field drug), legacy drug files row_rule R_CHEMBL, legacy annotations key col,
   nested parameters records). surface_parts/reference.py (X1) added.
 - inv1 (before 55a41c11): all 9 variants FAIL; rerun pending.
+- 08:40-08:55: tests/test_reference.py (23 checks: 22 PASS, output_fixture SKIP until the fixture run is converted),
+  tests/retire/reference.txt (4 lines of 12.1), docs/reference.md; requests reference--1 (tables retire),
+  reference--4 (contract: empty list columns read as string), reference--5 (harness: xref-sourced flag units
+  XREF_LABEL in R/X), reference--final. reference--2 not filed: test_scale already passes --offline
+  --reference-cache (H.BASE_OPTIONS) and tests/fixtures/reference_cache/README.md already states the cut.
+- token_ensembl_ids: tie_group="col" (ids of one token = one tie group; position relaxed); K now PASS.
+- invariance (inv3/inv4): N PASS (RULE 14), K PASS (RULE 14), P, D (OPTION 10), S, chunks:min, chunks:7 PASS;
+  R FAIL DIFF 1 (drug_chembl_parents_ge_record n_chembl_candidates; request reference--5); X FAIL schema_complete
+  9 empty list<int32> columns (request reference--4).
+- rt0/harness deleted (1.5 GB) for disk (invariance needs base + 5 GB free).
 
 ## Decisions
 - Legacy annotations start/end/entrez_id: float64 with NaN for none (e1e107c wrote nullable Int64; the schema
   module cannot declare a nullable int). Deviation in the delivery.
 - token_ensembl_ids: key col; position has role order (ids of one token compared as a set).
 - Cached files: sidecar recomputed when the file size differs or the file is newer than its sidecar.
+- need output total 0.252 GB (0.249 without flag files): spec 2.7 text says 0.24 GB (lists fewer small files);
+  docs/reference.md says 0.25 GB (from need).
 
 ## Done (item ids)
 
 ## Commands that pass (TAHOEMAP_TEST_MEMORY_GB=6)
 
 ## Left
-- debug the draft on the fixture run; tests/test_reference.py, tests/retire/reference.txt, docs/reference.md,
-  docs/flags/reference.md, surface_parts/reference.py, requests reference--1, reference--2, reference--final;
-  acceptance runs; delivery.
+- test_inert (running, log W/logs/inert1.log), run_tests --seed 0 (W/rt0), test_reference with the fixture output,
+  test_scale; delivery file.
