@@ -20,6 +20,13 @@ Work folder W: <scratch>/work/reference (<scratch>: the session scratchpad folde
     literal: ft_scan). docs/reference.md memory by phase. a8b4f4b7 review responses + delivery sections 7/9/11.
   - 12:17 by-hand scale3 (W/scale3, log W/logs/scale3.log) and run_tests (W/rt_fix, log W/logs/rt_fix.log) running.
     Then: invariance, inert, fill the delivery section 6 and the scale3 row, StructuredOutput.
+  - 12:30 disk full (scale3 effects + run_tests + the other builders): scale3 effects exit -7, invariance SKIP (disk).
+    rt_fix (before the disk filled): 148 PASS, 8 FAIL; new FAIL test_harness::compare_memory = EXTRA 21 info.json
+    units parameters.OUT_BYTES.<file>.parquet.<i> (5 segments): fixed 6c393281 (OUT_BYTES keyed by file stem; unit
+    pattern parameters.*.*.* text widened); compare_outputs OUT OUT after re-running reference: no EXTRA.
+  - 12:41 invariance (inv_fix.log): 7 PASS, R FAIL DIFF 1 (reference--5), X FAIL (reference--4/-7), as at delivery.
+    12:44 inert (inert_fix.log): 4 PASS. Static: 17 PASS, 1 FAIL (deprecated_unused, pre-existing), 11 LEGACY.
+  - 12:45 run_tests rt_fix2 running; then scale3 again if disk allows (needs about 5 GB: the effects outputs).
 - DELIVERED 11:20 (d4aba045): plan/deliveries/reference.md in the worktree.
 - 2026-12-07 07:48 started; worktree created from finalized ee668e8d; spec read (brief, read/reference.md).
 - No open requests addressed to reference (plan/requests: none with OWNER PACKAGE: reference).
