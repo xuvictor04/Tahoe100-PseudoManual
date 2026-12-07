@@ -82,3 +82,16 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/surfaces-base
 - 03:53 review answers appended to plan/reviews/surfaces-base.md (worktree; scratch path written as <scratch>),
   delivery sections 2, 7, 9 (deviations 8-12), 10, 11 updated; D1 legacy note gives the e1e107c best_dd rule (-100);
   -87 wording corrected (no non-stored pair cosine is computed). Left: run_tests numbers into delivery section 6.
+- 03:56 run_tests --seed 0 W/rt2 (code changed during the run: 68b32cef added the D1 note at 03:50): 291 PASS,
+  2 FAIL (imports_resolve, review_remainder_imports: request surfaces-base--2), 36 SKIP, 1 WARN (checks (c)),
+  14 LEGACY, 3 RETIRED, 0 RETIRED_PENDING. 03:57 commit 119a84a2 (_scan_rows statistics skip: IndexError).
+  Rules test at 119a84a2 on W/rt2: 14 PASS, 1 SKIP, 1 FAIL (request); peak_real_width line 0.271 GB 3.3 s.
+  test_contract --static: 19 PASS, 1 FAIL (request), 9 LEGACY. run_tests on a fresh W/rt3 at 119a84a2 started
+  (clean numbers for delivery section 6; log W/logs/rt3.log).
+- 04:10 run_tests --seed 0 W/rt3 at 119a84a2 (545 s): 291 PASS, 2 FAIL (imports_resolve, review_remainder_imports:
+  request surfaces-base--2), 36 SKIP, 1 WARN (checks (c)), 14 LEGACY, 3 RETIRED, 0 RETIRED_PENDING. Rules test in it:
+  14 PASS, 1 SKIP (comparisons), 1 FAIL (request); peak_real_width line 0.263 GB 4.0 s. Static: 0 lines over 120,
+  0 model names. Delivery section 6 and the section 7 row updated, commit aa055121; wip_save next.
+- Fix step done: F1-F7 all fixed with checks (answers in the worktree's plan/reviews/surfaces-base.md, delivery
+  section 11). No new requests; open: surfaces-base--2 (contract), surfaces-base--3 (harness). Invariance --dossier
+  and inert of the dossier stay DEFERRED.
