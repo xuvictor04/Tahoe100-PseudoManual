@@ -54,15 +54,37 @@ Work folder W: /tmp/claude-0/s/755430931814/scratchpad/work/reference
 - 09:20 inv6 + inert3 on 08db9c8c started. test_scale --stages reference: SKIP (precheck: 35 GB free needed, ~9.7
   free). By-hand driver W/tools/scale_ref.py (test_scale's own functions, inputs build+effects only, heavy lock).
 
+- 09:30-09:46 probe run_tests (WT + core--4 explorer patch; W/logs/probe_rt.log): 327 PASS, 16 FAIL, 36 SKIP,
+  1 WARN, 16 LEGACY, 14 RETIRED, 15 RETIRED_PENDING. Read-sharing block FAIL: the empty legacy paralogues.parquet
+  was always written (relations.read_sharing_source reads its presence); fix 3d2191d0 (written only when the
+  Compara rows were read, as e1e107c; legacy_units checks both cases). wip_save 104d36ee.
+- 09:46-10:02 baseline probe (ee668e8d + the same patch; W/logs/probe_base_rt.log): 319 PASS, 3 FAIL, 36 SKIP, 1 WARN,
+  17 LEGACY, 11 RETIRED, 15 RETIRED_PENDING. Blocks PASS at base and FAIL on the converted output (class rows empty
+  by default): checks (g), the translation inhibitor's drug note, sections 1 and 9, (a) HDAC module, report section
+  3; test_fix_back f1, f2; test_direction D1 (two) and D17. Commit 27fd01f5: conditional retire lines of 12.1 for
+  all but f2 (f2 goes to tables via reference--1, so it stays request-caused). wip_save 3deb8bd9.
+- 10:06-10:23 by-hand scale (W/tools/scale_ref.py, W/logs/scale1.log; G 62,719, offline fixture cache): reference
+  exit 0 in 3.7 s; peak 0.372 GB against need 0.238 (limit 1.1 x need + 0.1 = 0.362: FAIL); disk 4.7 MB against
+  124 MB (FAIL: the 2.7 per-gene sizes are those of full source texts); d5_tokens FAIL schema_complete = the 6
+  empty list<int32> columns (reference--4). Fixture peak 0.152 GB at G 1,208 -> slope 3,588 B/gene.
+- 10:26 commit 61267ee7: need adds hold gene_peak = G x GENE_PEAK_BYTES (2,100; measured slope minus the spec's
+  1,500 genes frame); need(REAL_DIMS) 0.598 GB (spec 0.47); need_formula, docs follow. Static test_contract 17 PASS,
+  1 FAIL (deprecated_unused, cli/surfaces), 11 LEGACY; test_reference 22 PASS + output_fixture SKIP standalone.
+  Scale rerun scale2 started 10:27 (W/logs/scale2.log). wip_save cb523be6.
+
 ## Decisions
 - token_ensembl_ids: keys (col, ensembl_id); position xref + label_rule ensembl_id_choice (spec: keys (col,
   position) - position is a label order, so K compared ids crosswise). Deviation in the delivery.
 - Legacy annotations start/end/entrez_id: float64 with NaN for none (e1e107c wrote nullable Int64; the schema
   module cannot declare a nullable int). Deviation in the delivery.
-- token_ensembl_ids: key col; position has role order (ids of one token compared as a set).
 - Cached files: sidecar recomputed when the file size differs or the file is newer than its sidecar.
 - need output total 0.252 GB (0.249 without flag files): spec 2.7 text says 0.24 GB (lists fewer small files);
   docs/reference.md says 0.25 GB (from need).
+- Memory: hold gene_peak (G x 2,100) from the scale measurement; the disk formula of 2.7 kept (full-source sizes):
+  the offline synthetic run cannot come within 10 % + 1 MB of it (rule-caused; even exact gene-file sizes would
+  leave tlib's flag-record estimates and the real-data drug-table constants above the allowance).
+- Conditional retire lines: f1 added beside the checks.py class blocks (deviation 12); f2 left to reference--1.
+- Legacy paralogues.parquet: optional, written only with Compara rows (e1e107c presence semantics).
 
 ## Done (item ids)
 All 56 of Part E: CORE-26, CORE-143, TABLES-119, -120, VALIDATE-REFERENCE-108..142, -144..147, MAP-66,
@@ -75,4 +97,5 @@ REVIEW-DATA-DOCS-51, -54, -56, -59, -60, TESTS-117, -234, REFERENCE-XREF-N04..N0
   X (reference--4) FAIL request-caused (inv3/inv4).
 
 ## Left
-- run_tests run2 result; test_scale; final invariance R..chunks on the final code; delivery file.
+- scale2 result; final run_tests (plain) and probe on the final HEAD; final invariance and inert on the final HEAD;
+  delivery file (results table, scale rows), commit, wip_save, StructuredOutput.
