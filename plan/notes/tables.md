@@ -30,3 +30,14 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/tables
   core--4). inv2 (N,R) died in a container restart; disk 4.8 GB free (tight for invariance: needs base + 5 GB).
   Left: tables--1, tables--final, test_tables_rules rewrite, synth_plants/tables.py (F10 plant), retire/tables.txt,
   delivery, acceptance runs.
+- 2026-12-07 09:10 resumed (new context). Commits since: f467260b (run_stage returns no minutes: contract 2.5 run
+  facts; requests tables--1 explorer-data, tables--2 harness, tables--final), 3127991b (synth_plants/tables.py nb_dose_k
+  plant: X GSK1059615 / Y Irinotecan touching plate6 F11/F12 on seed 0; test_tables_rules rewritten, 25 checks PASS),
+  8de1f985 (expressed / n_lines_expressing = none of core's THREE line flags incl. line_no_reads: the 7 zero-read
+  tokens read expressed under the literal 2-flag rule and the kept block "'expressed' is the tensor's line_measured"
+  failed 126 of 21,744 -> PASS now; retire/tables.txt 20 entries; lfc_vs_dmso_rule recounts F3 by_plate;
+  calls_copied checks info gmt counts).
+  Legacy blocks on W/gen/out: W/logs/legacy_blocks2.log. Not in 6.5 but retired (deviations): (h) (only fails on the
+  deleted info dmso_sign_changes), (l), (m), (n), section 8 (until validate-genotype), test_fix_back::f2.
+  Left: acceptance runs (static contract, run_tests fresh, invariance, inert modes, scale, line length / model names),
+  need() at REAL_DIMS, delivery file, wip_save.
