@@ -24,3 +24,13 @@
   line_lists), 34 SKIP, 1 WARN, 17 LEGACY, 11 RETIRED, 15 RETIRED_PENDING; test_core_rules 56 PASS.
   dims_from_build == dims_of on seed 0 (D 283, VP 20; old code D 95, VP 7). Running: invariance --dossier R, inert
   --dossier random:1 (chainA).
+- 07:07 invariance --dossier R: 706 commands, no TypeError; block dossier:R FAIL: 18 line dossiers differ only in the
+  Cellosaurus link line and cellosaurus_id column (variant R relabels Cell_ID_Cellosaur CVCL_R000000, which fails
+  CELLOSAURUS_RE, a name rule on the label) -> request amend-r2--2 to surfaces-base (open; owner's design choice).
+- 07:12 inert --dossier random:1: OverflowError in compare_outputs.numbers_equal (10.0 ** e of a hex digest read as
+  e-notation) -> guarded (ValueError, OverflowError -> text equality); rerun running.
+- 07:14 amend-r2--1 applied (surfaces._genes joins genes.csv numbers beside genes.parquet; commit dcfed42f):
+  run_tests --reuse --only test_surfaces_rules::* 15 PASS 1 SKIP, line_lists PASS; line dossier L3 prints the count.
+  static (worktree): 29 checks PASS 17, FAIL 1 (deprecated_unused, same on finalized), LEGACY 11.
+- 07:24 committed surfaces-base--3 answer (inert dossier result to fill), amendments.md section (ea2867d2); stand-in
+  worktree to remove. Next: land (squash, py_compile, static, run_tests, invariance, inert from main).
