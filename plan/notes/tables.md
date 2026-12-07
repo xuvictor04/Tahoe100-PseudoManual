@@ -87,3 +87,11 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/tables
   g2500 PASS (peak 0.213, need 0.173, disk 0.043 vs 0.049); g4000 run on the earlier snapshot PASS (0.223 vs 0.172).
   Running: W/scripts/final_runs.sh (snap3 = HEAD 0e947577: scale g2500 / g4000, inv8, inert8), run_tests W/rt5,
   test_tables_rules fresh W/trw (rules_fresh_s.log). Answers appended to plan/reviews/tables.md; delivery next.
+- 2026-12-07 11:50 fix step done (code HEAD 0e947577; plan commits e28b7043, saved 2b01e454). Acceptance: test_tables_rules
+  fresh 29 PASS (233 s); run_tests rt5 139 PASS / 6 FAIL (same 6 as delivered: pipeline tables--1, explorer_command_line,
+  deprecated_unused, schema_complete, lists_off_on, legacy_and_converted tables--3) / 261 SKIP / 16 LEGACY / 2 RETIRED,
+  tables checks run there (R3); static contract 17/1/11; invariance R D S X chunks PASS, N K (tables--2) P (tables--4)
+  FAIL as delivered; inert blank extreme min_cells PASS, random:1 FAIL (tables--5); test_scale (scripts/scale_run.py,
+  precheck lowered) g2500 0.213/0.173 GB, g4000 0.220/0.175 GB, disk within, PASS; d5 block FAIL -> tables--7.
+  Commit trailers: the fix-step commits up to c9195b7c carry the session attribution trailer (names a model; brief
+  section 2 forbids model identifiers in commits); later commits omit it; pushed history not rewritten (no force-push).
