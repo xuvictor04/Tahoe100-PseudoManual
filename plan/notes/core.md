@@ -40,3 +40,19 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/core
   replacements; the tables n_dd_depleted block PASSes so it is not retired (deviation 18).
 - Commits 20b601f5, c2620a72; wip_save at 04:06. Second stand-in run_tests (W/rtq, log W/logs/run_tests_req2.log)
   and worktree run_tests (W/rt, log run_tests_wt2.log) running.
+
+## 04:30 UTC status
+- Stand-in run 2 (core--3..8 stand-ins): run_tests 302 PASS / 8 FAIL (4 = core--2/core--final contract output checks,
+  4 = retire replacements in existing reader rules files -> now test_core_rules::legacy_units); invariance 7/9 PASS
+  (S: build n_files now run facts in core + core--7; X: run_options option -> core--8); inert 4 FAIL, all `rows` units
+  of flag-chosen files (core--8 item 4).
+- Commits 3b289de8 (plates in plate order, A1), 54e4bf53 (legacy_units check, n_files run facts); wip_save eb3b9ed2.
+- Final stand-in suite running (tools/run_req_all.sh): run_tests || invariance, inert, test_core_rules, scale
+  (build,effects only: tensor at 62,713 tokens needs 12.7 GB, disk ~17 GB free shared).
+
+## 04:45 UTC status
+- Final stand-in suite: run_tests 303 PASS, 4 FAIL (core--2 x3, core--final), 34 SKIP, 1 WARN, 13 LEGACY, 10 RETIRED,
+  15 RETIRED_PENDING. Invariance R N K P D X chunks:min chunks:7 PASS; S PASS in a rerun with the core--7 n_files
+  stand-in (SAME 601, DIFF 0). Inert blank, random:1, extreme, min_cells PASS.
+- Pending: stand-in test_core_rules (W/logs/tcr_req.log), scale build,effects (W/logs/scale_req.log); then delivery
+  commit + wip_save.
