@@ -87,3 +87,14 @@ Logs: /tmp/claude-0/s/755430931814/scratchpad/work/harness/land/*.log (scratch, 
   does not exist); before it test_export::review_copy and ::refusals FAIL (DEST/README.md missing; non-empty
   DEST without --force not refused). Check whether these follow contract's changes or the harness's test edits.
 - --list-blocks: 223 blocks, exit 0.
+
+## Land repair 1 (2026-12-07)
+- 01:44 started; merged finalized (28660cba + 94764d58) into obj/harness: fd112810, clean. Requests contract--2,
+  contract--3 open for harness. Work folder: work/harness/repair1/.
+- 01:46 4ff6a762 contract--3 item 1: compare_outputs Ctx.rep: toy outputs use tie_rep= or the identity, never
+  tahoemap.keys; control 28 added (64 controls, 0 wrong; old code 31 wrong). compare_memory PASS (table SAME x5).
+- 01:47 95539426 contract--2 (test_export first export in session setup; SystemExit in a block = FAIL via
+  _helpers.BLOCK_ERRORS in run_block and run_tests' in-process calls) and contract--3 item 3 (test_windows files
+  expects the landed in_use_text: file, OS error, Excel, no review wording): test_windows 43/43.
+  contract--3 item 2 (ru_maxrss) was already fixed by H2 (93d5d088). Next: request to contract to drop the
+  test_windows::files retire entry; full run_tests (log work/harness/repair1/run_tests_1.log, default workdir).
