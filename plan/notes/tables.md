@@ -18,3 +18,15 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/tables
   (exact ints); top lists of drugdoses and GMT from z / call rows in phase E; legacy flag strings from
   tables_legacy.flag_strings with inputs from one inner function (flag_input_cols) shared with gene_flag_inputs.
   Next: phase B gene pass + legacy units, phase E views, F text, need(); then run on seed-0 fixture.
+- 2026-12-07 08:25 resumed (new context). Committed pending edits as f8f5085a (info.json keys by file stem, legacy
+  units not in nan_counts, flag-unit writers). Earlier run logs in W/logs: tc_r1 (test_contract on r1/out: FAILs
+  numeric_clean:code tables.py 'unreliable', schema_complete nan_counts keys - fixed by f8f5085a?), inv1 (N: DIFF 2).
+  Left: test_tables_rules.py, retire/tables.txt, synth_plants/tables.py, surface_parts/tables.py, tables--final.md,
+  delivery, acceptance runs.
+- 2026-12-07 08:40 commits ae200a85 (surface part, salt_base neutral legacy unit drugdoses, F1-F3 one mask at a
+  time) and bbf74660 (drivers neutral legacy unit lines: legacy vault reads r.drivers). Pipeline on W/rt/out_seed0
+  passes through vault and map; explorer d_verify fails (pattern_up/down written '' per 7.2(a); fold/lfc_vs_dmso
+  compared at float32 tolerance against legacy rule) -> request tables--1 to explorer-data (request-caused, like
+  core--4). inv2 (N,R) died in a container restart; disk 4.8 GB free (tight for invariance: needs base + 5 GB).
+  Left: tables--1, tables--final, test_tables_rules rewrite, synth_plants/tables.py (F10 plant), retire/tables.txt,
+  delivery, acceptance runs.
