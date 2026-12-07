@@ -1,7 +1,7 @@
 FROM: core
 TARGET FILE: tests/test_harness.py (generator_unchanged), tests/relabel_synthetic.py (_p_token_map)
 OWNER PACKAGE: harness
-STATUS: open
+STATUS: applied in amend-r2
 ROUND: 2
 ITEM: 10-core 12.2 (core plants in the shared fixture), CORE-60 (two gene metadata rows for one token); 80-harness-docs
   4.2 (plug-in API), TESTS-09
@@ -17,4 +17,9 @@ CHANGE: With tests/synth_plants/core.py present, the generator's default `--plan
   test_invariance stops the same way). Change: `toks = sorted({int(t) for ... })` (distinct token ids).
 TEST: `python3 tests/run_tests.py --seed 0`: test_harness::generator_unchanged and ::relabel_maps PASS with
   tests/synth_plants/core.py present; `python3 tests/test_invariance.py --to tensor` variant P runs.
-ANSWER:
+ANSWER: amend-r2 (harness): applied. (1) `test_harness::generator_unchanged` makes its own data with `--plants none` and uses
+  `ctx.data` only when its ground truth says it was made by the current generator at the defaults with no plug-in
+  (new `_no_plugin_defaults`: `generator.plants == []`, seed 0, no option but `--seed 0` / `--plants none`).
+  (2) `relabel_synthetic._p_token_map` permutes the distinct token ids (`sorted({...})`), so a token with two gene
+  metadata rows enters the permutation once. Checks (run_tests --seed 0: generator_unchanged, relabel_maps; invariance
+  variant P) in plan/deliveries/amendments.md (amend-r2).

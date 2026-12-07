@@ -1,7 +1,7 @@
 FROM: core
 TARGET FILE: tahoemap/common.py (`dims_from_build`)
 OWNER PACKAGE: contract
-STATUS: open
+STATUS: applied in amend-r2
 ROUND: 2
 ITEM: contract 2.8 (preflight dims: `dims_of(out)`, else `dims_from_build(out)`, else `REAL_DIMS`); 10-core 2.3 /
   CORE-27 / CORE-29 (`atlas/sample_map.csv` columns: `conc_source`, `unit`, `n_conc_pairs`, `conc_pairs`; `conc` with
@@ -22,4 +22,8 @@ CHANGE: `dims_from_build` takes the dose of a well from a `dose` or `conc` colum
 TEST: build the seed-0 fixture into a fresh OUT (`python -m tahoemap build ...`), then
   `common.dims_from_build(OUT)` equals `common.dims_of(OUT)` after `python -m tahoemap effects ...` in every field
   but K (D 283, VP 20 on seed 0).
-ANSWER:
+ANSWER: amend-r2 (contract): applied. `common.dims_from_build` takes the dose of a well from `dose`, else `conc`, else the
+  build's `conc_source` with its `unit` (`_dose_key`); a well whose `conc_source` is empty counts once per plate (effects
+  groups NaN-conc wells by plate; without this such wells of several plates would count once: a small improvement with
+  the same effect). Check: build of seed 0 into a fresh OUT, then `dims_from_build(OUT)` against `dims_of(OUT)` after
+  effects (numbers in plan/deliveries/amendments.md, amend-r2).

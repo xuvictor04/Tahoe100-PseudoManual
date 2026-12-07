@@ -1,7 +1,7 @@
 FROM: core
 TARGET FILE: tests/test_contract.py (check_unit_file, c_flags_in_outputs, c_identifiers_out)
 OWNER PACKAGE: contract
-STATUS: open
+STATUS: applied in amend-r2
 ROUND: 2
 ITEM: C5.2 (schema_complete), C4.4 (flag ids in outputs), C7.2 (legacy units); 10-core 2.3, 3.11
 CHANGE: Three output checks read back what the converted stages write and judge it by rules the writers cannot meet.
@@ -24,4 +24,17 @@ CHANGE: Three output checks read back what the converted stages write and judge 
   with 'legacy:', as the schema check does.
 TEST: `python3 tests/test_contract.py --out <a run of build..tensor>` gives schema_complete PASS, flags_in_outputs
   PASS, identifiers:output LEGACY (5 legacy units) on the core outputs of seed 0.
-ANSWER:
+ANSWER: amend-r2 (contract): applied in tests/test_contract.py. (1) `check_unit_file` reads CSV / TSV with
+  `read_text_table` (columns declared "string" as text with '' kept; the other columns with pandas' default missing
+  values) and compares dtypes by family (`text_dtype_ok`: any int declared reads as int64, float32 / float64 as float64
+  or int64 for integer-only columns, bool as bool, a column without a value shows no dtype in text); parquet and npy
+  stay exact. (2) `c_flags_in_outputs` strips every id (`'; '`-joined legacy lists) and reads CSV flag columns as text.
+  Two additions with the same aim, found on the fixture: a flag-role column with `label_field` set holds labels, not
+  flag ids (contract 5.3; legacy `failed_wells.csv` sample / plate / drug), so it is not read as ids; and a value of a
+  legacy unit (definition starting 'legacy:') that is not a registry id is a LEGACY hit, not a FAIL (`failed_wells.csv`
+  `well` holds well names: "D5"). (3) `c_identifiers_out` looks up the unit's Col (`schema.spec_for(rel)`, the column,
+  or the JSON key with the fewest '*' segments, new `_json_unit_col` / `_legacy_unit`) and counts a hit as LEGACY when
+  the definition starts with 'legacy:', as `c_identifiers_schema` does. On the seed-0 fixture OUT (build .. map; the
+  explorer stage stops on request core--4): schema_complete 0 problems outside `explorer.tmp/` (the old check: 41, 34
+  int widths, 4 NaN floats, 3 numeric texts); flags_in_outputs LEGACY (105 ids found, 0 unknown outside legacy units);
+  identifiers:output LEGACY (the 6 legacy units of core, `stages/direction.json` of the legacy direction stage).

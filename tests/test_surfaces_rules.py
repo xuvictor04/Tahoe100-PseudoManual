@@ -632,7 +632,11 @@ def line_lists(ctx):
     b = np.full((int(tok.max()) + 1, L), np.nan)
     b[le["col"].to_numpy(), le["line"].to_numpy()] = le["baseline_cpm"].to_numpy(dtype=np.float32)
     b = b[tok]
-    nexp = S._genes(out)["n_lines_expressing"].to_numpy(dtype=np.float64)
+    g = S._genes(out)
+    # the dossier's rule: the e1e107c count where the gene table holds n_lines_expressing (legacy outputs), else the
+    # note "not in this output" (core's converted genes.parquet; the legacy genes.csv count is flag-derived and not
+    # read: request amend-r2--1)
+    nexp = g["n_lines_expressing"].to_numpy(dtype=np.float64) if "n_lines_expressing" in g.columns else None
     gv_path = os.path.join(out, "embed", "gene_vectors.npy")
     gv = np.load(gv_path, mmap_mode="r")
     inc = np.intersect1d(np.load(os.path.join(out, "embed", "included_cols.npy")), tok)
@@ -644,10 +648,14 @@ def line_lists(ctx):
             med = np.nanmedian(np.delete(lg, line, axis=1), axis=1)
             spec = lg[:, line] - med
             a = med >= np.log2(21)
-            e = nexp >= 0.5 * L
-            want = (f"median_other_log2 >= log2(21): {int(a.sum()):,}; n_lines_expressing >= 0.5 x {L} lines: "
-                    f"{int(e.sum()):,}; both: {int((a & e).sum()):,}; both and spec < -1: "
-                    f"{int((a & e & (spec < -1)).sum()):,}")
+            if nexp is not None:
+                e = nexp >= 0.5 * L
+                want = (f"median_other_log2 >= log2(21): {int(a.sum()):,}; n_lines_expressing >= 0.5 x {L} lines: "
+                        f"{int(e.sum()):,}; both: {int((a & e).sum()):,}; both and spec < -1: "
+                        f"{int((a & e & (spec < -1)).sum()):,}")
+            else:
+                want = (f"median_other_log2 >= log2(21): {int(a.sum()):,}; n_lines_expressing: not in this output; "
+                        f"spec < -1 and the first: {int((a & (spec < -1)).sum()):,}")
             l3 = [s for s in secs if s.sid == "L3"][0]
             if want not in l3.note:
                 p.append(f"line {line} L3 note {l3.note!r} lacks {want!r}")

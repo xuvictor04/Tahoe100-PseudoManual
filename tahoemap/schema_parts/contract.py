@@ -59,10 +59,12 @@ KEY_FILESPECS = [
                   _key("col", "int32", "gene", "gene index: position in gene_key order (0-based)"),
                   Col("token_id", "int64", "label", "the token's id in Tahoe's gene metadata", entity="gene",
                       label_field="token_id"),
-                  Col("symbol", "string", "label", "gene symbol from Tahoe's gene metadata", entity="gene",
-                      label_field="symbol"),
-                  Col("ensembl_id", "string", "label", "Ensembl id from Tahoe's gene metadata", entity="gene",
-                      label_field="ensembl_id"),
+                  Col("symbol", "string", "label", "gene symbol from Tahoe's gene metadata; the distinct values "
+                      "';'-joined when the token has several metadata rows", entity="gene", label_field="symbol",
+                      key_list=";", multiset=True),
+                  Col("ensembl_id", "string", "label", "Ensembl id from Tahoe's gene metadata; the distinct values "
+                      "';'-joined when the token has several metadata rows", entity="gene", label_field="ensembl_id",
+                      key_list=";", multiset=True),
                   Col("reads_total", "int64", "statistic", _RT, unit="reads"),
                   Col("data_digest", "string", "key", _DG, entity="gene"),
                   _tie("gene_key_tie_group", "int32", _GROUP),
@@ -197,6 +199,17 @@ STAMP = FileSpec(
             nullable=True),
         Col("info.*", "json", "statistic", "the record the stage returned (numbers and counts of the stage)",
             nullable=True),
+        Col("info.*.*", "json", "statistic", "a value of a nested record the stage returned", nullable=True),
+        Col("info.data", "string", _RF, "the data folder the build read (build stamp only)", nullable=True),
+        Col("info.n_files", "int64", _RF, "expression files the build read (depends on the source layout; build "
+            "stamp only)", nullable=True),
+        Col("info.n_files_expected", "int64", _RF, "expression files the build expected (depends on the source "
+            "layout; build stamp only)", nullable=True),
+        Col("vehicle.matched.*", "string", "label", "one drug label the vehicle rule matches", nullable=True,
+            entity="drug", label_field="drug"),
+        Col("vehicle", "json", "option_record", "null for a stage without a vehicle rule", nullable=True,
+            option="vehicle"),
+        Col("inputs", "json", "statistic", "{} for a stage without input stages", nullable=True),
     ))
 
 _TOP = [

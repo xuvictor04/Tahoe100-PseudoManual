@@ -286,7 +286,8 @@ def _n_maps(sets, rng, used):
 
 
 def _p_token_map(sets, rng):
-    toks = sorted(int(t) for _s, _e, t in sets["genes"] if int(t) >= FIXED_TOKENS)
+    # distinct token ids: a token may have several gene metadata rows (CORE-60; planted duplicate_gene_row)
+    toks = sorted({int(t) for _s, _e, t in sets["genes"] if int(t) >= FIXED_TOKENS})
     perm = rng.permutation(len(toks)) if toks else np.zeros(0, dtype=np.int64)
     return {str(a): int(toks[int(b)]) for a, b in zip(toks, perm)}
 

@@ -500,7 +500,7 @@ def _gb(n):
 def preflight_report(a, stages) -> dict:
     """{"problems": [...], "warnings": [...], "lines": [...]} of the memory and disk plan of `stages`."""
     out = a.out
-    dims = common.dims_for_plan(out)
+    dims = common.dims_for_plan(out, getattr(a, "data_in", None) or getattr(a, "data", None))
     probs, warns, lines = [], [], []
     mem = float(getattr(a, "memory_gb", None) or common.memory_gb_default())
     legacy = [s for s in stages if not common.is_converted(s)]

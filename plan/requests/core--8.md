@@ -1,7 +1,7 @@
 FROM: core
 TARGET FILE: tests/compare_outputs.py (`map_labels`, and the column loop that calls it)
 OWNER PACKAGE: harness
-STATUS: open
+STATUS: applied in amend-r2
 ROUND: 2
 ITEM: contract 5.6.2 step 3 and the status list of 5.6.3 (core 11.4: `label_field = "*"` and EXCLUDED_LABEL);
   contract 5.1 `Col.multiset` ("list compared as a sorted multiset"); 10-core 3.11 (legacy units with composed
@@ -30,4 +30,15 @@ TEST: `python3 tests/test_invariance.py --to tensor --variants R,N,K`: no NOT_CO
   `wells_left_out` (EXCLUDED_LABEL counted instead), no DIFF for `genes.parquet:symbol` / `ensembl_id`; variant X
   no DIFF in `run_options.json`; `test_inert.py --to tensor`: no DIFF `rows` unit for flag record files and
   `failed_wells.csv`.
-ANSWER:
+ANSWER: amend-r2 (harness): applied in tests/compare_outputs.py. (1) New `composed_excluded(ctx, col)`: a `label_field = "*"`
+  unit in an invariance variant whose relabel maps change its entity's labels gets EXCLUDED_LABEL from `decide()` (all
+  kinds: tables, arrays, JSON), and only that unit: `map_labels` no longer raises for it, `compare_table` leaves it out
+  of the tie pairing and gives it EXCLUDED_LABEL with the reason; EXCLUDED_LABEL is in the report's head line and its
+  units are listed (contract 5.6.3: counted, listed). (2) A `key_list` column declared `multiset` is sorted (code point)
+  after mapping, on both sides (`_sorted_multiset`). (3) Variant X: an option_record unit whose option is
+  `with_suite_lists` or "*" is OPTION on difference. (4) Inert modes: the `rows` unit of a file whose compared non-key
+  columns all have flag roles (or a flags/ record file without such columns) is EXCLUDED_FLAG (counted as changed).
+  `python3 tests/test_invariance.py --to tensor --seed 0`: 9 of 9 PASS, DIFF 0, NOT_COMPARED 0 in every variant (R, N,
+  K: SAME 597, EXCLUDED_LABEL 4; P: SAME 599, EXCLUDED_LABEL 2; D: SAME 593, OPTION 8; S 601; X: SAME 600, OPTION 1;
+  chunks:min, chunks:7: 601). `python3 tests/test_inert.py --to tensor`: 4 of 4 PASS (blank: changed 55, random:1: 90,
+  extreme: 52, min_cells: 9; DIFF 0). Numbers equal core's stand-in measurement (plan/deliveries/core.md 6.2).

@@ -43,3 +43,70 @@ LEGACY 9, 0 FAIL (`retire_entries` 2 entries, 0 problems). `run_tests.py --seed 
 `test_contract::in_use_text` PASS). `test_contract.py` (fresh fixture run): 43 checks, PASS 23, SKIP 6, LEGACY 14,
 0 FAIL. `test_windows.py`: 43 checks, 43 passed. `test_invariance.py --to explorer --seed 0`: 9 SKIP;
 `test_inert.py --to explorer --seed 0`: 4 SKIP (round 1: no converted stage). `plan/wip/amend-r1.bundle` deleted.
+
+## amend-r2 (after round 2; landed packages: contract, harness, core, surfaces-base)
+
+Branch `obj/amend-r2` from `finalized` 07fc9543; worktree checks on synthetic data seed 0 with
+`TAHOEMAP_TEST_MEMORY_GB=6` (logs in the session scratchpad, not committed).
+
+### Requests
+
+| Request | Owner | Status | Change |
+|---|---|---|---|
+| `core--2` | contract | applied in amend-r2 | `tests/test_contract.py`: `check_unit_file` reads CSV / TSV by declared type (`read_text_table`) and compares dtypes by family (`text_dtype_ok`); `c_flags_in_outputs` strips ids, reads CSV flag columns as text, skips flag-role columns with `label_field` (labels, not ids) and counts unknown ids of legacy units as LEGACY; `c_identifiers_out` counts hits in legacy units as LEGACY (`_json_unit_col`, `_legacy_unit`). The two flag-column additions are deviations with the same effect, found on the fixture. |
+| `core--3` | contract | applied in amend-r2 (first alternative) | `tahoemap/common.py`: new `dims_from_data(data, out=None)` (metadata of the data folder: G, N, P, DR, D and VP by (drug, dose) and (plate, dose), L = distinct line ids + 1, NP = N x L; writes nothing) and `dims_for_plan(out, data=None)` (dims_of, then dims_from_build, then dims_from_data, then REAL_DIMS); `tahoemap/cli.py` `preflight_report` passes the data folder. Deviation, same effect: L counts distinct Cell_ID_Cellosaur, not rows (one metadata row per driver mutation). |
+| `core--5` | harness | applied in amend-r2 | `tests/test_harness.py` `generator_unchanged` generates its own data with `--plants none` unless `ctx.data` was made at the defaults with no plug-in (`_no_plugin_defaults`); `tests/relabel_synthetic.py` permutes the distinct token ids. |
+| `core--6` | contract | applied in amend-r2 | `tests/test_contract.py` `c_preflight_peak`: the toy converted `embed` call also patches `cli.missing_inputs`; a SystemExit of the toy call is a problem of the check and a missing stamp a FAIL (addition with the same aim). |
+| `core--7` | contract | applied in amend-r2 (as written) | `tahoemap/schema_parts/contract.py`: STAMP declares `info.*.*`, `info.data`, `info.n_files`, `info.n_files_expected`, `vehicle.matched.*`, `vehicle`, `inputs`; key table `atlas/effects/keys/genes.parquet` `symbol` and `ensembl_id` are `key_list=";"`, `multiset=True`. |
+| `core--8` | harness | applied in amend-r2 | `tests/compare_outputs.py`: `composed_excluded` gives EXCLUDED_LABEL to a `label_field "*"` unit of an invariance variant whose maps change its entity (counted and listed in the report); multiset key lists sorted after mapping (`_sorted_multiset`); variant X: option `with_suite_lists` / "*" units are OPTION; inert modes: the `rows` unit of a file whose compared non-key columns are all flag roles is EXCLUDED_FLAG. |
+| `core--9` | contract | applied in amend-r2 | `tahoemap/common.py` `dims_from_build`: dose from `dose`, else `conc`, else `conc_source` with `unit` (`_dose_key`); an empty `conc_source` counts once per plate (as effects groups it). |
+| `surfaces-base--2` | contract | applied in amend-r2 | `tests/test_contract.py` `c_imports_resolve`: an import of a deleted module inside a function body of a legacy tahoemap module is LEGACY; inside a legacy test block with a retire entry in force it is RETIRED (run_tests' own retire rule, block ranges of the current file: deviation, same effect); module level and integration mode stay FAIL. |
+| `surfaces-base--3` | harness | applied in amend-r2 | `tests/test_invariance.py`: a gene is named by its token id in the folder (`str(pl.token(ident))`) for dossier / similar commands and by its symbol in the folder's key table for look-ups, pair and signature (`_gene_symbol`). `tests/test_inert.py`: `--dossier` and `--lookups` with `surface_compare_inert` (mode "inert", the base texts cached), blocks `test_inert::dossier:<mode>` / `lookups:<mode>` (SKIP without a flag unit). Found by its TEST, in `tests/compare_outputs.py`: `numbers_equal` raised OverflowError on the digits of a hex digest read as e-notation (now compared as text); in inert mode a `Flags:` paragraph present on one side only shifted every later line (new `_drop_cut_lines`: the lines a cut empties are dropped, blank-line runs collapsed). |
+| `amend-r2--1` (new) | surfaces-base | applied in amend-r2 (second alternative) | Filed by this step and applied in it (owner landed). `test_surfaces_rules::line_lists` raised KeyError n_lines_expressing on core's converted outputs; it now reads the column through the dossier's own rule (the e1e107c counts where `_genes` holds it, else the note "n_lines_expressing: not in this output"). The first alternative (join the legacy `genes.csv` count in `surfaces._genes`) was made and withdrawn: that count is derived from the flag masks `line_cpm_lt_frac_median_line \| line_no_reads`, so `test_inert --dossier --modes random:1` found 649 of 706 dossiers differ (gene table n_lines_expressing). `tahoemap/surfaces.py` is unchanged. |
+| `amend-r2--2` (new) | surfaces-base | open | Filed by this step: under variant R the line dossier's `cellosaurus_id` column and `Cellosaurus:` link line come from a name rule on the label (`CELLOSAURUS_RE`); 18 line dossiers differ in `test_invariance --dossier` (block dossier:R). The owner chooses between marking the text as cross-reference (contract 5.6.4) and printing the id as a mapped label. Left for the owner (a design choice of the surface). |
+| `contract--final`, `harness--final`, `core--final`, `surfaces-base--final` | their packages | open (deferred) | Standing final requests (contract 8.3: STATUS open until round 9). Not applied, not rejected. |
+| `core--4` | explorer-data | open (owner not landed) | Not in this step. Its effect on the checks: the explorer stage (the last) stops on undocumented columns, so every full fixture pipeline exits 1 at explorer (FAILs listed below). |
+| `core--10` | docs | open (owner not landed) | Not in this step. |
+
+No request was rejected.
+
+### Checks (worktree, after the changes)
+
+Landed packages whose files changed: contract (`tahoemap/common.py`, `tahoemap/cli.py`,
+`tahoemap/schema_parts/contract.py`, `tests/test_contract.py`), harness (`tests/compare_outputs.py`,
+`tests/test_harness.py`, `tests/relabel_synthetic.py`, `tests/test_invariance.py`, `tests/test_inert.py`),
+surfaces-base (`tests/test_surfaces_rules.py`). Core's files did not change.
+
+| Command | Result |
+|---|---|
+| `python3 tests/test_contract.py --static` | 29 checks: PASS 17, FAIL 1, LEGACY 11. FAIL `deprecated_unused` (10 uses in cli / surfaces of names core deprecated: EFFECTS_VERSION, cmd_effects, build, build_local, FILE_PLATES, fetch_metadata; the same 10 on `finalized` before this step; the standing finals). `imports_resolve` LEGACY 1 (tahoemap/review/tools.py:701), RETIRED 1 (tests/test_windows.py:495, block test_windows::signals); before surfaces-base--2: FAIL 2. `preflight_peak` PASS. `line_length` and `no_model_names` LEGACY only (legacy files of packages not landed). |
+| `python3 tests/run_tests.py --seed 0` | 124 PASS, 6 FAIL, 262 SKIP, 0 WARN, 15 LEGACY, 2 RETIRED, 0 RETIRED_PENDING (core's land, same core--4 cause: 76 PASS, 6 FAIL, 256 SKIP). The pipeline now passes its preflight (core--3) and stops at explorer (core--4). FAILs: `run_tests::pipeline`, `test_export::explorer_command_line`, `test_contract::schema_complete` (leftover `explorer.tmp/`), `test_contract::lists_off_on` (no explorer stamp): core--4; `test_contract::deprecated_unused`: deferred finals; `test_surfaces_rules::line_lists` (KeyError n_lines_expressing): fixed by amend-r2--1 (below). `test_harness` all PASS (`generator_unchanged`, `relabel_maps`, `compare_memory`: seed-0 OUT ok). |
+| `python3 tests/run_tests.py --seed 0 --reuse --only "test_surfaces_rules::*"` (with the withdrawn first alternative of amend-r2--1) | 15 PASS, 1 SKIP (comparisons, round 5), 0 FAIL; the final rule is checked in the land run below |
+| stand-in copy (measurement only, not committed: explorer's undocumented-column stop switched off as core--4 asks), `run_tests.py --seed 0` | 322 PASS, 2 FAIL (`deprecated_unused`; `line_lists` before amend-r2--1), 34 SKIP, 1 WARN (`checks::(c)`), 17 LEGACY, 11 RETIRED, 15 RETIRED_PENDING; `test_core_rules` 56 PASS |
+| `python3 tests/test_invariance.py --to tensor --seed 0` | 9 of 9 PASS; DIFF 0, NOT_COMPARED 0, MISSING 0, EXTRA 0 in every variant. R, N, K: SAME 597, EXCLUDED_LABEL 4; P: SAME 599, EXCLUDED_LABEL 2; D: SAME 593, OPTION 8; S: SAME 601; X: SAME 600, OPTION 1; chunks:min, chunks:7: SAME 601 |
+| `python3 tests/test_inert.py --to tensor --seed 0` | 4 of 4 PASS, DIFF 0: blank changed 55, random:1 90, extreme 52, min_cells 9 (flag units) |
+| `python3 tests/test_invariance.py --to tensor --dossier --variants R --force-run` (surfaces-base--3 TEST) | variant R PASS; block `dossier:R`: 706 planted dossier commands ran (649 of them genes), no TypeError; FAIL: 18 differ, all line dossiers, only the Cellosaurus link line and `cellosaurus_id` (request amend-r2--2) |
+| `python3 tests/test_inert.py --to tensor --dossier --modes random:1 --force-run` (surfaces-base--3 TEST) | mode random:1 PASS (flag units changed 90); block `dossier:random:1` PASS: 706 commands, 0 differ. Before the two compare fixes of surfaces-base--3: OverflowError, then 705 of 706 differ (placeholder lines of cut `Flags:` lines); with the withdrawn first alternative of amend-r2--1: 649 differ (flag-derived n_lines_expressing) |
+| `compare_outputs.py OUT OUT --mode same` (seed-0 fixture OUT) | SAME 601, EXTRA 0, ok (before core--7: EXTRA 30) |
+| core--9: `dims_from_build(OUT)` against `dims_of(OUT)` (seed 0) | equal in every field (D 283, VP 20; old code D 95, VP 7) |
+| core--3: `dims_from_data(<seed-0 data>)` | G 1205, N 672, L 19, D 283, DR 95, P 7, NP 12768, VP 20 in 0.03 s; negative control (metadata-only folder at real size: 62,713 tokens, 1,344 samples, 14 plates, 380 drugs, 50 lines): `run` refuses, "133.26 GB ... 14.08 GB are free" |
+| core--2: `schema_complete` on the seed-0 fixture OUT | 0 problems outside `explorer.tmp/` (old check: 41: 34 int widths, 4 NaN floats, 3 numeric texts) |
+| line length and model names | `line_length`, `no_model_names` LEGACY only (unchanged legacy files); the added lines: 0 lines over 120 characters, 0 model-name hits |
+| docs regeneration (8.5 step 5) | not run: docs has not landed |
+
+### Land (from the main checkout)
+
+`finalized` c9de183d + `git merge --squash obj/amend-r2`; after the inert dossier finding the staged files were
+updated from `obj/amend-r2` (5fa9010f, b2bb01b0) and every check below was run again on that state.
+`py_compile` of the 68 tracked Python files outside `plan/`: OK. `test_contract.py --static`: 29 checks, PASS 17,
+FAIL 1 (`deprecated_unused`, the same 10 uses as on `finalized`), LEGACY 11. `run_tests.py --seed 0` (fresh workdir,
+8 min): 125 PASS, 5 FAIL, 262 SKIP, 0 WARN, 15 LEGACY, 2 RETIRED, 0 RETIRED_PENDING. FAILs: `run_tests::pipeline`
+(exit 1 at explorer), `test_export::explorer_command_line`, `test_contract::schema_complete` (leftover `explorer.tmp/`
+only), `test_contract::lists_off_on` (no explorer stamp): all request core--4 (explorer-data, not landed); and
+`test_contract::deprecated_unused` (the standing final requests). `test_surfaces_rules` 15 PASS, 1 SKIP (`line_lists`
+PASS); `test_harness` 19 PASS, 2 SKIP; `test_contract` 21 PASS, 15 LEGACY, 4 SKIP, 3 FAIL (above); `test_core_rules`
+56 SKIP (the fixture pipeline failed: core--4). `test_invariance.py --to tensor --seed 0`: 9 of 9 PASS with the
+worktree's numbers (R, N, K: SAME 597, EXCLUDED_LABEL 4; P: 599 / 2; D: 593, OPTION 8; S: 601; X: 600, OPTION 1;
+chunks:min, chunks:7: 601; DIFF 0 everywhere); a first try reported 9 SKIP for disk (2.5 GB free, 5.4 GB needed) until
+this step's scratch runs were deleted. `test_inert.py --to tensor --seed 0`: 4 of 4 PASS (changed 55, 90, 52, 9;
+DIFF 0). `plan/wip/amend-r2.bundle` deleted.

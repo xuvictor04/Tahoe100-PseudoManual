@@ -45,7 +45,8 @@ STATUSES = ("SAME", "DIFF", "RULE", "XREF_LABEL", "OPTION", "CERTIFIED", "EXCLUD
             "EXCLUDED_LABEL", "NOT_COMPARED", "MISSING_BASE", "MISSING_VARIANT", "EXTRA")
 FAILING = ("DIFF", "MISSING_BASE", "MISSING_VARIANT", "EXTRA", "NOT_COMPARED")
 COMPARED = ("SAME", "DIFF", "RULE", "XREF_LABEL", "OPTION")
-TEXT_LINE_STATUSES = ("SAME", "DIFF", "RULE", "XREF_LABEL", "EXCLUDED_FLAG", "EXCLUDED_RUN_FACT", "NOT_COMPARED",
+TEXT_LINE_STATUSES = ("SAME", "DIFF", "RULE", "XREF_LABEL", "EXCLUDED_FLAG", "EXCLUDED_RUN_FACT", "EXCLUDED_LABEL",
+                      "NOT_COMPARED",
                       "MISSING_BASE", "MISSING_VARIANT", "EXTRA")
 FLAG_ROLES = ("flag", "flag_text", "flag_tally", "flag_record")
 MODES = ("invariance", "inert", "same")
@@ -187,8 +188,8 @@ class Report:
         if self.compared() == 0:
             lines.append("no unit was compared (fails)")
         for u in self.units:
-            if u.status == "SAME" or u.status.startswith("EXCLUDED_"):
-                continue
+            if u.status in ("SAME", "EXCLUDED_FLAG", "EXCLUDED_RUN_FACT"):
+                continue                                # EXCLUDED_LABEL units are counted and listed (5.6.3)
             rule = f" [rule {u.rule}]" if u.rule else ""
             lines.append(f"{u.status} {u.file}:{u.unit} {u.role}{rule} -- {u.detail} "
                          f"(max_rel_diff={u.max_rel_diff:.3g}, bit_identical={u.n_bit_identical})")
@@ -470,11 +471,24 @@ def _stamp_options(out):
     return opts
 
 
+COMPOSED_NOTE = "composed labels (label_field '*', core 11.4): the composing rule is not declared"
+
+
+def composed_excluded(ctx, col):
+    """True for a `label_field = "*"` unit (composed labels, core 11.4) in an invariance variant whose relabel maps
+    change labels of its entity: the composing rule is not declared, so the unit is EXCLUDED_LABEL (contract 5.6.2
+    step 3; counted, listed, not failing), and only that unit (request core--8)."""
+    return ctx.mode == "invariance" and _g(col, "label_field", "") == "*" and any(
+        m for (e, _f), m in ctx.inv.items() if e == _g(col, "entity", ""))
+
+
 def decide(ctx, col, differs, flag_changed_note=False):
     """(status, rule) of a unit by its role, the mode and the variant (contract 5.6.3)."""
     role = _g(col, "role", "")
     if role == "run_fact":
         return "EXCLUDED_RUN_FACT", ""
+    if composed_excluded(ctx, col):
+        return "EXCLUDED_LABEL", ""
     if role in FLAG_ROLES and ctx.mode == "inert":
         return "EXCLUDED_FLAG", ""
     if not differs:
@@ -488,6 +502,8 @@ def decide(ctx, col, differs, flag_changed_note=False):
             return "XREF_LABEL", ""
         if role == "option_record" and ctx.v0 == "D" and _g(col, "option", "") in ("vehicle", "*"):
             return "OPTION", ""
+        if role == "option_record" and ctx.v0 == "X" and _g(col, "option", "") in ("with_suite_lists", "*"):
+            return "OPTION", ""                         # variant X gives --with-suite-lists by design (core--8)
     if ctx.mode == "inert" and ctx.variant == "min_cells" and role == "option_record" and \
             _g(col, "option", "") in ("min_cells", "*"):
         return "OPTION", ""
@@ -709,15 +725,13 @@ def map_labels(ctx, side, col, a):
     """Variant label values replaced by base labels (any role with label_field; list cells split at key_list)."""
     lf = _g(col, "label_field", "")
     if side != "var" or not lf or ctx.mode != "invariance":
-        return a
+        return _sorted_multiset(col, a) if lf and ctx.mode == "invariance" else a
     ent = _g(col, "entity", "")
     if lf == "*":
-        if any(m for (e, _f), m in ctx.inv.items() if e == ent):
-            raise LookupError("label_field '*' (composed labels): the composing rule is not declared (core 11.4)")
-        return a
+        return a                                        # not mapped: decide() gives the unit EXCLUDED_LABEL
     inv = ctx.inv.get((ent, lf))
     if not inv:
-        return a
+        return _sorted_multiset(col, a)
     sep = _g(col, "key_list", "")
     arr = np.asarray(a)
     if not sep and (arr.dtype.kind in "iuUS" or (arr.dtype == object and not any(
@@ -737,11 +751,27 @@ def map_labels(ctx, side, col, a):
         elif isinstance(v, (list, tuple, np.ndarray)):
             out[i] = [inv.get(_py(x), _py(x)) for x in v]
         elif sep and isinstance(v, str):
-            out[i] = sep.join(inv.get(x, x) for x in v.split(sep)) if v else v
+            m_ = [inv.get(x, x) for x in v.split(sep)] if v else []
+            out[i] = sep.join(sorted(m_) if _g(col, "multiset", False) else m_) if v else v
         else:
             out[i] = inv.get(_py(v), _py(v))
     if np.asarray(a).dtype.kind in "iu" and all(isinstance(x, (int, np.integer)) for x in out):
         return np.asarray(out, dtype=np.asarray(a).dtype)
+    return out
+
+
+def _sorted_multiset(col, a):
+    """A `key_list` text column declared `multiset`: elements sorted by code point (the order is not part of the
+    value; request core--8). Other columns unchanged."""
+    sep = _g(col, "key_list", "")
+    if not sep or not _g(col, "multiset", False):
+        return a
+    arr = np.asarray(a)
+    if arr.dtype.kind not in "OU":
+        return a
+    out = np.empty(len(arr), dtype=object)
+    for i, v in enumerate(arr):
+        out[i] = sep.join(sorted(v.split(sep))) if isinstance(v, str) and v else v
     return out
 
 
@@ -1017,7 +1047,7 @@ def compare_table(ctx, spec, rel, pb, pv, rep):
         if tgb is not None:
             rid_b = np.where(tgb >= 0, big + tgb, rid_b)
             rid_v = np.where(tgv >= 0, big + tgv, rid_v)
-    compared_cols = [c for c in present if c not in order_cols and c != tg]
+    compared_cols = [c for c in present if c not in order_cols and c != tg and not composed_excluded(ctx, cols[c])]
     try:                                                # coinciding ids: whole-row multisets
         ids = [rid_b, rid_v]
         del rid_b, rid_v
@@ -1032,7 +1062,12 @@ def compare_table(ctx, spec, rel, pb, pv, rep):
     if len(only_b) or len(only_v):
         rr = _g(spec, "row_rule", "")
         st = "DIFF"
-        if rr and ctx.mode == "invariance" and ctx.v0 in ("N", "K"):
+        vals = [c for c in compared_cols if c not in keys]
+        if ctx.mode == "inert" and ((vals and all(_g(cols[c], "role", "") in FLAG_ROLES for c in vals))
+                                    or (not vals and "/flags/" in "/" + rel)):
+            st = "EXCLUDED_FLAG"                        # rows chosen by a flag: a flag consequence (core--8)
+            rep.flag_units_changed += 1
+        elif rr and ctx.mode == "invariance" and ctx.v0 in ("N", "K"):
             st = "RULE"
         elif rr and ctx.mode == "invariance" and ctx.v0 == "R":
             st = "XREF_LABEL"
@@ -1043,6 +1078,9 @@ def compare_table(ctx, spec, rel, pb, pv, rep):
         rep.add(rel, "rows", "key", "SAME", "no rows in either run")
     for c in present:
         col = cols[c]
+        if composed_excluded(ctx, col) and c not in kb:
+            rep.add(rel, c, _g(col, "role", ""), "EXCLUDED_LABEL", COMPOSED_NOTE)
+            continue
         try:
             a = kb[c] if c in kb else sb.mapped(c)
             b = kv[c] if c in kv else sv.mapped(c)
@@ -1686,6 +1724,17 @@ def _cut(text, regexes, md_line_prefix, html_cls, md_col_prefix):
     return text, spans
 
 
+def _drop_cut_lines(text):
+    """text without the lines a cut left empty (the placeholder alone) and with each run of blank lines as one blank
+    line (inert mode: the console texts of request surfaces-base--3)."""
+    out = []
+    for ln in text.split("\n"):
+        if ln.strip() == "\x00" or (not ln.strip() and out and not out[-1].strip()):
+            continue
+        out.append(ln)
+    return "\n".join(out)
+
+
 def numbers_equal(a, b):
     """Two printed numbers equal within one unit of the last printed digit (of the mantissa in e-notation)."""
     def parse(s):
@@ -1697,7 +1746,7 @@ def numbers_equal(a, b):
     try:
         x, ux = parse(a)
         y, uy = parse(b)
-    except ValueError:
+    except (ValueError, OverflowError):     # OverflowError: digits of a hex digest read as e-notation ("3e8471")
         return a == b
     return abs(x - y) <= max(ux, uy) * (1 + 1e-9)
 
@@ -1757,6 +1806,8 @@ def _text_units(ctx, rep, rel, ta, tb, rule, flag_marks, xref_marks, option_mark
         fm = list(flag_marks) + ([README_FLAG_MARK] if md else [])
         ta, _ = _cut(ta, fm, "Flags:" if md else "", "tm-flag" if kind == "html" else "", "Flags" if md else "")
         tb, _ = _cut(tb, fm, "Flags:" if md else "", "tm-flag" if kind == "html" else "", "Flags" if md else "")
+        if md:      # a Flags: line or paragraph on one side only is the flag change itself
+            ta, tb = _drop_cut_lines(ta), _drop_cut_lines(tb)
     if ctx.mode == "invariance" and ctx.v0 in ("R", "X", "N", "K"):
         ta, xa = _cut(ta, xref_marks, "Cross-reference:" if md else "", "tm-xref" if kind == "html" else "",
                       "Xref" if md else "")

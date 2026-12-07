@@ -268,9 +268,25 @@ def _gene_metadata_path(out):
     return None
 
 
+def _dose_key(conc, unit, plate):
+    """The dose part of a drug-dose estimate: the parsed concentration with its unit; a well without a number counts
+    once per plate (effects groups such wells by plate)."""
+    c = str(conc).strip()
+    return f"{c} {str(unit).strip()}".strip() if c and c.lower() != "nan" else f"plate {plate}"
+
+
+def _dims_from_wells(G, drug, plate, dose, L, NP) -> Dims:
+    """Dims from the per-well drug, plate and dose of the build or of the sample metadata (lists of equal length)."""
+    n = len(drug)
+    return Dims(G=G, N=n, L=L, D=len(set(zip(drug, dose))), DR=len(set(drug)), P=len(set(plate)), NP=NP,
+                VP=len(set(zip(plate, dose))))
+
+
 def dims_from_build(out: str) -> Dims | None:
     """Sizes from the build's files: atlas/sample_map.csv (wells, plates, drugs, drug-doses, plate-dose groups), the
-    pseudobulk profile lists (profiles, lines) and the gene metadata (tokens). None when a file is missing."""
+    pseudobulk profile lists (profiles, lines) and the gene metadata (tokens). None when a file is missing. The dose
+    of a well is the `dose` or `conc` column when the file has one, else the build's parsed `conc_source` with its
+    `unit` (a vehicle with several parsed concentrations counts once per value: an upper bound)."""
     import glob
     sm_p = os.path.join(out, "atlas", "sample_map.csv")
     gm = _gene_metadata_path(out)
@@ -287,21 +303,107 @@ def dims_from_build(out: str) -> Dims | None:
     pf = pd.concat(prof, ignore_index=True) if prof else pd.DataFrame()
     line_col = "cell_line_id" if "cell_line_id" in pf else None
     L = int(pf[line_col].nunique()) if line_col else 0
-    drug = sm["drug"] if "drug" in sm else pd.Series([], dtype=str)
-    dose = sm["dose"] if "dose" in sm else (sm["conc"] if "conc" in sm else pd.Series([""] * len(sm)))
-    plate = sm["plate"] if "plate" in sm else pd.Series([""] * len(sm))
-    return Dims(G=G, N=len(sm), L=L, D=int(pd.Series(list(zip(drug, dose))).nunique()) if len(sm) else 0,
-                DR=int(drug.nunique()), P=int(plate.nunique()), NP=len(pf),
-                VP=int(pd.Series(list(zip(plate, dose))).nunique()) if len(sm) else 0)
+    n = len(sm)
+    drug = sm["drug"].tolist() if "drug" in sm else [""] * n
+    plate = sm["plate"].tolist() if "plate" in sm else [""] * n
+    if "dose" in sm:
+        dose = sm["dose"].tolist()
+    elif "conc" in sm:
+        dose = sm["conc"].tolist()
+    elif "conc_source" in sm:
+        unit = sm["unit"].tolist() if "unit" in sm else [""] * n
+        dose = [_dose_key(c, u, p) for c, u, p in zip(sm["conc_source"].tolist(), unit, plate)]
+    else:
+        dose = [""] * n
+    return _dims_from_wells(G, drug, plate, dose, L, len(pf))
 
 
-def dims_for_plan(out: str) -> Dims:
-    """2.8: dims_of(out), else dims_from_build(out), else REAL_DIMS."""
+def _data_tables(data: str, out: str | None) -> dict:
+    """{index class: [parquet files]} of the metadata in a data folder, without writing anything: the build's own
+    index (OUT/atlas/file_index.json) when it was made from this folder, else the tables classified by their columns
+    (tlib.classify_columns), first those of <data>/metadata, then, when no gene or sample table is there, every parquet
+    file of the folder (the build's discovery, without its cache)."""
+    data_abs = os.path.abspath(data)
+    if out:
+        idx = read_json(os.path.join(out, "atlas", "file_index.json")) or {}
+        if isinstance(idx, dict) and isinstance(idx.get("data_dir"), str) \
+                and os.path.normcase(os.path.realpath(idx["data_dir"])) == os.path.normcase(os.path.realpath(data_abs)):
+            got = {k: [f for f in (idx.get(k) or []) if isinstance(f, str) and os.path.isfile(f)]
+                   for k in ("gene", "sample", "cell_line")}
+            if got["gene"] and got["sample"]:
+                return got
+    import glob
+    import pyarrow.parquet as pq
+    found = {"gene": [], "sample": [], "cell_line": []}
+    meta = sorted(glob.glob(os.path.join(data_abs, "metadata", "*.parquet")), key=os.path.normcase)
+    for files in (meta, None):
+        if files is None:
+            if found["gene"] and found["sample"]:
+                break
+            found = {"gene": [], "sample": [], "cell_line": []}
+            files = T.data_parquets(data_abs, out if out else data_abs + ".none")
+        for f in files:
+            try:
+                k = T.classify_columns(pq.read_schema(f).names)
+            except Exception:  # noqa: BLE001 - an unreadable file is the build's to report
+                continue
+            if k in found:
+                found[k].append(f)
+    return found
+
+
+def dims_from_data(data: str, out: str | None = None) -> Dims | None:
+    """Sizes estimated from Tahoe's metadata in a data folder, before any build (2.8): G = max token_id + 1 of the gene
+    metadata, N = sample rows, P plates, DR drugs, D (drug, dose) and VP (plate, dose) with the dose the first
+    parsed (conc, unit) of drugname_drugconc, L = distinct cell-line ids of the cell-line metadata + 1 (the group
+    without a line id), NP = N x L (an upper bound). None when the folder holds no gene or sample metadata."""
+    if not data or not os.path.isdir(data):
+        return None
+    try:
+        tabs = _data_tables(data, out)
+        if not tabs["gene"] or not tabs["sample"]:
+            return None
+        G = 0
+        for f in tabs["gene"]:
+            tok = pd.to_numeric(pd.read_parquet(f, columns=["token_id"])["token_id"], errors="coerce")
+            if tok.notna().any():
+                G = max(G, int(tok.max()) + 1)
+        import pyarrow.parquet as pq
+        smd = []
+        for f in tabs["sample"]:
+            have = set(pq.read_schema(f).names)
+            smd.append(pd.read_parquet(f, columns=[c for c in ("sample", "plate", "drug", "drugname_drugconc")
+                                                   if c in have]))
+        sm = pd.concat(smd, ignore_index=True).drop_duplicates("sample") if smd else pd.DataFrame()
+        lines = set()
+        for f in tabs["cell_line"]:
+            have = set(pq.read_schema(f).names)
+            col = "Cell_ID_Cellosaur" if "Cell_ID_Cellosaur" in have else "cell_name"
+            lines |= set(pd.read_parquet(f, columns=[col])[col].dropna().astype(str))
+    except (OSError, ValueError, KeyError):
+        return None
+    n = len(sm)
+    if not G or not n:
+        return None
+    drug = sm["drug"].astype(str).tolist() if "drug" in sm else [""] * n
+    plate = sm["plate"].astype(str).tolist() if "plate" in sm else [""] * n
+    pairs = [T.parse_conc_pairs(x) if isinstance(x, str) else [] for x in
+             (sm["drugname_drugconc"] if "drugname_drugconc" in sm else [None] * n)]
+    dose = [_dose_key(f"{p[0][0]:.6g}" if p else "", p[0][1] if p else "", pl) for p, pl in zip(pairs, plate)]
+    L = len(lines) + 1
+    return _dims_from_wells(G, drug, plate, dose, L, n * L)
+
+
+def dims_for_plan(out: str, data: str | None = None) -> Dims:
+    """2.8: dims_of(out), else dims_from_build(out), else dims_from_data(data) (the metadata of the data folder the
+    run reads, before any build), else REAL_DIMS."""
     try:
         return dims_of(out)
     except (KeyError, TypeError, ValueError):
         pass
     d = dims_from_build(out)
+    if d is None and data:
+        d = dims_from_data(data, out)
     return d if d is not None else REAL_DIMS
 
 

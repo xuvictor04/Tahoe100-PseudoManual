@@ -3,7 +3,7 @@
 
     python3 tests/test_inert.py [--to STAGE] [--modes blank,random:1,extreme,min_cells] [--seed 0]
         [--genes N --zero-read-tokens N --low-read-tokens N] [--workdir W] [--keep] [--reuse-base]
-        [--integration] [--force-run]
+        [--dossier] [--lookups] [--integration] [--force-run]
 
 1. Base: the base OUT of test_invariance (W/inv/base, shared cache and key).
 2. Modes: blank (env TAHOEMAP_FLAGS_TEST=blank), random:<s> (TAHOEMAP_FLAGS_TEST=random:<s>), extreme
@@ -17,6 +17,11 @@
    pipeline is run; --force-run runs them anyway). In integration mode every SKIP is a FAIL.
 4. A random mode with --genes is refused (exit 2): random mode is fixture-width only. A real-width run (--genes)
    holds _helpers.heavy_lock for its whole duration.
+5. --dossier / --lookups (request surfaces-base--3; 70-surfaces 8.2): for every planted gene, drug, drug-dose and line
+   of the truth, the commands of test_invariance.surface_commands on the base and on each mode's run(s), the console
+   texts compared by compare_outputs.compare_text(mode="inert", variant=<mode>): Flags columns and `Flags:` lines
+   cut, the `Vehicle:` line by design in min_cells; base texts cached over the modes. Blocks
+   test_inert::dossier:<mode>, ::lookups:<mode>; SKIP with the reason while no flag unit exists.
 """
 
 import argparse
@@ -62,7 +67,49 @@ def _with_min_cells(opts, value):
     return o, opts[1]
 
 
-def run_mode(work, mode, data, base, stage, stages, cache, keep, opts=None):
+def surface_compare_inert(a, mode, data, base, out, tcache, tag=""):
+    """[(block, value)] of the dossier / look-up texts of `out` (a run of `mode`) against the base (request
+    surfaces-base--3): test_invariance.surface_commands over the planted entities, compare_text in mode "inert"."""
+    import compare_outputs as CO
+    import test_invariance as TI
+    have = TI.subcommands()
+    res = []
+    ents = TI.planted_entities(data)
+    pb, pv = H.Planted(data, base), H.Planted(data, out)
+    for what in ("dossier", "lookups"):
+        if not getattr(a, what, False):
+            continue
+        want = ["dossier"] if what == "dossier" else list(TI.LOOKUP_COMMANDS)
+        miss = [c for c in want if c not in have]
+        if miss:
+            res.append((what, ("skip", f"the cli has no {', '.join(miss)} command yet")))
+            continue
+        ns = argparse.Namespace(dossier=what == "dossier", lookups=what == "lookups")
+        cb, cv = TI.surface_commands(ns, pb, ents), TI.surface_commands(ns, pv, ents)
+        log = os.path.join(os.path.dirname(out), f"{what}{('_' + tag) if tag else ''}.log")
+        bad, n = [], 0
+        for (cid, argv_b), (_cid, argv_v) in zip(cb, cv):
+            if cid not in tcache:
+                tcache[cid] = TI._console(argv_b, base, log)
+            code_b, text_b = tcache[cid]
+            code_v, text_v = TI._console(argv_v, out, log)
+            n += 1
+            if code_b != code_v:
+                bad.append(f"{cid}: exit {code_b} / {code_v}")
+                continue
+            rep = CO.compare_text(text_b, text_v, relabel=None, text_rule="labels_mapped",
+                                  variant="min_cells" if mode.startswith("min_cells") else mode, mode="inert",
+                                  name=cid, is_path=False, kind="txt")
+            if not rep.ok():
+                bad.append(f"{cid}: {rep.text().splitlines()[0]}")
+        res.append((what, (not bad and n > 0, f"{('min-cells ' + tag + ': ') if tag else ''}{n} commands, "
+                                                f"{len(bad)} differ {bad[:3]} (log {log})")))
+    return res
+
+
+def run_mode(work, mode, data, base, stage, stages, cache, keep, opts=None, surf=None):
+    """(value, extra): the block value of `mode` and, with surf = (a, text cache), the [(block, value)] of its dossier
+    and look-up blocks."""
     import compare_outputs as CO
     import test_invariance as TI
     d = os.path.join(work, "inert", mode.replace(":", "_"))
@@ -72,27 +119,44 @@ def run_mode(work, mode, data, base, stage, stages, cache, keep, opts=None):
     o = opts if opts is not None else H.base_options(cache or "")
     runs = [(o, "")] if not mode.startswith("min_cells") else [(_with_min_cells(o, v), v) for v in MIN_CELLS_RUNS]
     changed, lines, ok_all, n_flag = 0, [], True, 0
+    surf_res = {}
     for ro, tag in runs:
         out = os.path.join(d, "out" + (f"_{tag}" if tag else ""))
         info, _dr = TI.pipeline(data, out, stage, cache, os.path.join(d, f"run{tag}.log"), env=mode_env(mode),
                                 opts=ro)
         if info.code != 0:
-            return (False, f"run exit {info.code} ({os.path.join(d, f'run{tag}.log')})")
+            return (False, f"run exit {info.code} ({os.path.join(d, f'run{tag}.log')})"), []
         rep = CO.compare(base, out, "inert", stages=stages, variant=mode)
         rep.to_json(os.path.join(d, f"report{tag}.json"))
         changed = max(changed, rep.flag_units_changed)
         n_flag = max(n_flag, rep.counts().get("EXCLUDED_FLAG", 0))
         ok_all &= rep.ok()
         lines.append(f"{('min-cells ' + tag + ': ') if tag else ''}{rep.text().splitlines()[0]}")
+        if surf is not None and rep.counts().get("EXCLUDED_FLAG", 0):
+            for what, val in surface_compare_inert(surf[0], mode, data, base, out, surf[1], tag):
+                surf_res.setdefault(what, []).append(val)
         if not keep:
             H.remove_tree(out)
+    extra = []
+    if surf is not None:
+        for what in ("dossier", "lookups"):
+            if not getattr(surf[0], what, False):
+                continue
+            vals = surf_res.get(what, [])
+            if n_flag == 0 or not vals:
+                extra.append((f"{what}:{mode}", ("skip", f"no flag unit up to {stage}")))
+            elif any(v[0] == "skip" for v in vals):
+                extra.append((f"{what}:{mode}", next(v for v in vals if v[0] == "skip")))
+            else:
+                extra.append((f"{what}:{mode}", (all(v[0] is True for v in vals), "; ".join(v[1] for v in vals))))
     if n_flag == 0:
-        return ("skip", f"no flag unit up to {stage}: " + "; ".join(lines))
+        return ("skip", f"no flag unit up to {stage}: " + "; ".join(lines)), extra
     need_change, why = True, ""
     if mode in ("blank", "blank:options"):
         need_change, why = _base_has_flag(base, stages)
         why = f"; {why}"
-    return (ok_all and (changed >= 1 or not need_change), f"flag units changed {changed}{why}; " + "; ".join(lines))
+    return (ok_all and (changed >= 1 or not need_change), f"flag units changed {changed}{why}; " +
+            "; ".join(lines)), extra
 
 
 def _base_has_flag(base, stages=None, specs=None):
@@ -128,7 +192,8 @@ def run_all(work, a, landed=None):
         H.print_result(r)
         res.append(r)
     if not conv and not a.force_run:
-        for m in modes:
+        surf = [w for w in ("dossier", "lookups") if getattr(a, w, False)]
+        for m in modes + [f"{w}:{m}" for m in modes for w in surf]:
             put(m, ("skip", f"no flag unit: no converted stage up to {stage} (converted: none of "
                             f"{', '.join(stages)}); no pipeline run"))
         return res
@@ -146,10 +211,16 @@ def _run_modes(work, a, modes, stages, stage, put):
     base, ok, detail = TI.base_out(work, data, key, stage, cache, a.reuse_base)
     print(f"base: {detail}", flush=True)
     obase = None
+    want_surf = getattr(a, "dossier", False) or getattr(a, "lookups", False)
+    tcache = {}
     for m in modes:
         if not ok:
             put(m, (False, f"base run failed: {detail}"))
+            for w in ("dossier", "lookups"):
+                if getattr(a, w, False):
+                    put(f"{w}:{m}", (False, f"base run failed: {detail}"))
             continue
+        extra = []
         try:
             if m.endswith(":options"):
                 miss = TI.needs_missing("K:options")
@@ -159,13 +230,16 @@ def _run_modes(work, a, modes, stages, stage, put):
                 opts = H.option_base(cache, TI._plate0(data))
                 if obase is None:
                     obase = TI.base_out(work, data, key, stage, cache, a.reuse_base, opts=opts, tag="base_options")
-                value = run_mode(work, m, data, obase[0], stage, stages, cache, a.keep, opts=opts) if obase[1] \
-                    else (False, f"option base run failed: {obase[2]}")
+                value, extra = run_mode(work, m, data, obase[0], stage, stages, cache, a.keep, opts=opts) \
+                    if obase[1] else ((False, f"option base run failed: {obase[2]}"), [])
             else:
-                value = run_mode(work, m, data, base, stage, stages, cache, a.keep)
+                value, extra = run_mode(work, m, data, base, stage, stages, cache, a.keep,
+                                        surf=(a, tcache) if want_surf else None)
         except Exception as e:  # noqa: BLE001
             value = e
         put(m, value)
+        for name, val in extra:
+            put(name, val)
 
 
 def main(argv=None):
@@ -181,6 +255,8 @@ def main(argv=None):
     ap.add_argument("--reuse-base", action="store_true")
     ap.add_argument("--integration", action="store_true")
     ap.add_argument("--force-run", action="store_true", help="run the pipelines even with no converted stage")
+    ap.add_argument("--dossier", action="store_true", help="also compare the dossier texts of the planted entities")
+    ap.add_argument("--lookups", action="store_true", help="also compare the look-up texts of the planted entities")
     a = ap.parse_args(argv)
     work = H.workdir_from(a.workdir)
     os.makedirs(work, exist_ok=True)
@@ -198,7 +274,7 @@ def run(ctx):
     conv = TI.converted(H.active_stages())
     ns = argparse.Namespace(stage=conv[-1] if conv else None, modes=None, seed=ctx.seed, genes=None,
                             zero_read_tokens=None, low_read_tokens=None, keep=False, reuse_base=True,
-                            integration=ctx.integration, force_run=False)
+                            integration=ctx.integration, force_run=False, dossier=False, lookups=False)
     return run_all(ctx.workdir, ns, ctx.landed)
 
 

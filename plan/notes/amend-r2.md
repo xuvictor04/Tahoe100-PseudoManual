@@ -34,3 +34,16 @@
   static (worktree): 29 checks PASS 17, FAIL 1 (deprecated_unused, same on finalized), LEGACY 11.
 - 07:24 committed surfaces-base--3 answer (inert dossier result to fill), amendments.md section (ea2867d2); stand-in
   worktree to remove. Next: land (squash, py_compile, static, run_tests, invariance, inert from main).
+- 07:21 squash merged into main; py_compile 68 files OK; land static 29 (PASS 17, FAIL 1 deprecated_unused, LEGACY 11);
+  land invariance first SKIP 9 (disk 2.5 GB free): deleted my scratch runs (rts, rtw, tahoemap_contract_v105dm6s);
+  rerun 9/9 PASS (same numbers); land inert 4/4 PASS (55/90/52/9). Stand-in worktree removed.
+- 07:30 inert --dossier random:1 (after the overflow guard): 705 of 706 differ. Causes: (a) the inert cut of Flags:
+  lines left placeholder lines, shifting every later line -> compare_outputs._drop_cut_lines; (b) amend-r2--1's
+  genes.csv n_lines_expressing is flag-derived (atlas_core: line_cpm_lt_frac_median_line | line_no_reads) -> not
+  inert (649 gene dossiers). Withdrew the _genes join (surfaces.py back to finalized); applied amend-r2--1's second
+  alternative (line_lists follows the dossier's rule). Offline recheck on the logged texts: 0 of 706 differ once
+  n_lines_expressing is left out. Killed the land run_tests; main index updated from obj/amend-r2 (5fa9010f,
+  b2bb01b0); land checks rerun (land4) and worktree inert dossier rerun (wt5) started 07:33.
+- 07:47 final checks on the staged land state: static 29 (PASS 17, FAIL 1, LEGACY 11); run_tests 125 PASS, 5 FAIL
+  (core--4 x4, deprecated_unused), 262 SKIP, 15 LEGACY, 2 RETIRED (test_surfaces_rules 15 PASS 1 SKIP, line_lists PASS);
+  invariance 9/9 PASS; inert 4/4 PASS; worktree inert --dossier random:1: 706 commands, 0 differ (PASS). Land commit.

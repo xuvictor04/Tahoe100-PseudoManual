@@ -2,7 +2,7 @@ FROM: core
 TARGET FILE: tahoemap/schema_parts/contract.py (`STAMP`, FileSpec `stages/*.json`; the key table
   `atlas/effects/keys/genes.parquet`)
 OWNER PACKAGE: contract
-STATUS: open
+STATUS: applied in amend-r2
 ROUND: 2
 ITEM: contract 2.5 (stamps), 5.6 (json: leaves flattened to dotted paths, list positions are segments, "*" = one
   whole segment); 80-harness-docs 2.6 (`test_harness::compare_memory`: the seed-0 OUT against itself, ok() True)
@@ -38,4 +38,11 @@ CHANGE: With core's stages converted, `compare_outputs OUT OUT --mode same` on t
 TEST: `python3 tests/compare_outputs.py OUT OUT --mode same` on the seed-0 OUT: EXTRA 0, ok() True;
   `test_harness::compare_memory` PASS; `test_invariance.py --to tensor`: no DIFF in `stages/build.json` or
   `atlas/effects/keys/genes.parquet` (with request `core--8` applied for the multiset mapping).
-ANSWER:
+ANSWER: amend-r2 (contract): applied as written in tahoemap/schema_parts/contract.py. `STAMP` declares `info.*.*`
+  (statistic), `info.data`, `info.n_files`, `info.n_files_expected` (run facts; build stamp only),
+  `vehicle.matched.*` (label, entity drug, label_field drug), `vehicle` (option_record, null for a stage without a
+  vehicle rule) and `inputs` (statistic, {} for a stage without input stages); the exact names win over `info.*` in
+  compare_outputs' `_json_col` (fewest wildcard segments). The key table `atlas/effects/keys/genes.parquet` declares
+  `symbol` and `ensembl_id` with `key_list=";"` and `multiset=True` (definitions name the ';'-joined distinct values of
+  a token with several metadata rows). Checks (compare_outputs OUT OUT --mode same on the seed-0 OUT,
+  test_harness::compare_memory, test_invariance --to tensor) in plan/deliveries/amendments.md (amend-r2).

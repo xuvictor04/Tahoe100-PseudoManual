@@ -1166,10 +1166,12 @@ def c_imports_resolve():
     files = [(n, p, c) for n, p, c in module_files()]
     files += [(f"tests.{os.path.basename(p)[:-3]}", p, common._static_contract(p) == common.CONTRACT)
               for p in sorted(glob.glob(os.path.join(HERE, "*.py")))]
+    retired = []
     for name, path, conv in files:
         tree = parse(path)
         pkg = package_of(name, path)
         inner = _function_level(tree)
+        is_test = name.startswith("tests.")
         aliases = {}
         for n in ast.walk(tree):
             if isinstance(n, ast.ImportFrom):
@@ -1186,7 +1188,14 @@ def c_imports_resolve():
                     if a.name == "*":
                         continue
                     if not _has_name(mod, a.name):
-                        probs.append(f"{where} from {base} import {a.name}: no such name")
+                        gone = _tahoemap_module(f"{base}.{a.name}")[0] is None   # no attribute, no submodule
+                        blk = _retired_block_at(path, n.lineno) if gone and is_test else ""
+                        if gone and not is_test and not conv and id(n) in inner:
+                            legacy.append(f"{where} {base}.{a.name}: deleted")         # 7.2: LEGACY
+                        elif blk and not integration():
+                            retired.append(f"{where} {base}.{a.name}: deleted, inside {blk} (retired)")   # 7.2
+                        else:
+                            probs.append(f"{where} from {base} import {a.name}: no such name")
                     else:
                         sub = getattr(mod, a.name, None)
                         if isinstance(sub, types.ModuleType):
@@ -1212,7 +1221,38 @@ def c_imports_resolve():
                 if not assigned:
                     probs.append(f"{os.path.relpath(path, REPO)}:{n.lineno} {n.value.id}.{n.attr}: no such name in "
                                  f"{aliases[n.value.id].__name__}")
-    return verdict(probs, legacy, counted=f"; {len(files)} files, {n_imp} tahoemap imports")
+    return verdict(probs, legacy, counted=f"; {len(files)} files, {n_imp} tahoemap imports; RETIRED {len(retired)}"
+                   + (f" ({'; '.join(retired[:6])})" if retired else ""))
+
+
+_RETIRED_BLOCKS = {}
+
+
+def _retired_block_at(path, lineno):
+    """The id of the legacy test block holding line `lineno` of `path` when a retire entry is in force for it (contract
+    8.6 as tests/run_tests.py applies it: Runner.retired, entries whose `until` package has not landed), with the
+    block's line range in the current file (run_tests._blocks_of); '' otherwise (request surfaces-base--2)."""
+    if "map" not in _RETIRED_BLOCKS:
+        res = []
+        try:
+            if HERE not in sys.path:
+                sys.path.insert(0, HERE)
+            import run_tests as RT
+            force = set(RT.Runner(False, None, schema.landed_packages()).retired)
+            for stem in RT.LEGACY_FILES:
+                p = os.path.join(HERE, stem + ".py")
+                if not os.path.exists(p):
+                    continue
+                with open(p, encoding="utf-8") as fh:
+                    text = fh.read()
+                for n, ln, _al, _o in RT._blocks_of(stem, text):
+                    if f"{stem}::{n}" in force and ln and ln[0]:
+                        res.append((os.path.normcase(os.path.realpath(p)), int(ln[0]), int(ln[1]), f"{stem}::{n}"))
+        except Exception:  # noqa: BLE001 - without the runner no block counts as retired (the import stays a FAIL)
+            res = []
+        _RETIRED_BLOCKS["map"] = res
+    key = os.path.normcase(os.path.realpath(path))
+    return next((b for f, a, z, b in _RETIRED_BLOCKS["map"] if f == key and a <= lineno <= z), "")
 
 
 def _calls_named(tree, fname):
@@ -1984,16 +2024,59 @@ def check_json_file(path, spec):
     return probs, obj
 
 
+# the text pandas reads as a missing number (its default list); only columns not declared "string" use it
+CSV_NA = ["", "nan", "NaN", "-nan", "-NaN", "NA", "N/A", "n/a", "NULL", "null", "None", "<NA>", "#N/A", "#N/A N/A",
+          "#NA", "1.#QNAN", "-1.#QNAN", "1.#IND", "-1.#IND"]
+
+
+def read_text_table(p, spec):
+    """A CSV / TSV unit read back for the FileSpec checks (request core--2): columns declared "string" as text (''
+    kept), the other columns with pandas' default missing values (an empty float cell is NaN)."""
+    sep = "\t" if spec.kind == "tsv" else ","
+    strs = {c.name for c in spec.columns if c.dtype == "string"}
+    head = [str(c) for c in pd.read_csv(p, sep=sep, nrows=0).columns]
+    return pd.read_csv(p, sep=sep, dtype={c: str for c in head if c in strs}, keep_default_na=False,
+                       na_values={c: CSV_NA for c in head if c not in strs})
+
+
+def text_dtype_ok(want, got, series):
+    """A dtype read back from CSV / TSV against the declared one, by family (request core--2): text carries no int
+    width and no float32, so any int declared reads as int64, float32 / float64 as float64 (or int64 when the column
+    holds integers only), bool as bool; a column without a value shows no dtype in text. Parquet and npy stay exact."""
+    if schema._dtype_ok(want, got) or not len(series.dropna()):
+        return True
+    if want.startswith(("int", "uint")):
+        return got in ("int64", "uint64")
+    if want in ("float32", "float64") or want.startswith("option:"):
+        return got in ("float64", "int64")
+    return False
+
+
+def text_frame_problems(df, spec):
+    """schema.validate_frame of a CSV / TSV unit with the dtypes compared by family (text_dtype_ok)."""
+    import dataclasses
+    cols = []
+    for c in spec.columns:
+        if c.name in df.columns:
+            got = schema.dtype_of_series(df[c.name])
+            if got != c.dtype and text_dtype_ok(c.dtype, got, df[c.name]):
+                c = dataclasses.replace(c, dtype=got)
+        cols.append(c)
+    return schema.validate_frame(df, dataclasses.replace(spec, columns=tuple(cols)))
+
+
 def check_unit_file(out, rel, spec, dims):
-    """Problems of one file against its FileSpec (tables: columns, dtypes, rows; arrays: axes, dtype; json: keys)."""
+    """Problems of one file against its FileSpec (tables: columns, dtypes, rows; arrays: axes, dtype; json: keys).
+    CSV / TSV dtypes are compared by family (text_dtype_ok); parquet and npy exactly."""
     p = os.path.join(out, *rel.split("/"))
     probs = []
     if spec.kind in ("parquet", "csv", "tsv"):
         if spec.kind == "parquet":
             df = pd.read_parquet(p)
+            probs += schema.validate_frame(df, spec)
         else:
-            df = pd.read_csv(p, sep="\t" if spec.kind == "tsv" else ",", keep_default_na=False)
-        probs += schema.validate_frame(df, spec)
+            df = read_text_table(p, spec)
+            probs += text_frame_problems(df, spec)
         want = schema.dims_expr(spec.rows, dims) if spec.rows and not spec.rows.startswith(("rows:", "json:")) \
             else None
         if want is not None and len(df) != want:
@@ -2175,17 +2258,30 @@ def c_flags_in_outputs(out):
     for s in schema.load().specs:
         if s.stage not in conv or s.kind not in ("parquet", "csv"):
             continue
-        fcols = [c.name for c in s.columns if c.role == "flag" and c.dtype == "string"]
+        # a flag-role column with label_field set holds labels, not flag ids (contract 5.3: legacy flag-role units
+        # holding masked label lists, such as failed_wells.csv sample / plate / drug)
+        fdef = {c.name: str(c.definition) for c in s.columns if c.role == "flag" and c.dtype == "string"
+                and not c.label_field}
+        fcols = list(fdef)
         p = os.path.join(out, *s.path.split("/"))
         if not fcols or "*" in s.path or not os.path.exists(p):
             continue
-        df = pd.read_parquet(p, columns=fcols) if s.kind == "parquet" else pd.read_csv(p, usecols=fcols)
+        df = pd.read_parquet(p, columns=fcols) if s.kind == "parquet" else pd.read_csv(
+            p, usecols=fcols, dtype=str, keep_default_na=False)
         for c in fcols:
+            unknown = set()
             for v in df[c].dropna().unique():
-                for fid in [x for x in str(v).split(";") if x]:
+                for fid in [x.strip() for x in str(v).split(";") if x.strip()]:     # '; '-joined lists (core--2)
                     n += 1
                     if fid not in reg:
-                        probs.append(f"{s.path}:{c}: flag id {fid} is not in the registry")
+                        unknown.add(fid)
+            if not unknown:
+                continue
+            if fdef[c].startswith("legacy:"):            # a legacy unit (its definition says so): counted, LEGACY
+                legacy.append(f"{s.path}:{c} (legacy unit): {len(unknown)} value(s) that are not registry flag ids, "
+                              f"e.g. {sorted(unknown)[0]!r}")
+            else:
+                probs += [f"{s.path}:{c}: flag id {fid} is not in the registry" for fid in sorted(unknown)]
     legacy_tabs = [r for r, _ in out_files(out) if r.endswith((".csv", ".parquet"))
                    and not common.is_converted(stage_of_file(r) or "build") and stage_of_file(r)]
     if legacy_tabs:
@@ -2308,6 +2404,35 @@ def c_numeric_clean(out=None):
     return verdict(probs, legacy, counted=f"; {n_files} output files scanned")
 
 
+def _json_unit_col(cols, path, value=None):
+    """The Col of a JSON leaf: the declared name with the fewest '*' segments that matches it (a json-typed column
+    also matches the keys below it)."""
+    best = None
+    ps = path.split(".")
+    for c in cols:
+        cs = c.name.split(".")
+        if (len(cs) == len(ps) or (c.dtype == "json" and len(cs) < len(ps))) \
+                and all(a == "*" or a == b for a, b in zip(cs, ps)):
+            w = sum(1 for a in cs if a == "*") + (len(ps) - len(cs))
+            if best is None or w < best[0]:
+                best = (w, c)
+    return best[1] if best else None
+
+
+def _legacy_unit(rel, name, json_key=False, value=None):
+    """True when the unit (a table column, or a JSON key) is declared with a definition that starts with 'legacy:',
+    as c_identifiers_schema judges it (request core--2)."""
+    try:
+        spec = schema.spec_for(rel)
+    except schema.SchemaError:
+        return False
+    if spec is None:
+        return False
+    col = _json_unit_col(spec.columns, name, value) if json_key else next(
+        (c for c in spec.columns if c.name == name), None)
+    return col is not None and str(col.definition).startswith("legacy:")
+
+
 def c_identifiers_out(out):
     allow = source_identifiers()
     probs, legacy, n = [], [], 0
@@ -2327,14 +2452,15 @@ def c_identifiers_out(out):
             except (OSError, ValueError):
                 continue
             stamp_legacy = rel.startswith("stages/") and not common.is_converted(os.path.basename(rel)[:-5])
-            for k, _v in json_leaves(obj):
+            for k, v in json_leaves(obj):
+                leg = (stamp_legacy and k.startswith("info.")) or _legacy_unit(rel, k, json_key=True, value=v)
                 for seg in k.split("."):
-                    names.append((seg, stamp_legacy and k.startswith("info.")))
+                    names.append((seg, leg))
         elif rel.endswith(".parquet"):
             import pyarrow.parquet as pq
-            names = [(c, False) for c in pq.read_schema(p).names]
+            names = [(c, _legacy_unit(rel, c)) for c in pq.read_schema(p).names]
         elif rel.endswith(".csv"):
-            names = [(c, False) for c in pd.read_csv(p, nrows=0).columns]
+            names = [(str(c), _legacy_unit(rel, str(c))) for c in pd.read_csv(p, nrows=0).columns]
         for nm, leg in names:
             n += 1
             if nm in allow:
@@ -3071,10 +3197,19 @@ def c_preflight_peak(out=None):
         ns = cli.make_parser().parse_args(["embed", "--out", d, "--data", d])
         ns.data_in = d
         conv = common.is_converted
+        # the toy stage's input check is not what this check tests: with effects converted, missing_inputs names
+        # atlas/effects/keys/genes.parquet (absent in the empty OUT) and _run_converted would stop (request core--6)
         with patched(common, stage_module=lambda s: toy if s == "embed" else importlib.import_module(
                 f"tahoemap.{common.STAGE_MODULES[s]}"), is_converted=lambda m: m == "embed" or (m != "embed" and
-                                                                                                 conv(m))):
-            cli._run_converted("embed", ns, time.time())
+                                                                                                 conv(m))), \
+                patched(cli, missing_inputs=lambda a_, stage_: []):
+            try:
+                cli._run_converted("embed", ns, time.time())
+            except SystemExit as e:
+                probs.append(f"the toy converted stage stopped: {e}")
+        if not os.path.isfile(os.path.join(d, "stages", "embed.json")):
+            return verdict(probs + ["the toy converted stage wrote no stamp"],
+                           counted="; 2 toy plans, 1 toy converted stage")
         with open(os.path.join(d, "stages", "embed.json"), encoding="utf-8") as fh:
             stamp = json.load(fh)
         got = (stamp.get("info") or {}).get("removed_unmatched")

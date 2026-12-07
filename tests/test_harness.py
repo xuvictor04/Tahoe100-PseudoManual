@@ -874,6 +874,30 @@ SPEC_CHANGED_KEYS = {"generator": "80 4.3 names its new section `generator`; its
                                        "of the current files"}
 
 
+def _no_plugin_defaults(truth):
+    """True when a data folder's ground truth says it was made at the defaults with no plug-in: generator.plants empty
+    and no option given but --seed 0 and --plants none (request core--5)."""
+    gen = truth.get("generator") if isinstance(truth.get("generator"), dict) else {}
+    if gen.get("plants") != [] or gen.get("seed") != 0:
+        return False
+    argv = [str(a) for a in (gen.get("argv") or [])]
+    rest, i = [], 0
+    while i < len(argv):
+        a = argv[i]
+        if a in ("--seed", "--plants") and i + 1 < len(argv):
+            if (a, argv[i + 1]) not in (("--seed", "0"), ("--plants", "none")):
+                return False
+            i += 2
+            continue
+        if a.startswith(("--seed=", "--plants=")):
+            if a not in ("--seed=0", "--plants=none"):
+                return False
+        else:
+            rest.append(a)
+        i += 1
+    return not rest
+
+
 def generator_unchanged(ctx):
     """At defaults (seed 0, no plug-in, no new option) every file under data/ and metadata/ is byte-identical to the
     e1e107c generator's, and every e1e107c key of ground_truth.json keeps its value, except the two keys the spec
@@ -898,16 +922,17 @@ def generator_unchanged(ctx):
     new = ctx.data
     if new and os.path.exists(os.path.join(new, "ground_truth.json")):
         with open(os.path.join(new, "ground_truth.json"), encoding="utf-8") as fh:
-            if (json.load(fh) or {}).get("generator_sha1") != sha_now:
-                new = ""                                # made by an older generator: make a fresh one
+            t_ = json.load(fh) or {}
+        if t_.get("generator_sha1") != sha_now or not _no_plugin_defaults(t_):
+            new = ""            # made by an older generator, or with plug-ins / options: make a fresh one (core--5)
     else:
         new = ""
     if not new:
         new = os.path.join(ctx.workdir, "harness", "gen_seed0")
         if os.path.lexists(new):
             H.remove_tree(new)
-        r = subprocess.run([sys.executable, os.path.join(HERE, "make_synthetic_tahoe.py"), new, "--seed", "0"],
-                           cwd=REPO, capture_output=True, text=True, timeout=1800)
+        r = subprocess.run([sys.executable, os.path.join(HERE, "make_synthetic_tahoe.py"), new, "--seed", "0",
+                            "--plants", "none"], cwd=REPO, capture_output=True, text=True, timeout=1800)
         if r.returncode != 0:
             return False, f"generator exit {r.returncode}: {(r.stdout + r.stderr)[-400:]}"
     fo, fn = _files(old), _files(new)

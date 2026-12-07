@@ -359,9 +359,24 @@ def planted_entities(data):
     return sorted(got, key=lambda t: (t[0], str(t[1])))
 
 
-def _name(pl, kind, ident):
+def _gene_symbol(pl, ident):
+    """The symbol of a planted token (base token id) in pl's folder: the first symbol of its row of the folder's key
+    table (legacy: atlas/effects/genes.csv); the token id as text when the row has none."""
+    tok = pl.token(int(ident))
+    kind, t = pl._table("gene")                                 # noqa: SLF001 - Planted's own table reader
+    col = "token_id" if kind == "keys" else "token"
+    rows = t[t[col].astype("int64") == tok]
+    sym = str(rows["symbol"].iloc[0]) if len(rows) and "symbol" in rows.columns else ""
+    sym = sym.split(";")[0].strip()
+    return sym if sym else str(tok)
+
+
+def _name(pl, kind, ident, gene_by="token"):
+    """The argv words naming a planted entity in pl's folder. A gene (ident = base token id) is named by its token id
+    in that folder (surfaces.resolve accepts a token id after label and symbol; unique where a symbol may not be), or
+    by its symbol there (gene_by="symbol", for look-ups that resolve symbols; request surfaces-base--3)."""
     if kind == "gene":
-        return [pl.symbol(ident)]
+        return [_gene_symbol(pl, ident)] if gene_by == "symbol" else [str(pl.token(int(ident)))]
     if kind == "drug":
         return [pl.label("drug", "drug", ident)]
     if kind == "dd":
@@ -378,13 +393,13 @@ def surface_commands(a, pl, ents):
         genes = [i for k, i in ents if k == "gene"]
         for k, i in ents:
             if k in ("gene", "drug", "line"):
-                cmds.append((f"{k} {i}", [k, *_name(pl, k, i)]))
+                cmds.append((f"{k} {i}", [k, *_name(pl, k, i, gene_by="symbol")]))
             if k in ("drug", "dd"):
                 cmds.append((f"similar {k} {i}", ["similar", *_name(pl, k, i)]))
         if len(genes) >= 2:
-            cmds.append(("pair", ["pair", pl.symbol(genes[0]), pl.symbol(genes[1])]))
+            cmds.append(("pair", ["pair", _gene_symbol(pl, genes[0]), _gene_symbol(pl, genes[1])]))
         if len(genes) >= 3:
-            cmds.append(("signature", ["signature", "--up", ",".join(pl.symbol(g) for g in genes[:3])]))
+            cmds.append(("signature", ["signature", "--up", ",".join(_gene_symbol(pl, g) for g in genes[:3])]))
         cmds.append(("module 1", ["module", "1"]))
     return cmds
 
