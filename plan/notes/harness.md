@@ -98,3 +98,10 @@ Logs: /tmp/claude-0/s/755430931814/scratchpad/work/harness/land/*.log (scratch, 
   expects the landed in_use_text: file, OS error, Excel, no review wording): test_windows 43/43.
   contract--3 item 2 (ru_maxrss) was already fixed by H2 (93d5d088). Next: request to contract to drop the
   test_windows::files retire entry; full run_tests (log work/harness/repair1/run_tests_1.log, default workdir).
+- 01:58 ff70391b status_mapping checks SystemExit -> FAIL; plan/requests/harness--1.md (to contract: drop the
+  test_windows::files retire entry). Then answers of contract--2/--3 committed (STATUS applied).
+  Acceptance at ff70391b (logs work/harness/repair1/): test_contract --static PASS 20 LEGACY 9 exit 0; run_tests
+  --seed 0 278 PASS 0 FAIL 35 SKIP 1 WARN 14 LEGACY 3 RETIRED 0 PENDING (279 s; test_export all PASS, basic and
+  test_windows::files RETIRED); test_harness (default workdir) 19 PASS 0 FAIL 2 SKIP (integration only);
+  test_windows 43/43; list-blocks 223; invariance 9 SKIP; inert 4 SKIP; test_scale generator PASS (peak 1.117,
+  need 1.392, 0.52 GB, 0.8 min) build/effects LEGACY d5 SKIP. Next: delivery 'Land repair 1', final run_tests.
