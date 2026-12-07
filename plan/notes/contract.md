@@ -75,3 +75,12 @@ TABLES-112 113 114; DIRECTION-109; VALIDATE-REFERENCE-04 105; VAULT-30; MAP-119;
   - R6: docs reworded; flags_doc checks the wording (suite_list_wording).
   - R7: bh_log10 rewritten (bit-identical; ~20 B/test float64), common.bh_bytes, BH_BLOCK; check bh_memory.
 - Next: R5 (lists_off), R4 (xref_writes, numeric_beside_xref, lists_on, explorer_paths), R8 (delivery), acceptance.
+- 00:25 R5 fixed (lists_off_on: legacy readers + outputs, FileSpec when, suite units, controls; new static check
+  lists_off_on:code); R4 fixed (xref_writes, numeric_beside_xref, lists_on, explorer_paths implemented, gated).
+  Probe trees: W/fix/p2 (toy converted xref + comparisons + explorer_data part + links.data_path):
+  xref_writes PASS / FAIL with TOY_XREF_BAD; lists_on PASS / FAIL with TOY_NO_SUITE; lists_off FAIL with a
+  suite.parquet planted; numeric_beside_xref LEGACY (comparisons SAME 2) / FAIL with TOY_CMP_BAD; explorer_paths PASS
+  / FAIL with a second width. xref_writes allows the later stamps cli clears (removal only).
+  Docs updated (stage_records, XREF names, bh_bytes). Commits 5e7f3def, 215914c9.
+- 00:26 R8: combined tree contract+harness (W/fix/combined, branch heads 5e7f3def + obj/harness fb99ae0d), harness
+  runner run_tests.py --seed 0 started in the background (log W/fix/combined_run.log).
