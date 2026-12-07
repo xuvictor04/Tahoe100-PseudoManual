@@ -41,3 +41,10 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/tables
   deleted info dmso_sign_changes), (l), (m), (n), section 8 (until validate-genotype), test_fix_back::f2.
   Left: acceptance runs (static contract, run_tests fresh, invariance, inert modes, scale, line length / model names),
   need() at REAL_DIMS, delivery file, wip_save.
+- 2026-12-07 09:25 f16954f9: retire (l)/(n)/f2 replacements per request reference--1 (REFERENCE-XREF-N10:
+  test_xref::drug_annotation_view / dd_annotation_flags / translation_flags). Static contract: 17 PASS, 1 FAIL
+  (deprecated_unused: core's names in cli/surfaces, same on finalized), 11 LEGACY. test_tables_rules fresh (own data):
+  25 PASS (134 s). run_tests W/rt3 running (pipeline stops at explorer: tables--1; contract output FAILs
+  schema_complete = explorer.tmp files only, lists_off_on = explorer stamp missing, deprecated_unused). need() at
+  REAL_DIMS: mem 0.353 GB, disk 6.54e9 B, tmp none. Next: W/scripts/inv_inert.sh (invariance + inert), scale, delivery
+  (drafts in W/draft d1-d4, items.md).
