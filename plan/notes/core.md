@@ -81,3 +81,9 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/core
   1179/1198 comparable columns; every 10.2 item equal with the e1e107c f1 injected (subprocess patches
   atlas_core._raw_fac first call per sweeps); plain run f1 items differ (W2 72 values etc., reported); dd cell flags
   equal old 'toxic' 2/2 and 'low cells (technical?)' 13/13. Next: R7 plants.
+- 06:35 UTC: R7 done (worktree commit): planted run in test_core_rules (work tcrf/core_rules/planted, build->tensor
+  19 s): small_line 150 cells flagged; few_comp 149 comp genes flagged; NaN dose rows 'plate 4'/'plate 5'; tied
+  plate4 vp 12 marked; lone row well n_row_peers 0; few_called 6 calls, beta_n 6, flags; huge_z (20 reads/cell
+  added; multiplying sparse counts does not move the median over lines) DD_z 41.3, q 0, log10 q -369.6;
+  constant_token via W1 column 0 set to 0 before sweeps (0.25 gave source 1: position effect). All 8 checks PASS.
+  Next: acceptance reruns on refreshed wt_req (make_req.sh + run_req_all.sh), then delivery/review answers.
