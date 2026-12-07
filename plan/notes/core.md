@@ -56,3 +56,11 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/core
   stand-in (SAME 601, DIFF 0). Inert blank, random:1, extreme, min_cells PASS.
 - Pending: stand-in test_core_rules (W/logs/tcr_req.log), scale build,effects (W/logs/scale_req.log); then delivery
   commit + wip_save.
+
+## 05:10 UTC status
+- Stand-in test_core_rules: 49 PASS, 1 SKIP (cut). test_scale SKIPs (precheck 35 GB free, machine has 17 GB):
+  by-hand build+effects at 62,713 tokens on wt_req: build 0.18 min, peak 0.707 GB (need 0.886), disk 3.036 (3.039);
+  effects 8.7 min, peak 0.443 GB (need 0.416; rule 1.1x+0.1 ok), disk 2.748 (2.777). Tensor at scale DEFERRED (disk).
+- Found: contract's dims_from_build reads dose/conc, sample_map has conc_source -> D 95 / VP 7 instead of 283 / 20;
+  request core--9 (contract).
+- Commit 1bc8e186 (delivery + core--9); wip_save 18258e41. Worktree run_tests at HEAD rerunning (logs/run_tests_wt3.log).
