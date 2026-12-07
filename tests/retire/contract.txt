@@ -1,3 +1,2 @@
 checks::stage order: reference right after tensor; without it every later stage runs again (tables reads its drug annotations)	test_contract::stage_order	-	TESTS-67
 test_export::basic	test_contract::stage_order	explorer-data	TESTS-202
-test_windows::files	test_contract::in_use_text	-	CORE-11 (the owner harness rewrites the text check: plan/requests/contract--3.md)

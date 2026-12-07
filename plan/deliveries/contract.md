@@ -90,7 +90,7 @@ responses of the fix step), this file. Deleted: none. No file owned by another p
 |---|---|---|---|
 | `checks::stage order: reference right after tensor; without it every later stage runs again (tables reads its drug annotations)` | `test_contract::stage_order` | - | TESTS-67 |
 | `test_export::basic` (README rows and stage order from the old STAGES) | `test_contract::stage_order` | explorer-data | TESTS-202 |
-| `test_windows::files` (expects "review run" in the FileInUse text) | `test_contract::in_use_text` | - | CORE-11; the owner (harness) rewrites the line: `plan/requests/contract--3.md` |
+| `test_windows::files` (expects "review run" in the FileInUse text) | `test_contract::in_use_text` | - | CORE-11; the owner (harness) rewrites the line: `plan/requests/contract--3.md`; entry deleted by the amendment step amend-r1 (`plan/requests/harness--1.md`) |
 
 ## Deprecated names kept (`common.DEPRECATED`)
 

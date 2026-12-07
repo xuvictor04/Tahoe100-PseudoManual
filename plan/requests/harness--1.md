@@ -1,7 +1,7 @@
 FROM: harness
 TARGET FILE: tests/retire/contract.txt
 OWNER PACKAGE: contract
-STATUS: open
+STATUS: applied in amend-r1
 ROUND: 1
 ITEM: CORE-11; contract 8.6 (retire entries); request contract--3 item 3 ("once it passes, ask the contract to drop
   the entry")
@@ -14,4 +14,7 @@ CHANGE: Delete the entry `test_windows::files	test_contract::in_use_text	-	CORE-
 TEST: on finalized with harness landed: `python3 tests/test_windows.py` gives files PASS (43 checks, 43 PASS); after
   the entry is deleted, `TAHOEMAP_TEST_MEMORY_GB=6 python3 tests/run_tests.py --seed 0 --only "test_windows::*"`
   gives test_windows::files PASS (not RETIRED) and test_contract::in_use_text still PASS.
-ANSWER:
+ANSWER: applied by the amendment step after round 1 (amend-r1), as the contract's owner action.
+  tests/retire/contract.txt: the line `test_windows::files	test_contract::in_use_text	-	CORE-11 ...` deleted; the
+  file keeps 2 entries (checks::stage order ..., test_export::basic). Before the change `python3 tests/test_windows.py`
+  gave files PASS (43 checks, 43 passed). Checks after the change: plan/deliveries/amendments.md (amend-r1).
