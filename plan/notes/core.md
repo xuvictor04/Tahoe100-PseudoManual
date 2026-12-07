@@ -64,3 +64,13 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/core
 - Found: contract's dims_from_build reads dose/conc, sample_map has conc_source -> D 95 / VP 7 instead of 283 / 20;
   request core--9 (contract).
 - Commit 1bc8e186 (delivery + core--9); wip_save 18258e41. Worktree run_tests at HEAD rerunning (logs/run_tests_wt3.log).
+- 05:25 UTC: worktree run_tests at 1bc8e186: 76 PASS, 6 FAIL (core--3 x3, core--6, core--5 x2), 250 SKIP. Commit 02d019ba, wip_save 497c3e1c. Build step done.
+
+## Fix step (review plan/reviews/core.md, 8 findings CORE-R1..R8)
+- 05:30 UTC: started; review copied to the worktree plan/reviews/core.md. Order: R1, R3, R8, R5, R4, R6, R2, R7,
+  then acceptance reruns on the stand-in copy (work/core/wt_req refreshed from HEAD + stand-ins).
+- 05:40 UTC: R1 + R6 + R3 code done (commit in worktree). tensor need: every file keyed (tlib.flag_disk_bytes from the
+  registry), steps chunk/wells/flag (tensor.need_steps); REAL_DIMS tensor mem 0.664 (was 0.601), effects disk 8.288.
+  New checks test_core_rules::need_covers_outputs (test_scale disk rule on fixture files), tensor_step_memory
+  (tracemalloc per step); old flag_clipped gives flag step 29.3 MB vs need 15.2 MB (FAIL) -> fixed 14.7 MB.
+  tensor/effects outputs bitwise equal to review out0 at chunks 1, min, 7 (work/core/fix/cmp_tree.py).
