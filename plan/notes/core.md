@@ -74,3 +74,6 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/core
   New checks test_core_rules::need_covers_outputs (test_scale disk rule on fixture files), tensor_step_memory
   (tracemalloc per step); old flag_clipped gives flag step 29.3 MB vs need 15.2 MB (FAIL) -> fixed 14.7 MB.
   tensor/effects outputs bitwise equal to review out0 at chunks 1, min, 7 (work/core/fix/cmp_tree.py).
+- 05:45 UTC: R4, R5, R8 done (worktree commit). build need REAL_DIMS mem 1.747 (60 B/entry). New UNIT checks
+  build_workers_memory, streamed_partial, not_copied_kept PASS on wt_req. Request core--10 (docs: README etc.).
+  Next: R2 old_method_equivalence (inject old f1 via monkeypatch of atlas_core._raw_fac first call), then R7 plants.
