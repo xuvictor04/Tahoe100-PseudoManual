@@ -47,7 +47,16 @@ Work folder W: /tmp/claude-0/s/755430931814/scratchpad/work/reference
 - 09:13 final invariance (W/logs/inv5.log) and inert (W/logs/inert2.log) on a37670bb started; probe copy W/probe/src
   (WT + core--4's explorer change, probe only) prepared to observe the legacy blocks.
 
+- 09:15 inv5 (a37670bb): P FAIL DIFF 4 rows of token_ensembl_ids position: tie_group "col" is compared by raw
+  ids and P permutes cols inside core's zero-read key tie group. Fix 08db9c8c: keys (col, ensembl_id), position an
+  xref unit with label_rule ensembl_id_choice (RULE in N/K). Tests: output_fixture counted 7 offline sources (8 named
+  in the spec; fixed), HGNC approved counts, Ensembl and symbol flags added. wip_save 842c0829.
+- 09:20 inv6 + inert3 on 08db9c8c started. test_scale --stages reference: SKIP (precheck: 35 GB free needed, ~9.7
+  free). By-hand driver W/tools/scale_ref.py (test_scale's own functions, inputs build+effects only, heavy lock).
+
 ## Decisions
+- token_ensembl_ids: keys (col, ensembl_id); position xref + label_rule ensembl_id_choice (spec: keys (col,
+  position) - position is a label order, so K compared ids crosswise). Deviation in the delivery.
 - Legacy annotations start/end/entrez_id: float64 with NaN for none (e1e107c wrote nullable Int64; the schema
   module cannot declare a nullable int). Deviation in the delivery.
 - token_ensembl_ids: key col; position has role order (ids of one token compared as a set).
