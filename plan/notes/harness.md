@@ -16,6 +16,9 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/harness
 - 00:55 a19990cb H1 fixed (generator_unchanged checks generator.file / generator_sha1 by their new definition).
 - 01:05 93d5d088 H2 fixed (run_streamed: /proc VmHWM/VmRSS of the child's tree; peak_measure check; compare_memory
   SKIP when nothing compared).
+- 01:50 c7cd6a7f H3+H5 (array blocks, tie orders, key arrays), 71e360c8 H4 (numpy table alignment, row-group
+  reads), then compare_memory synthetic cases (table 5M rows peak 0.555 GB / bound 0.90; array 0.32 GB tied peak
+  0.198 GB / bound 1.0). Next: H6 (root FileSpecs), H7 (X filter), H8 (containers), H9-H12.
 
 ## Decisions
 - contract is not landed (round 1, parallel build): harness imports contract modules lazily; missing ->
