@@ -12,6 +12,18 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/surfaces-base
 - 02:51 commit 0cd451bd (surfaces.py, schema part, surface_parts loader, review files deleted, retire entry,
   standing request); wip_save pushed.
 - 02:57 tests/test_surfaces_rules.py written; first run on W/rt0 fixture in progress.
+- 03:03 rules test on W/rt0: kinds, values_exact, planted_responder, orders, caps, no_banned_words,
+  legacy_and_converted, writes_nothing, cellosaurus_link, cache_invalidation PASS; comparisons SKIP;
+  review_remainder_imports FAIL (request surfaces-base--2). Commit 330049b6, wip_save pushed.
+- 03:04 test_invariance --dossier (9 variants): 18 SKIP (no converted stage); test_inert 4 modes: 4 SKIP (no flag
+  unit). run_tests --seed 0 on a fresh workdir W/rt1 started (log W/logs/rt1.log).
+
+- 03:11 run_tests --seed 0 (W/rt1, HEAD 330049b6, 464 s): 287 PASS, 2 FAIL (imports_resolve and
+  review_remainder_imports, both request surfaces-base--2), 36 SKIP, 1 WARN (baseline checks (c)), 14 LEGACY,
+  3 RETIRED (test_windows::signals among them).
+- 03:14 test_contract fresh run (W/tc1): 43 checks, 22 PASS, 1 FAIL (surfaces-base--2), 6 SKIP, 14 LEGACY;
+  --static: 29 checks, 19 PASS, 1 FAIL (same), 9 LEGACY. Dossier commands for every kind on W/rt1: exit 0.
+- 03:16 delivery plan/deliveries/surfaces-base.md committed (c119233a); wip_save.
 
 ## Decisions
 - Legacy G3/G4 read the atlas/effects arrays (every drug-dose with z > 0 / z < 0, label-free, complete) instead of
@@ -30,6 +42,13 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/surfaces-base
 - main raises SystemExit(1 / 2) for none / several matches (cli's __main__ ignores main's return value).
 - Request surfaces-base--2 (contract, tests/test_contract.py): imports_resolve must give LEGACY for
   tahoemap/review/tools.py:701 and RETIRED for tests/test_windows.py:495 (contract 7.2); today both are FAIL.
+- Request surfaces-base--3 (harness): test_invariance._name gives an int token id for genes (TypeError in
+  subprocess under --dossier --force-run); test_inert has no --dossier mode.
+- The truth's vehicle entity (drug DMSO_TF) has no legacy drug row (e1e107c tables/drugs and drugdoses hold none):
+  `kinds` checks that the dossier answers exit 1 "no drug matches" while D1 is legacy (common.is_vehicle with the
+  effects stamp's rule); with the converted tables/drugs the vehicle must build like any drug.
+- caps: no inert random:1 output exists in round 2 (no flag unit), so the "no flag changes rows" part uses a toy dense
+  flag (flags.registry / entry / _flag_unit patched in a temp folder).
 
 ## Done (item ids)
 - 70-surfaces 1.1 API, 1.2 dispatch (surface_parts.section), 2.1 command, 2.2 G1-G10 X1-X4 X11 C, 2.3 D1 D2 P1-P7
@@ -42,4 +61,5 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/surfaces-base
   exit 0; --json exit 0; unknown name exit 1.
 
 ## Left
-- test_surfaces_rules run; run_tests --seed 0; test_contract --static; invariance --dossier; inert; delivery.
+- Nothing for the build step. Open: surfaces-base--2 (contract), surfaces-base--3 (harness), --final (round 9).
+  Invariance --dossier and inert of the dossier DEFERRED until a stage converts and surfaces-base--3 is answered.
