@@ -24,8 +24,12 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/harness
 - 01:13 468c6eba + 01:14 889bc594 H9 (docstrings / printed texts reworded; texts_numbers_only with a planted probe;
   0 hits with the contract's banned_hits).
 - 01:16 864df1a0 H12 (test_inert blank rule reads the base: compare_outputs.flag_units_set; check inert_base_flags).
-- 01:18 measuring H10/H11 with run_streamed (fixture gen 0.96 GB 30 s 0.342 GB; relabel P 0.657 GB, K 0.610 GB).
-  Next: docs/testing.md numbers, full acceptance, delivery + review responses.
+- 01:18 measured H10/H11 with run_streamed: generator fixture 0.96 GB 30 s 0.34 GB data, real 1.114 GB 51 s
+  0.52 GB data; relabel fixture P 0.657 / K 0.610 GB, real P 0.695 / K 0.671 GB (80 10.5's 0.2 GB not met: deviation).
+- 01:19 82388367 H10 root cause: _helpers._glob_bytes counted each file once per folder above it (DIR/** -> 1.59 GB
+  for 0.495 GB); fixed, check glob_bytes_once; test_scale regenerates records without disk_once.
+- 01:27 41e3b130 delivery (sections 2, 6, 8, 9, 10, 11 review responses), docs/testing.md (how compare_outputs reads
+  runs, peak method, measured sizes), review copy with responses. FIX STEP DONE.
 
 ## Decisions
 - contract is not landed (round 1, parallel build): harness imports contract modules lazily; missing ->
@@ -50,9 +54,14 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/harness
   (launcher_stop reaper), fb99ae0d (delivery). DELIVERED.
 
 ## Left
-- nothing for round 1; open: generator_unchanged rule-caused FAIL (spec 4.1 vs 4.3), harness--final in round 9.
+- nothing for round 1; open: harness--final in round 9; relabel_synthetic peak 0.6-0.7 GB vs 80 10.5's 0.2 GB
+  (deviation); texts_numbers_only SKIP until contract's common.banned_hits lands (0 hits against the contract wt).
 
 ## Commands that pass (with counts)
+- FIX STEP FINAL (code at 82388367, head 41e3b130 docs/plan only): run_tests --seed 0: 257 PASS, 0 FAIL, 30 SKIP,
+  1 WARN, 251.2 s. test_harness 18 PASS / 0 FAIL / 3 SKIP (29 s; 62 controls 0 wrong). list-blocks 223. invariance
+  9 SKIP, inert 4 SKIP. test_scale generator PASS (peak 1.091 GB, need 1.392, data 0.52 GB), build/effects LEGACY,
+  d5 SKIP. test_windows 43/43. texts_numbers_only vs contract wt: 0 hits, probe 2. Logs: work/harness/fix/acc/.
 - FINAL (head 26e24c71): run_tests --seed 0: 252 PASS, 1 FAIL (generator_unchanged, rule-caused), 30 SKIP, 1 WARN,
   257.8 s. test_harness 13 PASS / 1 FAIL / 3 SKIP. list-blocks 223. invariance 9 SKIP, inert 4 SKIP. test_scale
   generator PASS, build/effects LEGACY, d5 SKIP. test_windows 43/43. Browser (private venv) 18 PASS.
