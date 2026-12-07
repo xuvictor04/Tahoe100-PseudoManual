@@ -5,6 +5,12 @@ Work folder W: /tmp/claude-0/s/755430931814/scratchpad/work/reference
 
 ## Status
 - FIX STEP started 11:33 (review plan/reviews/reference.md: REF-R1..R5; copied into the worktree).
+  - REF-R2 fixed e4828405 (n_same = len(idx.tahoe[first symbol]); TR::symbol_count_any_position).
+  - REF-R1 in progress: synthetic full caches W/syn/s025, W/syn/s100 (copies of the review's gen.py output; tools
+    W/tools/phases.py, cmp_out.py, sl_probe.py). Before: peak 1.130 GB (0.25), 3.88 (1.0). After the rewrite (commit
+    'memory of the STRING, Compara...'): 0.570 (0.25), 1.482 (1.0; legacy units phase); outputs identical to the old
+    code at 0.25 (cmp_out: every table same; sources.json new keys only). Next: legacy phase memory, need() holds,
+    disk sizes (REF-R3), memory test in test_reference, docs.
 - DELIVERED 11:20 (d4aba045): plan/deliveries/reference.md in the worktree.
 - 2026-12-07 07:48 started; worktree created from finalized ee668e8d; spec read (brief, read/reference.md).
 - No open requests addressed to reference (plan/requests: none with OWNER PACKAGE: reference).
