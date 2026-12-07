@@ -48,3 +48,12 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/tables
   schema_complete = explorer.tmp files only, lists_off_on = explorer stamp missing, deprecated_unused). need() at
   REAL_DIMS: mem 0.353 GB, disk 6.54e9 B, tmp none. Next: W/scripts/inv_inert.sh (invariance + inert), scale, delivery
   (drafts in W/draft d1-d4, items.md).
+- 2026-12-07 09:40 d1d3ebb4 RUNTIME_GB measured 0.06 (need at REAL_DIMS now mem 0.313 GB, disk 6.54e9, tmp none),
+  disk_bound keys. inv3: R, D, S, X, chunks:min, chunks:7 PASS; N, K FAIL (GMT line 103 label multiset: tables--2);
+  P FAIL (tie members in label lists / text: tables--4). inert3: blank and extreme FAIL only on drugdoses
+  nb_partners / nb_partner_dd (declared key_ref per the 6.x table, but contract 7.2 + 9.2 step 6: legacy flag
+  consequences take role flag); random:1 crashed (KeyError: nb_alert looked the main pair up in dd_pairs, a random
+  mask sets positions without a record); min_cells PASS. Fixed in 93d45838 (role flag with entity dd; alert from the
+  flag's own record). random:1 tables stage reruns clean. inv_inert.sh rerunning (logs inv4 / inert4).
+  New requests: tables--3 (surfaces-base legacy_and_converted fixture assumption), tables--4 (harness tie markers).
+  Next: delivery file from W/draft, commit, wip_save, StructuredOutput.
