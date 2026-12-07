@@ -63,3 +63,11 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/surfaces-base
 ## Left
 - Nothing for the build step. Open: surfaces-base--2 (contract), surfaces-base--3 (harness), --final (round 9).
   Invariance --dossier and inert of the dossier DEFERRED until a stage converts and surfaces-base--3 is answered.
+
+## Fix step (review round 2: F1-F7)
+- 03:30 fix step started. Review copied to the worktree plan/reviews/surfaces-base.md. Fixture for checks:
+  W/rt1/out_seed0 (G = 1,201 columns: 1,198 tokens + 3 module columns, D = 282, L = 18). Review tools under
+  /tmp/claude-0/s/755430931814/scratchpad/review/surfaces-base/tools (verify.py, synth.py, peak.py).
+- 03:58 surfaces.py fixes for F1-F7 written and committed (tests not yet): token-only gene frame (_module_cols,
+  _token_pos, _module_note), DD twins (DD_TWINS), L7 component tokens, L3 counts, _baseline per row group + block
+  median, G7/G8/G9/D1 notes, source() with E1E107C_VERSION and _run through source(), per-KIND docstring.
