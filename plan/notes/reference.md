@@ -4,6 +4,7 @@ Worktree: /tmp/claude-0/s/755430931814/scratchpad/wt/reference (branch obj/refer
 Work folder W: /tmp/claude-0/s/755430931814/scratchpad/work/reference
 
 ## Status
+- DELIVERED 11:20 (d4aba045): plan/deliveries/reference.md in the worktree.
 - 2026-12-07 07:48 started; worktree created from finalized ee668e8d; spec read (brief, read/reference.md).
 - No open requests addressed to reference (plan/requests: none with OWNER PACKAGE: reference).
 - 08:10 baseline run_tests --seed 0 on the unchanged tree (W/rt0, log W/logs/rt0_baseline.log):
@@ -72,6 +73,20 @@ Work folder W: /tmp/claude-0/s/755430931814/scratchpad/work/reference
   1 FAIL (deprecated_unused, cli/surfaces), 11 LEGACY; test_reference 22 PASS + output_fixture SKIP standalone.
   Scale rerun scale2 started 10:27 (W/logs/scale2.log). wip_save cb523be6.
 
+- 10:27-10:42 scale2 on 61267ee7 (W/logs/scale2.log, W/logs/scale2_by_hand_reference.json): peak 0.375 GB against
+  need 0.370 (memory PASS); disk 4,724,339 B against 124,396,426 (FAIL, rule-caused: 2.7 sizes are full-source
+  sizes); d5_tokens FAIL: reference--4 + harness to_status bug -> request reference--7 (f62c87c8; widened to
+  test_invariance.schema_complete_after in d4aba045).
+- 10:43-10:57 final run_tests on f62c87c8 (W/logs/rt_final.log): 146 PASS, 7 FAIL, 262 SKIP, 0 WARN, 15 LEGACY,
+  2 RETIRED, 0 RETIRED_PENDING (803 s); FAILs request-caused (reference--4, -6) or pre-existing (core--4 explorer,
+  deprecated_unused). test_reference 22 PASS + output_fixture FAIL (reference--4).
+- 10:43-11:02 final probe (W/logs/probe_rt_final.log): 328 PASS, 6 FAIL, 36 SKIP, 1 WARN, 16 LEGACY, 17 RETIRED,
+  21 RETIRED_PENDING. FAILs: f2 (reference--1), schema_complete + output_fixture (reference--4), legacy_and_converted
+  (reference--6), test_export::duplicate + deprecated_unused (baseline). Read-sharing block PASS.
+- 11:03-11:11 final invariance (W/logs/inv_final.log): 7 PASS; R FAIL DIFF 1 (reference--5), X FAIL (reference--4,
+  reference--7). 11:12-11:17 final inert (W/logs/inert_final.log): 4 PASS.
+- 11:20 delivery committed d4aba045.
+
 ## Decisions
 - token_ensembl_ids: keys (col, ensembl_id); position xref + label_rule ensembl_id_choice (spec: keys (col,
   position) - position is a label order, so K compared ids crosswise). Deviation in the delivery.
@@ -90,12 +105,15 @@ Work folder W: /tmp/claude-0/s/755430931814/scratchpad/work/reference
 All 56 of Part E: CORE-26, CORE-143, TABLES-119, -120, VALIDATE-REFERENCE-108..142, -144..147, MAP-66,
 REVIEW-DATA-DOCS-51, -54, -56, -59, -60, TESTS-117, -234, REFERENCE-XREF-N04..N08 (table in the delivery).
 
-## Commands that pass (TAHOEMAP_TEST_MEMORY_GB=6)
-- python3 tests/test_reference.py: 22 PASS, output_fixture FAIL (reference--4) when the fixture run is converted.
-- python3 tests/test_inert.py --to reference --modes blank,random:1,extreme,min_cells: 4 PASS (inert1).
-- python3 tests/test_invariance.py --to reference: N, K, P, D, S, chunks:min, chunks:7 PASS; R (reference--5) and
-  X (reference--4) FAIL request-caused (inv3/inv4).
+## Commands that pass (TAHOEMAP_TEST_MEMORY_GB=6, HEAD f62c87c8 / d4aba045)
+- python3 tests/test_contract.py --static: 17 PASS, 1 FAIL (deprecated_unused: cli/surfaces, pre-existing), 11 LEGACY.
+- python3 tests/test_reference.py: 22 PASS (+ output_fixture: SKIP standalone, FAIL in run_tests: reference--4).
+- python3 tests/test_inert.py --to reference --modes blank,random:1,extreme,min_cells: 4 PASS.
+- python3 tests/test_invariance.py --to reference --variants R,N,K,P,D,S,X,chunks:min,chunks:7: N, K, P, D, S,
+  chunks:min, chunks:7 PASS; R (reference--5) and X (reference--4, reference--7) FAIL request-caused.
+- python3 tests/run_tests.py --seed 0: 146 PASS, 7 FAIL (request-caused / pre-existing), 262 SKIP.
+- By-hand scale (W/tools/scale_ref.py): memory PASS (0.375 vs 0.370 GB), disk FAIL rule-caused.
 
 ## Left
-- scale2 result; final run_tests (plain) and probe on the final HEAD; final invariance and inert on the final HEAD;
-  delivery file (results table, scale rows), commit, wip_save, StructuredOutput.
+- Nothing in this step after wip_save and the StructuredOutput. Open requests: reference--1 (tables), --4 (contract),
+  --5 (harness), --6 (surfaces-base), --7 (harness), --final (reference, round 9).
