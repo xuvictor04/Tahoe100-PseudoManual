@@ -73,3 +73,7 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/tables
   legacy_and_converted: tables--3), 286 SKIP, 16 LEGACY, 2 RETIRED; test_tables_rules 25 PASS; invariance R, D, S, X,
   chunks:min, chunks:7 PASS, N/K FAIL (tables--2), P FAIL (tables--4); inert blank, extreme, min_cells PASS,
   random:1 FAIL (tables--5); scale DEFERRED (disk). Requests: tables--1..5, tables--final.
+
+## Fix step (review of 573e79c4)
+- 2026-12-07 10:23 start of fix step; review at scratchpad/review/tables/review.md: TABLES-R1 (scale holds), R2
+  (unscaled twins of chosen summaries), R3 (rules skip on pipeline_ok), R4 (gene label = core's first symbol).
