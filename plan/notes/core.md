@@ -94,3 +94,6 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/core
   test_scale SKIP (disk). By-hand x16000 (work/core/scale16): build 0.438/0.654 GB, effects 0.267/0.283,
   tensor 0.446/0.464 GB, disk 3.861/3.861. Review answers + delivery committed. Worktree run_tests as committed
   running (logs/run_tests_wt_final.log) for 6.1.
+- 06:28 UTC: worktree run_tests as committed (code 636a18a4): 76 PASS / 6 FAIL (core--3 x3, core--6, core--5 x2) /
+  256 SKIP. Delivery 6.1 updated, committed. FIX STEP DONE: all 8 findings answered (fixed; R7 outside the shared
+  fixture, R8 by request core--10).
