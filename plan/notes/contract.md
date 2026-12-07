@@ -88,3 +88,9 @@ TABLES-112 113 114; DIRECTION-109; VALIDATE-REFERENCE-04 105; VAULT-30; MAP-119;
   "tahoe gene HMOX1"); memory free afterwards (another process vp.py of the shared machine was running). Restarted
   with --reuse (log W/fix/combined_run.log; first log W/fix/combined_run.oom.log). Review responses written into
   plan/reviews/contract.md (worktree); delivery decisions and audit rows updated (numbers pending).
+- 00:40 R8 investigation: harness runner on contract+harness: retired test_export::basic holds the shared first
+  export -> review_copy/refusals FAIL, force SystemExit ends the runner (no summary). Harness alone: PASS; with the
+  entry removed: only basic's 2 README lines FAIL. Request plan/requests/contract--2.md (harness: setup outside
+  basic, SystemExit in run_block). Also harness test_surfaces lookup_wave3 FAILs on the combined output (harness-only
+  tree too; contract's e1e107c test_surfaces passes) - noted in the request.
+  Full combined run with a scratch patch (setup outside basic) running: log W/fix/combined_run.full.log.
