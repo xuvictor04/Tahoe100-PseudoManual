@@ -68,11 +68,17 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/surfaces-base
 - 03:30 fix step started. Review copied to the worktree plan/reviews/surfaces-base.md. Fixture for checks:
   W/rt1/out_seed0 (G = 1,201 columns: 1,198 tokens + 3 module columns, D = 282, L = 18). Review tools under
   /tmp/claude-0/s/755430931814/scratchpad/review/surfaces-base/tools (verify.py, synth.py, peak.py).
-- 03:58 surfaces.py fixes for F1-F7 written and committed (tests not yet): token-only gene frame (_module_cols,
+- 03:36 surfaces.py fixes for F1-F7 written and committed (tests not yet): token-only gene frame (_module_cols,
   _token_pos, _module_note), DD twins (DD_TWINS), L7 component tokens, L3 counts, _baseline per row group + block
   median, G7/G8/G9/D1 notes, source() with E1E107C_VERSION and _run through source(), per-KIND docstring.
-- 04:20 tests for F1-F7 written: kinds (+ _tokens_only), twins_beside, line_lists, notes, peak_real_width,
+- 03:43 tests for F1-F7 written: kinds (+ _tokens_only), twins_beside, line_lists, notes, peak_real_width,
   legacy_and_converted (F7 cases + source() rule). On W/rt1: all 5 new PASS (11 s). Negative control on the delivered
   tree c119233a (W/fix/old_tree with the new test file): all 6 FAIL (line peak 0.504 GB there). Keyed reads of a
   non-partition key now go row group by row group (_scan_rows): line dossier at G = 62,713 peaks 0.26 GB (was 0.48).
   Commit after this line; next: full rules test, test_contract, run_tests fresh (W/rt2), delivery + review answers.
+- 03:47 full rules test on W/rt1: 14 PASS, 1 SKIP (comparisons), 1 FAIL (review_remainder_imports, request
+  surfaces-base--2). test_contract --static: 19 PASS, 1 FAIL (same request), 9 LEGACY. run_tests --seed 0 on a fresh
+  W/rt2 started 03:47 (log W/logs/rt2.log, json W/logs/rt2.json).
+- 03:53 review answers appended to plan/reviews/surfaces-base.md (worktree; scratch path written as <scratch>),
+  delivery sections 2, 7, 9 (deviations 8-12), 10, 11 updated; D1 legacy note gives the e1e107c best_dd rule (-100);
+  -87 wording corrected (no non-stored pair cosine is computed). Left: run_tests numbers into delivery section 6.
