@@ -13,12 +13,19 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/harness
   schema_parts/harness.py, requirements-test.txt.
 
 - 2026-12-07 00:46 FIX STEP started (review plan/reviews/harness.md, H1-H12).
-- 00:55 a19990cb H1 fixed (generator_unchanged checks generator.file / generator_sha1 by their new definition).
-- 01:05 93d5d088 H2 fixed (run_streamed: /proc VmHWM/VmRSS of the child's tree; peak_measure check; compare_memory
+- 00:47 a19990cb H1 fixed (generator_unchanged checks generator.file / generator_sha1 by their new definition).
+- 00:49 93d5d088 H2 fixed (run_streamed: /proc VmHWM/VmRSS of the child's tree; peak_measure check; compare_memory
   SKIP when nothing compared).
-- 01:50 c7cd6a7f H3+H5 (array blocks, tie orders, key arrays), 71e360c8 H4 (numpy table alignment, row-group
-  reads), then compare_memory synthetic cases (table 5M rows peak 0.555 GB / bound 0.90; array 0.32 GB tied peak
-  0.198 GB / bound 1.0). Next: H6 (root FileSpecs), H7 (X filter), H8 (containers), H9-H12.
+- 00:56 c7cd6a7f H3+H5 (array blocks, tie orders, key arrays); 01:02 71e360c8 H4 (numpy table alignment, row-group
+  reads); 01:03 2fcf2a6b compare_memory synthetic cases (table 5M rows peak 0.555 GB / bound 0.90; array 0.32 GB tied
+  peak 0.198 GB / bound 1.0).
+- 01:04 90de72bd H6 (stage-less FileSpecs: stamps, run_options.json); 01:05 8056129a H7 (X filter on given stages);
+  01:06 46f6d54c H8 (containers decoded by kind: tsf, html tm-data, js call; controls 25-27).
+- 01:13 468c6eba + 01:14 889bc594 H9 (docstrings / printed texts reworded; texts_numbers_only with a planted probe;
+  0 hits with the contract's banned_hits).
+- 01:16 864df1a0 H12 (test_inert blank rule reads the base: compare_outputs.flag_units_set; check inert_base_flags).
+- 01:18 measuring H10/H11 with run_streamed (fixture gen 0.96 GB 30 s 0.342 GB; relabel P 0.657 GB, K 0.610 GB).
+  Next: docs/testing.md numbers, full acceptance, delivery + review responses.
 
 ## Decisions
 - contract is not landed (round 1, parallel build): harness imports contract modules lazily; missing ->
