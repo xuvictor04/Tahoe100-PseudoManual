@@ -27,6 +27,13 @@ Work folder W: <scratch>/work/reference (<scratch>: the session scratchpad folde
   - 12:41 invariance (inv_fix.log): 7 PASS, R FAIL DIFF 1 (reference--5), X FAIL (reference--4/-7), as at delivery.
     12:44 inert (inert_fix.log): 4 PASS. Static: 17 PASS, 1 FAIL (deprecated_unused, pre-existing), 11 LEGACY.
   - 12:45 run_tests rt_fix2 running; then scale3 again if disk allows (needs about 5 GB: the effects outputs).
+  - 12:55 run_tests rt_fix2 (6c393281): 149 PASS, 7 FAIL (the 7 of the delivery), 262 SKIP, 15 LEGACY, 2 RETIRED;
+    compare_memory PASS; TR 25 PASS + output_fixture FAIL (reference--4).
+  - 13:12 by-hand scale3 (6c393281; W/scale3/scale/by_hand_reference.json): reference PASS, peak 0.323 GB, need
+    0.638 (gene tables phase), disk 0.002 vs 0.002 GB + 22 bounded keys within bounds; d5_tokens FAIL (reference--4/7).
+    Outputs and data deleted for disk.
+  - FIX STEP DONE 13:15 at 8b8abea6: review responses in plan/reviews/reference.md (worktree), delivery sections 6, 7,
+    9 (deviations 7, 13-17), 10, 11.
 - DELIVERED 11:20 (d4aba045): plan/deliveries/reference.md in the worktree.
 - 2026-12-07 07:48 started; worktree created from finalized ee668e8d; spec read (brief, read/reference.md).
 - No open requests addressed to reference (plan/requests: none with OWNER PACKAGE: reference).
