@@ -1,0 +1,8 @@
+{"rounds": [{"no": 3, "waves": [["reference"]]}, {"no": 4, "waves": [["space", "docs"]]},
+            {"no": 5, "waves": [["comparisons", "xref"]]}, {"no": 6, "waves": [["validate-genotype", "vault"]]},
+            {"no": 7, "waves": [["map", "lookups"]]}, {"no": 8, "waves": [["explorer-data"], ["explorer-app"]]},
+            {"no": 9, "waves": [["integration"]]}],
+ "landed_before": ["contract", "harness", "core", "surfaces-base", "tables"],
+ "land_only": {"reference": "8b8abea6"},
+ "scratch": "<scratch folder of the session>",
+ "attr": "<commit attribution lines of the session>"}
