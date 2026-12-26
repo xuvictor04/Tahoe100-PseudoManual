@@ -92,3 +92,4 @@ Work folder: W (the work folder the build step names; scratch data, runs, logs)
   need at REAL_DIMS now embed 1.439, relations 1.723, graph 1.739 GB. Delivery 8/9/10/11 updated.
   Running: test_scale rerun (ulimit -v 8000000; log scale.log; old log scale1.log), run_tests on HEAD (W/rt5,
   run_tests5.log). contract --static on HEAD: PASS 17, FAIL 1 (deprecated_unused), LEGACY 11.
+- 06:50 scale rerun: inputs done to reference; tables input running (about 34 min, from 06:29).
