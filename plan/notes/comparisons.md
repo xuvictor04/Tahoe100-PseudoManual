@@ -159,3 +159,4 @@ run_tests started 15:39
   (W/inv2, logs/invariance_fix.log; base 9.8 min done). After: fill section 7 rows, StructuredOutput.
 - 20:45 invariance P PASS (SAME 2063, DIFF 0); R running; run_tests at test_surfaces_rules.
 - 21:03 invariance R PASS (SAME 2055, DIFF 0); chunks:min running; run_tests in test_comparisons.
+- 21:22 run_tests seed 0: 251 PASS 8 FAIL (request-caused/standing); invariance P,R,chunks:min,chunks:7 4 PASS DIFF 0. delivery final.
