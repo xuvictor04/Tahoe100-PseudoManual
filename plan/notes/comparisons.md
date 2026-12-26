@@ -143,3 +143,10 @@ run_tests started 15:39
 - need: fixture 0.552 GB (E), REAL 2.236 GB (F 2.156, E 2.113).
 - running: mem2_t10 (pkg10 = worktree code) and mem2_t40 (pkg40 reduced consts) memrun2 chunks=min since 19:42;
   tc_full (fresh seed-0 pipeline + all checks) since 19:47. logs in work/comparisons/logs.
+
+### fix step 20:05
+- tiles with final code (memrun2 chunks=min): x10 peak 1.185 sampled / 1.207 ru_maxrss vs need 1.174 (bound 1.391)
+  PASS; x40 (pkg40) 1.165 / 1.213 vs need 1.240 (bound 1.464) PASS. Peak phase F at both. RSS floor after F 0.67-0.70.
+- fixture rewritten (f74e3d7b). tc_full (fresh pipeline, all checks): 31 PASS so far, waiting for flags_inert_toy,
+  legacy_without_direction, fixture_rows. R4 answer written in plan/reviews/comparisons.md.
+- next: delivery sections 7/8/12 + status; run_tests --seed 0; invariance subset; final save + StructuredOutput.
