@@ -98,3 +98,15 @@ run_tests started 15:39
   CMP-R6 minor: np.diff in _own_counts outside errstate -> RuntimeWarning every run.
   CMP-R7 minor: comparisons_view _set_head k_of_n without the file path.
   Scratch run folders deleted (and a stray out_t10/ the reviewer's first relative-path run left in the worktree).
+
+## Fix step (review CMP-R1..R7)
+- 19:00 fix step started; review copied to plan/reviews/comparisons.md in the worktree. Head before: 80739da1.
+- 19:20 e7bae5f6: R1 (_n_arr_vec(n_low, n_other) = C(nl + no, nl) from a table), R2 (test_groups null seed
+  "comparisons.test_groups_null", *seed_parts, n_low, n_other, kind), R3 (ref_ratio_best masks c.used), R6 (np.diff
+  inside errstate), R7 (_set_head k_of_n names comparisons/line_sets.parquet). Checks: guard_rule through _test_set +
+  no warning of _own_counts; new n_arr_rows, ref_ratio_used_lines; test_groups_api order check (NULL_MAX lowered);
+  view_rows capped lists name the file; row_groups_fixed: no Warning in the stage logs. Negative controls: every new
+  check FAILs on the old code / old out0 run (n_arr_rows 84,503 / 84,503 baseline rows; ref_ratio 1,478 / 83,137;
+  order: log10_p_pooled differs; view: set 22 heading; guard: warning + log10_n_arr 1.92 vs 1.30).
+- Next: R5 request (comparisons--5 to the plan), R4 memory restructure (phase G split, phase A bytes, D sets in
+  need), then rerun fixture W/out1, --write-fixture, run_tests, invariance, inert, tiled memory runs.
