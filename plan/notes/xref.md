@@ -101,3 +101,13 @@ inert, scale, static checks, delivery file.
 - 18:54: inv3 (snap2): N FAIL DIFF 16 (all xref--4), K FAIL DIFF 20 (14 xref--4 + 6 xref--5), D PASS (DIFF 0,
   OPTION 20). inert blank:options PASS (snap3, fresh option base, EXTRA 0). random:1:options, extreme:options,
   K:options running (biw6qoxux).
+
+## Status 19:00 (summary)
+- Code complete; schema fixes after the first invariance: targets text (label_field symbol), name-rule columns
+  (label_field drug), manifest keys files.*.*.<field>. Requests written: xref--2..7, xref--final.
+- Acceptance: static 30 (PASS 18, FAIL 1 deprecated_unused, LEGACY 11); run_tests 239/9/258/16 LEGACY/3 RETIRED
+  (FAILs: tables--1 x5 incl. pipeline, core--final, generated_current (land regenerate), relations x2 (xref--7));
+  test_xref 34 PASS (and --with-suite-lists); invariance R PASS, N FAIL (xref--4), K FAIL (xref--4/5), P FAIL
+  (xref--6), D PASS, S PASS, X PASS, chunks:min PASS, chunks:7 PASS, K:options pending; inert blank, random:1,
+  extreme, min_cells, blank:options, random:1:options PASS, extreme:options pending; scale DEFERRED.
+- Left: K:options + extreme:options results into delivery (RESULT_KOPT, RESULT_INERT_OPT), commit, wip_save.
