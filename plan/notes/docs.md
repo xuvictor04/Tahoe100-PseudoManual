@@ -26,3 +26,6 @@ Worktree /tmp/claude-0/s/755430931814/scratchpad/wt/docs, branch obj/docs; work 
 - baseline run_tests (unchanged code) log: W/logs/run_tests_baseline.log
 - 03:05 commit 2: README rewritten (11 sections, gen blocks), docs/review.md and DESIGN-review-and-physics.md
   removed, DESIGN-physics.md / files.md generated, surfaces.md written. Next: DESIGN.md, method.md, quick-start.md.
+- 02:50 commit 3: DESIGN.md (9 sections), method.md (stage texts extracted verbatim from the reading file by
+  W/tools/make_method.py, inventory, controlled table, source tables, provenance + gen:versions). Only quick-start
+  left before acceptance. test_docs: 5 PASS, 8 FAIL (all in old quick-start.md).
