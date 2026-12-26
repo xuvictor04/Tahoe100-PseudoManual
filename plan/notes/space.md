@@ -186,3 +186,8 @@ Work folder: W (the work folder the build step names; scratch data, runs, logs)
   (plan/reviews/space.md), request space--9 (SVD_ITER), delivery sections 7-12 updated with PENDING_* markers
   (chunks:min, inert, P real bench, scale). Next: P bench result -> delete fix/bench/real -> test_scale
   embed,relations,graph (workdir scalew, ulimit -v 8000000, TAHOEMAP_TEST_CHUNKS=min) -> fill markers -> final save.
+- 09:32 REAL_DIMS P bench: 0.722 GB with inputs vs model 0.717 (delivered 1.039 vs 0.840); real tensor deleted.
+  Invariance chunks:min PASS, inert random:1 PASS. Running: test_scale embed,relations,graph (fix/run_scale.sh, log
+  fix/logs/scale_fix.log, started 09:26, ~90 min) and run_tests seed 0 (fix/rt, log fix/logs/run_tests.log).
+  Remaining after them: fill PENDING_SCALE in delivery section 7 + run_tests row, review answers acceptance list,
+  final commit + wip_save, StructuredOutput.
