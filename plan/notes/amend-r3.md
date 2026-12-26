@@ -55,3 +55,4 @@
 - 01:50 dos3: R PASS, dossier:R PASS (706, 0 differ); N, K running (~17 min each). Land message prepared in
   scratchpad wt/amend-r3-landmsg.txt; answers script wt/amend-r3-answers.py has RESULT_DOS / RESULT_DOS3 left.
   amendments.md has DOS1_RESULT (tensor R,N,K) and DOS2_RESULT (reference R: PASS, dossier:R 706 0 differ) left.
+- 01:52 dos3: N PASS, dossier:N 706 commands 0 differ (amend-r3--1 fixed it); K dossier running.
