@@ -43,3 +43,16 @@ run_tests started 15:39
   Read brief, reading file sections 1-8, delivery. Mechanical scans: 0 lines > 120, 0 model names in owned files;
   BANNED_WORDS hits only 'because' (substring of 'cause'; docs/comparisons.md:60) and retire block ids. Next: rerun
   the stage on a copy of the seed-0 inputs, recompute samples, measure memory at two tiled sizes.
+- 18:36 recomputed on a rerun of the seed-0 inputs (head 80739da1): selection, sides, line_used, low-count sets,
+  target rule, partner_of, D / base_D, cells_chi2, BH of every family and log10_q_set, exact-set T and log10_p_own,
+  covariates, residuals, level-pair r / p / r_swapped all equal (max err <= 3e-7).
+- FINDING CMP-R1 (major): `_log10_n_arr` (comparisons.py ~1412) passes (nl + no, nl) to `_n_arr_vec(n_used,
+  n_low_used)`, which computes C(a + b, a) with a = n_low, b = n_used: log10_n_arr = log10 C(2 n_low + n_other,
+  n_low) instead of C(n_low + n_other, n_low). Shown: seed-0 baseline file, 84,503 rows: 100 % match the wrong
+  formula, 0 % the right one; true n_arr < 1000 in 25,728 rows, stored < 1000 in 8,647. It feeds the guard's
+  `few` rule and the floor -log10(n_arr_t) of 2.6 step 7, so log10_p / own_used are wrong. Fix: `n =
+  _n_arr_vec(np.asarray(nl) + np.asarray(no), nl)` -> call with the argument order the helper expects (or rewrite
+  _n_arr_vec to take (n_low, n_other)); add a unit check log10_n_arr == log10 C(n_low_used + n_other_used,
+  n_low_used).
+- memory: tiled OUTs (gene axis x10 / x30 of the seed-0 inputs) running; suspect `_phase_level` keeps ~15 R2-length
+  arrays alive while `_level_dd` runs (called from inside it), not counted by need() (phases counted apart).
