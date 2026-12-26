@@ -124,3 +124,14 @@ delivery, code (xref.py, xref_parts/effects.py, crossref.py). Candidate findings
   while need T counts one copy: measure on synthetic data (brief 4 lesson "BH via a sorted copy ... mem_need must match").
 - cc_fit_block temporaries vs hold E2 (CC_GENE_BLOCK x D x 80 B): measure.
 - scale test DEFERRED in delivery (contract 9 item 6 not run).
+- 19:21 findings so far (evidence in review scratch scripts/):
+  R1 major: drug_target_tests memory vs need T. Synthetic G 20,000: 400 tests peak RSS 634 MB, 800 tests 916 MB
+    (RssAnon +20 B/row, RssFile +16 B/row from the .dt_p/.dt_stats memmaps) vs hold n_rows x 8 B; at 1000 tests x
+    62,713 ~2.5 GB vs need 0.61 GB. BH: fin list + concatenate + sort + bh_sorted temporaries (4-5 copies).
+  R2 major: string_pairs ~140 B/link (1M links +140 MB, 2M +276 MB) vs 18 B/link in hold P.
+  R3 major: write_gene_pairs ~440 MB per 1M-pair block vs PAIR_BLOCK x 150 B (143 MB).
+  R4 minor: cc_fit_block 352 MB per 2048-token block vs E2 177 MB.
+  R5 major: own plants cause run_tests FAIL test_relations_rules::maps_differ, balanced_arms (request xref--7).
+  R6 minor: pseudogene_name_stem not in reference/sources.json suite_rules (spec 1.2); test leaves it out.
+  Recomputation (cc fit/LOO/share, corr_with_s, top-j p/j/kk, BH q, gene_pairs distance/5'/ratio): all match.
+  test_xref at HEAD on a copy of rt2 out: 34 PASS. Scale probes running (review/xref/sc3k, sc6k).
