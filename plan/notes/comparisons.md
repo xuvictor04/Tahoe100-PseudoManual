@@ -7,9 +7,20 @@ Work folder: W (the work folder the build step names; synthetic data, runs, logs
 - 2026-12-26 14:41 start; worktree created fresh from finalized c9f98272 (no branch, no bundle before). No open
   request addressed to comparisons (grep 'OWNER PACKAGE: comparisons' in plan/requests: none). Read brief and
   plan/spec/read/comparisons.md in full.
+- 14:5x registry part (21 flags F1-F21, npy inputs ':value'), docs/flags/comparisons.md, schema part
+  (check_records clean). Renames: Z_CLIP -> RESP_Z_CLIP, ROW_GROUP_GENES -> PAIR_ROW_GROUP_GENES (Param names
+  global; embed / tables register the spec names) = deviation.
+- 15:09 comparisons.py all phases A-J; first full run on W/out0 (seed 0): 0.7 min, 26 low-count sets, 60 random,
+  26 control, 84,503 rows per gene-target file, 151,470 level pairs, level lambda 1.004.
+- 15:14 ft_scan clean (FLAG_UNIT_WRITERS: _mask_if_exists, _flag_ids, flag_lines). test_contract --out W/out0:
+  only FAILs deprecated_unused (pre-existing on finalized: cli EFFECTS_VERSION etc.) and lists_off_on (offline
+  run: reference/validate/... without stamps).
 
 ## Status
-- items done: none yet
-- next: study landed code (common/keys/flags/schema APIs, schema_parts/space.py + relations.py as the latest
-  converted stage, harness toy writer), core/tables/relations outputs; then comparisons.py, schema part, flags part,
-  comparisons_view, tests, docs, retire, plants.
+- items done: 1.x constants, 2.1-2.12 phases, 3 need, 4 schema part, 5 flags part, test_groups.
+- left: comparisons_view.py (6.1), docs/comparisons.md (7), tests/test_comparisons.py + fixture, retire list,
+  synth_plants/comparisons.py, delete direction tests/fixtures/docs, requests comparisons--1/2/4, acceptance runs
+  (run_tests, invariance, inert, scale), delivery file.
+- Commands: W/out0 built with `python3 -m tahoemap run --redo --data W/data0 --out W/out0 --min-cells 10 --offline
+  --dims 32 --reference-cache W/refcache0 --memory-gb 6`; stage alone: `python3 -m tahoemap comparisons --out
+  W/out0 --memory-gb 6`.
