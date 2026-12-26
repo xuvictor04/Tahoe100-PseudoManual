@@ -8,3 +8,4 @@
   standing finals (deferred to round 9): contract, core, harness, reference, space, surfaces-base, tables.
   Not landed owners: core--4, tables--1 (explorer-data), docs--1 (map), docs--2 (vault).
 - 11:37 committed docs--3 (638e36e2): cli --stream help ~340 GB; docs regenerated (quick-start gen:options); test_docs download_sources, generated_current PASS.
+- 11:47 committed space--1 (da531d2e: answer, core keeps computed z per CORE-63; every_token zero-vector clause dropped; spec 30-space 8.1 + read/space.md amended; every_token PASS on rt0 OUT) and space--2/-3 (compare_outputs _compound/_map_part/_norm_compound, '*' multiset sorted; controls 33-34, 88 controls 0 wrong; vacuity: old code gives DIFF on the 3 SAME cases). Uncommitted: space--5 (c_twins _twin_due), space--8 (parquet_problems by batch; schema.validate_columns). rt0 = run_tests baseline in ../amend-r4-work (log ../amend-r4-logs/rt0.log). eq_parquet.py (tools) running.
