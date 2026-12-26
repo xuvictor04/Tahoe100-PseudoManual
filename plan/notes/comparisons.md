@@ -110,3 +110,13 @@ run_tests started 15:39
   order: log10_p_pooled differs; view: set 22 heading; guard: warning + log10_n_arr 1.92 vs 1.30).
 - Next: R5 request (comparisons--5 to the plan), R4 memory restructure (phase G split, phase A bytes, D sets in
   need), then rerun fixture W/out1, --write-fixture, run_tests, invariance, inert, tiled memory runs.
+- 19:25 R5: request plan/requests/comparisons--5.md (to the plan) + planted_level_pairs fixture rule (29 of 40 rows
+  r > 0 and log10_p_uncalibrated < -3, all with abs(r_swapped) < abs(r); q count 10 reported). W/out1 = stage rerun
+  with R1/R3 (diff vs out0: response log10_p 9,446, own_used 9,444, log10_q 81,420; baseline 8,525; cells 1,885;
+  selectivity 4; ref_ratio_best 1,478 = the review's numbers; cset 25 target 1211 log10_p -6.59 -> -2.18).
+- 19:40 R4 code: _phase_level = _level_resid + _level_pairs (3 passes over LEVEL_PAIR_BLOCK blocks, _Cols temp
+  comparisons/_tmp/level_pairs 52 B/row, blocked BH; swapped r recomputed in the block) + _level_dd(c);
+  _target_counts at end of F releases fam_rows/target_rows; resp_adj/z/s/clipped released after E; _overlaps
+  float64 jaccard by _OVL_ROWS 256 rows of the SET_BLOCK product; phase A A_GENE_COL_BYTES 48 / A_DD_ROW_BYTES 24.
+  W/out2 (new code) byte-identical to W/out1 in all 105 files except info.json run facts. Next: need() rewrite,
+  tiles x10 / x40 memory runs (reviewer's tools in review/comparisons/tools: tile.py, memrun.py, need.py).
