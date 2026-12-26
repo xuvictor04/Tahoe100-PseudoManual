@@ -1,7 +1,7 @@
 # Notes: package space (round 4)
 
-Worktree: /tmp/claude-0/s/755430931814/scratchpad/wt/space (branch obj/space, from finalized b103f489)
-Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/space
+Worktree: WT (the worktree path the build step names; branch obj/space, from finalized b103f489)
+Work folder: W (the work folder the build step names; scratch data, runs, logs)
 
 ## Log
 - 2026-12-26 02:23 start; worktree created fresh from finalized (no branch, no bundle before). No open request
