@@ -24,3 +24,4 @@ Work folder: W (the work folder the build step names; synthetic data, runs, logs
 - Commands: W/out0 built with `python3 -m tahoemap run --redo --data W/data0 --out W/out0 --min-cells 10 --offline
   --dims 32 --reference-cache W/refcache0 --memory-gb 6`; stage alone: `python3 -m tahoemap comparisons --out
   W/out0 --memory-gb 6`.
+run_tests started 15:39
