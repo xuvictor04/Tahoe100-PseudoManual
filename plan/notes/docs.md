@@ -29,3 +29,10 @@ Worktree /tmp/claude-0/s/755430931814/scratchpad/wt/docs, branch obj/docs; work 
 - run_tests --seed 0 (earlier, 13 checks): 178 PASS, 5 FAIL, 261 SKIP, 16 LEGACY, 3 RETIRED (5 FAIL = baseline:
   pipeline/explorer step D tables--1, schema_complete, lists_off_on, explorer_command_line, deprecated_unused).
 - baseline on finalized: 165 PASS, 5 FAIL, 262 SKIP, 16 LEGACY, 2 RETIRED.
+
+## Independent review
+- 03:35 UTC review started (head c3977e74). test_docs 14 PASS reproduced on an archive copy; generated_current PASS
+  also with TAHOEMAP_TEST_CHUNKS=min/7 and physical memory patched to 4/16/64 GB (sizes block machine-independent).
+- method.md: every sentence of the spec analysis texts (core 9, tables 8, space 7, comparisons 7, refxref 9,
+  validate 7, surfaces 7) present verbatim except the listed deviations; params blocks: 111 rows equal schema.param.
+- findings so far: none confirmed.
