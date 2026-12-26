@@ -131,3 +131,7 @@ Work folder: W (the work folder the build step names; scratch data, runs, logs)
   partner list (A4) cannot be produced on the PC; rows are held whole, not streamed per row group.
 - Running: S2 and P memory benchmarks at real G x C (62,713 x 56,600, k 64) on a synthetic 14.2 GB tensor
   (review/space/big; delete after).
+- 08:28 invariance on the final head: R FAIL DIFF 1 (top_plus, space--2), P PASS, chunks:min PASS; inert random:1
+  PASS. projection_pass at real G x C (62,713 x 56,600, k 64): delta 1.039 GB vs model P terms 0.840 GB. S2 at real
+  size still running. Review draft at review/space/review.md (SP-R1 major memory at real C, SP-R2 major zero-read
+  tokens fitted, SP-R3 minor Krylov accuracy not stated, SP-R4 minor --relations-top all infeasible at real size).
