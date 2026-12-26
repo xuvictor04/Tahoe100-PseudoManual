@@ -1,429 +1,395 @@
 # Quick start
 
-## Linux / macOS
+Install, test, download, run, update and export. Commands use the placeholders `SYMBOL` (a gene symbol), `DRUG` (a
+drug label), `LINE` (a cell line), `PLATE` (a plate label), `DOSE` and `N`; the Windows form of every command is in
+section 6.
+
+## 1. Install
+
+It needs Python 3.10 or newer and git.
+
+Linux / macOS:
 
 ```bash
 git clone -b finalized https://github.com/xuvictor04/Tahoe100-PseudoManual ~/tahoemap-repo
-~/tahoemap-repo/tahoe setup        # Python environment ~/tahoe-venv and the `tahoe` command on your PATH
+~/tahoemap-repo/tahoe setup
 ```
 
-Then one of:
+`tahoe setup` makes the Python environment `~/tahoe-venv` (`TAHOE_VENV` sets another), runs
+`pip install -r requirements.txt` in it and puts the `tahoe` command on the PATH.
 
-```bash
-tahoe run --stream     # no download: reads Tahoe-100M from Hugging Face one file at a time (~17 GB of disk)
-# or
-tahoe download         # ~340 GB into ~/Tahoe-100M (expression files + the 4 small metadata tables; resumes)
-tahoe run              # then everything, from the local files
-```
-
-`tahoe run` works in the background (safe to log out). `tahoe` alone says where things stand; `tahoe log` follows
-the log; `tahoe stop` stops (finished stages and finished plates of the build are kept, and the next `tahoe run`
-continues from there; a streamed build keeps streaming, so `tahoe run` and `tahoe run --stream` do the same). A
-local build first checks that the download is complete and names the missing files if not (`tahoe download`
-resumes it; `--allow-partial` builds from what is there).
-
-When it is done:
-
-```bash
-tahoe gene MDM2        # drugs that raise / lower MDM2, in which cell lines, genes that move with / opposite it
-tahoe drug Bortezomib  # what a drug does, at each dose, and which drugs act alike
-tahoe line A549        # what is special about a cell line
-tahoe pair MDM2 CDKN1A # how two genes relate, and under which drugs
-tahoe module 12        # one module of the nodal map
-tahoe similar Dexamethasone 5            # the drug-doses most like one drug-dose (its 50 nearest; --top all)
-tahoe signature --up FKBP5,TSC22D3,PER1  # the drug-doses that mimic (or reverse) a gene signature, with a p
-tahoe open             # the explorer in a browser; also where the map, the vault and the report are
-```
-
-`tahoe similar DRUG [DOSE] [--top N|all]` reads `embed/drug_similarity.parquet`: the cosine of the pooled signatures
-and over the per-line contexts, the significant genes they share, the other drug-dose's classes and flags ('k of 50
-shown'). Without DOSE: the drug's best dose. `tahoe signature --up A,B[,...] [--down C,D] [--top N|all] [--lines]`
-(or `--up @FILE`, one name per line or comma-separated) scores each drug-dose by the mean z of the up genes minus the
-down genes (each clipped at ±10; `atlas/effects/DD_z.npy`, else the drug_effects rows with z = 0 elsewhere, which the
-output says). The p comes from 1,000 random gene sets of the same sizes matched by pooled-CPM decile (a stable seed);
-rows are ranked by p, then score, 25 each way by default. About 5% of the drug-doses reach p ≤ 0.05 for a random
-signature: there is no correction across the 1,132 drug-doses. `--lines` names the lines that show the 5 strongest
-mimics most. Both work on an exported results folder too (tables only).
-
-Open the explorer by opening `<output>/explorer/web/index.html` in a browser (next section). Open the vault in
-Obsidian with *Open folder as vault* on `<output>/vault`, and the map by opening `<output>/map/gene_map.html` in a
-browser.
-
-## The explorer: search any gene
-
-The explorer is a set of web pages over every result of the run. Type a gene (a symbol such as TRIM72, an alias
-such as MG53, or an Ensembl id), a drug, a cell line or an organ in the search box. Every gene, drug, drug-dose and
-cell line has a page:
-
-- **A gene**: every one of the 1,132 drug-doses with its corrected fold change, z and q, sorted by z. A flagged row
-  keeps its place and shows its flag in full (for TRIM72, its strongest raisers, Idarubicin 5 µM and
-  Homoharringtonine, are listed with their alerts). Then the gene in each of the 50 cell lines, its correlations
-  with every other gene, its partners and module, what probably acts on it and what it acts on, its baseline and
-  every well.
-- **A drug-dose**: the drug's raw corrected values for every gene (exact, as a CSV too), its quality checks, the
-  cells left per line, and its wells.
-- **A cell line**: its genetics, how each drug-dose affected its cell numbers, and every gene's line effect.
-
-Nothing is capped and nothing is left out for a flag. Each value is the number the pipeline stored (fold change =
-2 to the power of the stored log2 value, and labelled as computed). A short preview always says "k of N shown" and
-links to all N. The vault notes, the map and the look-ups link to the same pages. [explorer.md](explorer.md)
-explains the pages.
-
-**Open it on the computer that made the run.** Double-click `<output>/explorer/web/index.html` (or `tahoe open`). It
-reads the data folder next to it (`<output>/explorer/data`), so it needs no network. It needs a current Chrome,
-Edge, Firefox or Safari.
-
-**Publish it on GitHub** (optional; the pages become public). The pages go to GitHub Pages (the branch `site` of
-the code repository); the large data files go to a second public repository, `Tahoe100-PseudoManual-data`. Then
-anyone can open https://xuvictor04.github.io/Tahoe100-PseudoManual/.
-
-```bash
-tahoe export ~/tahoe-pub --explorer      # site/, data/ (hard links to the output's files), publish.sh, PUBLISH.md
-bash ~/tahoe-pub/publish.sh              # uploads the data, then the pages (it asks for the GitHub sign-in)
-```
-
-`export --explorer` never uploads anything; `publish.sh` (Windows: `publish.ps1`) does. It pushes only to the branch
-`main` of the data repository and to the branch `site` of the code repository: never to `results`, `finalized` or
-the default branch. Two settings on github.com are needed once (`PUBLISH.md` in the export folder says the same):
-
-1. **Create the data repository.** On github.com, click **New repository**. Name it `Tahoe100-PseudoManual-data`.
-   Choose **Public**. Do not add a README, a license or a .gitignore. Click **Create repository**.
-2. Run the upload (above). The first upload creates the branch `site`.
-3. **Turn on GitHub Pages.** Open https://github.com/xuvictor04/Tahoe100-PseudoManual, click the **Settings** tab,
-   then **Pages** in the left sidebar (under "Code and automation"). Under "Build and deployment", set **Source** to
-   **Deploy from a branch**, choose the branch **site** and the folder **/ (root)**, and click **Save**.
-4. Wait up to 10 minutes. The **Actions** tab shows "pages-build-deployment"; then Settings, Pages says "Your site is
-   live at https://xuvictor04.github.io/Tahoe100-PseudoManual/".
-
-After every later run: `tahoe run`, then `tahoe export ~/tahoe-pub --explorer --force` (only what changed is
-replaced), then `bash ~/tahoe-pub/publish.sh`. The upload is about 5 GB of data (in parts of at most 1.5 GB, one
-push each; a part that fails is resumed with `--from-part K`) and about 0.7 GB of pages. The pages are pinned to the
-exact data commit, so they never mix data from two runs.
-
-**Disk space for publishing.** The export folder needs more than the output's own explorer:
-
-- The pages are copied (about 0.7 GB). The data files are hard links to the output's files, so they take no space
-  at first.
-- The upload adds every file it sends to a git folder (`data/.git` and `site/.git`), about 4.5 GB together. They
-  stay after the upload. Once the pages are live, you can delete both folders; the next upload makes them again.
-  The upload turns off git's automatic repack, so they never need that space twice.
-- After the next `tahoe run`, the output has new explorer files, but the previous run's data stay on disk through
-  the hard links (about 5.2 GB) until `export --explorer --force` replaces them.
-
-`export --explorer` checks that the copies and the git folders fit on the disk before it writes anything.
-
-**The data repository grows.** Each upload sends the whole data again (about 5 GB). GitHub keeps the replaced data
-until its own clean-up, so the stored size of `Tahoe100-PseudoManual-data` can grow over several uploads (GitHub
-recommends staying under 5 GB). If GitHub warns about its size, delete that repository on github.com (its Settings
-tab, at the bottom) and create it again as in step 1, then upload. Until the new pages are live, the pages online
-cannot load the per-gene and per-drug-dose data files; everything else on them keeps working. While the parts
-upload, the branch `main` holds only part of the new data, but the pages online keep reading the previous data
-commit by its id.
-
-Nothing is left out of these answers because of a flag. A drug-dose with an artifact flag (toxic, transcription
-drop, cell-cycle shift, like a neighbouring well, ...), a partner without the same sign in both halves of the
-compounds (or a lineage pair, or a read-sharing copy), or a gene in the vector space only through flagged drug-doses
-keeps its ranked place, marked `⚠` with the reason (e.g. `⚠ cell-cycle shift, explains ~60% of this change`); each
-list says how many items carry an alert. Caveats are shown with their words, not as alerts: 'like a neighbouring well
-(top dose)', 'translation inhibitor' and 'rise under a translation inhibitor' (a rise under a drug that stops protein
-synthesis may be mRNA stabilisation). Each drug shows Tahoe's annotation and ChEMBL's side by side, with an alert
-where they disagree. In the map, the **Spread** slider pulls the
-modules apart, the **k-D tour** tab turns the vectors through all dimensions, and the neighbourhood view goes to
-depth 4 (its help panel explains every control).
-
-**Which gene probably acts on which.** The direction stage adds arrows SOURCE → TARGET: from the cell lines' recorded
-mutations and, without any known mutation, from lines that do not express a gene, from drugs that target a gene and
-from genes' natural levels. Each arrow has a grade (A strong, B read its alerts, C a glimpse) and says whether the
-source's activity raises or lowers the target (for a drug response: strengthens or weakens it, in the target's own
-direction). You find them in a gene note's **Direction (probable)** section
-(upstream and downstream of the gene), in drug and cell-line notes, in the map's side panel and as arrows in its
-neighbourhood view, and in `validation/report.md`. They are a probable direction, from cell lines: not proof of direct
-regulation. [direction.md](direction.md) explains how to read them.
-
-`tahoe gene X` lists them too (PROBABLE DIRECTION, with how often the gene was tested when no arrow passed), and
-`tahoe line`, `tahoe drug` and `tahoe pair` show theirs.
-
-## Literature review by AI agents (optional)
-
-With an Anthropic API key, `tahoe review` has an agent review genes, drugs and cell lines against the literature and
-puts its cited reviews into the vault and the map. It costs money (about a dollar an entity with the default model;
-~15,000 genes), so look first, then start small, best on a copy of the finished run:
-
-```bash
-read -rs ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY   # paste the key (not echoed); or --keys-file FILE
-tahoe duplicate ~/tm/review1               # a copy of the output (big arrays hard-linked); then --out ~/tm/review1
-tahoe review plan --out ~/tm/review1       # the queue and its projected cost
-tahoe review run --out ~/tm/review1 --limit 20          # in the foreground: Ctrl-C pauses, rerun resumes
-tahoe review status --out ~/tm/review1     # real cost per entity, spend, what the rest would cost
-tahoe vault --out ~/tm/review1; tahoe map --out ~/tm/review1
-```
-
-[review.md](review.md) has the details: the agents and how to edit them, costs and caps, keys and what happens when
-credit runs out, histories, verification, and Windows.
-
-## Already ran the earlier `tahoe_atlas.py`?
-
-Its build (the one long pass over all cells) can be reused, which saves the 1–2 hour build:
-
-```bash
-tahoe run --reuse-atlas ~/Tahoe-100M/atlas
-```
-
-## After an update of the code
-
-`tahoe update` fetches the newest code. On Windows, with the portable MinGit, that is
-`& "C:\tahoe\mingit\cmd\git.exe" -C C:\tahoe\repo pull` (or `git -C C:\tahoe\repo pull` when git is on PATH).
-Then `tahoe run` (Windows: the same `python -m tahoemap run --out ...` as before, from `C:\tahoe\repo`) redoes only
-the stages whose method changed, and the stages after them. `tahoe` alone shows the plan first. **After this update**
-(reference version 3, tables 7, embed 5, relations 5, graph 7, direction 6, validate 9, vault 9, map 11, explorer 4)
-any output made before it, including one made before the explorer or the direction stage existed, redoes reference
-and every stage after it: `next: reference -> tables -> embed -> relations -> graph -> direction -> validate -> vault
--> map -> explorer`. The build, the effects and the tensor are kept. The reference stage runs right after tensor
-(build → effects → tensor → reference → tables → embed → relations → graph → direction → validate → vault → map →
-explorer), because tables shows each drug's ChEMBL annotation. About 45–60 minutes on the full data (the explorer
-alone about 15–25 minutes, embed with ~6.8 GB of memory), plus the first ChEMBL and Compara downloads (below: up to
-about 40 minutes on a slow link). When only the explorer's page files changed in an update, `tahoe run` copies just
-those (seconds). The vault keeps your
-Obsidian settings; in its graph view the new note *Probable direction*, which every gene note links, shows as a hub
-until you add `-file:"Probable direction"` to the graph's filter (a new vault has it).
-
-## Folders and options
-
-| Setting | Default | Change with |
-|---|---|---|
-| Tahoe-100M data | `~/Tahoe-100M` | `--data /path` on any `tahoe` command, or `TAHOE_DATA=/path` |
-| Output | `<data>/tahoemap` | `--out /path` on any `tahoe` command, or `TAHOE_OUT=/path` |
-| Python environment | `~/tahoe-venv` | `TAHOE_VENV=/path` |
-
-`--data` / `--out` choose the folders of that one command, so give the same ones to every command on that run
-(`tahoe run --out /big/tm`, then `tahoe --out /big/tm`, `tahoe stop --out /big/tm`, `tahoe gene MDM2 --out /big/tm`);
-the environment variables set them once for the session.
-
-Options go through `tahoe run` to `python -m tahoemap run` (all of them: `python -m tahoemap --help`):
-`--offline` (no annotation downloads), `--dims 64` (vector space size), `--from STAGE` / `--to STAGE`, `--redo`
-(every stage again; the build then sums every plate again), `--tensor-dtype float16` (halves the 4.4 GB per-well
-tensor), `--no-well-tensor`, `--workers N`, `--unreliable-plates plate13|none`, `--min-cells 30`. For the explorer:
-`--site-url URL` (where it is published; the validation report, the vault, the map and the look-ups link there;
-default `https://<owner>.github.io/<repo>/` of this code's GitHub repository; `none` for no site), `--data-url URL`,
-`--with-line-dd` (also every gene's per-line values per drug-dose, about 4.3 GB more), `--pages-max-mb 905` (in MiB
-of 1,048,576 bytes: 905 MiB is 0.949 GB, about 50 MB below GitHub Pages' 1 GB limit; above it, parts of the pages
-move to the data folder; nothing is dropped). Look-ups take `--top N` or `--top all`.
-
-The options that change results (`--dims`, `--min-active`, `--min-responsive`, `--min-cells`,
-`--unreliable-plates`, `--layout`, `--tensor-dtype`, `--no-well-tensor`, `--site-url`, `--data-url`,
-`--with-line-dd`, `--with-pooled-r`) are remembered for the output folder: a
-later `tahoe run` without them keeps them, and giving one with another value redoes the stage it belongs to and every
-stage after it (`tahoe` says which stage is out of date and why). The public annotations are downloaded once and
-cached; a source that failed to download is retried by the next `tahoe run` with network (`--offline` keeps the run
-as it is), and `tahoe run --from reference` (or `tahoe run --refresh-reference`, which downloads even what is cached)
-fetches them again and redoes the stages that use them: since reference runs before tables, that is tables, embed and
-every later stage.
-
-The reference stage downloads, the first time: HGNC, the Ensembl r112 GTF, UniProt, NCBI, Reactome, Hallmark and
-STRING (~200 MB, ~3 min); each drug's ChEMBL record (www.ebi.ac.uk web services: about 52 requests for the 379
-drugs, 2.5 to 10 minutes depending on how fast the EBI server answers, one log line per request; a few MB, cached in
-`reference/downloads/chembl_drugs.json`); and the Ensembl Compara paralogues (ftp.ensembl.org, a ~140 MB file
-streamed; only the human paralogue rows are kept, in `reference/downloads/compara_human_paralogues.tsv.gz`). The
-Compara time depends on the link to ftp.ensembl.org: about 2 minutes on a fast link, up to about 30 minutes at the
-speed the PC's own GTF download showed (55.5 MB in 12 minutes); it logs its progress every 10 MB, and a dropped
-connection starts the file again (up to 4 tries). Later runs use the cache. If PubChem cannot be reached, ChEMBL
-matches the drugs by name only; `reference/sources.json` then says 'failed (PubChem not reached ...)' for ChEMBL, each
-drug's note says so, and the next run with network fetches ChEMBL again. Offline without the cache, the drug
-classes come from the code constants only (every drug reads 'ChEMBL not loaded') and the paralogue table is not
-written.
-
-## Windows
-
-There is no `tahoe` wrapper; run the package with Python in PowerShell. It needs Python 3.10 or newer
-(python.org; tick *Add python.exe to PATH*) and Git (git-scm.com):
+Windows (PowerShell; Python from python.org with *Add python.exe to PATH*; git from git-scm.com or a portable
+MinGit in `C:\tahoe\mingit`):
 
 ```powershell
 git clone -b finalized https://github.com/xuvictor04/Tahoe100-PseudoManual C:\tahoe\repo
 cd C:\tahoe\repo
 python -m venv C:\tahoe\.venv
 C:\tahoe\.venv\Scripts\python.exe -m pip install -r requirements.txt
-C:\tahoe\.venv\Scripts\python.exe -m tahoemap run --stream --out C:\tahoe\out
 ```
 
-The run works in this window (keep it open; the computer is kept awake): Ctrl-C stops it, and the same command
-continues from the finished stages. A run started with `Start-Process -PassThru` (say with its output redirected to
-files) is stopped with `Stop-Process -Id <its Id>`: the build's worker processes and their downloads end with it.
-One computing command at a time per output folder: a second `run` (or stage) on the same `--out` refuses while the
-first, or a worker process it left running, is alive (`C:\tahoe\out\.pipeline.lock`; the message says how to end
-a leftover worker: `taskkill /T /F /PID <pid>`). Then, from `C:\tahoe\repo`, with the same `--out`:
+There is no `tahoe` launcher on Windows: every command runs as `C:\tahoe\.venv\Scripts\python.exe -m tahoemap ...`
+from `C:\tahoe\repo` (section 6). With a portable MinGit that is not on the PATH, git is
+`C:\tahoe\mingit\cmd\git.exe`; set `$env:TAHOE_GIT` to that path for the commands that call git (`duplicate --repo`,
+`export`). On Windows `requirements.txt` installs `truststore`, so downloads are verified by the Windows certificate
+store.
 
-```powershell
-C:\tahoe\.venv\Scripts\python.exe -m tahoemap status --out C:\tahoe\out
-C:\tahoe\.venv\Scripts\python.exe -m tahoemap gene MDM2 --out C:\tahoe\out
-C:\tahoe\.venv\Scripts\python.exe -m tahoemap similar Dexamethasone 5 --out C:\tahoe\out
-C:\tahoe\.venv\Scripts\python.exe -m tahoemap signature --up "@C:\tahoe\genes.txt" --out C:\tahoe\out
-Start-Process C:\tahoe\out\explorer\web\index.html     # the explorer, in the default browser
+The tests need more packages: `pip install -r tests/requirements-test.txt` (Windows:
+`C:\tahoe\.venv\Scripts\python.exe -m pip install -r tests\requirements-test.txt`); the browser checks also need
+`python -m playwright install chromium`.
+
+## 2. Test first
+
+```bash
+tahoe test
 ```
-
-To check the install first (about 7 minutes, synthetic data, no download), from `C:\tahoe\repo`:
 
 ```powershell
 C:\tahoe\.venv\Scripts\python.exe tests\run_tests.py --workdir C:\tahoe\test
-C:\tahoe\.venv\Scripts\python.exe tests\test_port.py
-C:\tahoe\.venv\Scripts\python.exe tests\test_windows.py
-C:\tahoe\.venv\Scripts\python.exe tests\test_review.py --out C:\tahoe\test\out_seed0   # the review agents, fake API
 ```
 
-- `run_tests.py` (about 7 minutes) should end with "168 passed, 9 warnings, 0 failed" when Playwright is not
-  installed, or "193 passed, 1 warnings, 0 failed" with it (the one warning with Playwright: the 'lowered by mTOR
-  inhibitors' module label, a planted effect below what its rule can call on seed 0); `test_review.py` (a few
-  minutes, offline, no key) with "0 failed". It works in a folder of its own in the temp folder and only reads
-  `--out`.
-- The warnings say the browser checks were skipped: those checks open the map and the explorer in a headless
-  browser and need Playwright. They are optional. To include them, run
-  `C:\tahoe\.venv\Scripts\python.exe -m pip install playwright`, then
-  `C:\tahoe\.venv\Scripts\python.exe -m playwright install chromium`.
-- `test_port.py` (and `duplicate --repo`, and the code commit recorded with each literature review) needs git. If
-  git is not on PATH (for example a portable MinGit), put its `cmd` folder on PATH or set
-  `$env:TAHOE_GIT = "C:\path\to\git.exe"` first.
-- Windows cannot replace a file that another program has open. Before running a stage again on an output, close
-  what reads it: a look-up or a notebook, Excel with one of its CSV files, a literature review run on it (or on a
-  duplicate of it, whose big arrays are the same files). Otherwise the stage stops with "Cannot replace (or write)
-  ...: another program has it open"; nothing is lost, and the same command runs it again.
-- With Windows Smart App Control on, Windows may block a library file the first time Python loads it ("An
-  Application Control policy has blocked this file"). Running the same command again usually works. A stopped
-  run continues from its finished stages.
-- A gene list for `signature --up @FILE` can be written by PowerShell (`>` writes UTF-16) or Notepad: both read
-  as plain names.
-- Downloads (the reference stage: HGNC, Ensembl, UniProt, NCBI, Reactome, STRING, ChEMBL, Compara ...) are verified by Windows
-  itself through `truststore` when it is installed; `requirements.txt` installs it on Windows. Without it, Python on
-  Windows cannot verify some servers' certificates (Ensembl's and NCBI's, whose root certificate Windows adds to its
-  store only when one of its own programs first needs it) and those sources fail with "certificate verify failed".
-  If that happens: `C:\tahoe\.venv\Scripts\python.exe -m pip install truststore`, then
-  `C:\tahoe\.venv\Scripts\python.exe -m tahoemap run --out C:\tahoe\out` retries the failed sources. On a
-  network that inspects HTTPS, the inspecting certificate must be trusted by the computer.
+The test run makes synthetic Tahoe-100M data with planted effects (no download), runs the pipeline once and then
+every test. It prints one line per check with its status and ends with the count of each status (PASS, FAIL, SKIP,
+WARN, LEGACY, RETIRED, RETIRED_PENDING); the exit code is 1 when any check is FAIL. A SKIP states its reason (for
+example the browser checks without Playwright); LEGACY counts strict checks applied to code that is not converted
+yet. The synthetic data reuse the metadata rows of 94 drugs and 18 lines of Tahoe-100M
+(`tests/tahoe_meta_snapshot.py`), so the drug classes of the test outputs are `moa-broad` and `moa-fine` texts of
+that metadata (for example `inhibitor/antagonist`); classes of the suite lists appear only with `--with-suite-lists`,
+once the rule is in force (status below). The times of each command are in
+[testing.md](testing.md#1-commands-and-times).
 
-The explorer is `C:\tahoe\out\explorer\web\index.html` (double-click it), the vault `C:\tahoe\out\vault` and the map
-`C:\tahoe\out\map\gene_map.html`. `--stream` reads Tahoe-100M from
-Hugging Face with `curl`, which ships with Windows 10 and later. To work from a local copy instead (~340 GB):
+<!-- gen:stages suite-lists -->
+Status of the suite-list rule: in force in packages space; the e1e107c modules of packages comparisons, xref,
+validate-genotype, vault, map, lookups, explorer-data read `tahoemap/data/control_sets.json` or
+`tahoemap/data/drug_classes.json` with or without `--with-suite-lists` until their package lands.
+<!-- /gen:stages -->
 
+<!-- gen:test-commands -->
+- `python3 tests/test_contract.py`: package contract, kind output, required land
+- `python3 tests/test_harness.py`: package harness, kind unit, required land
+- `python3 tests/test_inert.py`: package harness, kind pipeline, required integration
+- `python3 tests/test_invariance.py`: package harness, kind pipeline, required integration
+- `python3 tests/test_scale.py`: package harness, kind pipeline, required integration
+- `python3 tests/test_core_rules.py`: package core, kind pipeline, required land
+- `python3 tests/test_surfaces_rules.py`: package surfaces-base, kind unit, required land
+- `python3 tests/test_reference.py`: package reference, kind unit, required land
+- `python3 tests/test_tables_rules.py`: package tables, kind unit, required land
+- `python3 tests/test_docs.py`: package docs, kind unit, required land
+- `python3 tests/test_relations_rules.py`: package space, kind unit, required land
+
+Legacy scripts without a TEST dict, run by `tests/run_tests.py` as one block each: `tests/test_mechanisms.py`,
+`tests/test_validate_rules.py`, `tests/test_export.py`, `tests/test_windows.py`.
+
+Legacy block files (block ids, owners and e1e107c lines: `tests/retire/blocks.tsv`; a retired block is replaced by the
+check its retire entry names):
+
+- `tests/checks.py`: 93 blocks (owners: comparisons, core, explorer-data, harness, lookups, map, space, tables,
+  validate-genotype, vault)
+- `tests/test_direction.py`: 27 blocks (owners: comparisons)
+- `tests/test_explorer.py`: 19 blocks (owners: explorer-data): `setup`, `t_exact_pooled`, `t_exact_lines`, `t_flags`,
+  `t_drug_effects`, `t_nl_counts`, `t_records`, `t_drug_pages`, `t_drivers`, `t_new_tables`, `t_docs`, `t_complete`,
+  `t_inventory`, `t_planted`, `t_determinism`, `t_sizes`, `t_memory`, `t_guard`, `t_options`
+- `tests/test_explorer_browser.py`: 17 blocks (owners: explorer-app): `t_modes`, `t_search`, `t_alias`, `t_routes`,
+  `t_complete`, `t_downloads`, `t_filters`, `t_corr`, `t_mg53`, `t_moved`, `t_map`, `t_perline`, `t_pages`, `t_wave2`,
+  `t_review`, `t_layout`, `t_timings`
+- `tests/test_export.py`: 14 blocks (owners: explorer-data): `basic`, `review_copy`, `too_large`, `refusals`, `force`,
+  `with_effects`, `command_line`, `git_commit`, `explorer_export`, `results_readme_explorer`, `publish_end_to_end`,
+  `publish_ps1_end_to_end`, `explorer_command_line`, `duplicate`
+- `tests/test_fix_back.py`: 19 blocks (owners: comparisons, map, reference, tables, validate-genotype, vault, xref):
+  `value_marks`, `per_line_rise`, `baseline_absent`, `coabsent_distance`, `changed_notes`, `dose_response_tier`,
+  `class_plural`, `selective_lines`, `unknown_mechanism`, `report_words`, `compara_progress`, `chembl_progress`,
+  `pubchem_failed`, `f2`, `f1`, `map_page`, `report`, `direction_notes`, `tahoe_fallback`
+- `tests/test_surfaces.py`: 21 blocks (owners: explorer-data, lookups, map, validate-genotype, vault): `links_checks`,
+  `map_stamp_checks`, `map_base_checks`, `map_snippet_checks`, `map_line_checks`, `map_values_checks`,
+  `map_explorer_order_checks`, `validation_full_checks`, `map_direction_checks`, `map_panel_checks`,
+  `vault_paths_checks`, `vault_link_checks`, `vault_nosite_checks`, `vault_home_checks`, `query_checks`,
+  `vault_wave2_checks`, `lookup_wave2_checks`, `map_wave2_checks`, `lookup_wave3_checks`, `vault_wave3_checks`,
+  `map_wave3_checks`
+- `tests/test_windows.py`: 13 blocks (owners: harness): `files`, `stream_build`, `pipeline_lock`, `git`, `links`,
+  `signals`, `query`, `second_wave`, `https`, `explorer`, `docs`, `launcher_stop`, `real_os`
+<!-- /gen:test-commands -->
+
+## 3. Download
+
+```bash
+tahoe download
+python -m tahoemap sources --list
+```
+
+`tahoe download` downloads into `~/Tahoe-100M` (`--data DIR` or `TAHOE_DATA` sets another folder) the files that
+`python -m tahoemap sources --list` prints, one include pattern per line: the expression files `data/*.parquet`, the
+metadata tables of genes, samples, cell lines and drugs, and the pseudobulk DE tables (the size is below the Windows
+command).
+`python -m tahoemap sources` without `--list` gives each pattern's status (read or optional), its bytes when present
+and the output disk plan of the stages. No stage reads the DE tables; a run with `--with-tahoe-de` copies them into
+`xref/`. The download works in the background and resumes when restarted; `tahoe log download` follows it.
+Without a download, `tahoe run --stream` reads the expression files from Hugging Face one at a time (the build then
+needs about 17 GB of disk for its own files). On Windows the same include list goes to `hf.exe`:
+
+<!-- gen:download-windows -->
 ```powershell
 C:\tahoe\.venv\Scripts\hf.exe download tahoebio/Tahoe-100M --repo-type dataset --local-dir C:\tahoe\Tahoe-100M `
   --include "data/*.parquet" --include "metadata/gene_metadata.parquet" --include "metadata/sample_metadata.parquet" `
-  --include "metadata/cell_line_metadata.parquet" --include "metadata/drug_metadata.parquet"
-C:\tahoe\.venv\Scripts\python.exe -m tahoemap run --data C:\tahoe\Tahoe-100M --out C:\tahoe\out
+  --include "metadata/cell_line_metadata.parquet" --include "metadata/drug_metadata.parquet" `
+  --include "metadata/pseudobulk_differential_expression/*"
 ```
 
-## Put the results on GitHub
+The 6 include patterns are those `python -m tahoemap sources --list` prints at this commit, the list `tahoe download`
+passes to `hf download`; the launcher states that the download needs about 340 GB of disk.
+<!-- /gen:download-windows -->
 
-`export` copies the shareable results of a finished run into a new folder, ready to be committed and pushed as a
-branch of its own: the vault, the map, the tables, the validation report, the probable directions (`direction/`), the
-graph, the relations, the vector space, the stage records, the derived reference tables and any literature reviews,
-with a `README.md` (what each folder
-holds, the code version and commit, the date, the sizes, what was left out and why), a `MANIFEST.tsv` (size and
-sha256 of every file) and a `.gitattributes` that stops git from changing line ends. It never copies the build, the
-per-line arrays, the downloads or API-key records, and it refuses while a run works on the output. A few text files
-name the folders of your computer (the stage records, `reference/sources.json`, `run.log`, the vault's `Home.md`):
-their copies say `<out>` (the output folder), `<data>` (the data folder) and `<cache>` (the reference cache)
-instead, and the export's `README.md` lists them; the files in the output folder are not changed.
+The reference stage downloads its sources the first time it runs (HGNC, the Ensembl GTF, UniProt, NCBI, Reactome,
+Hallmark, STRING, ChEMBL, Compara) into `reference/downloads/`; later runs read that cache, `--offline` downloads
+nothing and `--refresh-reference` downloads again.
 
-- **GitHub refuses files over 100 MB.** A file over 95 MiB is not copied; the command and `README.md` list it (use
-  Git LFS or a GitHub release for it). GitHub also refuses one push over 2 GB: when the total is larger, the
-  command says so; commit and push in parts (e.g. `vault` first, then the rest).
-- **The repository is public, so the results become public** once pushed. Push to a private repository of your own
-  if they should not be.
-- **Pushing needs a GitHub sign-in.** The first `git push` asks for it: Git Credential Manager (part of Git for
-  Windows) opens a GitHub sign-in window or browser page; sign in with an account that may write to the repository.
-  If no sign-in appears and the push fails with an authentication error, the git in use has no credential manager:
-  install Git for Windows (git-scm.com), or give a GitHub personal access token as the password. Git also needs a
-  name and e-mail for the commit (`git config user.name` / `user.email`, below).
-
-Linux / macOS:
+## 4. Run and status
 
 ```bash
-tahoe export ~/tahoe-results                 # add --out /path if your output is not the default
-cd ~/tahoe-results
-git init
-git checkout --orphan results               # a branch that holds only the results, no code history
-git config user.name "Your Name"; git config user.email "you@example.com"
-git add -A
-git commit -m "tahoemap results"
-git remote add origin https://github.com/xuvictor04/Tahoe100-PseudoManual.git
-git push -u origin results
+tahoe run
+tahoe run --stream
+tahoe status
+tahoe log
+tahoe stop
+tahoe run --to tables
+tahoe run --skip vault,map --memory-gb 12
+tahoe run --redo
 ```
 
-Windows (PowerShell, from `C:\tahoe\repo`; with a portable MinGit in `C:\tahoe\mingit`, else use `git` from PATH):
+`tahoe run` (`python -m tahoemap run`) runs the stages that are missing or out of date, in the order of
+[README.md](../README.md#3-stages), in the background; `tahoe log` follows the log and `tahoe stop` stops the job
+(finished stages and the build's finished plates are kept). `tahoe status` (`python -m tahoemap status`) prints per
+stage: done, out of date with the reason, or not run; its version and contract; the options in force; the memory and
+disk of what remains; what runs next; and folders of the output that no active stage covers, with their size
+(`status` deletes nothing).
 
-```powershell
-C:\tahoe\.venv\Scripts\python.exe -m tahoemap export C:\tahoe\results --out C:\tahoe\out
-cd C:\tahoe\results
-$git = "C:\tahoe\mingit\cmd\git.exe"
-& $git init
-& $git checkout --orphan results
-& $git config core.longpaths true          # vault paths can pass Windows' 260-character limit
-& $git config user.name "Your Name"
-& $git config user.email "you@example.com"
-& $git add -A
-& $git commit -m "tahoemap results"
-& $git remote add origin https://github.com/xuvictor04/Tahoe100-PseudoManual.git
-& $git push -u origin results
-```
+Before any stage starts, the preflight compares each planned stage's memory estimate with `--memory-gb` (default 0.8
+x the physical memory) and the peak extra disk of the planned stages with the free disk, and stops naming the stage
+and the numbers when one does not fit. `--to STAGE` stops after a stage, `--from STAGE` starts at one, `--skip LIST`
+leaves stages out (later stages read the outputs present) and `--redo` runs every stage again. `--data DIR` and
+`--out DIR` choose the folders of one command; `TAHOE_DATA` and `TAHOE_OUT` set them for the session.
 
-To update the branch after a new run: `export` again into the same folder with `--force` (it replaces only the files
-its earlier export wrote, and copies only what changed), then `git add -A`, `git commit -m "..."` and `git push`.
-The command itself prints these next steps with your folder in them.
+The look-ups (`tahoe gene SYMBOL`, `drug DRUG`, `line LINE`, `pair SYMBOL SYMBOL`, `module N`, `similar DRUG DOSE`,
+`signature --up SYMBOL,SYMBOL`; section 6 for Windows) print stored numbers and write nothing;
+[README.md](../README.md#4-install-and-first-run) says what each prints. The comparisons stage compares groups of cell
+lines (low-count line sets of a token, random sets of the same sizes) and correlates per-line values over lines; it
+writes every test with its contrast or correlation, the standardised statistic, p and BH q as log10 values, the number
+of lines on each side and the same numbers without each correction. Once package comparisons has landed, the look-ups
+show a token's, drug-dose's or line's comparisons rows as these numbers with their column names, read through
+`tahoemap/comparisons_view.py`. Definitions: [comparisons.md](comparisons.md).
 
-### The explorer on Windows
+## 5. Options that change results
 
-The explorer is published separately (the pages and a data repository; see "The explorer: search any gene" above for
-the two one-time settings on github.com). From `C:\tahoe\repo`, with python.exe from the venv and a portable MinGit
-that is not on PATH:
+The options of `python -m tahoemap --help`, generated from the option records: the stages whose results each
+changes, and the stages that only record it. A RESULT option is remembered per output folder
+(`run_options.json`): a later run without it keeps the value, and a run with another value reruns the stage it
+changes and every stage after it.
 
-```powershell
-C:\tahoe\.venv\Scripts\python.exe -m tahoemap export C:\tahoe\pub --explorer --out C:\tahoe\out
-$env:TAHOE_GIT = "C:\tahoe\mingit\cmd\git.exe"      # only when git is not on PATH (the export also finds this one)
-powershell -ExecutionPolicy Bypass -File C:\tahoe\pub\publish.ps1
-```
+<!-- gen:options -->
+| option | default | changes results of | recorded by | help |
+|---|---|---|---|---|
+| `--data` | none | - | - | Tahoe-100M folder (default $TAHOE_DATA or ~/Tahoe-100M) |
+| `--out` | none | - | - | output folder (default <data>/tahoemap) |
+| `--stream` | off | - | - | build: read the expression files straight from Hugging Face, one at a time (no 430 GB download; ~17 GB of disk for the build). A stopped streamed build continues streaming. |
+| `--reuse-atlas` | none | - | - | an old tahoe_atlas.py output folder whose build to adopt (the build only; effects runs here) |
+| `--reindex` | off | - | - | build: index the expression files again |
+| `--workers` | 0 | - | - | build: plates at once (default: from CPUs and memory) |
+| `--batch-size` | 20000 | - | - | build: rows read at once |
+| `--limit-files` | 0 | - | build | trial build on the first N files (own --out!) |
+| `--allow-partial` | off | - | - | build: build from a download with files missing (else the build stops and names them) |
+| `--layout` | none | build | - | CSV sample,well overriding the well positions |
+| `--from` | none | - | - | run: start at this stage |
+| `--to` | none | - | - | run: stop after this stage |
+| `--skip` | none | - | every stage | run: a comma list of stages not to run; later stages run and read the outputs present |
+| `--redo` | off | - | - | run: redo every stage (the build sums every plate again: its finished plates are removed first) |
+| `--offline` | off | - | reference | no downloads: the reference stage uses only its cache |
+| `--refresh-reference` | off | - | - | run: download the public annotations again even if cached (and redo the stages after) |
+| `--reference-cache` | none | - | - | folder that keeps the reference downloads (default OUT/reference/downloads) |
+| `--vehicle` | none | effects | - | effects: the vehicle's drug label (default: every label starting with 'DMSO') |
+| `--with-suite-lists` | off | xref, validate | - | xref, validate: also the suite lists of the gene and drug sets |
+| `--with-tahoe-de` | off | xref | - | xref: also Tahoe's pseudobulk DE table beside the effects |
+| `--xref-parts` | effects,crossref,genotype | xref | - | xref: the parts to run, a comma list or 'none' (default effects,crossref,genotype) |
+| `--memory-gb` | none | - | every stage | the memory the stages may use, in GB (default: 0.8 x physical memory) |
+| `--exclude-plates` (alias `--unreliable-plates`) | none | effects | - | effects: plates whose wells are left out of the reference spread, the plate factor peers and the pooled drug-dose values, written beside the values with every plate (default: none) |
+| `--min-cells` | none | effects | - | effects: cells per line per well of the flag min_cells (default: the registry value, 30) |
+| `--tensor-dtype` | float32 | tensor | - | tensor: storage of the per-well x line values R (float16 halves its 4.4 GB) |
+| `--no-well-tensor` / `--well-tensor` | off | tensor | - | tensor: do not keep R (per well x line) |
+| `--top` | none | - | - | look-ups: rows per table (default 15); --top all (or 0) shows every row |
+| `--up` | none | - | - | signature: the genes of the signature's up part (comma list, or @FILE with one name a line or comma separated) |
+| `--down` | none | - | - | signature: the genes of the signature's down part (comma list, or @FILE) |
+| `--lines` | off | - | - | signature: also the cell lines with the highest correlations (needs the tensor stage) |
+| `--repo` | none | - | - | duplicate: also clone this code repository into DIR (git clone) |
+| `--with-effects` | off | - | - | export: also atlas/effects (the pooled gene x drug-dose matrices, CSV tables) and atlas/reports |
+| `--include` | none | - | - | export: also these files or folders, at the top of DEST (e.g. a RUN_REPORT.md) |
+| `--force` | off | - | - | export: update an earlier export in DEST (only the files its MANIFEST.tsv lists are replaced or removed) |
+| `--max-file-mb` | 95.0 | - | - | export: files larger than this many MiB are not copied (GitHub refuses files over 100 MB); export --explorer: such a file stops the export |
+| `--explorer` | off | - | - | export: the explorer instead of the results: DEST/site (the pages, for GitHub Pages), DEST/data (the data repository; hard links when on the same disk), the upload lists, publish.ps1 / publish.sh and PUBLISH.md (the one-time GitHub steps). It never runs git push |
+| `--github` | none | - | - | export --explorer: the GitHub repository of the pages (branch 'site'); the data go to OWNER/REPO-data (default: this code's repository, from `git remote get-url origin`) |
+| `--pin-data` | none | - | - | export DEST --explorer --pin-data SHA: point DEST/site at this commit of the data repository (rewrites site/d/hosts.js and its MANIFEST.tsv line; publish.ps1 does it) |
+| `--pin-data-dd` | none | - | - | export DEST --explorer --pin-data-dd SHA: the same for the optional data_dd repository |
+| `--truth` | none | - | - | validate: ground_truth.json of synthetic test data (tests only) |
+| `--site-url` | none | validate, vault, map, explorer | - | the explorer's web address, which the validation report, the vault, the map, the look-ups and the explorer link to (default: the GitHub Pages address of this code's repository, https://OWNER.github.io/REPO/, read from `git remote get-url origin`; 'none': no site, the links name the local files) |
+| `--data-url` | none | explorer | - | explorer: where the pages read the data repository from (default: https://raw.githubusercontent.com/OWNER/REPO-data/main/ of the same repository) |
+| `--with-line-dd` / `--no-line-dd` | off | explorer | - | explorer: also the optional volume data_dd (per drug-dose, every gene's value in every cell line; about 4.3 GB on the real data); export --explorer: publish it too |
+| `--with-pooled-r` / `--no-pooled-r` | off | explorer | - | explorer: also d/pooledr.js, a helper that ranks every gene by pooled-profile correlation (about 40 MB on the real data) |
+| `--pages-max-mb` | none | - | explorer | explorer: the most the web volume may hold, in MiB of 1,048,576 bytes (default 905 MiB = 0.949 GB: GitHub Pages publishes sites up to 1 GB, so the default leaves about 50 MB to spare). Above it, parts move to the data volume; nothing is dropped. If moving is not enough, the stage stops and says what is too large |
+| `--plate-factor-min-cpm` | 0.0 | effects | - | effects: tokens whose pooled CPM is below X are left out of the median ratio that gives each plate-dose group's factor (default 0: every token; the e1e107c method used 2) |
+| `--allow-token-overflow` | off | build | - | build: drop list entries whose token id is outside the gene metadata's range and record their count (default: stop) |
+| `--list` | off | - | - | sources: print only the include patterns of the Tahoe files to download, one per line (commands: sources) |
+| `--dims` | 64 | embed | embed | embed: embedding dimensions requested (k in force = min(dims, fit tokens - 1, fit contexts - 1)) |
+| `--min-active` | 10 | embed | embed | embed: fit-set rule of the drug-doses: called tokens >= N, or >= 2 lines with N tokens at abs per-line z >= 5 |
+| `--min-responsive` | 5 | embed | embed | embed: fit-set rule of the tokens: hits (abs per-line z >= 3) at the lines of the fit drug-doses >= N |
+| `--space-uncorrected` | off | embed | embed | embed: also refit the space on the uncorrected input (files *_refit_unscaled) |
+| `--relations-top` | 100 | relations | relations | relations: partners written per token (a number, or 'all' for every ordered pair: every row is held in memory, n_v (n_v - 1) x 220 bytes; small data only) |
+| `--json` | off | - | - | dossier and look-ups: print the sections as JSON (numbers as stored; NaN as null, infinities as the strings 'inf' and '-inf') (commands: dossier, gene, drug, line, pair, module, similar, signature) |
+<!-- /gen:options -->
 
-`export --explorer` writes `C:\tahoe\pub\site` (the pages), `C:\tahoe\pub\data` (hard links to the output's files),
-the upload lists, `publish.ps1` and `PUBLISH.md`. It checks first that the explorer is up to
-date and that every file and every upload fits GitHub's limits; it never uploads. `publish.ps1` uploads the data
-(about 5 GB, in parts of at most 1.5 GB), pins the pages to that data commit, then uploads the pages (about 0.7 GB).
-If a part fails (network, sign-in), run it again from that part, for example
-`powershell -ExecutionPolicy Bypass -File C:\tahoe\pub\publish.ps1 -FromPart 2`; `PUBLISH.md` gives the number that
-uploads only the pages. The upload leaves git copies of the files in `C:\tahoe\pub\data\.git` and
-`C:\tahoe\pub\site\.git` (about 4.5 GB; see "Disk space for publishing" above). After every later run (from
-`C:\tahoe\repo`; add `--data C:\tahoe\Tahoe-100M` to `run` when the output was built from a local copy):
+## 6. Windows commands
 
+<!-- gen:windows-commands -->
 ```powershell
 C:\tahoe\.venv\Scripts\python.exe -m tahoemap run --out C:\tahoe\out
-C:\tahoe\.venv\Scripts\python.exe -m tahoemap export C:\tahoe\pub --explorer --force --out C:\tahoe\out
-powershell -ExecutionPolicy Bypass -File C:\tahoe\pub\publish.ps1
+C:\tahoe\.venv\Scripts\python.exe -m tahoemap status --out C:\tahoe\out
+C:\tahoe\.venv\Scripts\python.exe -m tahoemap build --out C:\tahoe\out
+C:\tahoe\.venv\Scripts\python.exe -m tahoemap effects --out C:\tahoe\out
+C:\tahoe\.venv\Scripts\python.exe -m tahoemap tensor --out C:\tahoe\out
+C:\tahoe\.venv\Scripts\python.exe -m tahoemap tables --out C:\tahoe\out
+C:\tahoe\.venv\Scripts\python.exe -m tahoemap embed --out C:\tahoe\out
+C:\tahoe\.venv\Scripts\python.exe -m tahoemap relations --out C:\tahoe\out
+C:\tahoe\.venv\Scripts\python.exe -m tahoemap graph --out C:\tahoe\out
+C:\tahoe\.venv\Scripts\python.exe -m tahoemap comparisons --out C:\tahoe\out
+C:\tahoe\.venv\Scripts\python.exe -m tahoemap reference --out C:\tahoe\out
+C:\tahoe\.venv\Scripts\python.exe -m tahoemap xref --out C:\tahoe\out
+C:\tahoe\.venv\Scripts\python.exe -m tahoemap validate --out C:\tahoe\out
+C:\tahoe\.venv\Scripts\python.exe -m tahoemap vault --out C:\tahoe\out
+C:\tahoe\.venv\Scripts\python.exe -m tahoemap map --out C:\tahoe\out
+C:\tahoe\.venv\Scripts\python.exe -m tahoemap explorer --out C:\tahoe\out
+C:\tahoe\.venv\Scripts\python.exe -m tahoemap gene SYMBOL --out C:\tahoe\out
+C:\tahoe\.venv\Scripts\python.exe -m tahoemap drug DRUG --out C:\tahoe\out
+C:\tahoe\.venv\Scripts\python.exe -m tahoemap line LINE --out C:\tahoe\out
+C:\tahoe\.venv\Scripts\python.exe -m tahoemap pair SYMBOL SYMBOL --out C:\tahoe\out
+C:\tahoe\.venv\Scripts\python.exe -m tahoemap module N --out C:\tahoe\out
+C:\tahoe\.venv\Scripts\python.exe -m tahoemap similar DRUG DOSE --out C:\tahoe\out
+C:\tahoe\.venv\Scripts\python.exe -m tahoemap signature --up SYMBOL,SYMBOL --out C:\tahoe\out
+C:\tahoe\.venv\Scripts\python.exe -m tahoemap dossier gene SYMBOL --out C:\tahoe\out
+C:\tahoe\.venv\Scripts\python.exe -m tahoemap duplicate C:\tahoe\copy --out C:\tahoe\out
+C:\tahoe\.venv\Scripts\python.exe -m tahoemap export C:\tahoe\results --out C:\tahoe\out
+C:\tahoe\.venv\Scripts\python.exe -m tahoemap sources --list --out C:\tahoe\out
+C:\tahoe\.venv\Scripts\python.exe tests\run_tests.py --workdir C:\tahoe\test
+& "C:\tahoe\mingit\cmd\git.exe" -C C:\tahoe\repo pull
 ```
 
-## Resources
+The lines run from `C:\tahoe\repo`. The test line is the launcher's `test`; the git line is its `update` (MinGit's
+`git.exe`, which is not on PATH; check the integration status first, as the section Update says). The stages, look-ups
+and commands are those of `python -m tahoemap --help` at this commit.
+<!-- /gen:windows-commands -->
 
-Measured on the full data (95.6M cells) on a 4-core machine with 15 GB of memory. The direction stage was measured
-on the user's PC at direction version 2 (the code of d523eae: 3.3 min, peak 1.7 GB); version 6 adds tests and is
-estimated at about 6 minutes. The vault was measured there too (34,281 notes, 0.73 GB); the newer gene notes add about
-a fifth. The explorer's figures are estimates from generated outputs of the full size (it has not yet run on the real
-data):
+A run works in its PowerShell window (Ctrl-C stops it; the same command continues from the finished stages). One
+computing command at a time per output folder: a second `run` on the same `--out` stops while the first is alive
+(`C:\tahoe\out\.pipeline.lock`; the message names the process). Windows cannot replace a file another program has
+open: close what reads the output before a stage runs again on it. The explorer's web volume is limited by
+`--pages-max-mb 905` (in MiB of 1,048,576 bytes: 905 MiB = 0.949 GB); above it, parts move to the data volume. Files
+in use, interrupted runs and the other Windows cases: [testing.md](testing.md#9-windows-and-macos-files-in-use).
 
-| Stage | Time | Disk it adds | Peak memory |
-|---|---|---|---|
-| build, `--stream` | ~95 min with 4 workers at ~90 MB/s (network-bound) | 20 GB | ~2.6–3 GB per worker |
-| build, local files | faster than streaming (disk-bound); one worker per plate | 20 GB | ~2.6–3 GB per worker |
-| effects | 10 min | 0.7 GB | 4.6 GB |
-| tensor | 9 min | 3.7 GB, plus 4.4 GB for the per-well tensor (2.2 GB with `--tensor-dtype float16`, none with `--no-well-tensor`) | ~3 GB |
-| reference (now right after tensor) | ~3 min the first time (downloads ~200 MB), plus ChEMBL (2.5–10 min, a few MB) and the Compara paralogues (~140 MB streamed: ~2 min on a fast link, up to ~30 min on a slow one); seconds after | 0.2 GB | ~1 GB |
-| tables, embed | 2 + 2 min | < 0.1 GB | 6.8 GB (embed) |
-| relations, graph, validate | 1 + 2 + 1 min | 0.15 GB | ~3 GB |
-| direction | 3.3 min measured at version 2 (PC); ~6 min estimated at version 6 | < 0.1 GB | 1.7 GB measured at version 2 |
-| vault, map | 2 min + seconds | about 0.9 GB (0.73 GB measured on the PC for 34,281 notes at an earlier vault version, plus about 22% for the newer gene-note sections), about 26 MB for the map (nothing is left out to make it smaller; the stage warns above 25 MB) | ~1.5 GB, plus up to ~1 GB to read the direction arrows (estimated) |
-| explorer | ~15–25 min (estimated) | ~5.9 GB: pages about 0.73 GB, data 5.2 GB (+4.3 GB with `--with-line-dd`); the stage first checks for 1.3 times its estimate (about 5.4 GB), so it needs about 7 GB free | ~2.5–3 GB (estimated; the per-line tensor is read in blocks, so the peak the stage reports is the memory it really uses) |
-| publishing the explorer (optional) | upload time | ~5.2 GB in the export folder: the page copies (0.73 GB) and the upload's git copies (~4.5 GB, which can be deleted once the pages are live); plus ~5.2 GB for a while after a later run (the previous run's data, kept by the hard links until `export --explorer --force`) | small |
-
-So: about 36 GB of disk in all and ~1 hour after the build; about 41 GB with the published explorer, and up to
-about 47 GB between a later `run` and its `export --explorer --force`. Build workers are sized from free memory; if one
-is killed for lack of memory the build stops and says so (finished plates are kept): rerun with fewer `--workers`.
-
-## Test it first (about 7 minutes, no download)
+## 7. Update
 
 ```bash
-tahoe test             # synthetic Tahoe-100M with planted answers, the whole pipeline, and 194 checks
+tahoe update
 ```
+
+`tahoe update` prints the branch and the commits that would come in, then runs `git pull --ff-only`. On the branch
+`finalized` it pulls only when the integration delivery of the remote branch (`plan/deliveries/integration.md`) starts
+with `STATUS: PASS`, and otherwise prints that file's first line; `--force` pulls without that gate. On Windows the pull
+is the MinGit line of section 6 (or `git -C C:\tahoe\repo pull` with git on the PATH), run after checking the same
+delivery file. After an update, `tahoe status` names the stages whose version changed; `tahoe run` reruns them and the
+stages after them.
+
+## 8. Export and publish
+
+```bash
+tahoe export DEST
+tahoe export DEST --explorer
+tahoe duplicate DEST --repo DIR
+```
+
+`export DEST` copies the shareable results of a finished run into a new folder: the stage outputs that are not the
+build or the per-line arrays, with a `README.md` (folders, code version and commit, date, sizes, what was not copied),
+`MANIFEST.tsv` (size and sha256 of every file) and `.gitattributes`. Files over 95 MiB are listed, not copied; paths
+of the computer are written as `<out>`, `<data>` and `<cache>`. The folder can then be committed and pushed as a
+branch of a repository (`git init`, `git checkout --orphan results`, `git add -A`, `git commit`, `git push`); the
+command prints these steps with the folder in them.
+
+`export DEST --explorer` prepares the explorer for GitHub Pages: `site/` (the pages), `data/` (hard links to the
+output's data volumes), `publish.sh` and `publish.ps1` (the upload) and `PUBLISH.md` (the one-time settings: a public
+data repository named after the code repository with `-data`, and GitHub Pages on the branch `site`). The export
+checks that the files fit GitHub's limits and the disk; it uploads nothing. `publish.sh` (Windows:
+`powershell -ExecutionPolicy Bypass -File DEST\publish.ps1`) uploads the data in parts, pins the pages to that data
+commit and uploads the pages. After a later run, `export DEST --explorer --force` replaces only what changed.
+
+| publishing the explorer (optional) | disk |
+|---|---|
+| page copies | the size of the web volume |
+| data | hard links: no extra disk until a later run replaces the output's files |
+| the upload's git folders (`data/.git`, `site/.git`) | about the size of the data and pages; they can be deleted once the pages are live |
+
+`duplicate DEST` copies an output folder: the large arrays of the numeric stages are hard-linked when on the same file
+system (else copied), everything else is copied, and `DEST/duplicated_from.json` records the copy; `--repo DIR` also
+clones this code repository into `DIR`. A stage run on the copy replaces its own files and leaves the original's
+unchanged.
+
+## 9. Resources
+
+Memory, disk and the largest temporary file per stage at the real width with default options, from each converted
+stage's `need()` (the same numbers the preflight uses), or measured in [real-size.md](real-size.md) once recorded
+there. Times come from [real-size.md](real-size.md); the download of section 3 needs its own disk unless the build
+streams.
+
+<!-- gen:sizes -->
+At `common.REAL_DIMS` (G=62,713, N=1,344, L=50, D=1,132, DR=380, P=14, NP=67,200, VP=42, K=64) with default options; GB
+= 1e9 bytes. The memory column is `need().mem_gb`: the memory one process holds at the smallest chunk sizes, the number
+the preflight compares with `--memory-gb`. A stage can hold more: the build runs several worker processes of that size
+at once, and chunk sizes grow with `--memory-gb`; the notes of each estimate below say where.
+
+| stage | memory GB | disk GB | largest temporary GB | minutes | source |
+|---|---|---|---|---|---|
+| build | 1.75 | 16.88 | 0.00 | not measured | need() estimate |
+| effects | 0.49 | 8.29 | 0.34 | not measured | need() estimate |
+| tensor | 0.66 | 105.26 | 0.00 | not measured | need() estimate |
+| tables | 0.43 | 5.18 | 0.00 | not measured | need() estimate |
+| embed | 1.02 | 0.25 | 0.00 | not measured | need() estimate |
+| relations | 1.72 | 0.47 (bound 0.62) | 0.00 | not measured | need() estimate |
+| graph | 1.74 | 0.59 (bound 7.26) | 0.00 | not measured | need() estimate |
+| comparisons | - | - | - | - | not estimated (legacy module) |
+| reference | 1.27 | 0.21 (bound 0.57) | 0.08 | not measured | need() estimate; downloads cache 0.25 GB |
+| xref | - | - | - | - | not estimated (legacy module) |
+| validate | - | - | - | - | not estimated (legacy module) |
+| vault | - | - | - | - | not estimated (legacy module) |
+| map | - | - | - | - | not estimated (legacy module) |
+| explorer | - | - | - | - | not estimated (legacy module) |
+| 8 estimated stages | 1.75 (largest) | 137.12 (sum; bound 144.30) | - | - | sum of the rows above |
+
+Notes of the estimates (each stage's `need()` notes; counts that depend on the machine are evaluated for 4 CPUs and 15
+GB of physical memory, `--memory-gb` default 12; "here" in a note means that machine):
+
+- build: workers = min(CPUs, (memory_gb - 0.23) / 1.734 GB) at these dims: 4 here; memory above is one worker's (in this
+  process); 4 workers hold about 7.17 GB
+- effects: largest working set of the other steps (pass 2a): 0.157 GB
+- effects: chunk sizes grow with --memory-gb (common.chunk_size)
+- tensor: R and R_W0 34 GB (float32) unless --no-well-tensor; DDL 71 GB float32 (35.5 GB float16)
+- tensor: dense float16-clipping masks at these dims: 0 of 2 (levels of at most 268,435,456 positions are stored dense,
+  C4.4)
+- tables: peak phase E
+- tables: legacy drug_effects.parquet counted while legacy units exist
+- embed: peak phase P
+- embed: X is never materialised (matrix-free operator)
+- embed: phases (GB): A 0.375, B 0.372, S1 0.487, S2 0.746, P 0.939, M 0.645
+- relations: peak phase F
+- relations: rows bound 6,271,300 (every token with a vector)
+- graph: peak phase T
+- graph: module arrays at NM_DESIGN = 1000 modules (design estimate); bound at floor(G / MIN_MODULE) = 12,542
+- reference: downloads counted only when not cached; row counts from the cache sidecars when present, else NEED_PLAN
+- reference: phases (GB, with the interpreter): gene_tables 0.766, string 0.902, compara 1.156, legacy 1.267; peak
+  legacy
+- reference: counts: gtf 63,000 (plan), hallmark 10,000 (plan), hgnc 45,000 (plan), lines 13,720,000 (plan), links
+  6,860,000 (plan), members 515,000 (sum), ncbi 45,000 (plan), pairs 1,500,000 (plan), proteins 19,622 (plan), reactome
+  460,000 (plan), rows 3,000,000 (plan), uniprot 20,500 (plan)
+<!-- /gen:sizes -->

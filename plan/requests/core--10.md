@@ -1,7 +1,7 @@
 FROM: core
 TARGET FILE: README.md (also docs/quick-start.md, docs/method.md, docs/DESIGN.md)
 OWNER PACKAGE: docs
-STATUS: open
+STATUS: applied in obj/docs
 ROUND: 2
 ITEM: C8.3 (another owner's file); contract 7.3 (core deletes `tools/port_from_old.py`, `tests/test_port.py`,
   `tahoemap/PORT_MANIFEST.tsv`, TESTS-25); review CORE-R8
@@ -20,4 +20,8 @@ CHANGE: core deleted `tools/port_from_old.py`, `tests/test_port.py` and `tahoema
   is checked against e1e107c by that test rather than kept verbatim.
 TEST: `grep -rn "test_port\|port_from_old\|PORT_MANIFEST" README.md docs/` returns nothing (or only text that says
   they were removed); `test_docs` passes.
-ANSWER:
+ANSWER: applied. README.md, docs/quick-start.md, docs/method.md and docs/DESIGN.md were rewritten in round 4 and
+  name none of the three removed files; `grep -rn "test_port\|port_from_old\|PORT_MANIFEST" README.md docs/`
+  returns nothing, and `test_docs::no_deleted_names` now also refuses the three names in docs-owned files. The
+  README Tests section and the method.md Provenance section name the replacement check
+  `python3 tests/test_core_rules.py --only old_method_equivalence`. test_docs: 13 PASS.

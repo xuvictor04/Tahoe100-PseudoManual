@@ -1,0 +1,3 @@
+# docs: the Windows commands of quick-start.md are checked by test_docs (80-harness-docs 11.5). Format:
+# tests/retire/README.md.
+test_windows::docs	test_docs::windows_commands	-	TESTS-216
