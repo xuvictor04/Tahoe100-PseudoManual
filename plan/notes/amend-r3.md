@@ -37,3 +37,7 @@
   Started probes (stand-in worktrees standin-fin = finalized, standin-amd = obj/amend-r3, explorer stop off; not
   committed; logs probe-*.log) and dos2 (invariance --to reference --dossier --variants R). dos1 still running.
   Stand-in worktrees to remove before the land: git worktree remove --force ../standin-fin ../standin-amd.
+- 01:07 first probes useless: after tables landed the legacy explorer also stops at step D (tables--1), so the
+  explorer-stop patch is not enough. Probes restarted with run_tests patched to run every block on the OUT through
+  map (pipeline_ok forced; stand-ins only). Compare fin vs amd statuses -> effect of tables--6 / amend-r2--2 on legacy
+  blocks. amendments.md section drafted (placeholders DOS1_RESULT, DOS2_RESULT, PROBE_RESULT) in the worktree.
