@@ -135,3 +135,10 @@ Work folder: W (the work folder the build step names; scratch data, runs, logs)
   PASS. projection_pass at real G x C (62,713 x 56,600, k 64): delta 1.039 GB vs model P terms 0.840 GB. S2 at real
   size still running. Review draft at review/space/review.md (SP-R1 major memory at real C, SP-R2 major zero-read
   tokens fitted, SP-R3 minor Krylov accuracy not stated, SP-R4 minor --relations-top all infeasible at real size).
+- 08:33 S2 at REAL_DIMS (62,713 x 56,600, k 64): measured 0.896 GB vs model terms 1.132 GB (q_y over-counted), P
+  1.039 vs 0.840 GB: the stage need 1.439 still covers the real peak (P, ~1.27 GB); SP-R1 memory downgraded to minor
+  (phase models wrong both ways, peak phase misnamed). New major: graph writes module_line_z / _unscaled /
+  module_scores through open memmaps kept open over all modules: +0.555 GB RSS per 1,000 modules at real C
+  (bench_outmaps.py), 3 MB with open_array(blocks=True). Findings renumbered in review/space/review.md: SP-R1 major
+  zero-read tokens fitted; SP-R2 major graph output maps; SP-R3 minor embed phase model; SP-R4 minor Krylov accuracy;
+  SP-R5 minor relations-top all at real size. Big synthetic tensor deleted.
