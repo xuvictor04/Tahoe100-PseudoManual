@@ -80,3 +80,8 @@ inert, scale, static checks, delivery file.
   files, none written by xref) -> legacy blocks still SKIP; no information on legacy blocks broken by xref.
 - K: FAIL DIFF 22: xref--4 units + reference/chembl_drug_targets.parquet 6 record columns at (21,1) (bracket
   plant label '<A> (citrate)' -> name rules) -> request xref--5 to reference (label_rule on record columns).
+- 18:10: P FAIL DIFF 8 = gene_pairs sided position columns of the zero-read tie group {1215..1221} (TRIM72 has a
+  position, the others none): compare tie handling -> request xref--6 (harness). D FAIL DIFF 4 = name-rule columns
+  of the vehicle row (DMSO_TF vs VEH_TF0): FIXED in obj/xref (entity drug, label_field drug, as reference) - D to be
+  rerun. Static contract after the schema edits: 30 checks PASS 18 FAIL 1 (deprecated_unused) LEGACY 11.
+  Plant interaction experiments still in graph stage (exp/{noB,noC,onlyT}).
