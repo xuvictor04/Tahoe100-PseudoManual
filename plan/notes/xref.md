@@ -370,3 +370,17 @@ delivery, code (xref.py, xref_parts/effects.py, crossref.py). Candidate findings
   "Acceptance after the fixes" written; delivery section 11 XR-5 with the widths. Inert blank,random:1 running.
 - 21:3x FIX STEP DONE at obj/xref 8e142ada: inert blank,random:1 2 PASS; delivery and review complete (XR-1..XR-9
   answered fixed; acceptance after the fixes recorded). Returned the structured result.
+
+## Land attempt, round 5 (2026-12-26 23:50 UTC, after comparisons landed at 7740d3ca): NOT LANDED
+- Squash of obj/xref 8e142ada clean; diff all within owns; py_compile OK; line length and model names: 0 hits.
+- test_contract --static: only deprecated_unused (core--final), as delivered. test_docs --regenerate + test_docs: 18 PASS.
+- test_xref.py and --with-suite-lists on the land fixture: 37 PASS each.
+- run_tests --seed 0: 278 PASS, 9 FAIL. Request-caused/standing: pipeline, explorer_command_line, schema_complete,
+  lists_off_on, lists_off_on:with_suite_lists, test_comparisons::legacy_without_direction (tables--1),
+  deprecated_unused (core--final), test_harness::blocks_inventory (comparisons--4).
+- BLOCKING: test_comparisons::fixture_rows FAIL, not reported by the delivery: set_tests_response
+  SYNTH0881|SYNTH0313 value 1.841 vs 1.861, T 14.45 vs 14.24, log10_q -6.366 vs -6.607; SYNTH0881|SYNTH0033 value
+  1.742 vs 1.763 (first problems only). Cause: xref's plants (tests/synth_plants/xref.py) change the shared seed-0
+  data; tests/fixtures/comparisons_seed0.tsv (owned by comparisons) was written without them. It passed at the
+  comparisons land. Needed: comparisons fixture rewritten with xref's plants (request to comparisons:
+  test_comparisons.py --write-fixture after xref lands), or xref plants that leave the comparisons planted rows unchanged.
