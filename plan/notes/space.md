@@ -60,3 +60,13 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/space
 - Running: run_tests seed 0 on HEAD (W/rt3, log W/logs/run_tests3.log) and invariance R..chunks:7 to graph (W/rti,
   log W/logs/invariance3.log). Do not edit code files while they run. Delivery draft sections 1-6 committed; audit
   table generator W/scripts/audit_table.py -> W/audit_rows2.md (183 items).
+- 04:33 run_tests on 056c1f08 (W/rt3): 191 PASS, 10 FAIL, 261 SKIP, 16 LEGACY, 2 RETIRED; pipeline now stops at the
+  legacy explorer (tables--1, pre-existing); schema_complete's 1520 problems are all explorer.tmp leftovers; other
+  FAILs: deprecated_unused (pre-existing), twins (space--5), lists_off_on (explorer stamp), surfaces line_lists /
+  notes (space--6), every_token (space--1), output_relations norms (rule), explorer_command_line (pre-existing).
+  Invariance (old schema): R/N/K only top_plus (space--2); P/S/X 6 '*' list DIFFs -> fixed by declaring the ordered
+  list label units without multiset (spec has no multiset there); space--7 withdrawn (member_order SAME). Inert:
+  blank, extreme PASS; random:1 DIFF on relations info nonfinite lineage_p (a flag consequence) -> declared
+  nonfinite.*.*.lineage_p.* / lines_jaccard as flag_tally. HEAD 3 commits later saved (996d8573).
+- Running: invariance all variants on the new HEAD (W/rti, log invariance4.log); inert (W/rtin, old schema; rerun
+  random:1 after); test_scale --stages embed,relations,graph --genes 62713 (W/scalew, log scale.log; holds heavy lock).
