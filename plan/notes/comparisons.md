@@ -69,3 +69,12 @@ run_tests started 15:39
   1,478 / 83,137 rows differ on seed 0. Fix: mask with c.used[t, W] in _resp_stats.
 - memory runs: x10 tile (G 12,220) running with full constants; x40 tile (G 48,880, R2 6.06 M) with PERMS 10 /
   N_RANDOM 2 (phase G only). _overlaps alone at S0 20,000: 1.29 GB traced (phase D, absent from need()).
+- 18:55 FINDING CMP-R4 (major): need() under-counts the level phase. x40 tile (G 48,880, R2 6,058,800; PERMS 10 /
+  N_RANDOM 2 so E is short; phase G unchanged): peak RSS 2.22 GB (info peak_rss_mb 2280) vs need() mem_gb 1.053
+  (rule peak <= 1.10 need + 0.10 = 1.26: FAIL). RSS timeline: 0.59 GB before G, 2.20 during the pairs (266 B per
+  R2 row; need counts 128), 1.74 kept through level_dd (190 B per R2 row still held: _phase_level calls _level_dd
+  with ~17 R2-length locals alive - xi, rr_unc, r_un, n_un, dof, elig, m_unc, Tunc, lp_unc, _Tun, lp_un, key, sw,
+  has_sw, r_sw, lprd, kap - plus bh and masks). Extrapolated to REAL_DIMS (R2 12.54 M): pairs ~3.3 GB + base,
+  level_dd ~2.4 GB held + ~1.5 GB own -> ~5 GB vs reported 2.314. Phase A block 45 B per element (declared D*12 per
+  gene column; whole G in one block at --memory-gb 3..6: ~3.2 GB at REAL_DIMS). Phase D (_overlaps) absent from
+  need(): 1.29 GB traced at S0 20,000.
