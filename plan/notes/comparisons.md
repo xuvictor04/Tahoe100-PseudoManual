@@ -37,3 +37,9 @@ run_tests started 15:39
   test_comparisons in run_tests 29 PASS, 2 FAIL (planted_level_pairs rule-caused; legacy_without_direction tables--1);
   run_tests 247 PASS 11 FAIL (all request-caused / pre-existing / fixed after); invariance 9/9 PASS; inert 4/4 PASS;
   static contract no package FAIL; scale DEFERRED (disk). Requests open: comparisons--2 (docs), comparisons--4 (harness).
+
+## Independent review
+- 18:19 review started (head 80739da1, branch obj/comparisons). Scratch: review/comparisons/ in the session scratchpad.
+  Read brief, reading file sections 1-8, delivery. Mechanical scans: 0 lines > 120, 0 model names in owned files;
+  BANNED_WORDS hits only 'because' (substring of 'cause'; docs/comparisons.md:60) and retire block ids. Next: rerun
+  the stage on a copy of the seed-0 inputs, recompute samples, measure memory at two tiled sizes.
