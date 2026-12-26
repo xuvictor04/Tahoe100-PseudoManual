@@ -142,3 +142,159 @@ delivery, code (xref.py, xref_parts/effects.py, crossref.py). Candidate findings
   Draft review written to review/xref/review.md (XR-1..XR-8).
 - 19:40 G 6,122 (D 283): stage xref peak 0.509 GB vs need 0.187 (rule 0.305 FAIL); disk need 319 MB vs 225 MB
   written (42 % over). Slope 43 kB/token -> ~2.9 GB at 62,713 tokens before real D / tests / STRING (need 0.61).
+
+### Independent review (final, 19:45)
+#### Findings
+
+#### XR-1 - major - drug-target test memory far above `need` (BH copies and mapped temporaries)
+- File: `tahoemap/xref_parts/crossref.py` lines 775-781 (BH), 685-691 (`bh_sorted`), 735-736 / 786-790 (memmaps P,
+  S read whole through one map), 1312 (hold `T drug-target tests`).
+- Rule: contract 3.1.5 (`mem_holds` lists every array held at once, "sorted BH copies included"), contract 9 item 6,
+  brief section 4 ("BH via a sorted copy in blocks (~8 B/test); mem_need must match (the first version needed 5-7.5
+  GB while reporting 1.6 GB)").
+- Problem: the BH step keeps the list `fin` of finite p blocks, their `np.concatenate`, and the `np.sort` copy at
+  once (3 x 8 B per row), then `bh_sorted` allocates `np.arange(1, n+1)`, `p_sorted * n`, `r`, the reversed
+  `minimum.accumulate` and the final `minimum` (up to 4-5 x 8 B per row). The two temporaries `.dt_p.tmp` and
+  `.dt_stats.tmp` stay mapped for the whole stage, so every page written or read is resident (VmHWM, which
+  `test_scale` measures, counts them). `need` counts `n_rows x 8 B` once.
+- Check: `scripts/dt_mem.py` calls `crossref.drug_target_tests` on synthetic DD_z / DD_call (D 1,132, 379 compounds,
+  G 20,000): 400 tests (8.0 M rows) peak RSS 634 MB (RssAnon 432 MB, RssFile 306 MB); 800 tests (16.0 M rows) peak
+  916 MB (RssAnon 586, RssFile 428). Slope 35 B per row (anonymous 20 B, mapped temporaries 16 B) against 8 B in the
+  hold. Extrapolated to REAL_DIMS with the plan's 1,000 tests (62.7 M rows): about 2.5 GB, against `mem_gb` 0.61 GB
+  (rule: peak <= 1.10 x 0.61 + 0.10 = 0.77 GB): the scale rule fails by about 3x.
+- Fix: (1) count the finite p in a first pass over P blocks, allocate one float64 array of that length, fill it block
+  by block, sort it in place (`a.sort()`), and compute q in place (`a *= n / rank` in blocks with a block `arange`,
+  then `np.minimum.accumulate(a[::-1], out=a[::-1])`, `np.minimum(a, 1.0, out=a)`): one copy of 8 B per finite p;
+  (2) read and write P and S per block through a map opened and closed per block (or `np.fromfile` / file seeks), so
+  the mapped pages do not accumulate in the process; (3) set the T hold to what remains (the sorted copy, the block
+  arrays, the per-block frame of DT_WRITE_ROWS rows) and show it with `scripts/dt_mem.py`-style probes at two sizes
+  in `test_xref::need_formula` or a new check.
+
+#### XR-2 - major - STRING token-pair map about 8x its hold
+- File: `tahoemap/xref_parts/crossref.py` lines 273-297 (`string_pairs`), 1310 (hold `P gene pairs`: `n_links x 18 B`).
+- Rule: contract 3.1.5, contract 9 item 6.
+- Problem: `string_pairs` builds two Python lists of per-link arrays, `_product_pairs` (6 int64 arrays per pair), then
+  `np.unique(np.stack([k, row]), axis=1)` (a structured sort of 16 B per pair with its copies).
+- Check: `scripts/string_mem.py` (19,600 proteins, 1 token each, every 20th 2 tokens): 1.0 M links +140 MB RssAnon,
+  2.0 M links +276 MB: 138 B per link against 18 B in the hold. At the spec's 6.7 M links (0.12 GB in the hold) the
+  step needs about 0.93 GB, more than the whole P hold (0.42 GB) and the stage's `mem_gb` (0.61 GB).
+- Fix: process the links in blocks (e.g. 1 M), keep per block only (key, score) after the product, reduce per block
+  to (key, max score, count) with `np.unique(k, return_index/return_counts)` on the int64 key (dropping repeated
+  (link, pair) by sorting `k * n_links_block + row` within a block, which fits int64 for G < 2^31 and blocks < 2^16
+  links... or with a per-block `lexsort`), merge the block results by key; count the hold as block x measured bytes
+  plus the result arrays.
+
+#### XR-3 - major - gene-pair blocks and the pair flags exceed their holds
+- File: `tahoemap/xref_parts/crossref.py` lines 351-419 (`write_gene_pairs`), 321-341 (`_shared_sets`: one numpy
+  array object per pair), 876-918 (`flag_pairs` reads all of `gene_pairs.parquet` at once), 1310.
+- Rule: contract 3.1.5, contract 9 item 6.
+- Problem: a PAIR_BLOCK of 1 M pairs builds a 27-column frame plus 1 M per-pair numpy arrays for `shared_set_ids`
+  (about 100 B of object overhead each) and the arrow conversion of `PartWriter`; `flag_pairs` then holds 12 columns
+  of every pair (up to 6.27 M) plus the int64 `lo`, `hi` and per-flag masks and records, which no hold counts.
+- Check: `scripts/gp_mem.py` (G 62,713; 2,600 synthetic gene sets; no STRING): 0.5 M pairs +232 MB RssAnon, 1.0 M
+  pairs +438 MB, against `PAIR_BLOCK x 150 B` = 143 MB in the hold (about 3x).
+- Fix: build `shared_set_ids` as a pyarrow `ListArray` from `P.indptr` / `P.indices` (offsets and values, no per-pair
+  objects) and write the block as an arrow table; read `gene_pairs.parquet` in `flag_pairs` by row group (the needed
+  columns) and evaluate the five rules per row group (the sparse `flags.write` takes the concatenated evaluated keys
+  and the masks only); count both phases in the P hold.
+
+#### XR-4 - minor - cell-cycle fit block about 2x hold E2
+- File: `tahoemap/xref_parts/effects.py` lines 225-277 (`cc_fit_block`), 652 (E2 = `CC_GENE_BLOCK x D x 80 B` +
+  correlation block); 453-474 (the inputs `DD_lfc`, `DD_lfc_W0`, `W2` stay mapped over the whole loop).
+- Rule: contract 3.1.5, contract 9 item 6.
+- Problem: `cc_fit_block` holds about 17 D x B float64 arrays at once (y, y0, ok, W, R, pred, pred_full, h, r, den,
+  use, valid, coef, p_loo, share and the D x B x 3 arrays V and bl). The three input maps are read across the whole G
+  loop and stay mapped, so their pages (DD_lfc and DD_lfc_W0 0.28 GB each, W2 0.34 GB at REAL_DIMS) count in VmHWM.
+- Check: `scripts/cc_mem.py` (D 1,132): B 1,024 +175 MB RssAnon, B 2,048 +352 MB, against 177 MB for the fit part of
+  E2 at B 2,048.
+- Fix: drop the D x B x 3 arrays (compute `h` and the leave-one-out prediction from the 3 x 3 inverse entries with
+  einsum per component), reuse buffers, or set E2 to the measured 172 B x D x B; open the input maps per block (or read
+  the block with `np.load(mmap_mode="r")` inside the loop and close it) so the mapped pages are released.
+
+#### XR-5 - major - scale acceptance not run; `need` and docs state 0.53 / 0.61 GB
+- File: `plan/deliveries/xref.md` section 6 ("Scale ... DEFERRED, not run"), `docs/xref.md` last paragraph,
+  `tahoemap/xref_parts/*.py` `need_part`.
+- Rule: contract 9 item 6 (every package: `test_scale --stages <owned stages>` at `--genes 62713`, peak <= 1.10 x
+  mem_need + 0.10 GB, need <= 3 x peak + 0.5 GB, disk within 10 % + 1 MB); spec 10.3 xref item 7.
+- Problem: the only measured memory number of the delivery is the fixture's (0.65 GB peak at 1,222 tokens); XR-1 to
+  XR-4 show the stage at real width needs several times the stated 0.53 GB (holds) / 0.61 GB (`mem_gb`), and the
+  docs print those numbers to the user. Disk: the fixture's files are far below `disk_bytes` per row (gene_pairs 5.0 B
+  per row vs 60; drug_pairs 2.1 vs 30; drug_target_comparisons 1.7 vs 12), so the 10 % rule is unverified as well.
+- Check: stage `xref` alone (`scripts/measure_xref.py`: `python -m tahoemap xref` measured with
+  `_helpers.run_streamed`, the VmHWM of `test_scale`; `TAHOEMAP_TEST_CHUNKS=min`, `--memory-gb 6`, no options) on
+  pipeline outputs of synthetic data at three widths (`scripts/scale_run.py`, extra tokens added to the fixture
+  generator), `need` from `xref.need(common.dims_of(out), args)`:
+
+  | tokens G | D | peak (GB) | need mem_gb (GB) | rule 1.10 x need + 0.10 | disk need (MB) | written (MB) |
+  |---|---|---|---|---|---|---|
+  | 1,222 | 283 | 0.296 | 0.114 | 0.226 FAIL | - | - |
+  | 3,122 | 283 | 0.379 | 0.137 | 0.251 FAIL | 112 | 67 |
+  | 6,122 | 283 | 0.509 | 0.187 | 0.305 FAIL | 319 | 225 |
+
+  Slope 43 kB per token at D 283 with 206 drug-target tests and no STRING links (offline): linear extrapolation to
+  62,713 tokens gives about 2.9 GB before the real D (1,132), the 1,000 tests and the 6.7 M STRING links are added
+  (XR-1 to XR-3), against `mem_gb` 0.61 GB at REAL_DIMS. The scale rule fails at every measured width. Disk: 42 %
+  above the written bytes at 6,122 tokens (rule: 10 % + 1 MB), from `gene_pairs.parquet` (need 36.7 MB, written
+  1.7 MB), `drug_target_comparisons.parquet` (15.1 vs 3.6 MB) and sparse flag records counted at their dense size.
+- Fix: fix XR-1 to XR-4, then run the contract's scale command (or, if the machine's free disk is below the 35 GB
+  precheck, the stage alone at two widths with `scripts/scale_run.py`-style probes and extrapolate) and print the
+  measured peaks and bytes in the delivery and in `docs/xref.md`.
+
+#### XR-6 - major - the package's plants make two land-required checks of space FAIL
+- File: `tests/synth_plants/xref.py` (`bracket_pair`: 130 + 130 tokens x 8 at two 5 uM drug-doses); request
+  `plan/requests/xref--7.md`.
+- Rule: contract 9 item 2 (`run_tests.py --seed 0`: no FAIL; "every block the package broke is retired with a
+  replacement in its own tests"), contract 8.5 step 2 (a failing land check stops the land).
+- Problem: with the xref plants on the shared fixture `test_relations_rules::maps_differ` (HDAC nodal mixing 0.49 <
+  0.5) and `::balanced_arms` (7 / 6) FAIL; finalized has them PASS. The delivery lists them as caused by space's
+  margins and leaves them open; the land step and every later land / amendment would carry the two FAILs.
+- Check: the build's own measurements in `xref--7` (bracket_pair + target_class alone already gives 0.4999; all three
+  plants 0.49 and 7 / 6); run_tests of the delivery: 9 FAIL, 2 of them these.
+- Fix: change the xref plant, not space's bounds: put the bracket pair's planted tokens on tokens already in the embed
+  fit set of the base fixture (so the fit set does not grow from 955 to 1,060 tokens) or reduce it to the minimum the
+  flag needs (e.g. 101 + 101 tokens on one plate pair), and rerun `test_relations_rules --only
+  maps_differ,balanced_arms` on the plant fixture; land only when both PASS (or when space has answered `xref--7`).
+
+#### XR-7 - minor - default-on rule `pseudogene_name_stem` not listed with its regular expressions
+- File: `tests/test_xref.py` lines 767-786 (`suite_rules_listed` leaves the rule out of `want` and only reports
+  "pseudogene_name_stem listed: False"); `tahoemap/xref_parts/crossref.py` lines 40-42 (`_PSEUDO_STEM`,
+  `_PSEUDO_NAME`).
+- Rule: spec 1.2 ("`pseudogene_name_stem` (rules 1 and 3) reads the HGNC symbol and the HGNC name text. Each of them
+  is listed in `reference/sources.json["suite_rules"]` ... `value` (the regular expression text ...)").
+- Problem: a name rule written for this suite that stays on by default is not listed with its regular expressions
+  in `reference/sources.json` (nor in `xref/info.json`), and no request to reference asks for it.
+- Check: `test_xref.py` output on the fixture: "listed [name_without_bracket_suffix, salt_words_removed, cation_first,
+  greek_spelt, combination_parts, chembl_name_lookup] (pseudogene_name_stem listed: False)".
+- Fix: file a request to reference to add the record `{"name": "pseudogene_name_stem", "kind": "regex", "value":
+  ["^(.+?)P[0-9]*$", "^(\\S+) pseudogene\\b"], "e1e107c_source": "relations.py:<lines of the two rules>"}` (or write
+  it into `xref/info.json["parts"]["crossref"]["parameters"]` meanwhile) and add the name to `want`.
+
+#### XR-8 - minor - well correlations and the drug-target table have no uncorrected twin
+- File: `tahoemap/xref_parts/effects.py` lines 447-469 (`corr_with_s`, `corr_with_g2m` on `W2` and the modules'
+  `Z_unscaled`, both after the position correction); `crossref.drug_target_tests` (on `DD_z` only).
+- Rule: D1 ("save the uncorrected value beside each corrected one"); 70-surfaces X3 lists the genes row "(+ _W0)".
+- Problem: the cell-cycle fit has `_W0` twins, but `corr_with_s` / `corr_with_g2m` (from W2 = W1 - position effect)
+  have none, although the twin input exists (`W1.npy`, `module_wells.parquet:W1`).
+- Check: `xref/effects/genes.parquet` columns on the fixture: no `corr_with_*_W0`.
+- Fix: add `corr_with_s_W0`, `corr_with_g2m_W0` (Pearson r of `W1[:, g]` with the module's `W1` over the same
+  non-vehicle wells; `twin_of` the corrected columns), one more read of `W1.npy` per block; state in the delivery
+  that the drug-target table on `DD_z` is a statistic of the corrected value only (or add a `DD_z_unscaled` pass if
+  the spec owner asks for it).
+
+#### XR-9 - minor - the delivery prints the work folder path, which matches the model-name patterns
+- File: `plan/deliveries/xref.md` line 8 (the work folder path under the system's temporary folder).
+- Rule: general rule "no model or model-vendor names in code, docs or outputs" (`MODEL_NAME_PATTERNS`,
+  `\bclaude\b`); `plan/` is outside `c_no_model_names`, so no check catches it, but the delivery is copied into the
+  package record.
+- Check: `grep -nE "\bclaude\b" plan/deliveries/xref.md` -> line 8.
+- Fix: write the path as `W` (or "the work folder") and define it once without the path text.
+
+#### Other checks run in this review (no finding)
+- `test_contract.py --out <copy of the fixture run> --only xref_writes,xref_uses,twins,ft_scan,seeds,identifiers,
+  numeric_clean,flags_in_outputs,schema_complete`: xref_writes, xref_uses, twins, ft_scan PASS; the others LEGACY only
+  (hits in packages not yet landed). schema_complete first FAILed on an `explorer.tmp/` folder left in the build's
+  fixture run by an interrupted explorer stage (not xref); with it moved aside: LEGACY only.
+- Stale suite files: `cli.stage_cleanup` removes the requested parts' FileSpec files before the stage runs, so a run
+  without `--with-suite-lists` after one with it leaves no suite files (test_xref::suite_off PASS).
+- `common.close_memmap` releases the map (a view used after it crashes the process, as expected); xref does not use
+  views after closing them, and every temporary is closed before `remove_temp` (Windows).
