@@ -56,3 +56,16 @@ run_tests started 15:39
   n_low_used).
 - memory: tiled OUTs (gene axis x10 / x30 of the seed-0 inputs) running; suspect `_phase_level` keeps ~15 R2-length
   arrays alive while `_level_dd` runs (called from inside it), not counted by need() (phases counted apart).
+- 18:45 CMP-R1 impact (rerun with a patched copy, seed-0 inputs): response 9,446 / 84,503 rows change log10_p
+  (own_used 9,444), baseline 8,525, cells 1,885 of 24,338; log10_q of ~97 % of rows change. Worst: baseline cset 25
+  target 1211 (n_low 16, n_other 2; C(18,16) = 153 arrangements): built log10_p -6.59 (pooled tail), stored
+  log10_n_arr 9.34; fixed -2.18 = log10(1/153).
+- FINDING CMP-R2 (major): test_groups seeds its pooled-null subsample with the group's position in the caller's list
+  (label_free_seed("comparisons.null_subsample", gi, kind)); spec 1.2 says label_free_seed("comparisons.test_groups",
+  *seed_parts, n_low, n_other). Same group at position 0 vs 1 (NULL_MAX lowered to 1e5 to stand for the real size,
+  where G x 200 = 12.5 M > NULL_MAX): 1,208 / 1,222 rows change log10_p_pooled (max 0.073). Fix: seed the subsample
+  with label_free_seed("comparisons.test_groups_null", *seed_parts, n_low, n_other, KIND_CODE[kind]).
+- FINDING CMP-R3 (minor): ref_ratio_best uses every set line with a finite s, not the target's used lines (2.7):
+  1,478 / 83,137 rows differ on seed 0. Fix: mask with c.used[t, W] in _resp_stats.
+- memory runs: x10 tile (G 12,220) running with full constants; x40 tile (G 48,880, R2 6.06 M) with PERMS 10 /
+  N_RANDOM 2 (phase G only). _overlaps alone at S0 20,000: 1.29 GB traced (phase D, absent from need()).
