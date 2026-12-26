@@ -301,3 +301,11 @@ delivery, code (xref.py, xref_parts/effects.py, crossref.py). Candidate findings
 
 ## Fix step (contract 8.1 step 6), started 19:45
 - Review copied to obj/xref plan/reviews/xref.md (commit). Findings XR-1..XR-9 to answer there.
+- 19:55 fix work folder W/fix (scripts/ = review probes + own; logs/). Before-probes (delivered tree, logs/probes_before.log)
+  reproduce XR-1..4: dt 800 tests peak 903 MB; string 1M/2M links +140/+276 MB; gp 0.5M/1M pairs +232/+438 MB;
+  cc B 1024/2048 +177/+356 MB. After the first fixes (logs/probes_after1.log): dt 400/800 tests 350/349 MB (flat),
+  string block ~1 MB growth, gp 0.5M/1M +118/+89 MB (PAIR_BLOCK 250k), pair flags 1M sparse +66 MB (36 B/pair slope),
+  cc B 512 +84 MB. drug_target_tests output bit-identical to the delivered code (scripts/dt_equal.py: BH from cell
+  counts over the whole family), string_pairs identical (scripts/sp_equal.py), cc_fit_block / pearson identical with
+  sub-blocks. Background: scale_widths.sh (pipeline to xref at extra 4,900 and 10,900 tokens from snapshot snapA,
+  logs/scale_widths.log, work W/fix/sc4900, sc10900); then rerun xref alone measured with the final code.
