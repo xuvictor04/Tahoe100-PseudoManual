@@ -25,3 +25,8 @@
   (tables wrote them); per_line_rise PASS as a unit block -> no entry needed.
 - 00:42 started rt2 (run_tests, final tree 6a0c0255, log rt2.log) and inv1 (invariance --to reference, all variants,
   workdir ../amend-r3-inv, log inv1.log). Next: inert --to reference; invariance --dossier R,N,K (amend-r2--2 TEST).
+- 00:52 inv1 (invariance --to reference, final tree): 9 of 9 PASS, DIFF 0 everywhere (R XREF_LABEL 48; N RULE 14; K RULE
+  15; P SAME 959; D OPTION 10; S SAME 961; X schema_complete PASS 0 problems 254 files). inert1: 4 of 4 PASS (changed
+  63/114/75/9). static (worktree): 29 checks PASS 17, FAIL 1 (deprecated_unused, same 10), LEGACY 11. Added lines:
+  0 model-name hits, 0 over 120. Answers script ../amend-r3-answers.py (placeholders RESULT_REF/LABEL/DOS).
+  Running: rt2, dos1 (invariance --to tensor --dossier --variants R,N,K --force-run, log dos1.log).
