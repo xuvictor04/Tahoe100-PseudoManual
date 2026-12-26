@@ -52,3 +52,6 @@
   status changes: test_reference::output_fixture FAIL->PASS, test_surfaces_rules::legacy_and_converted FAIL->PASS.
   label_rule col 182 core 'SYNTH0955' -> 'SYNTH0955;SYNTH0955B'. The 19 FAIL are the same in both (direction/map/
   explorer legacy blocks, core--4, finals). dos3 still running.
+- 01:50 dos3: R PASS, dossier:R PASS (706, 0 differ); N, K running (~17 min each). Land message prepared in
+  scratchpad wt/amend-r3-landmsg.txt; answers script wt/amend-r3-answers.py has RESULT_DOS / RESULT_DOS3 left.
+  amendments.md has DOS1_RESULT (tensor R,N,K) and DOS2_RESULT (reference R: PASS, dossier:R 706 0 differ) left.
