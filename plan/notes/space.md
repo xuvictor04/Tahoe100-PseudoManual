@@ -180,3 +180,9 @@ Work folder: W (the work folder the build step names; scratch data, runs, logs)
   PASS; delivered code 0.577/0.515 vs 0.448/0.264 FAIL. SP-R5 documented (FileSpec/README, option help, G8 note,
   doc 8) + check full_list_stated (FAIL on delivered tree). Fixture r5 embed..graph: 44 PASS, 2 FAIL (every_token
   zero-vector clause = space--1; norms 4.2e-4 = SVD_ITER). REAL_DIMS bench (bench/run_real2.sh, real2.log) running.
+- 09:22 REAL_DIMS S2 bench (fix code): 0.473 GB over inputs vs model 0.499 (delivered 0.896 vs 1.132); 4 passes
+  18.1 min wall / 43.5 CPU-min. Invariance (fix/inv): R FAIL DIFF 1 top_plus (space--2), P PASS; chunks:min and inert
+  random:1 running (fix/run_inv.sh). contract --static 17/1/11 as delivered. Review answers written
+  (plan/reviews/space.md), request space--9 (SVD_ITER), delivery sections 7-12 updated with PENDING_* markers
+  (chunks:min, inert, P real bench, scale). Next: P bench result -> delete fix/bench/real -> test_scale
+  embed,relations,graph (workdir scalew, ulimit -v 8000000, TAHOEMAP_TEST_CHUNKS=min) -> fill markers -> final save.
