@@ -175,3 +175,8 @@ Work folder: W (the work folder the build step names; scratch data, runs, logs)
   s2_4000_old.log, p_2000_old.log): S2 G4000 0.746 -> 0.375 GB, G8000 -> 0.369; P G2000 0.674 -> 0.419, G4000 ->
   0.430. Krylov vs exact on W/fix/r2 (scripts/krylov_acc.py): n_iter 6 sv 1.17e-2, cos p99 0.133 max 0.503; 12:
   0.026/0.094; 24: 0.0019/0.007. Next: _holds model for B/S1/S2/P per step, phase_memory check, need at REAL_DIMS.
+- 09:06 SP-R3 model + check: embed _holds per Krylov step (pass/QR/RR) + block work; need(REAL_DIMS) 0.939 GB, peak
+  phase P. Toy check embed_phase_memory (S2, P at D 1132 L 50 k 64, G 512): fixed 0.209/0.243 vs model 0.317/0.283
+  PASS; delivered code 0.577/0.515 vs 0.448/0.264 FAIL. SP-R5 documented (FileSpec/README, option help, G8 note,
+  doc 8) + check full_list_stated (FAIL on delivered tree). Fixture r5 embed..graph: 44 PASS, 2 FAIL (every_token
+  zero-vector clause = space--1; norms 4.2e-4 = SVD_ITER). REAL_DIMS bench (bench/run_real2.sh, real2.log) running.
