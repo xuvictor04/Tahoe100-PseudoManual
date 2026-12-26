@@ -27,3 +27,4 @@ Work folder: W (the work folder the build step names; synthetic data, runs, logs
 run_tests started 15:39
 15:42 started run_tests (W/rt, log W/logs/run_tests0.log) and test_invariance (W/inv, log W/logs/invariance.log)
 - 16:10 invariance R, N PASS (2055 SAME, 0 DIFF); run_tests in progress: pipeline exit 1 in legacy explorer (tables--1, as on finalized); comparisons stage OK in the fixture run; fixed A5 word 'upstream' in a docstring
+- 16:37 run_tests seed 0: 247 PASS, 11 FAIL, 260 SKIP, 13 LEGACY, 3 RETIRED; FAILs: known 5 (pipeline explorer, explorer_command_line, deprecated_unused, schema_complete explorer.tmp, lists_off_on) + numeric_clean x2 (fixed after) + blocks_inventory (comparisons--4) + generated_current (comparisons--2) + planted_level_pairs (rule-caused) + legacy_without_direction (explorer). inert started (W/inert).
