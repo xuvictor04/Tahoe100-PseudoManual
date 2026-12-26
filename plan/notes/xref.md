@@ -357,3 +357,10 @@ delivery, code (xref.py, xref_parts/effects.py, crossref.py). Candidate findings
   disk 1,043.8 vs 813.7 MB. Phase profile (logs/phase_prof3.log): base at crossref phase entries grows ~4.5 kB per
   token (effects leaves 0.205/0.213/0.226; pair_keys keeps ~10 B per relation row). need base now IMPORTS_GB 0.15 +
   G x 4.5 kB: need 0.302 / 0.427 / 0.670 at the widths, 0.83 GB at REAL_DIMS. Disk OK at all three widths.
+- 21:22 run_tests --seed 0 (fix head, W/fix/rt3): 244 PASS, 7 FAIL, 258 SKIP, 16 LEGACY, 3 RETIRED; FAILs = the
+  delivered ones minus the two space checks (pipeline + explorer_command_line + schema_complete + lists_off_on x2:
+  tables--1; deprecated_unused: core--final; test_docs::generated_current: land regenerate). maps_differ PASS 0.54,
+  balanced_arms PASS 6/6; test_xref 37 PASS (stage_memory 0.251 vs 0.302, planted_xref with bracket flag).
+  test_contract --static: PASS 18, FAIL 1 (deprecated_unused), LEGACY 11. Invariance --to xref: R PASS (SAME 2,228),
+  P FAIL DIFF 8 (gene_pairs sided columns, xref--6, as delivered), chunks:min PASS (SAME 2,400). Inert blank,random:1
+  started 21:22 (W/fix/inert, logs/inert.log). Remaining: delivery sections 6/7, review XR-5 + acceptance, final save.
