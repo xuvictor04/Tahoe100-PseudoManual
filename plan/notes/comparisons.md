@@ -26,3 +26,4 @@ Work folder: W (the work folder the build step names; synthetic data, runs, logs
   W/out0 --memory-gb 6`.
 run_tests started 15:39
 15:42 started run_tests (W/rt, log W/logs/run_tests0.log) and test_invariance (W/inv, log W/logs/invariance.log)
+- 16:10 invariance R, N PASS (2055 SAME, 0 DIFF); run_tests in progress: pipeline exit 1 in legacy explorer (tables--1, as on finalized); comparisons stage OK in the fixture run; fixed A5 word 'upstream' in a docstring
