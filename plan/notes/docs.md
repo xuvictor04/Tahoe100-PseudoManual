@@ -43,6 +43,15 @@ Worktree /tmp/claude-0/s/755430931814/scratchpad/wt/docs, branch obj/docs; work 
   sizes notes at a stated reference machine; hf.exe block generated from `sources --list`; request docs--3 (cli
   --stream help 430 GB vs launcher 340 GB); new checks negative_controls, sizes_complete, download_sources,
   no_entity_names.
+- 03:52 fixes committed (dc05039f, 56811a54; pushed by wip_save): test_docs 18 PASS (4.5 s), --regenerate clean;
+  simulations W/fix/r1git, r1nogit (explorer-data land: no_deleted_names PASS before regenerate), W/fix/cmp
+  (comparisons + vault lands); untracked scratch files in the worktree: 18 PASS; sizes block equal under 1/4 GB and
+  64/256 GB machine patches and TAHOEMAP_TEST_CHUNKS=min/7. test_contract --static: 17 PASS, 1 FAIL
+  (deprecated_unused, as before), 11 LEGACY (W/logs/test_contract_static3.log).
+- 03:53 run_tests --seed 0 started in background (W/logs/run_tests_fix.log, workdir W/rt; ~14 min). If the container
+  restarts: rerun it. Left: review answers in plan/reviews/docs.md, delivery update, final save.
+- 04:00 review answers (plan/reviews/docs.md "Answers of the builder") and delivery sections 1, 2, 9, 10, 11 updated
+  and committed; left: run_tests numbers into delivery 7 + new section 12 and the review's acceptance paragraph.
 
 ## Independent review
 - 03:13 UTC review started (head c3977e74). test_docs 14 PASS reproduced on an archive copy; generated_current PASS
