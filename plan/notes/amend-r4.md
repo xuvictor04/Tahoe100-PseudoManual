@@ -21,3 +21,4 @@
 - 14:00 land unstaged again (reset main to HEAD) to save branch while scale runs (embed with SVD_ITER 24 took 56 min at G 62,719 under load 11; space delivery: 4.0 min with 6). Land checks done on the staged tree (5bf291f6): static 30/18/1/11, rt 218/5, inert 4/4, inv 8/9 so far; only plan/ files change after it.
 - 14:04 land (staged tree) inv 9/9 PASS DIFF 0, inert 4/4 PASS. Scale embed PASS 57.8 min (peak 0.505 GB, need 0.505), residual largest 1.4e-2; relations running.
 - 14:39 scale 5/5 PASS (d5_tokens PASS, report.json). space--8 answered (ddf6bbcf); land section written. Next: re-stage squash, quick checks, commit, push.
+- 14:40 LANDED efb8f073, pushed origin/finalized; worktree removed. Step done.
