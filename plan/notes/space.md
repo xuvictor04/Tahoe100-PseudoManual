@@ -79,3 +79,9 @@ Work folder: W (the work folder the build step names; scratch data, runs, logs)
 - 05:36 scale (W/scalew): generator PASS; tables input 34 min; embed FAIL memory: peak 0.698 GB vs need 0.463 GB
   (blocks_per_read 1, k 32). Profiling embed by function (W/scripts/prof_embed.py, W/prof/out symlinks the scale
   inputs; log prof_embed.log) to find the unmodelled hold. Delivery sections 1-11 committed (scale pending).
+- 06:04 scale: embed FAIL (peak 0.698 vs need 0.463), relations FAIL (1.569 vs 0.682); profiled by function
+  (W/scripts/prof_stage.py <wt> <scale out> <prof out> <data> <stage> <funcs>; logs prof_embed/prof_relations.log):
+  embed S2 0.679 (Krylov holds old Q + Y + new Q per operator + QR copies; context 0.122 GB); relations flag pass
+  1.535 (220 bytes per row). Fixed models committed (e6c04b20.. -> e27f8fb9): need scale embed 0.767, relations
+  1.711; REAL_DIMS embed 1.439, relations 1.723. Graph HWM 1.497 vs need 0.93 (running; profiling graph now,
+  prof_graph.log). Plan: fix graph model, then rerun test_scale end to end (~90 min) and finish the delivery.
