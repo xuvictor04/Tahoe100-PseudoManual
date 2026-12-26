@@ -72,3 +72,7 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/space
   random:1 after); test_scale --stages embed,relations,graph --genes 62713 (W/scalew, log scale.log; holds heavy lock).
 - 04:50 on HEAD 8a6cf696: inert blank, random:1, extreme PASS (min_cells running); invariance R, N, K only top_plus
   (space--2); scale: generator PASS, build, effects (9.4 min) done, tensor running.
+- 05:06 HEAD 8a6cf696: invariance (W/rti, invariance4.log) 6 PASS (P, D, S, X, chunks:min, chunks:7), 3 FAIL (R, N, K:
+  DIFF 1 each = modules top_plus with the joined symbol of the duplicate gene row, space--2); base 3.7 min, peak
+  1.14 GB. Inert (inert2.log) 4 of 4 PASS. contract --static PASS 17, FAIL 1 (deprecated_unused, pre-existing),
+  LEGACY 11. Running: run_tests on HEAD (W/rt4, run_tests4.log), scale (tables input at real width).
