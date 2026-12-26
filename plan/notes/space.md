@@ -119,3 +119,15 @@ Work folder: W (the work folder the build step names; scratch data, runs, logs)
 - Finding (major, scale) confirmed for phase P too: projection_pass at C 56,600 (G 2000/4000, k 64, min chunks):
   delta 0.674/0.685 GB vs model P terms 0.396/0.410 GB. S2 at real dims: ~1.44 + 0.26 = ~1.70 GB vs need 1.439.
   test_scale ran at D 283 x L 18 (C 5,094) and k 32, so it could not see the C-dependent part.
+- (time stamp correction: the entry above marked 08:25 was written at 08:00.)
+- 08:15 test_relations_rules on review out1 (head): 23 toy PASS, output checks as the delivery (every_token FAIL
+  space--1, output_relations norms FAIL). Invariance on the final head (R,P,chunks:min to graph; review/space/inv):
+  R FAIL DIFF 1 (top_plus, space--2) as delivered; P, chunks:min running.
+- Finding (major): zero-read tokens in the fit set (spec 2.4.2 says they never pass). On out1: 7 identical rows
+  (cols 1215-1221) in fit; exact SVD with vs without them: S[1] 197.7 vs 178.2, principal-angle cosine min 0.924,
+  cosines among the other 1,215 tokens change median 0.005, p99 0.042, max 0.156. space--1 is open to core; a fit rule
+  on reads_total (count data, A1-allowed; token still projected) would implement 2.4.2 in space.
+- Finding (minor): --relations-top all needs 865.6 GB memory / 295 GB disk at REAL_DIMS (need()), so the full
+  partner list (A4) cannot be produced on the PC; rows are held whole, not streamed per row group.
+- Running: S2 and P memory benchmarks at real G x C (62,713 x 56,600, k 64) on a synthetic 14.2 GB tensor
+  (review/space/big; delete after).
