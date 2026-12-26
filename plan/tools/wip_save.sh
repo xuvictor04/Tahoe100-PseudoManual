@@ -11,6 +11,8 @@ LOCK="${TMPDIR:-/tmp}/tahoemap_git.lock"
 exec 9>"$LOCK"
 flock 9
 cd "$MAIN" || exit 1
+HOOK="$(git rev-parse --git-common-dir)/hooks/commit-msg"
+cmp -s plan/tools/commit-msg "$HOOK" || { cp plan/tools/commit-msg "$HOOK" && chmod +x "$HOOK"; }
 if [ "$(git rev-parse --abbrev-ref HEAD)" != finalized ]; then
   echo "wip_save: $MAIN is not on finalized" >&2
   exit 1
@@ -31,8 +33,7 @@ if git diff --cached --quiet -- "${paths[@]}"; then
   echo "wip_save: no change since the last save of $PKG"
 else
   git commit -q -m "Objectivity plan: work in progress of $PKG" \
-    -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_016Xx4Rykvh3xALKCvjhP8Mg" -- "${paths[@]}" || exit 1
+    -m "Claude-Session: https://claude.ai/code/session_016Xx4Rykvh3xALKCvjhP8Mg" -- "${paths[@]}" || exit 1
 fi
 for wait in 0 5 10 20 40; do
   sleep "$wait"

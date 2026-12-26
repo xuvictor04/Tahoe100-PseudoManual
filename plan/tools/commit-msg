@@ -1,0 +1,5 @@
+#!/bin/sh
+# git commit-msg hook: drops co-author lines from every commit message (the owner's rule).
+# plan/tools/wip_save.sh installs it into the repository's hooks, which its worktrees share.
+grep -vi '^co-authored-by:' "$1" > "$1.tmp" || true
+mv "$1.tmp" "$1"
