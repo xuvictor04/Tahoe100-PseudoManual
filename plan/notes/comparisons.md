@@ -31,3 +31,4 @@ run_tests started 15:39
 - 16:50 invariance R N K P D PASS (DIFF 0); inert running; static contract: 18 PASS, 1 FAIL deprecated_unused (pre-existing), 11 LEGACY; numeric_clean on rt fixture: LEGACY only
 - 17:20 invariance R N K P D S PASS; inert blank PASS (193 flag units changed, DIFF 0); scale deferred (disk 34 GB < 35 GB precheck, load 18-22 from two builders)
 - 17:40 invariance X PASS; inert random:1 PASS (250 flag units changed)
+- 17:55 invariance chunks:min PASS; inert extreme PASS (197 flag units changed)
