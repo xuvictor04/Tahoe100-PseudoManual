@@ -24,3 +24,10 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/space
   communities, 48 modules (12 split), 1,175 tokens in modules. Decision: nodes.node_col = -1 for a token without a
   vector (schema has no nullable int32). Next: surface part, test_relations_rules, synth plants, retire file, doc,
   acceptance.
+- 03:12 surface part (G7-G10, P3, P6, L7), retire file (9 entries, all match blocks.tsv), synth plants
+  (identical_tokens: 2 added tokens = binomial 0.8 thinning of HDAC_UP[0]; balanced_arms: 12 added tokens, 3 inert
+  drugs [Retinoic acid, XRK3F2, vincristine], per-(drug, line) signs; truth keys of every planted set) committed.
+  On W/data1 -> W/out1 (with plants): balanced module exactly 6/6 tokens, identical pair shares node and module.
+  Pair flag now always sparse (CS6). Next: tests/test_relations_rules.py, doc, acceptance.
+- Known: zero-read tokens get finite non-constant DDL_z from tensor (core writes values "as computed", 10-core
+  1358), so they get vectors; the every_token check's "zero-read tokens are zero vectors" clause cannot hold.
