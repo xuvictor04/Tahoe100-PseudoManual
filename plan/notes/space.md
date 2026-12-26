@@ -100,3 +100,12 @@ Work folder: W (the work folder the build step names; scratch data, runs, logs)
   1.711 GB); graph PASS (1.547 vs 1.731 GB; disk 0.015 vs 0.015 GB); d5_tokens aborted on the 8 GB address cap
   (schema_complete reads parquet whole: space--8). run_tests on e03d214f: 191 PASS, 10 FAIL (same set as before).
   Delivery complete (sections 1-11). DONE for the build step; next: land / review.
+
+## Independent review
+- 07:40 review start (head d2b1c7d8). Scratch: review/space under the scratchpad. Re-ran embed, relations, graph on
+  the head from the builder's out1 inputs: exit 0 (fit 962 of 1,222 tokens; 122,200 relation rows; 38 modules).
+- Finding in progress (major, scale): embed's memory model under-counts the per-block transients at real C = D*L.
+  Benchmark of the main-step lockstep SVD (4 operators, n_iter 1, blocks_per_read 1) on a G x 1132 x 50 tensor:
+  measured delta 0.746 GB (G 4000) / 0.757 GB (G 8000) against the model's S2 terms 0.487 / 0.531 GB; at C 5,094
+  (the scale fixture's D 283 x L 18) delta 0.083 = model 0.083 GB. The gap (~0.23-0.26 GB) = 4-5 float64 copies of
+  one 128 x C block in BlockOperator.block/_clip (model counts 12 bytes per element). The scale test never had real C.
