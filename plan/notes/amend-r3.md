@@ -30,3 +30,10 @@
   63/114/75/9). static (worktree): 29 checks PASS 17, FAIL 1 (deprecated_unused, same 10), LEGACY 11. Added lines:
   0 model-name hits, 0 over 120. Answers script ../amend-r3-answers.py (placeholders RESULT_REF/LABEL/DOS).
   Running: rt2, dos1 (invariance --to tensor --dossier --variants R,N,K --force-run, log dos1.log).
+- 00:57 rt2 (final tree 6a0c0255): 166 PASS, 5 FAIL (pipeline, explorer_command_line, schema_complete explorer.tmp,
+  lists_off_on: core--4; deprecated_unused: finals), 261 SKIP, 0 WARN, 16 LEGACY, 2 RETIRED, 0 RETIRED_PENDING.
+  test_reference 26 PASS (output_fixture PASS), test_harness 19 PASS 2 SKIP (compare_controls 83, 0 wrong),
+  test_tables_rules 29 PASS (label_rule: core col 182 'SYNTH0955;SYNTH0955B'), test_surfaces_rules 15 PASS 1 SKIP.
+  Started probes (stand-in worktrees standin-fin = finalized, standin-amd = obj/amend-r3, explorer stop off; not
+  committed; logs probe-*.log) and dos2 (invariance --to reference --dossier --variants R). dos1 still running.
+  Stand-in worktrees to remove before the land: git worktree remove --force ../standin-fin ../standin-amd.
