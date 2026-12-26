@@ -38,3 +38,17 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/space
   component err grows to 4e-3 at comp 30; not tuned; rule-caused). relations_top_all PASS (1,492,062 rows).
   Fixed: drug_similarity ties on stored float32 values (6 unmarked ties before). Doc rewritten (40 numbers by Param).
   Next: plan/requests/space--final.md, run_tests, contract static, invariance, inert, scale, delivery.
+- 03:58 space--final written (956cedb1). Acceptance round 1 (run_tests seed 0, W/rt; invariance to graph, W/rt/inv):
+  pipeline stopped in vault (KeyError noise_rna: tables and embed both dropped the column; request space--4 to vault).
+  Fixed in space: info.json keys with dotted file names (nonfinite.*.*.*.*, inputs_read.*.*.shape.*) and empty
+  flag_thresholds declared (EXTRA 63 in every variant before); symbol label units key_list ';' multiset (R/N/K DIFF
+  on the joined symbol 'SYNTH0955;SYNTH0955B'); drug_similarity rows '' (D*(D-1) is no Dims expression);
+  space_legacy._source_status restored (test_reference::legacy_units NameError); G7 note gives min_responsive /
+  min_active; G8 N = stored rows (R3 caps), of_n in the note. Requests: space--2 (harness, nested ';' in '; ' lists
+  top_plus/top_minus), space--3 (harness, '*' multiset units sorted on the base side only: P DIFF on drugs_up/down,
+  top_*_drugdoses), space--4 (vault noise_rna fallback), space--5 (contract c_twins and when= refit twins),
+  space--6 (surfaces-base line_lists converted fixture expectation; notes MIN_MODULE key), space--7 (harness order
+  column inside key tie groups: P DIFF on nodes member_order). Commits up to bc77f580 saved (7344bdb1).
+- Running now: run_tests seed 0 in a diagnostic clone W/diag (WT HEAD + the space--4 vault fallback, NOT committed
+  anywhere; log W/logs/run_tests_diag.log, workdir W/rtd) and invariance R..chunks:7 to graph from WT (log
+  W/logs/invariance2.log, workdir W/rti). Left: inert to graph, scale (or DEFERRED), contract --static, delivery.
