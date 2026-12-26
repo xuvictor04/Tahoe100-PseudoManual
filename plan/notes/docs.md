@@ -18,9 +18,11 @@ Worktree /tmp/claude-0/s/755430931814/scratchpad/wt/docs, branch obj/docs; work 
 - Table rows of generated blocks are not wrapped (Markdown cannot break a row); every other generated line <= 120.
 - physics constants: map Params when map lands, else parsed from html_map.py `const S = {...}` and MAXD.
 
-## Left
+## Left (as of commit 2)
 - rewrite README, DESIGN, method, quick-start; new surfaces.md; generated DESIGN-physics.md, files.md;
   git rm review.md, DESIGN-review-and-physics.md; core--10 status; acceptance; delivery.
 
 ## Commands and counts
 - baseline run_tests (unchanged code) log: W/logs/run_tests_baseline.log
+- 03:05 commit 2: README rewritten (11 sections, gen blocks), docs/review.md and DESIGN-review-and-physics.md
+  removed, DESIGN-physics.md / files.md generated, surfaces.md written. Next: DESIGN.md, method.md, quick-start.md.
