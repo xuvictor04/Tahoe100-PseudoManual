@@ -340,3 +340,7 @@ delivery, code (xref.py, xref_parts/effects.py, crossref.py). Candidate findings
   Answers draft for XR-1..4, 6..9 in W/fix/answers_a.md (to append to plan/reviews/xref.md with XR-5 and acceptance).
   New checks FAIL on the delivered tree (bt2 = before_tree + new test file): phase_memory, bh_blocked_equals_full,
   need_formula (missing constants / bh_counts).
+- 20:45 stage alone, delivered code (before_tree): G 1,222 peak 0.286 GB (need 0.114, FAIL); G 6,222 0.510 (need
+  0.188, FAIL), disk unbounded 312.8 MB need vs 228.1 written (FAIL). Final code (2 runs each): G 1,222 0.278 / 0.283
+  (need 0.317; rule 0.449 PASS), G 6,222 0.407 / 0.407 (need 0.419; rule 0.561 PASS); disk 16.41 vs 14.20 MB and
+  227.99 vs 225.81 MB (PASS), no loose file.
