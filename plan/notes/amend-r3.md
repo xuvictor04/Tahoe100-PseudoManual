@@ -56,3 +56,4 @@
   scratchpad wt/amend-r3-landmsg.txt; answers script wt/amend-r3-answers.py has RESULT_DOS / RESULT_DOS3 left.
   amendments.md has DOS1_RESULT (tensor R,N,K) and DOS2_RESULT (reference R: PASS, dossier:R 706 0 differ) left.
 - 01:52 dos3: N PASS, dossier:N 706 commands 0 differ (amend-r3--1 fixed it); K dossier running.
+- 02:03 answers committed bb338e38 (13 applied). Landing now: squash staged in main; do NOT run wip_save while staged.
