@@ -384,3 +384,10 @@ delivery, code (xref.py, xref_parts/effects.py, crossref.py). Candidate findings
   data; tests/fixtures/comparisons_seed0.tsv (owned by comparisons) was written without them. It passed at the
   comparisons land. Needed: comparisons fixture rewritten with xref's plants (request to comparisons:
   test_comparisons.py --write-fixture after xref lands), or xref plants that leave the comparisons planted rows unchanged.
+
+## Land repair 1 (started 2026-12-26 23:26 UTC)
+- Worktree /tmp/claude-0/s/755430931814/scratchpad/wt/xref; merged finalized 3dcbce1a into obj/xref (9fa11706, clean).
+- Plan: (1) apply xref--2 now that comparisons has landed (PAIR_SOURCES + comparisons/level_pairs.parquet, bit 1);
+  (2) request xref--10 to comparisons: rewrite tests/fixtures/comparisons_seed0.tsv with xref's plants (the fixture
+  is a seed-0 snapshot of the shared data; xref's expression plants change library sizes and the BH families, so no
+  plant change can keep all 69 rows); (3) report fixture_rows as request-caused; (4) land checks from the worktree.
