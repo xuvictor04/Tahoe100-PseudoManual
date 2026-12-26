@@ -1,0 +1,549 @@
+{
+ "part": "comparisons",
+ "flags": [
+  {
+   "id": "slot_pooled_z_zero_or_nan",
+   "level": [
+    "gene",
+    "kslot"
+   ],
+   "stage": "comparisons",
+   "source": "numeric",
+   "function": "tahoemap.comparisons.flag_slots",
+   "rule": "selected_dd >= 0 and (selected_z == 0 or selected_z is NaN)",
+   "definition": "the pooled z of the selected drug-dose is 0 or not finite; its per-line z are used with orientation +1",
+   "inputs": [
+    "comparisons/slots/selected_dd.npy:value",
+    "comparisons/slots/selected_z.npy:value"
+   ],
+   "thresholds": {},
+   "fields": {},
+   "template": "pooled z of the selected drug-dose is 0 or NaN; orientation +1 used"
+  },
+  {
+   "id": "resp_test_ref_ratio_outside",
+   "level": [
+    "cmp_resp_test"
+   ],
+   "stage": "comparisons",
+   "source": "numeric",
+   "function": "tahoemap.comparisons.flag_resp_tests",
+   "rule": "ref_ratio_best < {ratio_low} or ref_ratio_best > {ratio_high}",
+   "definition": "at the slot with the largest same-direction z, the mean correction factor s of the low side over that of the other side is outside the interval",
+   "inputs": [
+    "comparisons/set_tests_response.parquet:ref_ratio_best"
+   ],
+   "thresholds": {
+    "ratio_low": {
+     "value": 0.8,
+     "option": null,
+     "unit": "ratio",
+     "definition": "lower end of the interval"
+    },
+    "ratio_high": {
+     "value": 1.25,
+     "option": null,
+     "unit": "ratio",
+     "definition": "upper end of the interval"
+    }
+   },
+   "fields": {},
+   "template": "s ratio (low side / other side) at the best slot outside [{ratio_low}, {ratio_high}]"
+  },
+  {
+   "id": "resp_test_uncorrected_share_ge",
+   "level": [
+    "cmp_resp_test"
+   ],
+   "stage": "comparisons",
+   "source": "numeric",
+   "function": "tahoemap.comparisons.flag_resp_tests",
+   "rule": "sh_none >= {share_min}",
+   "definition": "share of the same-direction z^2 from slots with no global-sensitivity correction (adj_kind 0) is at least share_min",
+   "inputs": [
+    "comparisons/set_tests_response.parquet:sh_none"
+   ],
+   "thresholds": {
+    "share_min": {
+     "value": 0.5,
+     "option": null,
+     "unit": "share",
+     "definition": "share at or above which the flag is set"
+    }
+   },
+   "fields": {},
+   "template": "share of z^2 from uncorrected slots >= {share_min}"
+  },
+  {
+   "id": "resp_test_linewide_share_ge",
+   "level": [
+    "cmp_resp_test"
+   ],
+   "stage": "comparisons",
+   "source": "numeric",
+   "function": "tahoemap.comparisons.flag_resp_tests",
+   "rule": "n_carry_line > 0 and sh_line >= {share_min}",
+   "definition": "share of the same-direction z^2 from slots corrected by the line-wide responsiveness only (adj_kind 1) is at least share_min",
+   "inputs": [
+    "comparisons/set_tests_response.parquet:sh_line",
+    "comparisons/set_tests_response.parquet:n_carry_line"
+   ],
+   "thresholds": {
+    "share_min": {
+     "value": 0.5,
+     "option": null,
+     "unit": "share",
+     "definition": "share at or above which the flag is set"
+    }
+   },
+   "fields": {},
+   "template": "share of z^2 from line-wide-corrected slots >= {share_min}"
+  },
+  {
+   "id": "resp_test_raw_share_lt",
+   "level": [
+    "cmp_resp_test"
+   ],
+   "stage": "comparisons",
+   "source": "numeric",
+   "function": "tahoemap.comparisons.flag_resp_tests",
+   "rule": "raw_share < {share_max}",
+   "definition": "same-direction z^2 without the correction over the same with it is below share_max",
+   "inputs": [
+    "comparisons/set_tests_response.parquet:raw_share"
+   ],
+   "thresholds": {
+    "share_max": {
+     "value": 0.25,
+     "option": null,
+     "unit": "ratio",
+     "definition": "ratio below which the flag is set"
+    }
+   },
+   "fields": {},
+   "template": "uncorrected / corrected z^2 < {share_max}"
+  },
+  {
+   "id": "resp_test_flagged_dd_share_ge",
+   "level": [
+    "cmp_resp_test"
+   ],
+   "stage": "comparisons",
+   "source": "numeric",
+   "function": "tahoemap.comparisons.flag_resp_tests",
+   "rule": "flagged_dd_share >= {share_min}",
+   "definition": "share of the same-direction z^2 from slots whose drug-dose carries at least one dd-level registry flag of core or tables",
+   "inputs": [
+    "comparisons/set_tests_response.parquet:flagged_dd_share"
+   ],
+   "thresholds": {
+    "share_min": {
+     "value": 0.5,
+     "option": null,
+     "unit": "share",
+     "definition": "share at or above which the flag is set"
+    }
+   },
+   "fields": {},
+   "template": "share of z^2 from flagged drug-doses >= {share_min}"
+  },
+  {
+   "id": "resp_test_opposite_share_ge",
+   "level": [
+    "cmp_resp_test"
+   ],
+   "stage": "comparisons",
+   "source": "numeric",
+   "function": "tahoemap.comparisons.flag_resp_tests",
+   "rule": "opp_share >= {share_min}",
+   "definition": "share of z^2 from slots whose contrast sign is opposite to the sign of the signed sum",
+   "inputs": [
+    "comparisons/set_tests_response.parquet:opp_share"
+   ],
+   "thresholds": {
+    "share_min": {
+     "value": 0.5,
+     "option": null,
+     "unit": "share",
+     "definition": "share at or above which the flag is set"
+    }
+   },
+   "fields": {},
+   "template": "share of z^2 with the opposite sign >= {share_min}"
+  },
+  {
+   "id": "resp_test_rise_share_between",
+   "level": [
+    "cmp_resp_test"
+   ],
+   "stage": "comparisons",
+   "source": "numeric",
+   "function": "tahoemap.comparisons.flag_resp_tests",
+   "rule": "rise_share >= {mixed} and rise_share <= 1 - {mixed}",
+   "definition": "share of the same-direction z^2 from slots with a positive pooled z lies between mixed and 1 - mixed",
+   "inputs": [
+    "comparisons/set_tests_response.parquet:rise_share"
+   ],
+   "thresholds": {
+    "mixed": {
+     "value": 0.25,
+     "option": null,
+     "unit": "share",
+     "definition": "distance of the interval from 0 and 1"
+    }
+   },
+   "fields": {},
+   "template": "share of z^2 at slots with positive pooled z within [{mixed}, 1 - {mixed}]"
+  },
+  {
+   "id": "resp_test_base_diff_ge",
+   "level": [
+    "cmp_resp_test"
+   ],
+   "stage": "comparisons",
+   "source": "numeric",
+   "function": "tahoemap.comparisons.flag_resp_tests",
+   "rule": "z2_signed_sum > 0 and base_D >= {log2_min}",
+   "definition": "the signed sum is positive and the target's baseline log2 level is at least log2_min higher on the other side than on the low side",
+   "inputs": [
+    "comparisons/set_tests_response.parquet:z2_signed_sum",
+    "comparisons/set_tests_response.parquet:base_D"
+   ],
+   "thresholds": {
+    "log2_min": {
+     "value": 1.0,
+     "option": null,
+     "unit": "log2",
+     "definition": "baseline contrast at or above which the flag is set"
+    }
+   },
+   "fields": {},
+   "template": "signed sum > 0 and baseline contrast >= {log2_min} log2"
+  },
+  {
+   "id": "resp_test_lines_used_share_lt",
+   "level": [
+    "cmp_resp_test"
+   ],
+   "stage": "comparisons",
+   "source": "numeric",
+   "function": "tahoemap.comparisons.flag_resp_tests",
+   "rule": "n_low_used < {used_frac} * n_low or n_other_used < {used_frac} * n_other",
+   "definition": "the target's used lines on a side are fewer than used_frac of the side's lines",
+   "inputs": [
+    "comparisons/set_tests_response.parquet:n_low_used",
+    "comparisons/set_tests_response.parquet:n_other_used",
+    "comparisons/line_sets.parquet:n_low",
+    "comparisons/line_sets.parquet:n_other"
+   ],
+   "thresholds": {
+    "used_frac": {
+     "value": 0.75,
+     "option": null,
+     "unit": "fraction",
+     "definition": "fraction of a side's lines below which the flag is set"
+    }
+   },
+   "fields": {},
+   "template": "used lines < {used_frac} x the side's lines on a side"
+  },
+  {
+   "id": "resp_test_side_lines_lt",
+   "level": [
+    "cmp_resp_test"
+   ],
+   "stage": "comparisons",
+   "source": "numeric",
+   "function": "tahoemap.comparisons.flag_resp_tests",
+   "rule": "n_low_used < {n_min} or n_other_used < {n_min}",
+   "definition": "fewer than n_min used lines on a side",
+   "inputs": [
+    "comparisons/set_tests_response.parquet:n_low_used",
+    "comparisons/set_tests_response.parquet:n_other_used"
+   ],
+   "thresholds": {
+    "n_min": {
+     "value": 3,
+     "option": null,
+     "unit": "lines",
+     "definition": "lines per side below which the flag is set"
+    }
+   },
+   "fields": {},
+   "template": "fewer than {n_min} used lines on a side"
+  },
+  {
+   "id": "base_test_target_low_share_gt",
+   "level": [
+    "cmp_base_test"
+   ],
+   "stage": "comparisons",
+   "source": "numeric",
+   "function": "tahoemap.comparisons.flag_base_tests",
+   "rule": "n_low_target_low > {share_max} * n_low_used",
+   "definition": "the target itself is a low-count line in more than share_max of the set's low-side lines",
+   "inputs": [
+    "comparisons/set_tests_baseline.parquet:n_low_target_low",
+    "comparisons/set_tests_baseline.parquet:n_low_used"
+   ],
+   "thresholds": {
+    "share_max": {
+     "value": 0.25,
+     "option": null,
+     "unit": "share",
+     "definition": "share above which the flag is set"
+    }
+   },
+   "fields": {},
+   "template": "target low in > {share_max} of the low-side lines"
+  },
+  {
+   "id": "set_overlapping_sets_gt",
+   "level": [
+    "cset"
+   ],
+   "stage": "comparisons",
+   "source": "numeric",
+   "function": "tahoemap.comparisons.flag_sets",
+   "rule": "n_overlap_sets > {n_max}",
+   "definition": "more than n_max other low-count sets overlap the set (jaccard of low sides >= JACCARD_CO)",
+   "inputs": [
+    "comparisons/line_sets.parquet:n_overlap_sets"
+   ],
+   "thresholds": {
+    "n_max": {
+     "value": 10,
+     "option": null,
+     "unit": "sets",
+     "definition": "overlapping sets above which the flag is set"
+    }
+   },
+   "fields": {
+    "n_overlap_sets": {
+     "dtype": "int32",
+     "definition": "overlapping low-count sets"
+    }
+   },
+   "template": "{n_overlap_sets} overlapping low-count sets > {n_max}"
+  },
+  {
+   "id": "set_level_ratio_gt",
+   "level": [
+    "cset"
+   ],
+   "stage": "comparisons",
+   "source": "numeric",
+   "function": "tahoemap.comparisons.flag_sets",
+   "rule": "level_ratio > {ratio_max}",
+   "definition": "median over the low-side lines of the genes' mean line CPM over their mean pooled CPM exceeds ratio_max",
+   "inputs": [
+    "comparisons/line_sets.parquet:level_ratio"
+   ],
+   "thresholds": {
+    "ratio_max": {
+     "value": 0.15,
+     "option": null,
+     "unit": "ratio",
+     "definition": "ratio above which the flag is set"
+    }
+   },
+   "fields": {
+    "level_ratio": {
+     "dtype": "float32",
+     "definition": "the set's level_ratio"
+    }
+   },
+   "template": "level ratio {level_ratio:.3f} > {ratio_max}"
+  },
+  {
+   "id": "set_side_lines_lt",
+   "level": [
+    "cset"
+   ],
+   "stage": "comparisons",
+   "source": "numeric",
+   "function": "tahoemap.comparisons.flag_sets",
+   "rule": "n_low < {n_min} or n_other < {n_min}",
+   "definition": "fewer than n_min lines on a side of the set",
+   "inputs": [
+    "comparisons/line_sets.parquet:n_low",
+    "comparisons/line_sets.parquet:n_other"
+   ],
+   "thresholds": {
+    "n_min": {
+     "value": 3,
+     "option": null,
+     "unit": "lines",
+     "definition": "lines per side below which the flag is set"
+    }
+   },
+   "fields": {
+    "n_low": {
+     "dtype": "int16",
+     "definition": "low-side lines"
+    },
+    "n_other": {
+     "dtype": "int16",
+     "definition": "other-side lines"
+    }
+   },
+   "template": "{n_low} low-side and {n_other} other-side lines; flag rule < {n_min}"
+  },
+  {
+   "id": "cells_test_side_lines_lt",
+   "level": [
+    "cset",
+    "dd"
+   ],
+   "stage": "comparisons",
+   "source": "numeric",
+   "function": "tahoemap.comparisons.flag_dd_tests",
+   "rule": "n_low_used < {n_min} or n_other_used < {n_min}",
+   "definition": "fewer than n_min lines with a finite DD_A on a side",
+   "inputs": [
+    "comparisons/set_tests_cells/n_low_used.npy:value",
+    "comparisons/set_tests_cells/n_other_used.npy:value"
+   ],
+   "thresholds": {
+    "n_min": {
+     "value": 3,
+     "option": null,
+     "unit": "lines",
+     "definition": "lines per side below which the flag is set"
+    }
+   },
+   "fields": {},
+   "template": "fewer than {n_min} lines with a cell value on a side"
+  },
+  {
+   "id": "sel_test_side_lines_lt",
+   "level": [
+    "cset",
+    "dd"
+   ],
+   "stage": "comparisons",
+   "source": "numeric",
+   "function": "tahoemap.comparisons.flag_dd_tests",
+   "rule": "n_low_used < {n_min} or n_other_used < {n_min}",
+   "definition": "fewer than n_min lines with a finite rel_log2 on a side",
+   "inputs": [
+    "comparisons/set_tests_selectivity/n_low_used.npy:value",
+    "comparisons/set_tests_selectivity/n_other_used.npy:value"
+   ],
+   "thresholds": {
+    "n_min": {
+     "value": 3,
+     "option": null,
+     "unit": "lines",
+     "definition": "lines per side below which the flag is set"
+    }
+   },
+   "fields": {},
+   "template": "fewer than {n_min} lines with a rel_log2 value on a side"
+  },
+  {
+   "id": "dd_cells_var_p_ge",
+   "level": [
+    "dd"
+   ],
+   "stage": "comparisons",
+   "source": "numeric",
+   "function": "tahoemap.comparisons.flag_drugdoses",
+   "rule": "log10_p_cells_var >= log10({p_min})",
+   "definition": "chi-square p of the sum of DD_Az^2 over lines is at least p_min",
+   "inputs": [
+    "comparisons/drugdoses.parquet:log10_p_cells_var"
+   ],
+   "thresholds": {
+    "p_min": {
+     "value": 0.05,
+     "option": null,
+     "unit": "p",
+     "definition": "p at or above which the flag is set"
+    }
+   },
+   "fields": {
+    "log10_p_cells_var": {
+     "dtype": "float32",
+     "definition": "log10 chi-square p"
+    }
+   },
+   "template": "log10 p of the cell-number chi-square {log10_p_cells_var:.2f} >= log10({p_min})"
+  },
+  {
+   "id": "level_pair_n_lt",
+   "level": [
+    "cmp_level_pair"
+   ],
+   "stage": "comparisons",
+   "source": "numeric",
+   "function": "tahoemap.comparisons.flag_level_pairs",
+   "rule": "n < {n_min}",
+   "definition": "fewer than n_min lines with both residuals",
+   "inputs": [
+    "comparisons/level_pairs.parquet:n"
+   ],
+   "thresholds": {
+    "n_min": {
+     "value": 8,
+     "option": null,
+     "unit": "lines",
+     "definition": "lines below which the flag is set"
+    }
+   },
+   "fields": {},
+   "template": "fewer than {n_min} lines in the correlation"
+  },
+  {
+   "id": "level_pair_abs_r_gt_swapped_p_lt",
+   "level": [
+    "cmp_level_pair"
+   ],
+   "stage": "comparisons",
+   "source": "numeric",
+   "function": "tahoemap.comparisons.flag_level_pairs",
+   "rule": "abs(r) > abs(r_swapped) and log10_p_r_diff < log10({p_max})",
+   "definition": "abs(r) exceeds abs(r) of the swapped pair and the selection-aware p of that difference is below p_max",
+   "inputs": [
+    "comparisons/level_pairs.parquet:r",
+    "comparisons/level_pairs.parquet:r_swapped",
+    "comparisons/level_pairs.parquet:log10_p_r_diff"
+   ],
+   "thresholds": {
+    "p_max": {
+     "value": 0.05,
+     "option": null,
+     "unit": "p",
+     "definition": "p below which the flag is set"
+    }
+   },
+   "fields": {},
+   "template": "abs(r) > abs(r swapped) with p_r_diff < {p_max}"
+  },
+  {
+   "id": "level_dd_n_lt",
+   "level": [
+    "gene",
+    "dd"
+   ],
+   "stage": "comparisons",
+   "source": "numeric",
+   "function": "tahoemap.comparisons.flag_level_dd",
+   "rule": "n < {n_min}",
+   "definition": "fewer than n_min lines with both residuals",
+   "inputs": [
+    "comparisons/level_dd/n.npy:value"
+   ],
+   "thresholds": {
+    "n_min": {
+     "value": 8,
+     "option": null,
+     "unit": "lines",
+     "definition": "lines below which the flag is set"
+    }
+   },
+   "fields": {},
+   "template": "fewer than {n_min} lines in the correlation"
+  }
+ ]
+}

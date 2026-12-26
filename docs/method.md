@@ -410,7 +410,7 @@ Parameters of stage `graph` (`schema.param`; 24 records):
 ### 2.8 comparisons
 
 <!-- gen:stages comparisons -->
-Status of `comparisons`: e1e107c behaviour until package comparisons lands.
+Status of `comparisons`: converted (package comparisons, contract 2.0.0).
 <!-- /gen:stages -->
 
 **The comparisons stage.** The comparisons stage compares groups of cell lines and correlates per-line values over
@@ -515,7 +515,70 @@ list. The direction stage of e1e107c (version 6) is replaced as follows:
 Full text: [comparisons.md](comparisons.md).
 
 <!-- gen:params comparisons -->
-Parameters of stage `comparisons`: no Param record yet (package comparisons has not landed).
+Parameters of stage `comparisons` (`schema.param`; 60 records):
+
+| name | value | unit | definition |
+|---|---|---|---|
+| `ARR_CAP` | 1000000000000.0 | arrangements | arrangement counts capped at this |
+| `CAL_DOF_MIN` | 3 | dof | calibration samples pairs (and genes) with dof >= this |
+| `CARRY_Z2` | 1.0 | z^2 | a slot carries the response contrast when its same-direction z^2 is >= this |
+| `DISTINCT_MIN` | 0.5 | share | guard: own permutation values with fewer than this share of distinct values |
+| `FEW_ARRANGEMENTS` | 1000 | arrangements | guard: fewer arrangements over the target's used lines than this |
+| `GC_MIN` | 200 | tests | inflation factor needs this many finite T and null values (else 1) |
+| `GC_SEED` | 17 | seed | seed of that subsample (a constant) |
+| `GC_SUBSAMPLE` | 200000 | values | null values subsampled for the inflation factor |
+| `JACCARD_CO` | 0.5 | Jaccard | two low-count sets overlap when the Jaccard index of their low sides is >= this |
+| `K_DD` | 10 | drug-doses | default of --response-drugdoses: drug-doses selected per gene for its responses |
+| `LEVEL_CAL_MIN` | 1000 | values | calibration factor computed only from this many null values (else 1) |
+| `LEVEL_CAL_PCT` | 99 | percentile | calibration factor = this percentile of null normal scores / norm.isf((1 - pct / 100) / 2) |
+| `LEVEL_DD_NULL_DD` | 50 | drug-doses | level-cells calibration: drug-doses sampled |
+| `LEVEL_DD_NULL_GENES` | 400 | genes | level-cells calibration: genes sampled |
+| `LEVEL_DD_NULL_PERMS` | 50 | permutations | level-cells calibration: permutations per gene |
+| `LEVEL_DIR_BOOT` | 1000 | resamples | p_r_diff: bootstrap resamples of lines for kappa |
+| `LEVEL_DIR_DRAWS` | 2000 | draws | p_r_diff: draws per grid value |
+| `LEVEL_DIR_GRID` | "[0. 0.05 0.1 0.15 0.2 0.25 0.3 0.35 0.4 0.45 0.5 0.55 0.6 0.65\n 0.7 0.75 0.8 0.85 0.9 0.95]" | abs(rho) | p_r_diff: common strengths evaluated (linspace(0, 0.95, 20)) |
+| `LEVEL_GENE_BLOCK` | 256 | genes | genes per compute block of level_dd |
+| `LEVEL_NULL_PAIRS` | 2000 | pairs | level-pair calibration: pairs sampled |
+| `LEVEL_NULL_PERMS` | 100 | permutations | level-pair calibration: Freedman-Lane permutations per sampled pair |
+| `LEVEL_PAIR_BLOCK` | 50000 | pairs | directed pairs per compute block |
+| `LEVEL_PCS` | 3 | components | principal components of the baseline levels used as covariates |
+| `LEVEL_PC_MIN_GENES` | 10 | genes | PCs from the genes used in every line when at least this many, else from every gene |
+| `LOW_FRAC` | 0.25 | fraction | low-count line of a gene: line_cpm < LOW_FRAC x pooled_cpm |
+| `NULL_BINS` | [10, 50, 200, 600] | sets | overlap bins of n_overlap_sets: <= 10, 11-50, 51-200, 201-600, > 600 |
+| `NULL_CONTROL_GENES` | 300 | genes | control targets per control set |
+| `NULL_CONTROL_SETS` | 200 | sets | control sets drawn evenly over the overlap bins |
+| `NULL_MAX` | 2000000 | values | pooled-null values kept per (set, kind) (subsample) |
+| `N_RANDOM` | 60 | sets | random line sets |
+| `OTHER_MEDIAN_FRAC` | 0.25 | fraction | other line of a gene: not low and line_cpm >= OTHER_MEDIAN_FRAC x median_line_cpm |
+| `OWN_ALPHA` | 0.01 | probability | guard: binomial P(X >= k) of the own exceedances under the pooled p below this |
+| `PAIR_ROW_GROUP_GENES` | 256 | genes | genes per row group of level_pairs.parquet |
+| `PERMS` | 200 | arrangements | label arrangements per line set when the set has more than PERMS + 1 arrangements |
+| `RANDOM_DRAWS` | 200 | draws | candidate draws per random set |
+| `RANDOM_PHI_MAX` | 0.5 | abs(phi) | a random set is accepted when abs(phi) to every reference low-count set is below this |
+| `RANDOM_REF_SIDE` | 5 | lines | reference low-count sets for that rule: n_low >= this and n_other >= this |
+| `REDRAW_MAX` | 20 | rounds | random arrangements equal to the observed one are redrawn up to this many rounds |
+| `REF_LINE_DD` | 20 | drug-doses | line-wide responsiveness used only with >= REF_LINE_DD qualifying drug-doses |
+| `REF_LINE_DRUGS` | 20 | drugs | ... from >= REF_LINE_DRUGS distinct drugs |
+| `REF_LINE_FINITE_SHARE` | 0.5 | share | line-wide row mean taken when the row is finite in more than this share of lines |
+| `REF_LINE_GENES` | 10 | genes | line-wide responsiveness: drug-doses with >= REF_LINE_GENES members enter |
+| `REF_LINE_R` | 0.5 | r | ... and split-half r over the two compound halves >= REF_LINE_R ... |
+| `REF_LINE_SD` | 0.1 | ratio | ... or its SD over lines < REF_LINE_SD |
+| `REF_MAX` | 500 | genes | reference members per drug-dose: the first REF_MAX candidates by abs(DD_z) desc, col asc |
+| `REF_MEAN_MIN` | 0.5 | z | own reference used when its mean over lines is >= REF_MEAN_MIN; also the line-wide row rule |
+| `REF_MIN_GENES` | 50 | genes | a reference value needs this many members with a value in the line (gene and partners left out) |
+| `REF_OWN_SHARE` | 0.5 | share | own reference used when finite in more than this share of lines |
+| `RESP_BLOCK` | 256 | targets | targets per compute block of a set test |
+| `RESP_Z_CLIP` | 10.0 | z | per-line z clipped at +-RESP_Z_CLIP in resp_z (unclipped twin kept) |
+| `ROW_GROUP_ROWS` | 1048576 | rows | most rows per row group of the set-test tables (whole sets per row group) |
+| `R_CLIP` | 0.999999 | r | r clipped at +-R_CLIP before t = r sqrt(dof / (1 - r^2)) |
+| `SET_BLOCK` | 2000 | sets | sets per block of the overlap products |
+| `TAIL_MIN_COUNT` | 10 | values | the tail is used where fewer than this many null values reach the statistic |
+| `TAIL_MIN_EXCESSES` | 50 | values | the tail is fitted only with this many positive excesses |
+| `TAIL_N` | 250 | values | pooled null: generalized-Pareto tail fitted to the TAIL_N largest values |
+| `TAIL_SHAPE_MAX` | 1.0 | shape | fitted shape capped at this |
+| `THREADS` | 4 | threads | workers over compute units |
+| `VAR_FLOOR` | 0.1 | share | contrast: pooled within-side variance >= VAR_FLOOR x the row's variance over its used lines |
+| `Z_SIG` | 3.0 | z | reference candidates: DD_call != 0 or abs(DD_z) >= Z_SIG |
 <!-- /gen:params -->
 
 ### 2.9 reference
@@ -901,7 +964,7 @@ id, and `plan/deliveries/<package>.md` gives its tests and their counts. Sizes m
 | embed | `tahoemap/embed.py` | 7 | 2.0.0 |
 | relations | `tahoemap/relations.py` | 6 | 2.0.0 |
 | graph | `tahoemap/graph.py` | 8 | 2.0.0 |
-| comparisons | `tahoemap/comparisons.py` not present | - | - (`direction` runs in its place, version 6) |
+| comparisons | `tahoemap/comparisons.py` | 1 | 2.0.0 |
 | reference | `tahoemap/reference.py` | 4 | 2.0.0 |
 | xref | `tahoemap/xref.py` not present | - | - |
 | validate | `tahoemap/validate.py` | 9 | e1e107c (legacy) |

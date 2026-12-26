@@ -1,0 +1,70 @@
+file	keys	value	T	log10_p	log10_q
+set_tests_response	SYNTH0881|SYNTH0313	1.841	14.45	-9.886	-6.366
+set_tests_response	SYNTH0881|SYNTH0033	1.742	12.54	-8.581	-5.76
+set_tests_response	SYNTH0881|SYNTH0706	1.111	10.34	-7.074	-4.332
+set_tests_response	SYNTH0881|SYNTH0016	1.131	9.735	-6.657	-3.982
+set_tests_response	SYNTH0881|SYNTH0166	1.362	13.08	-8.953	-5.91
+set_tests_response	SYNTH0881|SYNTH0894	0.6592	7.968	-5.446	-2.829
+set_tests_response	SYNTH0881|SYNTH0819	1.011	12.72	-8.705	-5.787
+set_tests_response	SYNTH0881|SYNTH0905	1.344	13.97	-9.561	-6.342
+set_tests_response	SYNTH0881|SYNTH0863	0.5952	6.92	-4.727	-2.207
+level_pairs	NFE2L2|SYNTH0956	0.9	7.446	-5.272	-1.11
+level_pairs	NFE2L2|SYNTH0239	0.9561	11.76	-7.513	-2.351
+level_pairs	NFE2L2|SYNTH0037	0.9429	10.2	-6.792	-2.107
+level_pairs	NFE2L2|PIR	0.9392	9.861	-6.621	-2.062
+level_pairs	NFE2L2|SYNTH0370	0.947	10.63	-6.997	-2.137
+level_pairs	NFE2L2|SYNTH0629	0.9075	7.789	-5.48	-1.222
+level_pairs	NFE2L2|NQO1	0.9139	8.116	-5.674	-1.357
+level_pairs	NFE2L2|SYNTH0940	0.9295	9.089	-6.219	-1.756
+level_pairs	NFE2L2|SYNTH0745	0.871	6.391	-4.588	-0.6309
+level_pairs	NFE2L2|ME1	0.7994	4.798	-3.432	-0.195
+level_pairs	NFE2L2|TXNRD1	0.9145	8.152	-5.695	-1.357
+level_pairs	NFE2L2|SYNTH0917	0.8744	6.497	-4.66	-0.6439
+level_pairs	NFE2L2|SYNTH0281	0.8663	6.254	-4.494	-0.5879
+level_pairs	NFE2L2|AKR1C1	0.5552	2.111	-1.207	-0.0001799
+level_pairs	NFE2L2|AKR1C2	0.7568	3.841	-2.543	-0.03741
+level_pairs	NFE2L2|SYNTH0941	0.9013	7.501	-5.305	-1.11
+level_pairs	NFE2L2|SYNTH0783	0.7893	4.636	-3.306	-0.1553
+level_pairs	NFE2L2|ABCC3	0.8255	5.273	-3.792	-0.2235
+level_pairs	NFE2L2|SYNTH0736	0.8166	5.102	-3.664	-0.207
+level_pairs	NFE2L2|SYNTH0043	0.823	5.225	-3.756	-0.2235
+level_pairs	NFE2L2|GCLC	0.8512	5.847	-4.211	-0.3939
+level_pairs	NFE2L2|SYNTH0638	0.7832	4.542	-3.233	-0.1448
+level_pairs	NFE2L2|SRXN1	0.7224	3.766	-2.609	-0.03741
+level_pairs	NFE2L2|SYNTH0406	0.7894	4.637	-3.307	-0.1553
+level_pairs	NFE2L2|SYNTH0173	0.7489	4.075	-2.86	-0.07269
+level_pairs	NFE2L2|SYNTH0133	0.7831	4.541	-3.232	-0.1448
+level_pairs	NFE2L2|SLC7A11	0.8686	6.319	-4.54	-0.6083
+level_pairs	NFE2L2|SYNTH0937	0.7332	3.887	-2.708	-0.03904
+level_pairs	NFE2L2|SYNTH0545	0.5504	2.377	-1.465	-0.0001799
+level_pairs	NFE2L2|SYNTH0343	0.8649	6.212	-4.466	-0.5827
+level_pairs	NFE2L2|AKR1B10	0.8214	5.193	-3.733	-0.2148
+level_pairs	NFE2L2|OSGIN1	0.8492	5.798	-4.175	-0.3939
+level_pairs	NFE2L2|G6PD	0.7037	3.571	-2.448	-0.03156
+level_pairs	NFE2L2|HMOX1	0.8626	6.147	-4.421	-0.5604
+level_pairs	NFE2L2|SYNTH0882	0.7357	3.916	-2.732	-0.04695
+level_pairs	NFE2L2|SYNTH0304	-0.0186	-0.06708	-0.0233	-6.034e-05
+level_pairs	NFE2L2|SYNTH0020	0.7883	4.62	-3.294	-0.1534
+level_pairs	NFE2L2|SYNTH0791	0.7778	4.462	-3.17	-0.1286
+level_pairs	NFE2L2|SYNTH0752	0.6943	3.478	-2.372	-0.01998
+level_pairs	NFE2L2|GCLM	0.6981	3.515	-2.402	-0.02094
+family	level_dd|all	341298	-6.533	0	
+family	level_dd|dd	341298	None	53	
+family	level_pairs|pairs	145116	-5.272	10	
+family	set_tests_baseline|control	7619	-4.882	0	
+family	set_tests_baseline|lowcount	3494	-2.549	99	
+family	set_tests_baseline|random	72900	-5.863	0	
+family	set_tests_cells|lowcount	7358	-4.867	0	
+family	set_tests_cells|lowcount_uncorrected	7358	-4.867	0	
+family	set_tests_cells|random	16980	-5.23	0	
+family	set_tests_cells|random_uncorrected	16980	-5.23	0	
+family	set_tests_response|control	7619	-4.882	0	
+family	set_tests_response|control_uncorrected	7619	-4.882	0	
+family	set_tests_response|lowcount	3312	-4.727	10	
+family	set_tests_response|lowcount_uncorrected	3312	-4.515	10	
+family	set_tests_response|random	72206	-5.859	0	
+family	set_tests_response|random_uncorrected	72206	-5.859	0	
+family	set_tests_selectivity|lowcount	4342	-4.638	0	
+family	set_tests_selectivity|lowcount_uncorrected	5252	-4.72	0	
+family	set_tests_selectivity|random	10020	-5.001	0	
+family	set_tests_selectivity|random_uncorrected	12120	-5.084	0	

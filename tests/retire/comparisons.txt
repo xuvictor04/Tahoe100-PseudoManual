@@ -1,0 +1,48 @@
+# tests/retire/comparisons.txt: legacy blocks retired by package comparisons (40-comparisons 8.4; contract 8.6).
+# block id <TAB> replacement <TAB> until <TAB> reasons
+checks::stage stamp and outputs (edges, groups, controls, info, README with every column)	test_comparisons::row_counts	-	TESTS-46
+checks::every edge has p, q, grade, kind, sign and alerts in the right format (and the grade rules)	test_comparisons::no_interpretation_columns	-	TESTS-46
+checks::rise or fall: rise_share, the mixed alert, a one-way target's headline drug-dose in its main direction	test_comparisons::slot_shares	-	TESTS-46
+checks::TP53 -> CDKN1A and other p53 targets (sign +1, grade A or B)	-	-	TESTS-46; D3: direction edges deleted
+checks::TP53 -> cells under the DNA-damaging drugs (sign -1)	-	-	TESTS-46; D3: direction edges deleted
+checks::a gene's natural level -> its partners' response (NFE2L2 -> NRF2 targets; no reverse or unplanted edge called 'direction clear')	test_comparisons::planted_level_pairs	-	TESTS-46, TESTS-07
+checks::a natural knockout -> its partners respond less (null_response, sign +1, grade B)	test_comparisons::planted_lowcount_set	-	TESTS-46
+checks::negative controls (random pseudo-groups, permuted levels) are not above what is expected	test_comparisons::random_controls	-	TESTS-46
+checks::direction_view: every edge in one display row, in order, look-ups, cap rule, wording	test_comparisons::view_rows	-	TESTS-46
+checks::registered after graph: a finished older output runs direction, validate, vault, map, explorer	test_comparisons::legacy_without_direction	-	TESTS-46
+checks::validation report: the Direction section (controls, expected false edges, planted answers)	-	-	TESTS-46; D3: direction section deleted
+checks::the direction drug-dose lists name 'like a neighbouring well' (artifact flags) for the copy	-	-	TESTS-55; D3: direction lists deleted
+checks::the VERSION 5 rules (tests/test_direction.py v5_checks)	-	-	TESTS-121; D3: tests/test_direction.py deleted
+checks::drug-target classes: NR3C1 -> GLUCO and HMGCR -> CHOL >= 40%, MTOR -> RIBI >= 7; readings say 'compounds annotated to ...'	-	-	TESTS-66; D3: direction drug-target classes deleted
+checks::section 10: the p53 control counts rises only (the planted falling target is not counted); the natural knockouts' random-gene rates	-	-	TESTS-80; D3: direction p53 control deleted
+checks::tests/test_direction.py check(out)	-	-	TESTS-121; D3: tests/test_direction.py deleted
+test_fix_back::baseline_absent	-	-	TESTS-113; D3: direction stage deleted
+test_fix_back::coabsent_distance	-	-	TESTS-113; D3: direction stage deleted
+test_fix_back::changed_notes	-	-	TESTS-113; D3: direction notes deleted
+test_fix_back::direction_notes	-	-	TESTS-113; D3: direction notes deleted
+test_direction::(a) the edges, grades, signs and q equal the direction fixture of the output's version (VERSION 2 or 5 and later, seed 0)	-	-	D3: tests/test_direction.py deleted (direction stage replaced)
+test_direction::(b) every reason of alerts_all is in exactly one tier (the multiset of the four tiers), in order	-	-	D3: tests/test_direction.py deleted (direction stage replaced)
+test_direction::(c) each graded reason is in the tier its threshold gives (an independent reading of the numbers), every other reason in its fixed tier	-	-	D3: tests/test_direction.py deleted (direction stage replaced)
+test_direction::art_share and drugdoses_all of the response edges agree with the artifact-flag reason	-	-	D3: tests/test_direction.py deleted (direction stage replaced)
+test_direction::(d) some edges carry no alert, so the warning sign tells rows apart (and the cap rule can add unalerted rows)	-	-	D3: tests/test_direction.py deleted (direction stage replaced)
+test_direction::(e) an output of direction VERSION 2 (no tier columns) still reads through direction_view: alerts = every reason, the other tiers empty	-	-	D3: tests/test_direction.py deleted (direction stage replaced)
+test_direction::(f) the names in a reason equal the full set it describes (every shared target, every co-occurring gene: no list is cut)	-	-	D3: tests/test_direction.py deleted (direction stage replaced)
+test_direction::group {i}	-	-	D3: tests/test_direction.py deleted (direction stage replaced)
+test_direction::edges: p, q, grade, kind, sign; the written-edge, grade and alert rules	-	-	D3: tests/test_direction.py deleted (direction stage replaced)
+test_direction::D1: TOP1 / TOP2 poisons are trap classes (sign 0, grade C, 'compounds that trap'); TOP1 poisons = Irinotecan and Topotecan; stabilisers never pooled with destabilisers	-	-	D3: tests/test_direction.py deleted (direction stage replaced)
+test_direction::D1: TOP2A -> CDKN1A or MDM2 from the planted poisons	-	-	D3: tests/test_direction.py deleted (direction stage replaced)
+test_direction::D2: one test for several targets: test_id, n_same_test, the note; the display collapse	-	-	D3: tests/test_direction.py deleted (direction stage replaced)
+test_direction::D3: the top-j test finds the promiscuous glucocorticoid gene; contrast = median fold; ties by |effect|	-	-	D3: tests/test_direction.py deleted (direction stage replaced)
+test_direction::D4: Triamcinolone joins the NR3C1 activators by ChEMBL's action; Carbamazepine in no HDAC class	-	-	D3: tests/test_direction.py deleted (direction stage replaced)
+test_direction::D5-D7: heavily mutated lines, group false shares, the family caveat	-	-	D3: tests/test_direction.py deleted (direction stage replaced)
+test_direction::D8: the p53 control counts only rises with the mean contrast agreeing (the planted falling target is not counted)	-	-	D3: tests/test_direction.py deleted (direction stage replaced)
+test_direction::D9: same locus (CDKN2B -> CDKN2A: sign 0, grade C, the alert); the knockouts' cells keep their sign	-	-	D3: tests/test_direction.py deleted (direction stage replaced)
+test_direction::D10: an expression programme (> 10 overlapping line sets): sign 0, grade C; the planted natural knockout stays B	-	-	D3: tests/test_direction.py deleted (direction stage replaced)
+test_direction::D11: the natural knockouts' random controls (rates per bin, shares, line sets)	-	-	D3: tests/test_direction.py deleted (direction stage replaced)
+test_direction::D12: allele groups (KRAS codon G12, KRAS G13D; no G12C group of 2 lines)	-	-	D3: tests/test_direction.py deleted (direction stage replaced)
+test_direction::D13: KRAS codon 12 -> response to the planted MEK inhibitor at its two planted doses; one dose only; selectivity.parquet	-	-	D3: tests/test_direction.py deleted (direction stage replaced)
+test_direction::D14: gene_tests.parquet counts each gene's tests and edges	-	-	D3: tests/test_direction.py deleted (direction stage replaced)
+test_direction::D15: group words with the composition of the lines and the missense note	-	-	D3: tests/test_direction.py deleted (direction stage replaced)
+test_direction::D16: natural knockouts and drug targets say 'may'; genotype readings keep 'activity'	-	-	D3: tests/test_direction.py deleted (direction stage replaced)
+test_direction::D17: translation inhibitors' share of the evidence and their alert	-	-	D3: tests/test_direction.py deleted (direction stage replaced)
+test_direction::README documents selectivity.parquet and gene_tests.parquet and the distinct tests	-	-	D3: tests/test_direction.py deleted (direction stage replaced)

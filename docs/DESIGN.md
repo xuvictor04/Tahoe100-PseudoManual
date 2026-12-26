@@ -28,7 +28,7 @@ e1e107c vault imports the first and copies the notes into `vault/`.
 <!-- /gen:stages -->
 
 <!-- gen:stages suite-lists -->
-Status of the suite-list rule: in force in packages space; the e1e107c modules of packages comparisons, xref,
+Status of the suite-list rule: in force in packages space, comparisons; the e1e107c modules of packages xref,
 validate-genotype, vault, map, lookups, explorer-data read `tahoemap/data/control_sets.json` or
 `tahoemap/data/drug_classes.json` with or without `--with-suite-lists` until their package lands.
 <!-- /gen:stages -->
@@ -81,7 +81,7 @@ part marks the package as landed.
    (package space, contract 2.0.0).
 8. `comparisons`: groups of lines compared and per-line values correlated; every test with its p and q. Writes
    `comparisons/`; reads `atlas/`, `atlas/effects/`, `tensor/`, `tables/`, `embed/`, `relations/`, `graph/`; reads from
-   the Tahoe source: none; status: e1e107c behaviour until package comparisons lands.
+   the Tahoe source: none; status: converted (package comparisons, contract 2.0.0).
 9. `reference`: source records (HGNC, Ensembl, UniProt, NCBI, gene sets, STRING, Compara, ChEMBL, Tahoe metadata)
    matched to tokens and drugs. Writes `reference/`; reads `atlas/`, `atlas/effects/`; reads from the Tahoe source: gene
    and drug metadata (every column except the AI-written approval-notes column); status: converted (package reference,
@@ -105,14 +105,12 @@ part marks the package as landed.
     `tensor/`, `tables/`, `embed/`, `relations/`, `graph/`, `comparisons/`, `reference/`, `xref/`, `validation/`,
     `vault/`, `map/`; reads from the Tahoe source: none; status: e1e107c behaviour until package explorer-data lands.
 
-Order a run uses at this commit (`common.active_stages()`): build, effects, tensor, reference, tables, embed, relations,
-graph, direction, validate, vault, map, explorer.
+Order a run uses at this commit (`common.active_stages()`): build, effects, tensor, tables, embed, relations, graph,
+comparisons, reference, validate, vault, map, explorer.
 
 Substitutions in force while packages land:
 
-- direction runs in the place of comparisons (tahoemap/comparisons.py does not exist yet).
 - xref is left out (tahoemap/xref.py does not exist yet).
-- reference runs right after tensor (a numeric stage module is not converted yet).
 <!-- /gen:stages -->
 
 Each stage writes `stages/<stage>.json` (version, contract, options in force, minutes) and `<folder>/info.json`
@@ -180,8 +178,9 @@ ids beside the numbers with the rule and the thresholds in effect: the vault, th
 dossier and the validation report. Format, storage, thresholds and test modes: [flags.md](flags.md).
 
 <!-- gen:flags-index -->
-Flag ids in the merged registry: 59, in 4 package parts:
+Flag ids in the merged registry: 80, in 5 package parts:
 
+- [docs/flags/comparisons.md](flags/comparisons.md): 21 flag ids
 - [docs/flags/core.md](flags/core.md): 33 flag ids
 - [docs/flags/reference.md](flags/reference.md): 10 flag ids
 - [docs/flags/space.md](flags/space.md): 4 flag ids
@@ -207,7 +206,7 @@ Status of `xref`: e1e107c behaviour until package xref lands.
 <!-- /gen:stages -->
 
 <!-- gen:stages suite-lists -->
-Status of the suite-list rule: in force in packages space; the e1e107c modules of packages comparisons, xref,
+Status of the suite-list rule: in force in packages space, comparisons; the e1e107c modules of packages xref,
 validate-genotype, vault, map, lookups, explorer-data read `tahoemap/data/control_sets.json` or
 `tahoemap/data/drug_classes.json` with or without `--with-suite-lists` until their package lands.
 <!-- /gen:stages -->
@@ -262,13 +261,12 @@ Status of the space stages (`embed`, `relations`, `graph`): converted (package s
 <!-- /gen:stages -->
 
 <!-- gen:stages comparisons -->
-Status of `comparisons`: e1e107c behaviour until package comparisons lands.
+Status of `comparisons`: converted (package comparisons, contract 2.0.0).
 <!-- /gen:stages -->
 
 <!-- gen:stages direction-modules -->
 Status of the e1e107c modules of the direction stage: `tahoemap/direction.py`, `tahoemap/direction_view.py` are in the
-repository until package explorer-data lands and deletes them; until then e1e107c surfaces import them, and a run uses
-the direction stage in the place of comparisons until package comparisons lands.
+repository until package explorer-data lands and deletes them; until then e1e107c surfaces import them.
 <!-- /gen:stages -->
 
 ## 9. What was removed and why
@@ -292,17 +290,16 @@ e1e107c vault imports the first and copies the notes into `vault/`.
 <!-- /gen:stages -->
 
 <!-- gen:stages comparisons -->
-Status of `comparisons`: e1e107c behaviour until package comparisons lands.
+Status of `comparisons`: converted (package comparisons, contract 2.0.0).
 <!-- /gen:stages -->
 
 <!-- gen:stages direction-modules -->
 Status of the e1e107c modules of the direction stage: `tahoemap/direction.py`, `tahoemap/direction_view.py` are in the
-repository until package explorer-data lands and deletes them; until then e1e107c surfaces import them, and a run uses
-the direction stage in the place of comparisons until package comparisons lands.
+repository until package explorer-data lands and deletes them; until then e1e107c surfaces import them.
 <!-- /gen:stages -->
 
 <!-- gen:stages suite-lists -->
-Status of the suite-list rule: in force in packages space; the e1e107c modules of packages comparisons, xref,
+Status of the suite-list rule: in force in packages space, comparisons; the e1e107c modules of packages xref,
 validate-genotype, vault, map, lookups, explorer-data read `tahoemap/data/control_sets.json` or
 `tahoemap/data/drug_classes.json` with or without `--with-suite-lists` until their package lands.
 <!-- /gen:stages -->

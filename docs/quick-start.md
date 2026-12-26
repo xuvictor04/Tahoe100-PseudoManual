@@ -59,7 +59,7 @@ once the rule is in force (status below). The times of each command are in
 [testing.md](testing.md#1-commands-and-times).
 
 <!-- gen:stages suite-lists -->
-Status of the suite-list rule: in force in packages space; the e1e107c modules of packages comparisons, xref,
+Status of the suite-list rule: in force in packages space, comparisons; the e1e107c modules of packages xref,
 validate-genotype, vault, map, lookups, explorer-data read `tahoemap/data/control_sets.json` or
 `tahoemap/data/drug_classes.json` with or without `--with-suite-lists` until their package lands.
 <!-- /gen:stages -->
@@ -76,6 +76,7 @@ validate-genotype, vault, map, lookups, explorer-data read `tahoemap/data/contro
 - `python3 tests/test_tables_rules.py`: package tables, kind unit, required land
 - `python3 tests/test_docs.py`: package docs, kind unit, required land
 - `python3 tests/test_relations_rules.py`: package space, kind unit, required land
+- `python3 tests/test_comparisons.py`: package comparisons, kind unit, required land
 
 Legacy scripts without a TEST dict, run by `tests/run_tests.py` as one block each: `tests/test_mechanisms.py`,
 `tests/test_validate_rules.py`, `tests/test_export.py`, `tests/test_windows.py`.
@@ -232,6 +233,7 @@ changes and every stage after it.
 | `--with-line-dd` / `--no-line-dd` | off | explorer | - | explorer: also the optional volume data_dd (per drug-dose, every gene's value in every cell line; about 4.3 GB on the real data); export --explorer: publish it too |
 | `--with-pooled-r` / `--no-pooled-r` | off | explorer | - | explorer: also d/pooledr.js, a helper that ranks every gene by pooled-profile correlation (about 40 MB on the real data) |
 | `--pages-max-mb` | none | - | explorer | explorer: the most the web volume may hold, in MiB of 1,048,576 bytes (default 905 MiB = 0.949 GB: GitHub Pages publishes sites up to 1 GB, so the default leaves about 50 MB to spare). Above it, parts move to the data volume; nothing is dropped. If moving is not enough, the stage stops and says what is too large |
+| `--response-drugdoses` | 10 | comparisons | comparisons | comparisons: drug-doses selected per gene for its responses (a number 1..D, or 'all' = D) |
 | `--plate-factor-min-cpm` | 0.0 | effects | - | effects: tokens whose pooled CPM is below X are left out of the median ratio that gives each plate-dose group's factor (default 0: every token; the e1e107c method used 2) |
 | `--allow-token-overflow` | off | build | - | build: drop list entries whose token id is outside the gene metadata's range and record their count (default: stop) |
 | `--list` | off | - | - | sources: print only the include patterns of the Tahoe files to download, one per line (commands: sources) |
@@ -358,14 +360,14 @@ at once, and chunk sizes grow with `--memory-gb`; the notes of each estimate bel
 | embed | 1.02 | 0.25 | 0.00 | not measured | need() estimate |
 | relations | 1.72 | 0.47 (bound 0.62) | 0.00 | not measured | need() estimate |
 | graph | 1.74 | 0.59 (bound 7.26) | 0.00 | not measured | need() estimate |
-| comparisons | - | - | - | - | not estimated (legacy module) |
+| comparisons | 2.24 | 9.29 (bound 18.97) | 1.40 | not measured | need() estimate |
 | reference | 1.27 | 0.21 (bound 0.57) | 0.08 | not measured | need() estimate; downloads cache 0.25 GB |
 | xref | - | - | - | - | not estimated (legacy module) |
 | validate | - | - | - | - | not estimated (legacy module) |
 | vault | - | - | - | - | not estimated (legacy module) |
 | map | - | - | - | - | not estimated (legacy module) |
 | explorer | - | - | - | - | not estimated (legacy module) |
-| 8 estimated stages | 1.75 (largest) | 137.12 (sum; bound 144.30) | - | - | sum of the rows above |
+| 9 estimated stages | 2.24 (largest) | 146.41 (sum; bound 163.26) | - | - | sum of the rows above |
 
 Notes of the estimates (each stage's `need()` notes; counts that depend on the machine are evaluated for 4 CPUs and 15
 GB of physical memory, `--memory-gb` default 12; "here" in a note means that machine):
@@ -386,6 +388,17 @@ GB of physical memory, `--memory-gb` default 12; "here" in a note means that mac
 - relations: rows bound 6,271,300 (every token with a vector)
 - graph: peak phase T
 - graph: module arrays at NM_DESIGN = 1000 modules (design estimate); bound at floor(G / MIN_MODULE) = 12,542
+- comparisons: estimates: S0 = round(0.319 G) = 20,005, T_r = 300 S0, R2 = 2 G min(top, G - 1) = 12,542,600
+- comparisons: load: 0.946 GB
+- comparisons: A selection: 0.389 GB
+- comparisons: B stream: 0.649 GB
+- comparisons: C correction: 0.938 GB
+- comparisons: D sets: 1.259 GB
+- comparisons: E set tests: 2.113 GB
+- comparisons: F families: 2.156 GB
+- comparisons: G pairs: 1.091 GB
+- comparisons: G level_dd: 1.727 GB
+- comparisons: response_drugdoses 10: each G x K x L float32 array 0.125 GB (all = D at the real size: about 14 GB each)
 - reference: downloads counted only when not cached; row counts from the cache sidecars when present, else NEED_PLAN
 - reference: phases (GB, with the interpreter): gene_tables 0.766, string 0.902, compara 1.156, legacy 1.267; peak
   legacy
