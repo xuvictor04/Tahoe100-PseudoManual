@@ -7,6 +7,7 @@ Worktree /tmp/claude-0/s/755430931814/scratchpad/wt/docs, branch obj/docs; work 
 - 02:25 UTC started fresh from finalized b103f489.
 - 03:00 all owned files written; core--10 applied; requests docs--1 (map), docs--2 (vault) filed.
 - 03:20 DELIVERED: plan/deliveries/docs.md committed (c3977e74); final run_tests at e34bf034 done.
+- 04:16 fix step done (head 7971a0d4): review answered in plan/reviews/docs.md, delivery section 12.
 
 ## Done (item ids)
 - All 108 items of the reading file (table in plan/deliveries/docs.md section 2).
@@ -52,6 +53,11 @@ Worktree /tmp/claude-0/s/755430931814/scratchpad/wt/docs, branch obj/docs; work 
   restarts: rerun it. Left: review answers in plan/reviews/docs.md, delivery update, final save.
 - 04:00 review answers (plan/reviews/docs.md "Answers of the builder") and delivery sections 1, 2, 9, 10, 11 updated
   and committed; left: run_tests numbers into delivery 7 + new section 12 and the review's acceptance paragraph.
+- 04:14 run_tests --seed 0 (56811a54): 183 PASS, 5 FAIL, 261 SKIP, 0 WARN, 16 LEGACY, 3 RETIRED, 0 RETIRED_PENDING;
+  vs the delivery run only the 4 new test_docs checks (PASS). obj/space bc77f580 + docs files: 18 PASS after
+  --regenerate (before: only generated_current FAIL).
+- 04:16 FIX STEP DONE: delivery sections 7, 9-12 and review answers committed (52a259eb, 7971a0d4); test_docs 18 PASS,
+  --regenerate 0 changed. Responses: R1-R6 fixed (R5 with request docs--3 to contract for the cli --stream help).
 
 ## Independent review
 - 03:13 UTC review started (head c3977e74). test_docs 14 PASS reproduced on an archive copy; generated_current PASS
