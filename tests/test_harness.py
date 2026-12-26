@@ -62,7 +62,7 @@ def _write(root, files):
 
 
 def run_pair(base_files, var_files, specs, mode, variant="", relabel=None, inner_specs=None, entities=None,
-             tie_rep=None, stages=None):
+             tie_rep=None, stages=None, flag_sources=None, gene_labels=None):
     tmp = tempfile.mkdtemp(prefix="tm_ctl_")
     try:
         b, v = os.path.join(tmp, "base"), os.path.join(tmp, "var")
@@ -71,7 +71,8 @@ def run_pair(base_files, var_files, specs, mode, variant="", relabel=None, inner
         _write(b, base_files)
         _write(v, var_files)
         return CO.compare(b, v, mode, relabel=relabel, stages=stages, variant=variant, specs=specs,
-                          inner_specs=inner_specs, entities=entities, tie_rep=tie_rep)
+                          inner_specs=inner_specs, entities=entities, tie_rep=tie_rep, flag_sources=flag_sources,
+                          gene_labels=gene_labels)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -347,6 +348,107 @@ def controls():
     out.extend(root_controls())
     out.extend(container_controls())
     out.extend(key_source_controls())
+    out.extend(xref_flag_controls())
+    out.extend(label_order_controls())
+    return out
+
+
+TOPS = FileSpec("toy/tops.parquet", "toy", keys=("dd",), columns=(
+    Col("dd", "int32", "key", entity="dd"),
+    Col("top", "string", "label", entity="gene", label_field="symbol", key_list="; ")))
+GMT = FileSpec("toy/sig.gmt", "toy", kind="gmt", text_rule="labels_mapped")
+LINE_EFF = FileSpec("toy/line_eff.parquet", "toy", keys=("col",), columns=(
+    Col("col", "int32", "key", entity="gene"), Col("fl", "string", "flag"),
+    Col("symbol", "string", "label", entity="gene", label_field="symbol"), Col("v", "float64", "value")))
+
+
+def label_order_controls():
+    """Controls 30-32: (30, request tables--2) a token's several symbols joined by ';' in a labels_mapped text compare
+    as a multiset after relabelling; another symbol in the run stays DIFF. (31, tables--4) two tokens of one key tie
+    group that swap places in a key_list label list and in a GMT line give SAME (P); the same swap between two
+    untied tokens gives DIFF. (32, tables--5) two rows of one tie group whose flag column differs between the runs
+    (inert mode): the label column SAME, as the flag column no longer pairs the rows; a changed label stays DIFF."""
+    out = []
+    rm = _rmap(gene__symbol={"SYNTH0955": "SNS4", "SYNTH0955B": "SKM2", "SYNTH0178": "SNS5"})
+    r = CO.compare_text("a\tSYNTH0955;SYNTH0955B\n", "a\tSKM2;SNS4\n", relabel=rm, variant="N",
+                        mode="invariance", is_path=False, kind="gmt")
+    out.append((30, "several symbols of one token in the other order after relabelling (N)", "SAME",
+                status_of(r, "text")))
+    r = CO.compare_text("a\tSYNTH0955;SYNTH0955B\n", "a\tSKM2;SNS5\n", relabel=rm, variant="N",
+                        mode="invariance", is_path=False, kind="gmt")
+    out.append((30, "another symbol in a token's symbol run (N)", "DIFF", status_of(r, "text")))
+    tie = _gene_ties([0, 1, 2, 2])
+    labels = lambda o: [(0, "A"), (1, "B"), (2, "C"), (3, "D")]     # noqa: E731
+    tb = _t(dd=pa.array([0], pa.int32()), top=["A; C; D; B"])
+    for name, v, want in (("tied tokens swapped", "A; D; C; B", "SAME"), ("untied tokens swapped", "B; C; D; A",
+                                                                         "DIFF")):
+        r = run_pair({"toy/tops.parquet": tb}, {"toy/tops.parquet": _t(dd=pa.array([0], pa.int32()), top=[v])},
+                     [TOPS], "invariance", "P", tie_rep=tie, gene_labels=labels)
+        out.append((31, f"{name} in a key_list label list (P)", want, status_of(r, "top")))
+    gb = "s1\td\tA\tC\tD\tB\n"
+    for name, v, want in (("tied tokens swapped", "s1\td\tA\tD\tC\tB\n", "SAME"),
+                          ("untied tokens swapped", "s1\td\tB\tC\tD\tA\n", "DIFF")):
+        r = run_pair({"toy/sig.gmt": gb}, {"toy/sig.gmt": v}, [GMT], "invariance", "P", tie_rep=tie,
+                     gene_labels=labels)
+        out.append((31, f"{name} in a GMT line (P)", want, status_of(r, "text")))
+    tie3 = _gene_ties([0, 1, 1])
+    eb = _t(col=pa.array([0, 1, 2], pa.int32()), fl=["", "x", ""], symbol=["A", "B", "C"], v=[1.0, 2.0, 2.0])
+    ev = _t(col=pa.array([0, 1, 2], pa.int32()), fl=["", "", "x"], symbol=["A", "B", "C"], v=[1.0, 2.0, 2.0])
+    ev2 = _t(col=pa.array([0, 1, 2], pa.int32()), fl=["", "", "x"], symbol=["A", "B", "Z"], v=[1.0, 2.0, 2.0])
+    r = run_pair({"toy/line_eff.parquet": eb}, {"toy/line_eff.parquet": ev}, [LINE_EFF], "inert", tie_rep=tie3)
+    out.append((32, "flag column differs inside a tie group (inert): label column", "SAME", status_of(r, "symbol")))
+    out.append((32, "flag column differs inside a tie group (inert): flag column", "EXCLUDED_FLAG",
+                status_of(r, "fl")))
+    r = run_pair({"toy/line_eff.parquet": eb}, {"toy/line_eff.parquet": ev2}, [LINE_EFF], "inert", tie_rep=tie3)
+    out.append((32, "a label changed inside a tie group (inert)", "DIFF", status_of(r, "symbol")))
+    return out
+
+
+XFLAG_REC = FileSpec("toy/flags/zz_x_record.parquet", "toy", package="toy", keys=("col",), columns=(
+    Col("col", "int32", "key", entity="gene"), Col("n_candidates", "int16", "flag_record")))
+XFLAG_MASK = FileSpec("toy/flags/zz_x.npy", "toy", package="toy", kind="npy", axes=("gene",),
+                      columns=(Col("mask", "bool", "flag"),))
+XFLAG_IDS = FileSpec("toy/genes_ids.parquet", "toy", package="toy", keys=("col",), columns=(
+    Col("col", "int32", "key", entity="gene"), Col("flag_ids", "string", "flag"), Col("v", "float64", "value")))
+
+
+def xref_flag_controls():
+    """Control 29 (request reference--5): the files of a flag whose registry source starts with 'xref:' (mask, record
+    columns and rows) and the flag-role columns of its package's files give XREF_LABEL on difference in R (and X,
+    which compares numeric stages only); the same files of a flag with source 'numeric' (negative control) and the
+    xref flag in N stay DIFF; a value column of the same file stays DIFF."""
+    out = []
+    xs = {"zz_x": ("xref:toy", "toy")}
+    ns = {"zz_x": ("numeric", "toy")}
+    rb = _t(col=pa.array([0, 1, 2], pa.int32()), n_candidates=pa.array([4, 1, 2], pa.int16()))
+    rv = _t(col=pa.array([0, 1, 2], pa.int32()), n_candidates=pa.array([2, 1, 2], pa.int16()))
+    rv2 = _t(col=pa.array([0, 1], pa.int32()), n_candidates=pa.array([4, 1], pa.int16()))
+    mb, mv = np.array([True, False, True]), np.array([True, True, True])
+    ib = _t(col=pa.array([0, 1], pa.int32()), flag_ids=["zz_x", ""], v=[1.0, 2.0])
+    iv = _t(col=pa.array([0, 1], pa.int32()), flag_ids=["", ""], v=[1.0, 2.0])
+    iv2 = _t(col=pa.array([0, 1], pa.int32()), flag_ids=["zz_x", ""], v=[1.0, 2.5])
+    rel_r, rel_m, rel_i = "toy/flags/zz_x_record.parquet", "toy/flags/zz_x.npy", "toy/genes_ids.parquet"
+    ents = {"gene": "gene"}
+    r = run_pair({rel_r: rb}, {rel_r: rv}, [XFLAG_REC], "invariance", "R", flag_sources=xs)
+    out.append((29, "xref flag record field differs (R)", "XREF_LABEL", status_of(r, "n_candidates")))
+    r = run_pair({rel_r: rb}, {rel_r: rv}, [XFLAG_REC], "invariance", "R", flag_sources=ns)
+    out.append((29, "numeric flag record field differs (R)", "DIFF", status_of(r, "n_candidates")))
+    r = run_pair({rel_r: rb}, {rel_r: rv}, [XFLAG_REC], "invariance", "N", flag_sources=xs)
+    out.append((29, "xref flag record field differs (N)", "DIFF", status_of(r, "n_candidates")))
+    r = run_pair({rel_r: rb}, {rel_r: rv2}, [XFLAG_REC], "invariance", "R", flag_sources=xs)
+    out.append((29, "xref flag record rows differ (R)", "XREF_LABEL", status_of(r, "rows")))
+    r = run_pair({rel_r: rb}, {rel_r: rv2}, [XFLAG_REC], "invariance", "R", flag_sources=ns)
+    out.append((29, "numeric flag record rows differ (R)", "DIFF", status_of(r, "rows")))
+    r = run_pair({rel_m: mb}, {rel_m: mv}, [XFLAG_MASK], "invariance", "R", entities=ents, flag_sources=xs)
+    out.append((29, "xref flag mask differs (R)", "XREF_LABEL", status_of(r, "values")))
+    r = run_pair({rel_m: mb}, {rel_m: mv}, [XFLAG_MASK], "invariance", "R", entities=ents, flag_sources=ns)
+    out.append((29, "numeric flag mask differs (R)", "DIFF", status_of(r, "values")))
+    r = run_pair({rel_i: ib}, {rel_i: iv}, [XFLAG_IDS], "invariance", "R", flag_sources=xs)
+    out.append((29, "flag_ids of a package with an xref flag differ (R)", "XREF_LABEL", status_of(r, "flag_ids")))
+    r = run_pair({rel_i: ib}, {rel_i: iv}, [XFLAG_IDS], "invariance", "R", flag_sources=ns)
+    out.append((29, "flag_ids of a package without an xref flag differ (R)", "DIFF", status_of(r, "flag_ids")))
+    r = run_pair({rel_i: ib}, {rel_i: iv2}, [XFLAG_IDS], "invariance", "R", flag_sources=xs)
+    out.append((29, "a value column beside xref flag_ids differs (R)", "DIFF", status_of(r, "v")))
     return out
 
 

@@ -1447,24 +1447,20 @@ def _write(df, out, rel):
     """common.write_table; a table with Arrow list columns (_list_col) or Arrow text columns is checked the same way
     (schema.validate_frame, the list columns by their Arrow value type) and written through pyarrow (text as 'string',
     lists with the pandas metadata of an object list column) to a temporary file and common.replace_file; an empty
-    table whose only problems are its list columns (an empty object column reads as 'string' in
-    schema.validate_frame: request reference--4) is written with the declared Arrow types the same way."""
+    table with a declared list column is checked by schema.validate_frame (an empty object column has dtype "empty",
+    request reference--4) and written with the declared Arrow types the same way (pandas would write an empty object
+    column as Arrow null)."""
     from . import schema
     lists = _arrow_lists(df)
     if lists or any(isinstance(df[c].dtype, pd.StringDtype) for c in df.columns):
         _write_arrow(df, out, rel, lists)
         return
-    try:
+    spec = common._spec_or_raise(rel)
+    if len(df) or not any(c.dtype.startswith("list<") for c in spec.columns):
         common.write_table(df, out, rel)
         return
-    except schema.SchemaError:
-        if len(df):
-            raise
     import pyarrow as pa
-    spec = schema.spec_for(rel) if hasattr(schema, "spec_for") else common._spec_or_raise(rel)
-    probs = [p for p in schema.validate_frame(df, spec)
-             if not any(p == f"column {c.name}: dtype string, declared {c.dtype}" for c in spec.columns
-                        if c.dtype.startswith("list<"))]
+    probs = schema.validate_frame(df, spec)
     if probs:
         raise schema.SchemaError(f"{rel}: " + "; ".join(probs))
     types = {"string": pa.string(), "bool": pa.bool_(), "json": pa.string()}

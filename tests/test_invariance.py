@@ -128,7 +128,7 @@ def needs_missing(variant):
     return [x for x in want if x.startswith("--") and sup and x not in sup]
 
 
-def run_variant(work, variant, data, base, stage, stages, cache, keep, opts=None, surf=None):
+def run_variant(work, variant, data, base, stage, stages, cache, keep, opts=None, surf=None, integration=False):
     """One variant: data, run, compare; -> (status value for to_status, report counts, surface results).
     surf(vdata, vout, relabel) runs on the variant before its files are deleted."""
     import compare_outputs as CO
@@ -160,7 +160,7 @@ def run_variant(work, variant, data, base, stage, stages, cache, keep, opts=None
     rep = CO.compare(base, vout, "invariance", relabel=relabel, stages=stages, variant=variant)
     head_x = ""
     if variant == "X":                                  # compare() kept the numeric stages only (80 2.4)
-        rep_x = schema_complete_after(vout, stages)
+        rep_x = schema_complete_after(vout, stages, integration)
         left = ", ".join(rep.schema_only) or "none"
         head_x = f"; stages left to schema_complete: {left}" + (f"; schema_complete: {rep_x}" if rep_x else "")
     rep.to_json(os.path.join(vd, "report.json"))
@@ -182,16 +182,18 @@ def run_variant(work, variant, data, base, stage, stages, cache, keep, opts=None
 SCHEMA_AFTER = ("reference", "xref", "validate", "vault", "map", "explorer")
 
 
-def schema_complete_after(out, stages):
+def schema_complete_after(out, stages, integration=False):
     """Variant X (5.2 step 4): test_contract.schema_complete(out) for the stages after comparisons; '' when the
-    contract test is absent or no such stage is converted, else "<STATUS> <detail>"."""
+    contract test is absent or no such stage is converted, else "<STATUS> <detail>" with the status of the check's
+    (status, detail) pair as it is (LEGACY a FAIL in integration mode; _helpers.status_pair)."""
     if not any(s in SCHEMA_AFTER and H.stage_converted(s) for s in stages):
         return ""
     try:
         import test_contract as TC
     except ImportError:
         return ""
-    st, det = H.to_status("test_invariance::X", TC.schema_complete(out))
+    integ = integration or os.environ.get("TAHOEMAP_INTEGRATION") == "1"
+    st, det = H.status_pair("test_invariance::X", TC.schema_complete(out), integ)
     return f"{st} {det}"[:400]
 
 
@@ -290,9 +292,11 @@ def _run_variants(work, a, variants, stages, stage, put):
                 if not obase[1]:
                     put(v, (False, f"option base run failed: {obase[2]}"))
                     continue
-                value, _c, extra = run_variant(work, v, data, obase[0], stage, stages, cache, a.keep, opts=opts)
+                value, _c, extra = run_variant(work, v, data, obase[0], stage, stages, cache, a.keep, opts=opts,
+                                               integration=a.integration)
             else:
-                value, _c, extra = run_variant(work, v, data, base, stage, stages, cache, a.keep, surf=surf)
+                value, _c, extra = run_variant(work, v, data, base, stage, stages, cache, a.keep, surf=surf,
+                                               integration=a.integration)
         except Exception as e:  # noqa: BLE001
             value = e
         put(v, value)
@@ -420,6 +424,10 @@ def surface_compare(a, v, data, base, vdata, vout, relabel, cache):
     out = []
     ents = planted_entities(data)
     pb, pv = H.Planted(data, base), H.Planted(vdata, vout)
+    # the entities are base identities (of the base truth): the variant's names come through its relabel map in every
+    # variant, also where its truth was rewritten in variant labels (N, K, P, D: labels_of 'variant', so Planted maps
+    # nothing by default and the base names reached the variant; request amend-r3--1)
+    pv.mapping = pv.relabel is not None
     for what, on in (("dossier", getattr(a, "dossier", False)), ("lookups", getattr(a, "lookups", False))):
         if not on:
             continue

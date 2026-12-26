@@ -1,7 +1,7 @@
 FROM: reference
 TARGET FILE: tests/retire/tables.txt
 OWNER PACKAGE: tables
-STATUS: open
+STATUS: applied in amend-r3
 ROUND: 3
 ITEM: TESTS-64, TESTS-65, TESTS-112 (50-reference-xref 8.6, request reference--1)
 CHANGE: the legacy blocks broken by tables C2 that test cross-reference content get retire lines whose replacements
@@ -18,4 +18,10 @@ CHANGE: the legacy blocks broken by tables C2 that test cross-reference content 
   blocks that read those words cannot pass on the converted output.
 TEST: `python3 tests/run_tests.py --seed 0`: the four blocks are RETIRED_PENDING (replacement file test_xref.py not
   written yet) in rounds 3-4 and RETIRED from round 5; `test_harness::retire_entries` passes.
-ANSWER:
+ANSWER: No file change was needed: `tests/retire/tables.txt` already holds the three entries as written
+  (`checks::(l) ...` -> `test_xref::drug_annotation_view`, `checks::(n) ...` -> `test_xref::dd_annotation_flags`,
+  `test_fix_back::f2` -> `test_xref::translation_flags`, until `-`), added by the tables package in its build with
+  reasons citing this request. `test_fix_back::per_line_rise` gets no entry: the request asks for it only if it
+  fails on tables' output, and the block (a unit block on `tables.flag_strings`) passes ("pooled sign [rise, rise];
+  each cell's own sign [rise, '']"). `test_harness::retire_entries`: PASS (tests/retire: 63 entries, 0 problems). In
+  the plain `run_tests.py --seed 0` the four blocks SKIP ("pipeline failed": request core--4 stops the last stage).

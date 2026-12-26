@@ -8,8 +8,9 @@ kinds (every kind builds for the planted entities, chosen by key from the truth 
 G3 / G4 / P1 / P4 / G8 equal their source cells to the float32 bit, also after a 9-digit text round trip),
 planted_responder (the G3 first row of a planted gene is a planted drug at its top dose, z equal to DD_z[dd, col]),
 orders (ties share a rank, key order, NaN last and counted), caps (k of N lines; --top all shows N; flags change no
-row), no_banned_words (dossier texts and the owned sources), legacy_and_converted (legacy readers on the fixture;
-a surface part on a frame with converted columns; a landed part with an e1e107c stamp keeps the legacy reader),
+row), no_banned_words (dossier texts and the owned sources), legacy_and_converted (on the fixture each section from
+the landed part of its package exactly when source() gives "converted", else from its legacy reader; a surface part on
+a frame with converted columns; a landed part with an e1e107c stamp keeps the legacy reader),
 twins_beside (each corrected array column with its twin beside it), line_lists (L3 counts, L7 component tokens),
 notes (G7, G8, G9, D1 notes; the per-KIND docstring), peak_real_width (every kind below 0.4 GB and 10 s at G =
 62,713), comparisons, writes_nothing, review_remainder_imports, cellosaurus_link, cache_invalidation.
@@ -455,12 +456,25 @@ def no_banned_words(ctx):
 def legacy_and_converted(ctx):
     out = _need_out(ctx)
     S = _S()
-    from tahoemap import schema, surface_parts
+    from tahoemap import common, schema, surface_parts
     ents, _m = _planted(ctx)
     gene = [k for kind, k in ents if kind == "gene"][0]
-    legacy = _secs(out, "gene", gene)
-    src = {s.source for s in legacy if s.sid != "C"}
-    conv_sids = [s.sid for s in legacy if s.source == "converted"]
+    # the fixture as it is (contract 6.2; requests reference--6, tables--3): a section comes from the surface part of
+    # its package exactly when source() gives "converted" for its stage on this OUT and surface_parts.section(sid)
+    # returns a reader (the part exists and its package has landed); every other section from its legacy reader (an
+    # absent optional input: the placeholder, source legacy)
+    S._build_cached.cache_clear()
+    fixture = _secs(out, "gene", gene)
+    src = {s.source for s in fixture if s.sid != "C"}
+    conv_sids = sorted({s.sid for s in fixture if s.source == "converted"}, key=lambda x: (x[0], int(x[1:] or 0)))
+    src_p = []
+    for s in fixture:
+        if s.sid == "C":
+            continue
+        part = S.source(out, s.sid) == "converted" and surface_parts.section(s.sid) is not None
+        want = "converted" if part and not s.absent else "legacy"
+        if s.source != want:
+            src_p.append(f"{s.sid}: {s.source}, want {want}")
     # a surface part (tables) on a frame with the converted gene_dd columns (20-tables 2.2): the dispatch uses it,
     # the rendering prints its q from log10_q_up and its flag_ids as the Flags column
     frame = pd.DataFrame({"dd": [3, 1, 2, 0], "z": [2.0, 4.0, 2.0, np.nan], "z_unscaled": [1.9, 3.8, 2.1, np.nan],
@@ -480,13 +494,23 @@ def legacy_and_converted(ctx):
     mod.__spec__ = importlib.machinery.ModuleSpec(name, None)
     mod.SECTIONS = {"G3": g3}
     old_landed = schema.landed_packages
-    from tahoemap import common
     old_stamp, old_conv = common.read_stamp, common.is_converted
+    old_mod = sys.modules.get(name)
     tstamp = dict(old_stamp(out, "tables") or {})
-    sys.modules[name] = mod
-    schema.landed_packages = lambda: set(old_landed()) | {"tables"}
+
+    def e1e_tables(o, st):
+        # an e1e107c tables stamp (contract key, version 7) whatever this OUT's tables stamp is (request tables--3)
+        if st == "tables":
+            return dict(tstamp, version=S.E1E107C_VERSION["tables"], contract=common.CONTRACT)
+        return old_stamp(o, st)
     rule_p = []
     try:
+        # the reference of case (a): every tables section from its legacy reader (an e1e107c tables stamp)
+        common.read_stamp = e1e_tables
+        S._build_cached.cache_clear()
+        legacy = _secs(out, "gene", gene)
+        sys.modules[name] = mod
+        schema.landed_packages = lambda: set(old_landed()) | {"tables"}
         # (a) review F7: the part has landed, but this output's tables stage is the e1e107c one (its stamp carries a
         # contract key, version 7): the legacy reader of this module
         S._build_cached.cache_clear()
@@ -512,22 +536,26 @@ def legacy_and_converted(ctx):
     finally:
         schema.landed_packages = old_landed
         common.read_stamp, common.is_converted = old_stamp, old_conv
-        sys.modules.pop(name, None)
+        if old_mod is None:
+            sys.modules.pop(name, None)
+        else:
+            sys.modules[name] = old_mod
         S._build_cached.cache_clear()
     p3 = [s for s in part_legacy if s.sid == "G3"][0]
     c3 = [s for s in conv if s.sid == "G3"][0]
     l3 = [s for s in legacy if s.sid == "G3"][0]
     text = S.to_markdown([c3])
     titles_equal = [s.title for s in conv] == [s.title for s in legacy]
-    legacy_kept = p3.source == "legacy" and p3.rows.equals(l3.rows)
-    ok = (src == {"legacy"} and not conv_sids and c3.source == "converted" and titles_equal and legacy_kept
+    legacy_kept = l3.source == "legacy" and p3.source == "legacy" and p3.rows.equals(l3.rows)
+    ok = (not src_p and c3.source == "converted" and titles_equal and legacy_kept
           and c3.rows["dd"].tolist() == [1, 2, 3] and "q_up" in text and "3e-61" in text
           and "dd_gene_vehicle_ref_sign_differs" in text and c3.title == l3.title and not rule_p)
-    return ok, (f"fixture: sources {sorted(src)} ({len(legacy)} sections); toy part landed with the e1e107c tables "
-                f"stamp: G3 source {p3.source}, rows equal to the legacy reader {legacy_kept}; with a converted "
-                f"stamp: G3 source {c3.source}, rows {c3.rows['dd'].tolist()}, titles equal {titles_equal}, q text "
-                f"{'3e-61' in text}, flag id shown {'dd_gene_vehicle_ref_sign_differs' in text}; source() rule over "
-                f"{len(S.E1E107C_VERSION)} stages: {len(rule_p)} problems {rule_p[:3]}")
+    return ok, (f"fixture: sources {sorted(src)} ({len(fixture)} sections), converted {conv_sids}, "
+                f"{len(src_p)} sections against source() and the landed parts {src_p[:3]}; toy part landed with an "
+                f"e1e107c tables stamp: G3 source {p3.source}, rows equal to the legacy reader {legacy_kept}; with a "
+                f"converted stamp: G3 source {c3.source}, rows {c3.rows['dd'].tolist()}, titles equal {titles_equal}, "
+                f"q text {'3e-61' in text}, flag id shown {'dd_gene_vehicle_ref_sign_differs' in text}; source() "
+                f"rule over {len(S.E1E107C_VERSION)} stages: {len(rule_p)} problems {rule_p[:3]}")
 
 
 def _toy_out(tmp, drop=()):

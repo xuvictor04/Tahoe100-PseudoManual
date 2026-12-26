@@ -452,7 +452,8 @@ def pandas_dtype(dtype: str):
 
 
 def dtype_of_series(s) -> str:
-    """The schema dtype name of a pandas column (list columns by their first non-null element)."""
+    """The schema dtype name of a pandas column (list columns by their first non-null element); "empty" for an object
+    column with no non-null value (an empty table read back from Parquet): it has no element type."""
     import numpy as np
     import pandas as pd
     dt = s.dtype
@@ -464,7 +465,7 @@ def dtype_of_series(s) -> str:
         return "string"
     vals = s.dropna()
     if not len(vals):
-        return "string"
+        return "empty"
     v = vals.iloc[0]
     if isinstance(v, str):
         return "string" if all(isinstance(x, str) for x in vals) else "mixed"
@@ -483,6 +484,8 @@ def _dtype_ok(want, got):
         return got in ("float32", "float16")
     if want == got:
         return True
+    if got == "empty":                                  # no value: any declared text, json or list type
+        return want in ("string", "json") or want.startswith("list<")
     if want.startswith("list<") and got == "list<int32>":
         return True                                     # an empty list has no element type
     return False

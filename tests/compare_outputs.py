@@ -377,8 +377,8 @@ def _all_text_map(relabel):
     return m
 
 
-def _trie_regex(words):
-    """One regular expression matching any of the words, longest first, alternatives merged by common prefix."""
+def _trie_body(words):
+    """The alternation of the words (merged by common prefix, longer alternatives first) without boundaries."""
     trie = {}
     for w in words:
         node = trie
@@ -394,9 +394,81 @@ def _trie_regex(words):
             return ""
         body = alts[0] if len(alts) == 1 and not end else "(?:" + "|".join(alts) + ")"
         return body + ("?" if end and alts else "")
+    return build(trie) if words else None
+
+
+def _trie_regex(words):
+    """One regular expression matching any of the words as whole tokens, longest first, alternatives merged by
+    common prefix."""
     if not words:
         return None
-    return re.compile(r"(?<![A-Za-z0-9_])(?:" + build(trie) + r")(?![A-Za-z0-9_])")
+    return re.compile(r"(?<![A-Za-z0-9_])(?:" + _trie_body(words) + r")(?![A-Za-z0-9_])")
+
+
+def _label_runs_regex(labels):
+    """Maximal runs 'L1;L2[;...]' of two or more whole-token labels joined by ';' with no space (request tables--2)."""
+    if not labels:
+        return None
+    b = "(?:" + _trie_body(labels) + r")(?![A-Za-z0-9_])"
+    return re.compile(r"(?<![A-Za-z0-9_;])" + b + "(?:;" + b + ")+(?!;)")
+
+
+TIE_MARK = "<tie {}>"
+
+
+def _gene_label_pairs(out):
+    """[(col, label)] of a real output's gene tokens: the key table's symbol and, once tables has run, the label
+    column of tables/genes.parquet (symbol; 'symbol (ensembl_id)'; 'token <id>'). [] without a key table."""
+    import pandas as pd
+    try:
+        k = importlib.import_module("tahoemap.keys").read(out, "gene", ["col", "symbol"])
+    except Exception:                                   # noqa: BLE001 - no key table: no tie labels
+        return []
+    pairs = list(zip(k["col"].astype(np.int64).tolist(), k["symbol"].tolist()))
+    p = os.path.join(out, *STAGE_DIRS["tables"].split("/"), "genes.parquet")
+    if os.path.exists(p):
+        try:
+            g = pd.read_parquet(p, columns=["col", "label"])
+            pairs += list(zip(g["col"].astype(np.int64).tolist(), g["label"].tolist()))
+        except Exception:                               # noqa: BLE001 - another layout: the key table's symbols
+            pass
+    return pairs
+
+
+def _tie_label_map(ctx, side, how):
+    """{label: '<tie g>'} of one run (request tables--4): the labels that belong only to gene tokens of one key tie
+    group of two or more tokens (g = its tie_rep), through the run's own label -> key map. how 'text': labels as the
+    labels_mapped text holds them (the variant's through ctx.text_map; multi-symbol runs sorted; no empty label);
+    else the label field of a key_list label unit (the variant's through the inverse map of that field, as
+    map_labels maps a part; the empty label included)."""
+    try:
+        rep = ctx.rep(side, "gene")
+    except LookupError:
+        return {}
+    out = ctx.base if side == "base" else ctx.var
+    pairs = (list(ctx.gene_labels(out)) if ctx.gene_labels else []) if ctx.toy else _gene_label_pairs(out)
+    if rep is None or not pairs:
+        return {}
+    rep = np.asarray(rep, dtype=np.int64)
+    size = np.bincount(rep, minlength=len(rep))
+    if how == "text":
+        tr = (lambda x: ctx.norm_runs(ctx.text_map(x))) if side == "var" else ctx.norm_runs
+    else:
+        inv = ctx.inv.get(("gene", how)) or {}
+        tr = (lambda x: inv.get(x, x)) if side == "var" else (lambda x: x)
+    groups = {}
+    for c, lab in pairs:
+        if lab is None or (isinstance(lab, float) and math.isnan(lab)) or (how == "text" and not str(lab).strip()):
+            continue
+        c = int(c)
+        tied = 0 <= c < len(rep) and size[rep[c]] > 1
+        groups.setdefault(tr(str(lab)), set()).add(("t", int(rep[c])) if tied else ("u", c))
+    res = {}
+    for t, gs in groups.items():
+        kind, g = next(iter(gs))
+        if len(gs) == 1 and kind == "t":
+            res[t] = TIE_MARK.format(g)
+    return res
 
 
 class TextMapper:
@@ -414,7 +486,8 @@ class TextMapper:
 
 # -------------------------------------------------------------------------------------------- the context
 class Ctx:
-    def __init__(self, base, var, mode, relabel, variant, specs, inner_specs, entities, tie_rep):
+    def __init__(self, base, var, mode, relabel, variant, specs, inner_specs, entities, tie_rep, flag_sources=None,
+                 gene_labels=None):
         self.base, self.var, self.mode = base, var, mode
         self.variant = variant or ""
         self.v0 = self.variant.split(":")[0] if not self.variant.startswith("chunks") else self.variant
@@ -428,6 +501,29 @@ class Ctx:
         self._reps = {}
         self.text_map = TextMapper(self.relabel)
         self.options = {"base": _stamp_options(base), "var": _stamp_options(var)}
+        self.flag_sources = _flag_sources(specs) if flag_sources is None else dict(flag_sources)
+        self.xref_flag = ""                             # scope of the file being compared (_xref_flag_scope)
+        self.gene_labels = gene_labels                  # toy outputs: callable(out) -> [(col, label)]
+        self._tie_maps = {}
+        self._runs_rx = False
+
+    def norm_runs(self, text):
+        """Request tables--2: every maximal run 'L1;L2[;...]' of base labels of the gene symbol / ensembl_id maps
+        with its parts sorted by code point (the order of a token's several symbols is not label-free)."""
+        if self._runs_rx is False:
+            labels = set()
+            for f in ("symbol", "ensembl_id"):
+                labels.update(str(v) for v in (self.inv.get(("gene", f)) or {}).values() if str(v))
+            self._runs_rx = _label_runs_regex(sorted(labels, key=len, reverse=True))
+        if self._runs_rx is None or ";" not in text:
+            return text
+        return self._runs_rx.sub(lambda mm: ";".join(sorted(mm.group(0).split(";"))), text)
+
+    def tie_labels(self, side, how):
+        k = (side, how)
+        if k not in self._tie_maps:
+            self._tie_maps[k] = _tie_label_map(self, side, how)
+        return self._tie_maps[k]
 
     def rep(self, side, entity):
         """tie_rep array of an entity in one run, None for identity; raises LookupError with the reason.
@@ -471,6 +567,46 @@ def _stamp_options(out):
     return opts
 
 
+def _flag_sources(specs):
+    """{flag id: (registry source, part)} of the flag registry for a real output; {} for toy outputs (specs given)
+    or without the contract module."""
+    if specs is not None:
+        return {}
+    try:
+        flags = importlib.import_module("tahoemap.flags")
+        return {fid: (str(e.source), str(e.part)) for fid, e in flags.registry().items()}
+    except Exception:                                   # noqa: BLE001 - no registry: no xref flags
+        return {}
+
+
+def _flag_file_id(rel):
+    """The flag id of a flag file '<folder>/flags/<id>.npy' or '<folder>/flags/<id>_record.parquet', else None."""
+    parts = rel.split("/")
+    if len(parts) < 2 or parts[-2] != "flags":
+        return None
+    for suf in ("_record.parquet", ".npy"):
+        if parts[-1].endswith(suf):
+            return parts[-1][:-len(suf)]
+    return None
+
+
+def _xref_flag_scope(ctx, spec, rel):
+    """Request reference--5 (contract 4.2, 5.6.3, 5.7): in variants R and X, 'file' for a flag file (mask, record
+    columns and rows) whose registry source starts with 'xref:' (flags computed from cross-reference matches, which
+    the unrelabelled reference cache answers differently); 'flag' for a file of a package (part) that has such flags:
+    its flag-role columns (the flag_ids written from those masks by the part's FLAG_UNIT_WRITERS, the tallies); ''
+    otherwise. Both give XREF_LABEL on difference (decide); N, K, P, D, S and chunks compare them as before."""
+    if ctx.mode != "invariance" or ctx.v0 not in ("R", "X") or not ctx.flag_sources:
+        return ""
+    fid = _flag_file_id(rel)
+    if fid is not None and fid in ctx.flag_sources:
+        return "file" if ctx.flag_sources[fid][0].startswith("xref:") else ""
+    pkg = _g(spec, "package", "")
+    if pkg and any(src.startswith("xref:") and part == pkg for src, part in ctx.flag_sources.values()):
+        return "flag"
+    return ""
+
+
 COMPOSED_NOTE = "composed labels (label_field '*', core 11.4): the composing rule is not declared"
 
 
@@ -500,6 +636,8 @@ def decide(ctx, col, differs, flag_changed_note=False):
             return "RULE", rule
         if role == "xref" and ctx.v0 in ("R", "X"):
             return "XREF_LABEL", ""
+        if ctx.xref_flag == "file" or (ctx.xref_flag == "flag" and role in FLAG_ROLES):
+            return "XREF_LABEL", ""                     # flags of an xref source in R and X (reference--5)
         if role == "option_record" and ctx.v0 == "D" and _g(col, "option", "") in ("vehicle", "*"):
             return "OPTION", ""
         if role == "option_record" and ctx.v0 == "X" and _g(col, "option", "") in ("with_suite_lists", "*"):
@@ -689,6 +827,7 @@ class SideTable:
         col = self.cols[c]
         a = self.raw(c)
         a = map_labels(self.ctx, self.side, col, a)
+        a = map_tie_labels(self.ctx, self.side, col, a)
         if entity_by_col is None and (_g(col, "entity_by", ()) or ()):
             entity_by_col = self._entity_by(c)
         a = map_keys(self.ctx, self.side, col, a, entity_by_col)
@@ -757,6 +896,29 @@ def map_labels(ctx, side, col, a):
             out[i] = inv.get(_py(v), _py(v))
     if np.asarray(a).dtype.kind in "iu" and all(isinstance(x, (int, np.integer)) for x in out):
         return np.asarray(out, dtype=np.asarray(a).dtype)
+    return out
+
+
+def map_tie_labels(ctx, side, col, a):
+    """Request tables--4: in a key_list label unit of the gene entity (invariance), each label of a token in a key
+    tie group of two or more tokens replaced by the group marker '<tie g>' (_tie_label_map; g = tie_rep), as map_keys
+    maps keys; the order of tied tokens (identical data, input order) then does not count. Multiset units sorted
+    again."""
+    sep = _g(col, "key_list", "")
+    lf = _g(col, "label_field", "")
+    if ctx.mode != "invariance" or not sep or not lf or lf == "*" or _g(col, "entity", "") != "gene":
+        return a
+    m = ctx.tie_labels(side, lf)
+    if not m:
+        return a
+    multiset = bool(_g(col, "multiset", False))
+    out = np.empty(len(a), dtype=object)
+    for i, v in enumerate(a):
+        if isinstance(v, str) and v:
+            parts = [m.get(x, x) for x in v.split(sep)]
+            out[i] = sep.join(sorted(parts) if multiset else parts)
+        else:
+            out[i] = v
     return out
 
 
@@ -1048,10 +1210,12 @@ def compare_table(ctx, spec, rel, pb, pv, rep):
             rid_b = np.where(tgb >= 0, big + tgb, rid_b)
             rid_v = np.where(tgv >= 0, big + tgv, rid_v)
     compared_cols = [c for c in present if c not in order_cols and c != tg and not composed_excluded(ctx, cols[c])]
+    # units excluded by role (run facts; flag roles in inert mode) are not compared, so they do not pair rows either
+    pair_cols = [c for c in compared_cols if not _excluded_by_role(ctx, cols[c])]       # request tables--5
     try:                                                # coinciding ids: whole-row multisets
         ids = [rid_b, rid_v]
         del rid_b, rid_v
-        ib, iv, only_b, only_v = align_rows(ids, lambda db, dv: _value_order(sb, sv, compared_cols, db, dv))
+        ib, iv, only_b, only_v = align_rows(ids, lambda db, dv: _value_order(sb, sv, pair_cols, db, dv))
     except LookupError as e:
         for c in present:
             rep.add(rel, c, _g(cols[c], "role", ""), "NOT_COMPARED", str(e))
@@ -1070,6 +1234,8 @@ def compare_table(ctx, spec, rel, pb, pv, rep):
         elif rr and ctx.mode == "invariance" and ctx.v0 in ("N", "K"):
             st = "RULE"
         elif rr and ctx.mode == "invariance" and ctx.v0 == "R":
+            st = "XREF_LABEL"
+        elif ctx.xref_flag == "file":                   # rows of an xref flag's record in R and X (reference--5)
             st = "XREF_LABEL"
         first = [key_of(kb, i) for i in only_b[:FIRST]] + [key_of(kv, i) for i in only_v[:FIRST]]
         rep.add(rel, "rows", "key", st, f"{len(only_b)} rows only in the base run, {len(only_v)} only in the variant;"
@@ -1112,6 +1278,12 @@ def compare_table(ctx, spec, rel, pb, pv, rep):
                 f"{_shortkey(key_of(kb, ib[i]))}: {_short(aa[i])} vs {_short(bb[i])}" for i in w) + group_note
         rep.add(rel, c, _g(col, "role", ""), status, detail, mr, nbit, rule)
         del aa, bb, bad
+
+
+def _excluded_by_role(ctx, col):
+    """True for a unit decide() excludes by its role alone: run_fact always, flag roles in inert mode."""
+    role = _g(col, "role", "")
+    return role == "run_fact" or (ctx.mode == "inert" and role in FLAG_ROLES)
 
 
 def _tie_ids(t):
@@ -1770,6 +1942,14 @@ def text_lines_compare(ta, tb, rule):
     return bad
 
 
+def _tie_text(text, m):
+    """Whole-token labels of tied tokens replaced by their group marker (request tables--4)."""
+    if not m:
+        return text
+    rx = _trie_regex(sorted(m, key=len, reverse=True))
+    return rx.sub(lambda mm: m.get(mm.group(0), mm.group(0)), text)
+
+
 def compare_text(base, var, relabel=None, text_rule="labels_mapped", flag_text_marks=(), xref_text_marks=(),
                  option_text_marks=(), variant="", mode="same", *, name="", flag_marks=(), xref_marks=(),
                  option_marks=(), text_label_rules=(), is_path=None, kind="md"):
@@ -1801,6 +1981,9 @@ def _text_units(ctx, rep, rel, ta, tb, rule, flag_marks, xref_marks, option_mark
         return
     if ctx.mode == "invariance":
         tb = ctx.text_map(tb)
+        if rule == "labels_mapped":                     # requests tables--2, tables--4
+            ta, tb = ctx.norm_runs(ta), ctx.norm_runs(tb)
+            ta, tb = _tie_text(ta, ctx.tie_labels("base", "text")), _tie_text(tb, ctx.tie_labels("var", "text"))
     md = kind in ("md", "txt", "console")
     if ctx.mode == "inert":
         fm = list(flag_marks) + ([README_FLAG_MARK] if md else [])
@@ -1890,12 +2073,15 @@ def _when_on(opts, when):
 
 
 def compare(base_out, var_out, mode, relabel=None, stages=None, variant="", *, specs=None, inner_specs=None,
-            entities=None, tie_rep=None):
-    """Report of every unit of the given stages (default: every converted stage present in either run)."""
+            entities=None, tie_rep=None, flag_sources=None, gene_labels=None):
+    """Report of every unit of the given stages (default: every converted stage present in either run).
+    flag_sources: {flag id: (source, part)} for toy outputs (default: the flag registry for real outputs);
+    gene_labels: callable(out) -> [(col, label)] of a toy output's gene tokens (real outputs: their key table)."""
     if mode not in MODES:
         raise ValueError(f"mode must be one of {MODES}")
     t0 = time.time()
-    ctx = Ctx(base_out, var_out, mode, relabel, variant, specs, inner_specs, entities, tie_rep)
+    ctx = Ctx(base_out, var_out, mode, relabel, variant, specs, inner_specs, entities, tie_rep, flag_sources,
+              gene_labels)
     rep = Report()
     dirs = _stage_dirs()
     requested = list(stages) if stages else None
@@ -2149,6 +2335,7 @@ def _compare_file(ctx, rep, spec, rel, pb, pv):
     if _g(spec, "certified_by", ()):
         rep.add(rel, "*", "", "CERTIFIED", "compared through " + ", ".join(_g(spec, "certified_by")))
         return
+    ctx.xref_flag = _xref_flag_scope(ctx, spec, rel)
     try:
         if _g(spec, "inner", "") or _g(spec, "text_rule", "") == "decoded" or kind == "tsf":
             _compare_container(ctx, rep, spec, rel, pb, pv)
@@ -2192,6 +2379,8 @@ def _compare_file(ctx, rep, spec, rel, pb, pv):
             rep.add(rel, "*", "", "NOT_COMPARED", f"kind {kind!r} has no comparison")
     except LookupError as e:
         rep.add(rel, "*", "", "NOT_COMPARED", str(e))
+    finally:
+        ctx.xref_flag = ""
 
 
 TM_DATA = re.compile(r'(<script\b[^>]*\bid="tm-data"[^>]*>)(.*?)(</script>)', re.S)

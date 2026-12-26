@@ -1,7 +1,7 @@
 FROM: tables
 TARGET FILE: tests/test_surfaces_rules.py (`legacy_and_converted`)
 OWNER PACKAGE: surfaces-base
-STATUS: open
+STATUS: applied in amend-r3
 ROUND: 3
 ITEM: 70-surfaces 1.2 and 8 (`legacy_and_converted`: "on the round-2 fixture the legacy readers run"; `source()`
   returns the converted reader when the stage's stamp carries the contract key and its package has landed); 20-tables
@@ -23,4 +23,10 @@ CHANGE: With tables landed, `python3 tests/run_tests.py --seed 0` reports `test_
   already pass and need no change.
 TEST: `python3 tests/test_surfaces_rules.py --only legacy_and_converted` on the run_tests fixture with tables landed
   (and on a round-2 fixture): PASS.
-ANSWER:
+ANSWER: `tests/test_surfaces_rules.py` `legacy_and_converted` (with reference--6): (1) the per-section source
+  expected from `surfaces.source` and the landed parts instead of the fixed {"legacy"}; (2) the reference sections
+  `legacy` and case (a) `part_legacy` are built with an e1e107c tables stamp (`dict(tstamp,
+  version=E1E107C_VERSION["tables"], contract=common.CONTRACT)` through `common.read_stamp`), so the legacy reader
+  is compared with the legacy reader; cases (b), (c) unchanged; the real tables part module is put back after the
+  toy part. Seed-0 fixture (tables landed): PASS, "toy part landed with an e1e107c tables stamp: G3 source legacy,
+  rows equal to the legacy reader True".

@@ -274,7 +274,7 @@ def need_record(need):
 
 
 # ------------------------------------------------------------------------------------------------ d5 and surfaces
-def d5_block(out, data, ran_converted):
+def d5_block(out, data, ran_converted, integration=False):
     if not ran_converted:
         return H.Result("test_scale", "test_scale::d5_tokens", "SKIP",
                         "no converted stage ran: the per-token units are legacy (D5 needs core)", 0.0, "integration")
@@ -283,7 +283,7 @@ def d5_block(out, data, ran_converted):
     except ImportError as e:
         return H.Result("test_scale", "test_scale::d5_tokens", "SKIP", f"tests/test_contract.py missing ({e})", 0.0,
                         "integration")
-    st, det = H.to_status("test_scale::d5_tokens", tc.schema_complete(out))
+    st, det = H.status_pair("test_scale::d5_tokens", tc.schema_complete(out), integration)
     with open(os.path.join(data, "ground_truth.json"), encoding="utf-8") as fh:
         added = json.load(fh).get("added_tokens", [])
     zero = [t["token_id"] for t in added if t.get("kind") == "zero_read"]
@@ -467,7 +467,7 @@ def run_all(work, a, integration=False):
                 H.print_result(r)
                 if r.status == "FAIL" and "exit" in r.detail:
                     break
-        d5 = d5_block(out, data, ran_converted)
+        d5 = d5_block(out, data, ran_converted, integration)
         res.append(d5)
         H.print_result(d5)
         if (a.dossier or a.lookups) and ran_converted:

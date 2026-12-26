@@ -110,3 +110,66 @@ worktree's numbers (R, N, K: SAME 597, EXCLUDED_LABEL 4; P: 599 / 2; D: 593, OPT
 chunks:min, chunks:7: 601; DIFF 0 everywhere); a first try reported 9 SKIP for disk (2.5 GB free, 5.4 GB needed) until
 this step's scratch runs were deleted. `test_inert.py --to tensor --seed 0`: 4 of 4 PASS (changed 55, 90, 52, 9;
 DIFF 0). `plan/wip/amend-r2.bundle` deleted.
+
+## amend-r3 (after round 3; landed packages: contract, harness, core, surfaces-base, tables, reference)
+
+Branch `obj/amend-r3` from `finalized` bc0b8414; worktree checks on synthetic data seed 0 with
+`TAHOEMAP_TEST_MEMORY_GB=6` (logs in the session scratchpad, not committed).
+
+### Requests
+
+| Request | Owner | Status | Change |
+|---|---|---|---|
+| `reference--4` | contract | applied in amend-r3 | `tahoemap/schema.py`: `dtype_of_series` gives "empty" for an object column with no non-null value; `_dtype_ok(want, "empty")` true for a declared string, json or list<...>. `tahoemap/reference.py` `_write` (deviation, same effect): the work-around stays in a shorter form, because pandas writes an empty object column as Arrow null; an empty table with a declared list column is checked by `validate_frame` as it is and written with the declared Arrow types. |
+| `reference--5` | harness | applied in amend-r3 | `tests/compare_outputs.py`: `Ctx.flag_sources` (the registry's source and part per flag id; `compare(flag_sources=)` for toy outputs), `_xref_flag_scope` per file: in R and X every unit of a flag file whose source starts with "xref:" (mask, record columns, rows) and the flag-role columns of its part's files give XREF_LABEL on difference. `tests/test_harness.py` control 29 (10 cases, negative controls: source numeric, variant N, a value column). |
+| `reference--6`, `tables--3` | surfaces-base | applied in amend-r3 | `tests/test_surfaces_rules.py` `legacy_and_converted`: each fixture section from the part of its package exactly when `source()` gives "converted" and `surface_parts.section` returns a reader, else legacy; case (a) and its reference sections with a forced e1e107c tables stamp; the real tables part module put back after the toy part. |
+| `reference--7`, `tables--7` | harness | applied in amend-r3 | New `tests/_helpers.py` `status_pair`: test_contract's (status, detail) pair as it is, LEGACY a FAIL in integration mode; used by `tests/test_scale.py` `d5_block` and `tests/test_invariance.py` `schema_complete_after` (both take the integration flag). |
+| `tables--2` | harness | applied in amend-r3 | `tests/compare_outputs.py` `Ctx.norm_runs`: maximal runs `L1;L2[;...]` of base gene symbols / Ensembl ids in labels_mapped texts sorted on both sides (invariance); `_trie_body` / `_label_runs_regex`. Control 30. |
+| `tables--4` | harness | applied in amend-r3 | `tests/compare_outputs.py` `_tie_label_map`, `map_tie_labels` (key_list label units of the gene entity), `_tie_text` (labels_mapped texts): a label that belongs only to tokens of one key tie group of two or more tokens is replaced by `<tie g>` (g = tie_rep) on both sides, each run through its own key table (and tables/genes.parquet labels); `compare(gene_labels=)` for toy outputs. Control 31 (negative control: two untied tokens swapped stay DIFF). |
+| `tables--5` | harness | applied in amend-r3 | `tests/compare_outputs.py` `compare_table`: the rows of one id are paired by the compared columns without the units excluded by role (`_excluded_by_role`: run_fact; flag roles in inert mode). Control 32. |
+| `tables--6` | core | applied in amend-r3 (as written) | `tahoemap/atlas_core.py` `write_flag_units`: the legacy `atlas/effects/genes.csv` `symbol` and `label` (and the ensembl_id of its "symbol (ensembl_id)" form) from the key table's whole ';'-joined values, as tables' label; `_first` deleted. `tahoemap/schema_parts/core.py`: the two definitions. |
+| `reference--1` | tables | applied in amend-r3 (no file change) | `tests/retire/tables.txt` already holds the entries `checks::(l)`, `checks::(n)` and `test_fix_back::f2` as written (the tables package added them with this request named); `test_fix_back::per_line_rise` gets none, as the request says, because it passes (a unit block on `tables.flag_strings`). |
+| `amend-r2--2` | surfaces-base | applied in amend-r3 (second alternative) | The L1 section of a converted tables output comes from the tables part, which prints tables/lines.parquet `cellosaurus_id` (metadata Cell_ID_Cellosaur, no pattern rule). The legacy frame (`tahoemap/surfaces.py` `_lines`) takes `cellosaurus_id` as the line's `cell_line_id` as given instead of keeping it only when it matches `CELLOSAURUS_RE`; the pattern stays for the test's choice of lines. |
+| `amend-r3--1` (new) | harness | applied in amend-r3 | Filed by this step and applied in it (owner landed): `tests/test_invariance.py` `surface_compare` names the variant's planted entities through its relabel_map.json whatever its truth's `labels_of` (`pv.mapping = pv.relabel is not None`). Found by the TEST of amend-r2--2: block dossier:N had 56 of 706 commands asking the variant for base drug, drug-dose and line names ("no drug matches"). |
+| `contract--final`, `harness--final`, `core--final`, `surfaces-base--final`, `tables--final`, `reference--final` | their packages | open (deferred) | Standing final requests (contract 8.3: STATUS open until round 9; each names the round-9 amendment step and readers that have not landed). Not applied, not rejected. |
+| `core--4`, `tables--1` | explorer-data | open (owner not landed) | Not in this step. core--4 still stops the explorer stage (the last), so every full fixture pipeline exits 1 there. |
+| `core--10` | docs | open (owner not landed) | Not in this step. |
+
+No request was rejected. Requests filed by this step: `amend-r3--1` (applied in it).
+
+### Checks (worktree, after the changes; HEAD 6a0c0255, the dossier rows on 6b8b9647 with amend-r3--1)
+
+Landed packages whose files changed: contract (`tahoemap/schema.py`), harness (`tests/_helpers.py`,
+`tests/compare_outputs.py`, `tests/test_harness.py`, `tests/test_invariance.py`, `tests/test_scale.py`), core
+(`tahoemap/atlas_core.py`, `tahoemap/schema_parts/core.py`), surfaces-base (`tahoemap/surfaces.py`,
+`tests/test_surfaces_rules.py`), reference (`tahoemap/reference.py`). Tables' files did not change.
+
+| Command | Result |
+|---|---|
+| `python3 tests/test_contract.py --static` | 29 checks: PASS 17, FAIL 1, LEGACY 11. FAIL `deprecated_unused`: the same 10 uses in cli of names core deprecated as at the reference land (the standing finals). `line_length` and `no_model_names` LEGACY only (legacy files of packages not landed). |
+| `python3 tests/run_tests.py --seed 0` | 166 PASS, 5 FAIL, 261 SKIP, 0 WARN, 16 LEGACY, 2 RETIRED, 0 RETIRED_PENDING (reference land: 164 PASS, 7 FAIL). FAILs: `run_tests::pipeline`, `test_export::explorer_command_line`, `test_contract::schema_complete` (only the leftover `explorer.tmp/`: 0 problems elsewhere; before reference--4 also the 6 empty list<int32> columns), `test_contract::lists_off_on` (no explorer stamp): request core--4; `test_contract::deprecated_unused`: the standing finals. Gone: `test_reference::output_fixture` (reference--4) and `test_surfaces_rules::legacy_and_converted` (reference--6, tables--3). Per file: test_reference 26 PASS; test_harness 19 PASS, 2 SKIP (`compare_controls`: 83 controls, numbers 0-32, 0 wrong); test_tables_rules 29 PASS (`label_rule`: col 182 core label 'SYNTH0955;SYNTH0955B' = tables label, tables--6); test_surfaces_rules 15 PASS, 1 SKIP (comparisons, round 5; `cellosaurus_link` PASS); test_contract 21 PASS, 16 LEGACY, 3 SKIP, 3 FAIL (above); test_core_rules 56 SKIP (fixture pipeline failed: core--4). |
+| `python3 tests/test_invariance.py --to reference --seed 0` | 9 of 9 PASS, DIFF 0 in every variant (reference land: R FAIL DIFF 1, X FAIL). R: SAME 912, XREF_LABEL 48, EXCLUDED_LABEL 4; N: SAME 943, RULE 14, EXCLUDED_LABEL 4; K: SAME 942, RULE 15, EXCLUDED_LABEL 4; P: SAME 959, EXCLUDED_LABEL 2; D: SAME 951, OPTION 10; S: SAME 961; X: SAME 600, OPTION 1, "schema_complete: PASS 0 problems; 254 files, 254 checked against FileSpecs"; chunks:min, chunks:7: SAME 961 (CERTIFIED 28 everywhere) |
+| `python3 tests/test_inert.py --to reference --seed 0` | 4 of 4 PASS, DIFF 0: blank changed 63, random:1 114, extreme 75, min_cells 9 (tables' land: random:1 FAIL, tables--5) |
+| `python3 tests/test_invariance.py --to tensor --dossier --variants R,N,K --force-run` (amend-r2--2 TEST) | 6 of 6 PASS (with amend-r3--1): R, N, K SAME 597, EXCLUDED_LABEL 4, DIFF 0; dossier:R, dossier:N, dossier:K 706 commands each (649 genes, 36 drugs, 3 drug-doses, 18 lines), 0 differ. amend-r2: dossier:R 18 line dossiers differ. Before amend-r3--1: dossier:N 56 of 706 differ, exit 0 / 1 (base names asked of the variant) |
+| `python3 tests/test_invariance.py --to reference --dossier --variants R` (the L1 section through the tables part) | 2 of 2 PASS: R SAME 912, XREF_LABEL 48, DIFF 0; dossier:R 706 commands, 0 differ |
+| stand-in probes (measurement only, not committed: explorer's undocumented-column stop switched off as core--4 asks; `finalized` and `obj/amend-r3`), `run_tests.py --seed 0` | finalized: 308 PASS, 21 FAIL, 32 SKIP, 1 WARN, 16 LEGACY, 28 RETIRED, 18 RETIRED_PENDING; obj/amend-r3: 310 PASS, 19 FAIL, the rest equal. The only status changes: `test_reference::output_fixture` and `test_surfaces_rules::legacy_and_converted` FAIL -> PASS; `test_tables_rules::label_rule` col 182 core label 'SYNTH0955' -> 'SYNTH0955;SYNTH0955B'. The 19 FAILs are the same in both (legacy direction and map blocks, the explorer blocks of core--4, `deprecated_unused`). The pipeline itself also stops at explorer step D (request `tables--1`), so the stand-in had every block run on the output through map. |
+| stubs of `test_contract.schema_complete` (reference--7, tables--7) | ("PASS", "0 problems"): `schema_complete_after` "PASS 0 problems", `d5_block` PASS; ("FAIL", "1 problem(s): x"): FAIL in both; ("LEGACY", ...): LEGACY, FAIL in integration mode. `test_scale` itself not run (it asks 35 GB free at real width). |
+| controls 29-32 without the changes (vacuity check) | the 6 required SAME / XREF_LABEL cases become DIFF; the negative controls stay DIFF |
+| line length and model names | `line_length`, `no_model_names` LEGACY only (unchanged legacy files); the 399 added lines: 0 over 120 characters, 0 model-name hits |
+| docs regeneration (8.5 step 5) | not run: docs has not landed |
+
+### Land (from the main checkout)
+
+`finalized` eb0aaa5c + `git merge --squash obj/amend-r3`; `plan/wip/amend-r3.bundle` deleted. `py_compile` of the
+75 tracked Python files outside `plan/`: OK. Staged diff: 574 added lines, 0 Python lines over 120 characters, 0
+model-name hits. `test_contract.py --static`: 29 checks, PASS 17, FAIL 1 (`deprecated_unused`, the same 10 uses as on
+`finalized`), LEGACY 11. `run_tests.py --seed 0` (fresh workdir): 166 PASS, 5 FAIL, 261 SKIP, 0 WARN, 16 LEGACY,
+2 RETIRED, 0 RETIRED_PENDING; the FAILs are those of the worktree run (`run_tests::pipeline`,
+`test_export::explorer_command_line`, `test_contract::schema_complete` with 1506 problems all under the leftover
+`explorer.tmp/` and 0 elsewhere, `test_contract::lists_off_on`: request core--4; `test_contract::deprecated_unused`:
+the standing finals); test_reference 26 PASS, test_harness 19 PASS 2 SKIP (83 controls, 0 wrong), test_tables_rules
+29 PASS, test_surfaces_rules 15 PASS 1 SKIP. `test_invariance.py --to reference --seed 0`: 9 of 9 PASS with the
+worktree's numbers (R: SAME 912, XREF_LABEL 48, EXCLUDED_LABEL 4; N: 943, RULE 14; K: 942, RULE 15; P: 959,
+EXCLUDED_LABEL 2; D: 951, OPTION 10; S: 961; X: 600, OPTION 1, schema_complete PASS 0 problems, 254 files;
+chunks:min, chunks:7: 961; DIFF 0 everywhere). `test_inert.py --to reference --seed 0`: 4 of 4 PASS (changed 63,
+114, 75, 9; DIFF 0). Docs regeneration not run (docs has not landed).

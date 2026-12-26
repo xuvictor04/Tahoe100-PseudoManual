@@ -1399,10 +1399,6 @@ def comp_table(ctx):
         "n_genes": P.ng.astype(np.int64), "shift_log2": ctx.shift.astype(np.float32)})
 
 
-def _first(text):
-    return str(text).split(";")[0] if text else ""
-
-
 def write_flag_units(out, ctx, views, extra):
     """The flag-text columns of the stage's tables (flags.ids_column of the final masks), the legacy units derived
     from flags (10-core 3.11) and info.json["flag_counts"]."""
@@ -1425,10 +1421,11 @@ def write_flag_units(out, ctx, views, extra):
                            ("composition_shift.parquet", comp_table(ctx), ("profile",))):
         df["flags"] = flags.ids_column({f: masks[f] for f in flags.ids(stage="effects", level=level)})
         common.write_table(df, out, f"{FX}/{rel}")
-    # legacy views (until their readers convert)
+    # legacy views (until their readers convert); symbol and label from the key table's whole ';'-joined values, as
+    # tables' genes label (20-tables 2.6): no part of a token's several symbols is chosen by its text (tables--6)
     g = ctx.genes
-    sym = np.array([_first(s) for s in g["symbol"]], dtype=object)
-    ens = np.array([_first(s) for s in g["ensembl_id"]], dtype=object)
+    sym = g["symbol"].fillna("").astype(str).to_numpy(dtype=object)
+    ens = g["ensembl_id"].fillna("").astype(str).to_numpy(dtype=object)
     dup = pd.Series(sym).duplicated(keep=False).to_numpy() & (sym != "")
     label = np.array([f"{s} ({e})" if d else (s if s else f"token {t}")
                       for s, e, d, t in zip(sym, ens, dup, g["token_id"].to_numpy())], dtype=object)

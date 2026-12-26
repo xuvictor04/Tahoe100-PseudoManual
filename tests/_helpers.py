@@ -117,6 +117,21 @@ def to_status(block, value):
     return "FAIL", f"unrecognised return value of type {type(value).__name__}"
 
 
+def status_pair(block, value, integration=False):
+    """(status, detail) of a check that returns test_contract's (status string, detail) pair (test_contract.verdict:
+    "PASS", "FAIL", "LEGACY", "SKIP"): the status as it is, LEGACY a FAIL in integration mode (contract 8.6), a SKIP
+    without a reason a FAIL; any other value by to_status (requests reference--7, tables--7)."""
+    if isinstance(value, tuple) and value and isinstance(value[0], str) and value[0].upper() in STATUSES:
+        st = value[0].upper()
+        det = "" if len(value) < 2 else str(value[1])
+        if st == "LEGACY" and integration:
+            return "FAIL", f"integration mode: LEGACY {det}"
+        if st == "SKIP" and not det.strip():
+            return "FAIL", "skip without a reason"
+        return st, det
+    return to_status(block, value)
+
+
 def _warn(block, detail):
     if block in NON_REQUIRED_WARN:
         return "WARN", detail

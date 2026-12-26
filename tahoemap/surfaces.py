@@ -100,7 +100,7 @@ KEY_FORMS = ("col", "dd", "line", "drug", "plate", "module")
 CONSUMER = "tahoemap.surfaces"
 ENTITY_ID = {"gene": "gene:col:{}", "drug": "drug:drug_rank:{}", "dd": "dd:dd:{}", "line": "line:line:{}"}
 CELLOSAURUS_URL = "https://www.cellosaurus.org/{}"
-CELLOSAURUS_RE = re.compile(r"^CVCL_[A-Z0-9]{4,6}$")
+CELLOSAURUS_RE = re.compile(r"^CVCL_[A-Z0-9]{4,6}$")     # tests only: lines whose id has the accession form
 
 # Display parameters (schema_parts/surfaces_base.py PARAMS: dossier_n_<list>, summary_n_<list>; e1e107c LIMITS / SHORT)
 N_DOSSIER = {"drugs": 12, "single": 10, "lines": 12, "partners": 25, "members": 15, "top_genes": 25, "modules": 8,
@@ -569,8 +569,10 @@ def _lines(out) -> pd.DataFrame:
             extra = [x for x in lab.columns if x not in df.columns]
             df = df.merge(lab[["line"] + extra], on="line", how="left")
         if "cellosaurus_id" not in df.columns and "cell_line_id" in df.columns:
-            ids = df["cell_line_id"].astype(str)
-            df["cellosaurus_id"] = np.where(ids.str.match(CELLOSAURUS_RE), ids, "")
+            # the line id as the source gives it (core joins the cell-line metadata on Cell_ID_Cellosaur = cell_line_id;
+            # tables writes Cell_ID_Cellosaur itself): no pattern rule on the label text, so a relabelled id is mapped
+            # like any label (request amend-r2--2); '' for a line without an id
+            df["cellosaurus_id"] = df["cell_line_id"].fillna("").astype(str).to_numpy(dtype=object)
         return df.sort_values("line", kind="stable").reset_index(drop=True)
     return c.get("lines", load)
 

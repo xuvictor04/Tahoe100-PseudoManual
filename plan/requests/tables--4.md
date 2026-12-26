@@ -2,7 +2,7 @@ FROM: tables
 TARGET FILE: tests/compare_outputs.py (label units with `key_list` in `map_labels` / the label comparison, and the
   text comparison of rule `labels_mapped`)
 OWNER PACKAGE: harness
-STATUS: open
+STATUS: applied in amend-r3
 ROUND: 3
 ITEM: contract 5.6 (key tie groups: `keys.tie_rep`, the `gene_key_tie_group` column of the key table) and 5.7
   (variant P: "every key and order is a keys.py key, token ids map"); A1, A6; 20-tables 2.7 (drugdoses
@@ -26,4 +26,12 @@ CHANGE: `python3 tests/test_invariance.py --to tables --variants P` (seed 0) rep
 TEST: `python3 tests/test_invariance.py --to tables --variants P` (seed 0): the three units SAME; a unit test with a
   toy tie group of two tokens whose labels swap places in a ';'-separated label list and in a GMT line gives SAME, and
   the same swap between two untied tokens gives DIFF (negative control).
-ANSWER:
+ANSWER: `tests/compare_outputs.py`: `_tie_label_map` ({label: '<tie g>'} of one run: labels that belong only to gene
+  tokens of one key tie group of two or more tokens, g = tie_rep, from the run's own key table symbol and
+  tables/genes.parquet label; the variant's labels through the same map as its values: ctx.text_map for texts, the
+  field's inverse map for label units), `map_tie_labels` (key_list label units of the gene entity, after map_labels,
+  both sides; multiset units sorted again) and `_tie_text` (labels_mapped texts, both sides, after the run
+  normalisation of tables--2). Toy outputs give their labels by `compare(..., gene_labels=)`.
+  `tests/test_harness.py` control 31: two tied tokens swapped in a '; '-list and in a GMT line: SAME (P); two untied
+  tokens swapped: DIFF (negative control); both DIFF without the markers. `test_invariance.py --to reference --seed
+  0`: P PASS, DIFF 0 (before: 3 DIFF units).

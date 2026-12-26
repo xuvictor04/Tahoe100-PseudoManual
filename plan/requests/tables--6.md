@@ -2,7 +2,7 @@ FROM: tables
 TARGET FILE: tahoemap/atlas_core.py (`write_flag_units`, the legacy `genes.csv` view: `sym = [_first(s) ...]`,
   `ens = [_first(s) ...]` and the `label` built from them)
 OWNER PACKAGE: core
-STATUS: open
+STATUS: applied in amend-r3
 ROUND: 3
 ITEM: 20-tables 2.6 (genes `label` "as core's genes.csv label": symbol; "symbol (ensembl_id)" where the symbol is
   shared by several tokens; "token <token_id>" for an empty symbol); A6 (no value decided by label text); review
@@ -20,4 +20,9 @@ CHANGE: for a token with several symbols, core's key table `atlas/effects/keys/g
 TEST: `python3 tests/test_tables_rules.py --only label_rule` (it compares genes.parquet `label` with core's genes.csv
   `label` on single-symbol tokens and lists the several-symbol tokens: after the change the list's core labels equal
   the tables labels); core's own label check on the fixture: genes.csv `label` of col 182 is `SYNTH0955;SYNTH0955B`.
-ANSWER:
+ANSWER: Applied as written: `tahoemap/atlas_core.py` `write_flag_units` builds the legacy `atlas/effects/genes.csv`
+  `symbol` and `label` (and the ensembl_id of the 'symbol (ensembl_id)' form) from the key table's whole ';'-joined
+  values, as tables' genes label; `_first` deleted (no other user). `tahoemap/schema_parts/core.py` definitions of
+  the two columns say so. Fixture: genes.csv label of col 182 is `SYNTH0955;SYNTH0955B`;
+  `test_tables_rules::label_rule` PASS (1208 tokens: rule differs 0; several-symbol tokens 1, core's label = tables'
+  label).

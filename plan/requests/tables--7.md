@@ -1,7 +1,7 @@
 FROM: tables
 TARGET FILE: tests/test_scale.py (`d5_block`: `H.to_status("test_scale::d5_tokens", tc.schema_complete(out))`)
 OWNER PACKAGE: harness
-STATUS: open
+STATUS: applied in amend-r3
 ROUND: 3
 ITEM: 80-harness-docs 1.1 (block return values) and 7 (test_scale step 4, `test_scale::d5_tokens`); brief section 4
   (a check's status must say what it found)
@@ -15,4 +15,7 @@ CHANGE: `python3 tests/test_scale.py --stages tables --genes 4000` (seed 0, run 
   `test_contract` itself reports it, and keep FAIL for a FAIL head.
 TEST: the same command: `test_scale::d5_tokens` is not FAIL while the only finding of schema_complete is a legacy
   stage's files.
-ANSWER:
+ANSWER: Applied with reference--7 (`tests/_helpers.py` `status_pair`): `d5_block` maps schema_complete's ('LEGACY',
+  detail) to LEGACY (FAIL in integration mode), keeps FAIL for a FAIL head and PASS for a PASS head; the zero-read
+  token check unchanged. Stub test: ('LEGACY', '1 hit(s) in legacy code') gives LEGACY; ('FAIL', ...) FAIL.
+  test_scale itself was not run in this step (35 GB free asked).

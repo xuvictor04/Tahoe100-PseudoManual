@@ -435,8 +435,10 @@ LEGACY = [
         _c("col", "int32", "key", _L(_R_GENES, "gene index"), entity="gene"),
         _ds("kind", "string", _L(_R_GENES, "'gene' for every row")),
         _lb("token", "gene", "token_id", _L(_R_GENES, "token id"), dtype="int64"),
-        _lb("symbol", "gene", "*", _L(_R_GENES, "first symbol of the token; 'token <id>' without one")),
-        _lb("label", "gene", "*", _L(_R_GENES, "symbol; 'symbol (ensembl_id)' when shared; 'token <id>' without")),
+        _lb("symbol", "gene", "*", _L(_R_GENES, "the key table's symbol (several symbols ';'-joined); 'token <id>' "
+                                      "without one")),
+        _lb("label", "gene", "*", _L(_R_GENES, "symbol; 'symbol (ensembl_id)' when shared (the key table's "
+                                     "ensembl_id); 'token <id>' without")),
         _st("pooled_cpm", "float32", _L(_R_GENES, "pooled CPM"), unit="CPM"),
         _st("median_line_cpm", "float32", _L(_R_GENES, "median line CPM"), unit="CPM"),
         _c("n_lines_expressing", "int32", "flag_tally", _L(_R_GENES, "lines set in neither "
