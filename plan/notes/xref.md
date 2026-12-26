@@ -65,3 +65,7 @@ inert, scale, static checks, delivery file.
 - 16:45: running: run_tests3 (rt2), invariance2 (inv2, base 6.8 min reused), inert2 (inv2 --reuse-base),
   probe run_tests (probe/repo = HEAD with the explorer step-D stop disabled; logs/probe_run_tests.log) to see which
   legacy blocks fail on the converted output once the pipeline finishes.
+- 17:08: invariance R PASS (XREF_LABEL 169, DIFF 0); N FAIL DIFF 18: xref/reference flag files + flag_ids + tallies
+  (label-matched lists / target text / name lookups) -> request xref--4 (harness: RULE for xref:/suite_list: flags in
+  N and K); targets text columns of crossref drugs/dds now declared like reference (entity gene, label_field symbol,
+  key_list ", ") (commit b7621b53; snapshot runs predate it). inert blank PASS (198 flag units changed).
