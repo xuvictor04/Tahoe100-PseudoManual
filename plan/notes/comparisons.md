@@ -30,3 +30,4 @@ run_tests started 15:39
 - 16:37 run_tests seed 0: 247 PASS, 11 FAIL, 260 SKIP, 13 LEGACY, 3 RETIRED; FAILs: known 5 (pipeline explorer, explorer_command_line, deprecated_unused, schema_complete explorer.tmp, lists_off_on) + numeric_clean x2 (fixed after) + blocks_inventory (comparisons--4) + generated_current (comparisons--2) + planted_level_pairs (rule-caused) + legacy_without_direction (explorer). inert started (W/inert).
 - 16:50 invariance R N K P D PASS (DIFF 0); inert running; static contract: 18 PASS, 1 FAIL deprecated_unused (pre-existing), 11 LEGACY; numeric_clean on rt fixture: LEGACY only
 - 17:20 invariance R N K P D S PASS; inert blank PASS (193 flag units changed, DIFF 0); scale deferred (disk 34 GB < 35 GB precheck, load 18-22 from two builders)
+- 17:40 invariance X PASS; inert random:1 PASS (250 flag units changed)
