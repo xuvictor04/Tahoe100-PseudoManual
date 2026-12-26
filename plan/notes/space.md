@@ -52,3 +52,11 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/space
 - Running now: run_tests seed 0 in a diagnostic clone W/diag (WT HEAD + the space--4 vault fallback, NOT committed
   anywhere; log W/logs/run_tests_diag.log, workdir W/rtd) and invariance R..chunks:7 to graph from WT (log
   W/logs/invariance2.log, workdir W/rti). Left: inert to graph, scale (or DEFERRED), contract --static, delivery.
+- 04:04 the vault KeyErrors (noise_rna, then relations locus / readthrough_risk / ...) fixed in space by contract
+  7.2 (a): neutral legacy units (embed genes noise_rna False; relations LEGACY_NEUTRAL: 5 bools False, distance_bp /
+  string_score NaN, shared_pathway ''); space--4 withdrawn; space--final lists them. In the diagnostic clone W/diag
+  (HEAD 3157b0e3) vault and map then run; explorer stops on tables/drug_effects d_verify (pre-existing, tables--1).
+  Invariance R and N before that change: only graph/modules top_plus DIFF (space--2). HEAD 056c1f08 saved (00543f33).
+- Running: run_tests seed 0 on HEAD (W/rt3, log W/logs/run_tests3.log) and invariance R..chunks:7 to graph (W/rti,
+  log W/logs/invariance3.log). Do not edit code files while they run. Delivery draft sections 1-6 committed; audit
+  table generator W/scripts/audit_table.py -> W/audit_rows2.md (183 items).
