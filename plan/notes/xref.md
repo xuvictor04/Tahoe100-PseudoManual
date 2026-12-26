@@ -69,3 +69,9 @@ inert, scale, static checks, delivery file.
   (label-matched lists / target text / name lookups) -> request xref--4 (harness: RULE for xref:/suite_list: flags in
   N and K); targets text columns of crossref drugs/dds now declared like reference (entity gene, label_field symbol,
   key_list ", ") (commit b7621b53; snapshot runs predate it). inert blank PASS (198 flag units changed).
+- 17:23: run_tests3 (plants, HEAD b7621b53 minus nothing relevant): 239 PASS, 9 FAIL, 258 SKIP, 16 LEGACY, 3 RETIRED;
+  test_xref 34/34 PASS in run_tests. NEW FAILs caused by my plants: test_relations_rules::maps_differ (HDAC nodal
+  0.49 vs >= 0.5; base without xref plants 0.51) and balanced_arms (module 22 gains SYNTH0820: n_plus 7 / n_minus 6;
+  base 6/6). Experiments in work/xref/exp (run.sh: noB = no bracket folds, noC = no cc folds, onlyT = class only),
+  pipeline --to graph + test_relations_rules --only maps_differ,balanced_arms. Other FAILs: tables--1 explorer (4),
+  deprecated_unused (core--final), generated_current (land-step regenerate).
