@@ -45,3 +45,8 @@ Worktree /tmp/claude-0/s/755430931814/scratchpad/wt/docs, branch obj/docs; work 
     `sources --list` prints ("the same include list"); 340 GB in prose vs 430 GB in the --stream help (options table).
   - minor: method.md 2.4 names TP53 (11.1: entity names only as placeholders), verbatim from 20-tables 8.
   - DESIGN 2 names cli `status`, which cli has no attribute of that name (cmd_status / status_report?).
+- 03:25 findings drafted in /tmp/claude-0/s/755430931814/scratchpad/review/docs/review.md: R1 major (DESIGN.md:223-224 names
+  direction.py / direction_view.py by hand; no_deleted_names (substring match) FAILs at explorer-data's land),
+  R2 major (gen:sizes build memory = one worker's; Need notes dropped), R3-R6 minor (statements false at this
+  commit + layout omits review/ and vault_seed/; tracked() uses glob; hf.exe include list / 340 vs 430 GB; TP53 in
+  method.md:211). Simulation with obj/space f2be34b1: 14 PASS after --regenerate. run_tests rerun in progress.
