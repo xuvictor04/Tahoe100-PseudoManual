@@ -93,3 +93,4 @@ Work folder: W (the work folder the build step names; scratch data, runs, logs)
   Running: test_scale rerun (ulimit -v 8000000; log scale.log; old log scale1.log), run_tests on HEAD (W/rt5,
   run_tests5.log). contract --static on HEAD: PASS 17, FAIL 1 (deprecated_unused), LEGACY 11.
 - 06:50 scale rerun: inputs done to reference; tables input running (about 34 min, from 06:29).
+- 07:05 scale rerun: embed PASS (peak 0.710 GB, need 0.767 GB, disk 0.077 vs 0.080, 4.0 min); relations running.
