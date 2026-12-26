@@ -32,3 +32,8 @@ run_tests started 15:39
 - 17:20 invariance R N K P D S PASS; inert blank PASS (193 flag units changed, DIFF 0); scale deferred (disk 34 GB < 35 GB precheck, load 18-22 from two builders)
 - 17:40 invariance X PASS; inert random:1 PASS (250 flag units changed)
 - 17:55 invariance chunks:min PASS; inert extreme PASS (197 flag units changed)
+- 18:20 invariance 9/9 PASS; inert 4/4 PASS; delivery written; scale DEFERRED (disk 31 GB < 35 GB precheck)
+- 18:25 BUILD DONE: head 80739da1 (obj/comparisons). Delivery plan/deliveries/comparisons.md. Acceptance: units 12/12;
+  test_comparisons in run_tests 29 PASS, 2 FAIL (planted_level_pairs rule-caused; legacy_without_direction tables--1);
+  run_tests 247 PASS 11 FAIL (all request-caused / pre-existing / fixed after); invariance 9/9 PASS; inert 4/4 PASS;
+  static contract no package FAIL; scale DEFERRED (disk). Requests open: comparisons--2 (docs), comparisons--4 (harness).
