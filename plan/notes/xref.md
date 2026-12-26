@@ -135,3 +135,8 @@ delivery, code (xref.py, xref_parts/effects.py, crossref.py). Candidate findings
   R6 minor: pseudogene_name_stem not in reference/sources.json suite_rules (spec 1.2); test leaves it out.
   Recomputation (cc fit/LOO/share, corr_with_s, top-j p/j/kk, BH q, gene_pairs distance/5'/ratio): all match.
   test_xref at HEAD on a copy of rt2 out: 34 PASS. Scale probes running (review/xref/sc3k, sc6k).
+- 19:35 stage xref measured alone (VmHWM like test_scale, TAHOEMAP_TEST_CHUNKS=min, --memory-gb 6, no suite lists):
+  G 1,222 (fixture, D 283) peak 0.296 GB vs need mem_gb 0.114; G 3,122 (D 283) peak 0.379 GB vs need 0.137
+  (rule <= 1.10 x need + 0.10 = 0.251: FAIL already at 3k). Disk at 3k: xref need 112 MB vs 67 MB written
+  (gene_pairs 18.7 MB vs 0.74; drug_target_comparisons 7.7 vs 0.95). G 6,122 probe running (review/xref/sc6k).
+  Draft review written to review/xref/review.md (XR-1..XR-8).
