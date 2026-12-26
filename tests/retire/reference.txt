@@ -1,0 +1,17 @@
+# package reference (round 3): blocks whose rule now lives in tests/test_reference.py (50-reference-xref 12.1)
+test_fix_back::compara_progress	test_reference::compara_blocks	-	TESTS-117, VALIDATE-REFERENCE-135
+test_fix_back::chembl_progress	test_reference::chembl_requests_logged	-	TESTS-117
+test_fix_back::pubchem_failed	test_reference::chembl_without_pubchem_failed	-	TESTS-117
+test_fix_back::tahoe_fallback	test_reference::metadata_absent	-	TESTS-117, VALIDATE-REFERENCE-112
+# conditional lines of 12.1: blocks that pass at ee668e8d and fail on the converted output, because
+# reference/drug_classes.parquet holds no row by default from round 3 (classes from xref with the option)
+checks::(g) translation inhibitor: the drug-dose token, 'rise under a translation inhibitor' on its rising rows only, caveats never change clean	test_xref::suite_classes_fixture	xref	REFERENCE-XREF-N05, VALIDATE-REFERENCE-110
+checks::the translation inhibitor's drug note shows its class line with the source, and both annotations	test_xref::suite_classes_fixture	xref	REFERENCE-XREF-N05, VALIDATE-REFERENCE-110
+checks::sections 1 and 9: the translation-inhibitor caveat words and the raisers without translation inhibitors	test_xref::suite_classes_fixture	validate-genotype	REFERENCE-XREF-N05, VALIDATE-REFERENCE-110
+checks::(a) the HDAC module is named by its driving class (HDAC inhibitors), not by Carbamazepine (Tahoe calls it an HDAC inhibitor; ChEMBL does not)	test_xref::suite_classes_fixture	validate-genotype	REFERENCE-XREF-N05, VALIDATE-REFERENCE-110
+checks::report: sections 1-10 then Caveats and Files; section 3 by Tahoe and by ChEMBL classes	test_xref::suite_classes_fixture	validate-genotype	REFERENCE-XREF-N05, VALIDATE-REFERENCE-110
+test_fix_back::f1	test_xref::translation_flags	xref	REFERENCE-XREF-N05, VALIDATE-REFERENCE-110
+# the legacy direction drug-target families and class shares (tests/test_direction.py, deleted by comparisons)
+test_direction::D1: TOP1 / TOP2 poisons are trap classes (sign 0, grade C, 'compounds that trap'); TOP1 poisons = Irinotecan and Topotecan; stabilisers never pooled with destabilisers	-	comparisons	REFERENCE-XREF-N05, VALIDATE-REFERENCE-110 (legacy direction feature: tests/test_direction.py is deleted by comparisons)
+test_direction::D1: TOP2A -> CDKN1A or MDM2 from the planted poisons	-	comparisons	REFERENCE-XREF-N05, VALIDATE-REFERENCE-110 (legacy direction feature: tests/test_direction.py is deleted by comparisons)
+test_direction::D17: translation inhibitors' share of the evidence and their alert	-	comparisons	REFERENCE-XREF-N05, VALIDATE-REFERENCE-110 (legacy direction feature: tests/test_direction.py is deleted by comparisons)

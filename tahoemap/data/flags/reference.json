@@ -1,0 +1,311 @@
+{
+ "part": "reference",
+ "flags": [
+  {
+   "id": "gene_ensembl_ids_ge",
+   "level": [
+    "gene"
+   ],
+   "stage": "reference",
+   "source": "xref:reference",
+   "function": "tahoemap.reference.flag_genes",
+   "rule": "n_ensembl_ids >= {min_ids}",
+   "definition": "the token carries at least min_ids Ensembl ids in the key table (n_ensembl_ids: distinct Ensembl ids of the token's gene metadata rows)",
+   "inputs": [
+    "reference/genes.parquet:n_ensembl_ids"
+   ],
+   "thresholds": {
+    "min_ids": {
+     "value": 2,
+     "option": null,
+     "unit": "ids",
+     "definition": "Ensembl ids of one token at which the flag is set"
+    }
+   },
+   "fields": {
+    "n_ensembl_ids": {
+     "dtype": "int16",
+     "definition": "Ensembl ids of the token"
+    }
+   },
+   "template": "{n_ensembl_ids} Ensembl ids on the token; flag rule n_ensembl_ids >= {min_ids}"
+  },
+  {
+   "id": "gene_ensembl_id_on_tokens_ge",
+   "level": [
+    "gene"
+   ],
+   "stage": "reference",
+   "source": "xref:reference",
+   "function": "tahoemap.reference.flag_genes",
+   "rule": "max(n_tokens_with_id) >= {min_tokens}",
+   "definition": "an Ensembl id of the token is carried by at least min_tokens tokens of the run (n_tokens_with_id of token_ensembl_ids.parquet, largest over the token's ids)",
+   "inputs": [
+    "reference/token_ensembl_ids.parquet:n_tokens_with_id"
+   ],
+   "thresholds": {
+    "min_tokens": {
+     "value": 2,
+     "option": null,
+     "unit": "tokens",
+     "definition": "tokens sharing one Ensembl id at which the flag is set"
+    }
+   },
+   "fields": {
+    "n_tokens_max": {
+     "dtype": "int16",
+     "definition": "largest n_tokens_with_id over the token's Ensembl ids"
+    }
+   },
+   "template": "an Ensembl id of the token is on {n_tokens_max} tokens; flag rule >= {min_tokens}"
+  },
+  {
+   "id": "gene_hgnc_records_ge",
+   "level": [
+    "gene"
+   ],
+   "stage": "reference",
+   "source": "xref:reference",
+   "function": "tahoemap.reference.flag_genes",
+   "rule": "n_hgnc_records >= {min_records}",
+   "definition": "the first HGNC matching step that gives any record gives at least min_records records (n_hgnc_records)",
+   "inputs": [
+    "reference/genes.parquet:n_hgnc_records"
+   ],
+   "thresholds": {
+    "min_records": {
+     "value": 2,
+     "option": null,
+     "unit": "records",
+     "definition": "HGNC records of one step at which the flag is set"
+    }
+   },
+   "fields": {
+    "n_hgnc_records": {
+     "dtype": "int16",
+     "definition": "HGNC records of the matching step"
+    }
+   },
+   "template": "{n_hgnc_records} HGNC records at the matching step; flag rule >= {min_records}"
+  },
+  {
+   "id": "gene_hgnc_record_shared_ge",
+   "level": [
+    "gene"
+   ],
+   "stage": "reference",
+   "source": "xref:reference",
+   "function": "tahoemap.reference.flag_genes",
+   "rule": "hgnc_record_n_tokens >= {min_tokens}",
+   "definition": "the HGNC record of the token (hgnc_id) is taken by at least min_tokens tokens (hgnc_record_n_tokens)",
+   "inputs": [
+    "reference/genes.parquet:hgnc_record_n_tokens"
+   ],
+   "thresholds": {
+    "min_tokens": {
+     "value": 2,
+     "option": null,
+     "unit": "tokens",
+     "definition": "tokens taking one HGNC record at which the flag is set"
+    }
+   },
+   "fields": {
+    "hgnc_record_n_tokens": {
+     "dtype": "int16",
+     "definition": "tokens taking the token's HGNC record"
+    }
+   },
+   "template": "the token's HGNC record is matched by {hgnc_record_n_tokens} tokens; flag rule >= {min_tokens}"
+  },
+  {
+   "id": "gene_entrez_ids_ge",
+   "level": [
+    "gene"
+   ],
+   "stage": "reference",
+   "source": "xref:reference",
+   "function": "tahoemap.reference.flag_genes",
+   "rule": "n_entrez_ids >= {min_ids}",
+   "definition": "the token has at least min_ids NCBI GeneIDs (n_entrez_ids: the HGNC entrez_id and the GeneIDs of the UniProt entry, distinct)",
+   "inputs": [
+    "reference/genes.parquet:n_entrez_ids"
+   ],
+   "thresholds": {
+    "min_ids": {
+     "value": 2,
+     "option": null,
+     "unit": "ids",
+     "definition": "GeneIDs of one token at which the flag is set"
+    }
+   },
+   "fields": {
+    "n_entrez_ids": {
+     "dtype": "int16",
+     "definition": "NCBI GeneIDs of the token"
+    }
+   },
+   "template": "{n_entrez_ids} NCBI GeneIDs; flag rule >= {min_ids}"
+  },
+  {
+   "id": "gene_gtf_rows_for_gene_id_ge",
+   "level": [
+    "gene"
+   ],
+   "stage": "reference",
+   "source": "xref:reference",
+   "function": "tahoemap.reference.flag_genes",
+   "rule": "gtf_rows_for_gene_id >= {min_rows}",
+   "definition": "at least min_rows GTF gene rows carry the gene_id chosen for the token (gtf_rows_for_gene_id)",
+   "inputs": [
+    "reference/genes.parquet:gtf_rows_for_gene_id"
+   ],
+   "thresholds": {
+    "min_rows": {
+     "value": 2,
+     "option": null,
+     "unit": "rows",
+     "definition": "GTF gene rows of one gene_id at which the flag is set"
+    }
+   },
+   "fields": {
+    "gtf_rows_for_gene_id": {
+     "dtype": "int16",
+     "definition": "GTF gene rows with the chosen gene_id"
+    }
+   },
+   "template": "{gtf_rows_for_gene_id} GTF gene rows share the chosen gene id; flag rule >= {min_rows}"
+  },
+  {
+   "id": "gene_symbol_on_tokens_ge",
+   "level": [
+    "gene"
+   ],
+   "stage": "reference",
+   "source": "xref:reference",
+   "function": "tahoemap.reference.flag_genes",
+   "rule": "n_tokens_same_symbol >= {min_tokens}",
+   "definition": "the token's first Tahoe symbol is carried by at least min_tokens tokens (n_tokens_same_symbol)",
+   "inputs": [
+    "reference/genes.parquet:n_tokens_same_symbol"
+   ],
+   "thresholds": {
+    "min_tokens": {
+     "value": 2,
+     "option": null,
+     "unit": "tokens",
+     "definition": "tokens sharing one symbol at which the flag is set"
+    }
+   },
+   "fields": {
+    "n_tokens_same_symbol": {
+     "dtype": "int16",
+     "definition": "tokens carrying the token's first symbol"
+    }
+   },
+   "template": "the symbol is on {n_tokens_same_symbol} tokens; flag rule >= {min_tokens}"
+  },
+  {
+   "id": "drug_metadata_rows_differ",
+   "level": [
+    "drug"
+   ],
+   "stage": "reference",
+   "source": "xref:reference",
+   "function": "tahoemap.reference.flag_drugs",
+   "rule": "n_variants >= {min_variants}",
+   "definition": "the drug's rows of the Tahoe drug metadata files hold at least min_variants distinct tuples of the metadata columns (drug_metadata_variants.parquet)",
+   "inputs": [
+    "reference/drug_metadata_variants.parquet:variant",
+    "reference/drugs.parquet:n_metadata_rows"
+   ],
+   "thresholds": {
+    "min_variants": {
+     "value": 2,
+     "option": null,
+     "unit": "tuples",
+     "definition": "distinct metadata tuples of one drug at which the flag is set"
+    }
+   },
+   "fields": {
+    "n_variants": {
+     "dtype": "int16",
+     "definition": "distinct metadata tuples of the drug"
+    },
+    "n_metadata_rows": {
+     "dtype": "int16",
+     "definition": "metadata rows of the drug"
+    }
+   },
+   "template": "{n_variants} distinct metadata rows of {n_metadata_rows}; flag rule >= {min_variants}"
+  },
+  {
+   "id": "drug_chembl_parents_ge",
+   "level": [
+    "drug"
+   ],
+   "stage": "reference",
+   "source": "xref:reference",
+   "function": "tahoemap.reference.flag_drugs",
+   "rule": "n_chembl_parents >= {min_parents}",
+   "definition": "the ChEMBL candidates of the drug have at least min_parents distinct parents (n_chembl_parents)",
+   "inputs": [
+    "reference/drugs.parquet:n_chembl_parents",
+    "reference/drugs.parquet:n_chembl_candidates"
+   ],
+   "thresholds": {
+    "min_parents": {
+     "value": 2,
+     "option": null,
+     "unit": "parents",
+     "definition": "distinct ChEMBL parents of one drug at which the flag is set"
+    }
+   },
+   "fields": {
+    "n_chembl_parents": {
+     "dtype": "int16",
+     "definition": "distinct ChEMBL parents of the candidates"
+    },
+    "n_chembl_candidates": {
+     "dtype": "int16",
+     "definition": "ChEMBL candidate rows of the drug"
+    }
+   },
+   "template": "{n_chembl_parents} ChEMBL parents among {n_chembl_candidates} candidates; flag rule >= {min_parents}"
+  },
+  {
+   "id": "drug_structure_and_name_parents_differ",
+   "level": [
+    "drug"
+   ],
+   "stage": "reference",
+   "source": "xref:reference",
+   "function": "tahoemap.reference.flag_drugs",
+   "rule": "structure parents and name parents both non-empty and disjoint",
+   "definition": "the parents of the drug's structure-route candidates and of its name-route candidates are both non-empty and share no parent (chembl_candidates.parquet route)",
+   "inputs": [
+    "reference/chembl_candidates.parquet:route",
+    "reference/chembl_candidates.parquet:parent_chembl_id"
+   ],
+   "thresholds": {},
+   "fields": {
+    "structure_candidate": {
+     "dtype": "int16",
+     "definition": "first structure-route candidate of the drug"
+    },
+    "name_candidate": {
+     "dtype": "int16",
+     "definition": "first name-route candidate of the drug"
+    },
+    "n_structure_parents": {
+     "dtype": "int16",
+     "definition": "distinct parents of the structure route"
+    },
+    "n_name_parents": {
+     "dtype": "int16",
+     "definition": "distinct parents of the name route"
+    }
+   },
+   "template": "structure route: {n_structure_parents} parents (candidate {structure_candidate}); name route: {n_name_parents} parents (candidate {name_candidate}); no parent in both"
+  }
+ ]
+}
