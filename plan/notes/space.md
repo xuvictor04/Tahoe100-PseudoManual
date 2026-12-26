@@ -31,3 +31,10 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/space
   Pair flag now always sparse (CS6). Next: tests/test_relations_rules.py, doc, acceptance.
 - Known: zero-read tokens get finite non-constant DDL_z from tensor (core writes values "as computed", 10-core
   1358), so they get vectors; the every_token check's "zero-read tokens are zero vectors" clause cannot hold.
+- 03:40 test_relations_rules.py rewritten (23 toy checks + 19 output checks + top_all). Toy: 23/23 PASS (--units).
+  Output on W/out1 (data1 = seed 0 with plants, --dims 32): all PASS except every_token (zero-read tokens have
+  finite z from core -> request space--1 to core) and output_relations 'norms' (sum of squared fit gene-vector norms
+  vs squared singular values rel err 3.6e-4 > 1e-4: SVD_ITER 6 / oversample 20 at k 32 on synthetic data; per
+  component err grows to 4e-3 at comp 30; not tuned; rule-caused). relations_top_all PASS (1,492,062 rows).
+  Fixed: drug_similarity ties on stored float32 values (6 unmarked ties before). Doc rewritten (40 numbers by Param).
+  Next: plan/requests/space--final.md, run_tests, contract static, invariance, inert, scale, delivery.
