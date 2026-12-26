@@ -56,3 +56,9 @@ inert, scale, static checks, delivery file.
 - 16:24: first invariance/inert attempt void: test_inert --reuse-base rebuilt W/inv/base because my commits changed
   HEAD (base.key holds HEAD + git diff), under the running invariance compare. Rerun both sequentially from a
   git-archive snapshot (work/xref/snap/repo, HEAD 9e59ef5b) into work/xref/inv2 (logs/invariance2.log, inert2.log).
+- 16:31: run_tests rt2 and the inv2 job were stopped by the 30-min background limit; restarted with the 2-h limit:
+  run_tests -> logs/run_tests3.log (workdir rt2), invariance (snapshot) -> logs/invariance2.log. Inert to run
+  after invariance with --reuse-base on inv2 from the snapshot. Code unchanged since snapshot 9e59ef5b.
+- run_tests2 partial (before the stop): FAIL only pipeline (explorer, tables--1), test_export::explorer_command_line,
+  test_contract deprecated_unused (core--final), schema_complete (explorer.tmp), lists_off_on (explorer stamp),
+  lists_off_on:with_suite_lists (explorer); xref_uses PASS.
