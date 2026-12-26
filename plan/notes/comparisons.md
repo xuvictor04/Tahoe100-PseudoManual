@@ -174,3 +174,12 @@ run_tests started 15:39
 - 21:30 running: run_tests --seed 0 (W/rt3, W/logs/run_tests_land1.log). rt2 deleted (results kept in
   W/logs/rt2_test_results.json). Next: test_contract --static, line length / model names, test_docs --regenerate +
   generated_current, delivery 'Land repair 1', commit, wip_save.
+- 21:52 run_tests seed 0 at 39e30321 (W/rt3, 21 min, unloaded): 251 PASS 8 FAIL 260 SKIP 15 LEGACY 3 RETIRED, the
+  same status for every block as rt2; fixture folder untouched. test_contract --static: 18 PASS 1 FAIL
+  (deprecated_unused, standing) 11 LEGACY. test_docs in a scratch worktree after --regenerate (5 docs files):
+  generated_current PASS, 18 PASS (the land step's standing action; not committed here, files not owned).
+- 21:58 9a6a8c6a: _dir_state (size, mtime) check of the fixture folder; negative control (fixture folder passed
+  directly, scratch worktree): FAIL "5 files written" (3 sidecars + gtf_genes/gtf_proteins.parquet); default --work
+  now <harness work folder>/comparisons. Saved e2c3439a.
+- 22:00 running: run_tests seed 0 at 9a6a8c6a (W/rt4, logs/run_tests_land1b.log); test_comparisons standalone
+  default work (logs/tc_land1_full.log). Then delivery 'Land repair 1', commit, save, StructuredOutput.
