@@ -322,3 +322,13 @@ delivery, code (xref.py, xref_parts/effects.py, crossref.py). Candidate findings
 - XR-6: bracket plant now reuses the cc_shift drug as the bracket base (1 relabelled drug, 110 tokens x 8 at 5 uM; was
   2 drugs, 130 + 130 tokens). Experiment W/exp/xr6 (run.sh: generate, pipeline --to graph, relations checks) started
   20:01, result in W/exp/xr6.res.
+- 20:25 test_xref on fx/out (final code): 35 PASS, salt_pairs FAILed (KeyError pair_keys: toy ctx), fixed (flag_pairs
+  falls back to the written table's keys) -> PASS. Width G 6,222 (sc4900, D 283): stage peak 0.408 GB vs need 0.339
+  (rule 0.473 PASS); disk unbounded 228.0 vs 225.8 MB OK, no loose file. G 1,222: 0.283 vs 0.237. Profile
+  (scripts/phase_prof.py): effects leaves ~70-80 MB resident (constant), crossref base 0.235-0.25 GB; peak phase
+  write_gene_pairs (+129 MB at 491k pairs). XR-6 v2 (bracket b lowers the cc tokens /8): experiment W/exp/xr6b running.
+  v1 (110 own tokens x8): maps_differ PASS 0.54, balanced_arms FAIL (SYNTH0246 joined; fit set 1,013).
+- 20:30 XR-6 v2 result (W/exp/xr6b: generate seed 0 with every plug-in, pipeline --to graph, relations checks):
+  maps_differ PASS (HDAC nodal 0.54, COLOC 0.81, COLOC2 0.91), balanced_arms PASS (6/6, 12 members); embed fit set
+  971 tokens, 109 drug-doses (delivered plants: 1,060; no xref plants: 955). Continuing that fixture to xref
+  (pipe2.log) for planted_xref (bracket flag with --with-suite-lists).
