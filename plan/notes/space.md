@@ -197,3 +197,5 @@ Work folder: W (the work folder the build step names; scratch data, runs, logs)
   56,600; S2 G512 0.364 measured vs 0.337 model). run_tests --only test_relations_rules*: both PASS => 195/10.
   Delivered tree: embed_phase_memory S2 0.750/0.448, P 0.542/0.264 FAIL; open-map loop growth 103.8 MB FAIL.
   test_scale running (tables stage of inputs); expected done ~10:55.
+- 10:21 test_scale embed PASS: peak 0.523 GB, need 0.505 GB (delivered 0.710 / 0.767), disk 0.077 / 0.080, 4.0 min.
+  relations and graph running.
