@@ -50,3 +50,10 @@ Worktree /tmp/claude-0/s/755430931814/scratchpad/wt/docs, branch obj/docs; work 
   R2 major (gen:sizes build memory = one worker's; Need notes dropped), R3-R6 minor (statements false at this
   commit + layout omits review/ and vault_seed/; tracked() uses glob; hf.exe include list / 340 vs 430 GB; TP53 in
   method.md:211). Simulation with obj/space f2be34b1: 14 PASS after --regenerate. run_tests rerun in progress.
+- 03:36 review done. run_tests --seed 0 rerun: 178 PASS, 6 FAIL (the delivery's 5 + test_windows::files, caused by
+  the reviewer's workdir path containing "review"), 261 SKIP, 16 LEGACY, 3 RETIRED. Final findings: R1 major
+  (DESIGN.md:223-224 direction file names + substring match in no_deleted_names -> explorer-data land FAIL),
+  R2 major (gen:sizes build memory is one worker's; Need notes dropped), R3 minor (statements false at this commit;
+  layout omits tahoemap/review/ and tahoemap/vault_seed/), R4 minor (tracked() = glob: untracked files fail two
+  land checks), R5 minor (hf.exe include list lacks the DE pattern; 340 vs 430 GB), R6 minor (TP53 in method.md:211).
+  Full text: /tmp/claude-0/s/755430931814/scratchpad/review/docs/review.md (to be copied as plan/reviews/docs.md).
