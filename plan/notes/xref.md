@@ -46,3 +46,13 @@ plant/ = plant data + run, inv/ = invariance, logs/).
 ## Left
 run_tests rt2 (with plants) in background, invariance in background (logs/run_tests2.log, logs/invariance1.log),
 inert, scale, static checks, delivery file.
+
+## Progress 16:16
+- Background: run_tests rt2 (logs/run_tests2.log), invariance (logs/invariance1.log, base exit 0 7.8 min),
+  inert (logs/inert1.log, --reuse-base on inv/). Probe copy prepared in probe/repo (explorer stop disabled) to
+  run after run_tests2. Delivery draft in plan/deliveries/xref.md (RESULT_* placeholders for tests/times/retire).
+- test_xref on plant run: 34 PASS. test_docs after --regenerate on a copy: 18 PASS (generated_current fixed by the
+  land step's regenerate). test_contract --static: 18 PASS, 1 FAIL (deprecated_unused cli, core--final), 11 LEGACY.
+- 16:24: first invariance/inert attempt void: test_inert --reuse-base rebuilt W/inv/base because my commits changed
+  HEAD (base.key holds HEAD + git diff), under the running invariance compare. Rerun both sequentially from a
+  git-archive snapshot (work/xref/snap/repo, HEAD 9e59ef5b) into work/xref/inv2 (logs/invariance2.log, inert2.log).
