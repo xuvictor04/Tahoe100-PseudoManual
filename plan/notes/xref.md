@@ -336,3 +336,7 @@ delivery, code (xref.py, xref_parts/effects.py, crossref.py). Candidate findings
   0.487 / G2M min 0.156; target_class log10 p -4.826 smallest of 103; bracket_pair flag set on dds 135/114 (suite
   run). IMPORTS_GB 0.17 committed (74c28b4d). run_tests --seed 0 started 20:32 (W/fix/rt3, log fix/logs/run_tests.log,
   json fix/rt3_results.json). sc10900 (G 12,222) pipeline still running (embed).
+- 20:39 started test_invariance --to xref --variants R,P,chunks:min (W/fix/inv, log fix/logs/invariance.log).
+  Answers draft for XR-1..4, 6..9 in W/fix/answers_a.md (to append to plan/reviews/xref.md with XR-5 and acceptance).
+  New checks FAIL on the delivered tree (bt2 = before_tree + new test file): phase_memory, bh_blocked_equals_full,
+  need_formula (missing constants / bh_counts).
