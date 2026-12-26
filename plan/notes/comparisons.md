@@ -178,8 +178,14 @@ run_tests started 15:39
   same status for every block as rt2; fixture folder untouched. test_contract --static: 18 PASS 1 FAIL
   (deprecated_unused, standing) 11 LEGACY. test_docs in a scratch worktree after --regenerate (5 docs files):
   generated_current PASS, 18 PASS (the land step's standing action; not committed here, files not owned).
-- 21:58 9a6a8c6a: _dir_state (size, mtime) check of the fixture folder; negative control (fixture folder passed
+- 21:54 9a6a8c6a: _dir_state (size, mtime) check of the fixture folder; negative control (fixture folder passed
   directly, scratch worktree): FAIL "5 files written" (3 sidecars + gtf_genes/gtf_proteins.parquet); default --work
   now <harness work folder>/comparisons. Saved e2c3439a.
-- 22:00 running: run_tests seed 0 at 9a6a8c6a (W/rt4, logs/run_tests_land1b.log); test_comparisons standalone
+- 21:55 running: run_tests seed 0 at 9a6a8c6a (W/rt4, logs/run_tests_land1b.log); test_comparisons standalone
   default work (logs/tc_land1_full.log). Then delivery 'Land repair 1', commit, save, StructuredOutput.
+- 22:26 land checks at 9a6a8c6a: run_tests seed 0 (W/rt4, 28.7 min) 251 PASS 8 FAIL 260 SKIP 15 LEGACY 3 RETIRED,
+  every block's status = rt3 = rt2; test_comparisons standalone (default work /tmp/tahoemap_test_<hash>/comparisons)
+  33 PASS 1 FAIL legacy_without_direction (tables--1); static 18 PASS 1 FAIL (standing) 11 LEGACY; 0 long lines,
+  0 model-name hits; diff finalized...obj/comparisons: 22 paths, 0 outside owns + plan files. Repo clean after runs.
+- 22:28 delivery: 'Land repair 1' = section 13, land-check table at the top of section 7, status summary. Committed.
+  LAND REPAIR 1 DONE; ready for the land step.
