@@ -111,3 +111,8 @@ inert, scale, static checks, delivery file.
   (xref--6), D PASS, S PASS, X PASS, chunks:min PASS, chunks:7 PASS, K:options pending; inert blank, random:1,
   extreme, min_cells, blank:options, random:1:options PASS, extreme:options pending; scale DEFERRED.
 - Left: K:options + extreme:options results into delivery (RESULT_KOPT, RESULT_INERT_OPT), commit, wip_save.
+- 19:25 FINAL: K:options rerun at HEAD (snap4): FAIL DIFF 123 = 92 atlas/tables units + 1 stages/xref.json row count
+  (harness passes the base's plate-0 label to the K variant: request xref--8), 24 flag units (xref--4 + plate),
+  6 chembl_drug_targets (xref--5); manifest bytes/sha256 now RULE (label rule tahoe_de_copy_bytes added).
+  inert random:1:options PASS (305 changed), extreme:options PASS (217). Delivery complete; static 30 (18/1/11).
+  test_xref --with-suite-lists at HEAD 34 PASS. Scale DEFERRED.
