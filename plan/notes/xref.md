@@ -332,3 +332,7 @@ delivery, code (xref.py, xref_parts/effects.py, crossref.py). Candidate findings
   maps_differ PASS (HDAC nodal 0.54, COLOC 0.81, COLOC2 0.91), balanced_arms PASS (6/6, 12 members); embed fit set
   971 tokens, 109 drug-doses (delivered plants: 1,060; no xref plants: 955). Continuing that fixture to xref
   (pipe2.log) for planted_xref (bracket flag with --with-suite-lists).
+- 20:33 xr6b continued to xref; test_xref on it: 36 PASS (35 s); planted_xref: cc flag at 3 dds, follower slopes S min
+  0.487 / G2M min 0.156; target_class log10 p -4.826 smallest of 103; bracket_pair flag set on dds 135/114 (suite
+  run). IMPORTS_GB 0.17 committed (74c28b4d). run_tests --seed 0 started 20:32 (W/fix/rt3, log fix/logs/run_tests.log,
+  json fix/rt3_results.json). sc10900 (G 12,222) pipeline still running (embed).
