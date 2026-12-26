@@ -70,3 +70,5 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/space
   nonfinite.*.*.lineage_p.* / lines_jaccard as flag_tally. HEAD 3 commits later saved (996d8573).
 - Running: invariance all variants on the new HEAD (W/rti, log invariance4.log); inert (W/rtin, old schema; rerun
   random:1 after); test_scale --stages embed,relations,graph --genes 62713 (W/scalew, log scale.log; holds heavy lock).
+- 04:50 on HEAD 8a6cf696: inert blank, random:1, extreme PASS (min_cells running); invariance R, N, K only top_plus
+  (space--2); scale: generator PASS, build, effects (9.4 min) done, tensor running.
