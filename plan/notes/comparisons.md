@@ -25,3 +25,4 @@ Work folder: W (the work folder the build step names; synthetic data, runs, logs
   --dims 32 --reference-cache W/refcache0 --memory-gb 6`; stage alone: `python3 -m tahoemap comparisons --out
   W/out0 --memory-gb 6`.
 run_tests started 15:39
+15:42 started run_tests (W/rt, log W/logs/run_tests0.log) and test_invariance (W/inv, log W/logs/invariance.log)
