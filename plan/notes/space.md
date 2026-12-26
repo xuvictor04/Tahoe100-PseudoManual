@@ -96,3 +96,7 @@ Work folder: W (the work folder the build step names; scratch data, runs, logs)
 - 07:05 scale rerun: embed PASS (peak 0.710 GB, need 0.767 GB, disk 0.077 vs 0.080, 4.0 min); relations running.
 - 07:20 scale rerun: relations PASS (peak 1.586 GB, need 1.711 GB, disk 0.495 vs 0.473, 11.4 min); graph running.
 - 07:39 scale rerun: graph running (HWM 1.51 GB so far).
+- 07:42 scale rerun on the final code: generator PASS; embed PASS (0.710 vs need 0.767 GB); relations PASS (1.586 vs
+  1.711 GB); graph PASS (1.547 vs 1.731 GB; disk 0.015 vs 0.015 GB); d5_tokens aborted on the 8 GB address cap
+  (schema_complete reads parquet whole: space--8). run_tests on e03d214f: 191 PASS, 10 FAIL (same set as before).
+  Delivery complete (sections 1-11). DONE for the build step; next: land / review.
