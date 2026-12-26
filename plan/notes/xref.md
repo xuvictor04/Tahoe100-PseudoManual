@@ -89,3 +89,6 @@ inert, scale, static checks, delivery file.
   PASS (0.52, 6/6); bracket+class maps_differ FAIL (0.4999), balanced PASS; all FAIL (0.49; 7/6). Kept the
   spec plants (no fitting to a 0.01-margin check); request xref--7 to space. Rerunning N,K,D with the schema fixes
   from snap2 (HEAD 6ce72bd1; outputs unchanged since 9e59ef5b) in work/xref/inv3 (logs/invariance3.log).
+- 18:25: inert blank, random:1, extreme, min_cells PASS; blank:options FAIL only EXTRA 6 = manifest keys
+  files.<name>.parquet.* split at the dot -> FIXED (files.*.*.bytes/sha256/source_path declared). S, X, chunks:min
+  PASS. To rerun the :options inert modes after inert2 ends (snap3).
