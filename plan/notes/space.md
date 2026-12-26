@@ -199,3 +199,8 @@ Work folder: W (the work folder the build step names; scratch data, runs, logs)
   test_scale running (tables stage of inputs); expected done ~10:55.
 - 10:21 test_scale embed PASS: peak 0.523 GB, need 0.505 GB (delivered 0.710 / 0.767), disk 0.077 / 0.080, 4.0 min.
   relations and graph running.
+- 10:56 FIX STEP DONE. test_scale: embed PASS 0.523/0.505 GB, relations PASS 1.593/1.711, graph PASS 1.560/1.731
+  (22.8 min); d5 aborts as delivered (space--8). Delivery sections 7-12 and review answers (plan/reviews/space.md,
+  "Answers of the builder" + "Acceptance after the fixes") complete; requests space--1 (narrowed), space--9 (new).
+  Acceptance: run_tests 195 PASS / 10 FAIL (delivered set); relations_rules 27/27 toy, fixture 45/2; invariance R
+  (space--2) / P / chunks:min; inert random:1 PASS; contract --static 17/1/11.
