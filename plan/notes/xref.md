@@ -116,3 +116,11 @@ inert, scale, static checks, delivery file.
   6 chembl_drug_targets (xref--5); manifest bytes/sha256 now RULE (label rule tahoe_de_copy_bytes added).
   inert random:1:options PASS (305 changed), extreme:options PASS (217). Delivery complete; static 30 (18/1/11).
   test_xref --with-suite-lists at HEAD 34 PASS. Scale DEFERRED.
+
+## Independent review
+Reviewer start 19:10 (scratch /tmp/claude-0/s/755430931814/scratchpad/review/xref). Read brief, spec read/xref.md, contract 1/8/9,
+delivery, code (xref.py, xref_parts/effects.py, crossref.py). Candidate findings being verified (not final):
+- BH of drug_target_tests holds several n_rows x 8 B copies (fin list + concat + sort, then bh_sorted arange/r/accumulate)
+  while need T counts one copy: measure on synthetic data (brief 4 lesson "BH via a sorted copy ... mem_need must match").
+- cc_fit_block temporaries vs hold E2 (CC_GENE_BLOCK x D x 80 B): measure.
+- scale test DEFERRED in delivery (contract 9 item 6 not run).
