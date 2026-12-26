@@ -62,3 +62,6 @@ inert, scale, static checks, delivery file.
 - run_tests2 partial (before the stop): FAIL only pipeline (explorer, tables--1), test_export::explorer_command_line,
   test_contract deprecated_unused (core--final), schema_complete (explorer.tmp), lists_off_on (explorer stamp),
   lists_off_on:with_suite_lists (explorer); xref_uses PASS.
+- 16:45: running: run_tests3 (rt2), invariance2 (inv2, base 6.8 min reused), inert2 (inv2 --reuse-base),
+  probe run_tests (probe/repo = HEAD with the explorer step-D stop disabled; logs/probe_run_tests.log) to see which
+  legacy blocks fail on the converted output once the pipeline finishes.
