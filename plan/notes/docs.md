@@ -1,32 +1,29 @@
 # docs - build notes (round 4)
 
 Worktree /tmp/claude-0/s/755430931814/scratchpad/wt/docs, branch obj/docs; work folder
-/tmp/claude-0/s/755430931814/scratchpad/work/docs.
+/tmp/claude-0/s/755430931814/scratchpad/work/docs (W).
 
 ## Status
-- 02:25 UTC started fresh from finalized b103f489; read brief and reading file; open request core--10.
-- 02:45 commit 1: marker tahoemap/schema_parts/docs.py, tests/retire/docs.txt, tests/test_docs.py (13 checks,
-  generators stages/outputs/options/params/flags-index/citation/sizes/windows-commands/test-commands/physics/files/
-  layout). Docs not yet rewritten.
+- 02:25 UTC started fresh from finalized b103f489.
+- 03:00 all owned files written; core--10 applied; requests docs--1 (map), docs--2 (vault) filed; delivery drafted
+  (plan/deliveries/docs.md, run_tests counts of the final head pending: run in W/logs/run_tests_docs2.log).
 
 ## Done (item ids)
-- TESTS-216 (retire entry + windows_commands check)
+- All 108 items of the reading file (table in plan/deliveries/docs.md section 2).
 
 ## Decisions
-- gen blocks extended with `files` (docs/files.md, whole file) and `layout` (README layout table) and
-  `params display` (surface display Params).
-- Table rows of generated blocks are not wrapped (Markdown cannot break a row); every other generated line <= 120.
+- gen blocks added: files, layout, versions, params display, stages <package>.
+- Table rows and headings are not wrapped; every other line <= 120 (test_docs::line_length).
 - physics constants: map Params when map lands, else parsed from html_map.py `const S = {...}` and MAXD.
+- vault_seed named as "the seed prose of the vault" (no_deleted_names refuses the identifier).
+- method.md built from the reading file texts by W/tools/make_method.py (verbatim, edits listed in the delivery).
 
-## Left (as of commit 2)
-- rewrite README, DESIGN, method, quick-start; new surfaces.md; generated DESIGN-physics.md, files.md;
-  git rm review.md, DESIGN-review-and-physics.md; core--10 status; acceptance; delivery.
+## Left
+- fill RUN2_COUNTS in the delivery from W/rt/test_results.json; commit; wip_save; return.
 
 ## Commands and counts
-- baseline run_tests (unchanged code) log: W/logs/run_tests_baseline.log
-- 03:05 commit 2: README rewritten (11 sections, gen blocks), docs/review.md and DESIGN-review-and-physics.md
-  removed, DESIGN-physics.md / files.md generated, surfaces.md written. Next: DESIGN.md, method.md, quick-start.md.
-- 02:50 commit 3: DESIGN.md (9 sections), method.md (stage texts extracted verbatim from the reading file by
-  W/tools/make_method.py, inventory, controlled table, source tables, provenance + gen:versions). Only quick-start
-  left before acceptance. test_docs: 5 PASS, 8 FAIL (all in old quick-start.md).
-- 02:58 commit 4: quick-start.md rewritten. test_docs 13 PASS. Next: core--10 status, acceptance runs, delivery.
+- test_docs: 14 PASS; --regenerate: 0 files changed.
+- test_contract --static: 17 PASS, 1 FAIL (deprecated_unused: core--final/contract--final), 11 LEGACY.
+- run_tests --seed 0 (head 22ee2400 + lint): 178 PASS, 5 FAIL, 261 SKIP, 16 LEGACY, 3 RETIRED (5 FAIL = baseline:
+  pipeline/explorer step D tables--1, schema_complete, lists_off_on, explorer_command_line, deprecated_unused).
+- baseline on finalized: 165 PASS, 5 FAIL, 262 SKIP, 16 LEGACY, 2 RETIRED.
