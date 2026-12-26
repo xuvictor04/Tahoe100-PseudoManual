@@ -159,3 +159,8 @@ Work folder: W (the work folder the build step names; scratch data, runs, logs)
 - 08:40 fix step start (head d2b1c7d8; review copied to plan/reviews/space.md, 0e73b5da, saved). Plan: R2 (graph
   output maps blocks=True), R1 (fit rule reads_total > 0), R3 (embed in-place block transforms + model), R4
   (per-component residuals in components.parquet / info.json + doc), R5 (relations-top all: stream or document).
+- 08:50 SP-R2 fixed (aacd0824, saved): graph.module_arrays() with blocks=True BlockWriters; partner preservation
+  before phase M, rows freed + arrow pool released (pyarrow mimalloc keeps 0.40 GB of 6.27 M rows otherwise; 0.06
+  left after release_unused); fixture graph byte-identical (W/fix/g1 vs W/fix/base1 = review out1 hard-link copy);
+  toy check module_arrays_memory (delivered code: growth 101 MB FAIL; fixed 1.8 MB PASS); bench_outmaps 0.555 vs
+  blocks 0.003 GB. Next: SP-R1 (fit rule reads_total > 0).
