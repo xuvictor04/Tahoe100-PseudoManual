@@ -142,3 +142,15 @@ Work folder: W (the work folder the build step names; scratch data, runs, logs)
   (bench_outmaps.py), 3 MB with open_array(blocks=True). Findings renumbered in review/space/review.md: SP-R1 major
   zero-read tokens fitted; SP-R2 major graph output maps; SP-R3 minor embed phase model; SP-R4 minor Krylov accuracy;
   SP-R5 minor relations-top all at real size. Big synthetic tensor deleted.
+- 08:36 REVIEW DONE. Final findings (review/space/review.md under the scratchpad; scripts in review/space/scripts):
+  SP-R1 major: zero-read tokens fitted (embed.py:458; spec 2.4.2): 7 identical rows move S[1] 178.2 -> 197.7, other
+    tokens' cosines up to 0.156; fix: core answers space--1 before integration, or in_fit &= reads_total > 0.
+  SP-R2 major: graph.py:952-954 module output maps kept open (no blocks=True): +0.555 GB RSS per 1,000 modules at real
+    C; phase M reaches need (1.74 GB) at 1,000 modules, 2.3 GB at 2,000; fix: open_array(..., blocks=True).
+  SP-R3 minor: embed per-phase model off both ways at real C/k (S2 0.896 vs 1.132 GB; P 1.039 vs 0.840 GB); stage need
+    1.439 still covers the ~1.27 GB peak (phase P, not S2); test_scale never ran real C or k 64.
+  SP-R4 minor: Krylov SVD_ITER 6 vs exact SVD: sv err 1.07e-2, cosines p99 0.13 / max 0.51; not stated in doc/outputs.
+  SP-R5 minor: --relations-top all needs 865.6 GB memory / 295 GB disk at REAL_DIMS (full partner list infeasible).
+  Confirmed OK: recomputations (fit set, row stats, relations sample, drug_similarity, module values, line responses,
+  drug vectors, component ranks), invariance R/P/chunks:min and inert random:1 on the final head, no banned words
+  outside contract-7.2 legacy units, no long lines or model names.
