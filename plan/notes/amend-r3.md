@@ -57,3 +57,6 @@
   amendments.md has DOS1_RESULT (tensor R,N,K) and DOS2_RESULT (reference R: PASS, dossier:R 706 0 differ) left.
 - 01:52 dos3: N PASS, dossier:N 706 commands 0 differ (amend-r3--1 fixed it); K dossier running.
 - 02:03 answers committed bb338e38 (13 applied). Landing now: squash staged in main; do NOT run wip_save while staged.
+- 02:04 LAND staged in main (not committed): py_compile 75 OK; static 29: PASS 17 FAIL 1 (deprecated_unused) LEGACY 11; staged diff 574 added lines, 0 py over 120, 0 model names. Running rt/inv/inert from main, logs wt/land-r3-logs. If lost: redo merge --squash obj/amend-r3 (bundle pushed eb0aaa5c).
+- 02:14 land inert 4 PASS (63/114/75/9, DIFF 0); land inv 9 PASS (same numbers as worktree). rt running.
+- 02:23 LANDED aaf19e37 (pushed). Land checks: static PASS 17 FAIL 1 LEGACY 11; run_tests 166 PASS 5 FAIL (core--4 x4, finals); inv --to reference 9 PASS; inert 4 PASS. Worktree removed. Step done.
