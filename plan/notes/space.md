@@ -109,3 +109,13 @@ Work folder: W (the work folder the build step names; scratch data, runs, logs)
   measured delta 0.746 GB (G 4000) / 0.757 GB (G 8000) against the model's S2 terms 0.487 / 0.531 GB; at C 5,094
   (the scale fixture's D 283 x L 18) delta 0.083 = model 0.083 GB. The gap (~0.23-0.26 GB) = 4-5 float64 copies of
   one 128 x C block in BlockOperator.block/_clip (model counts 12 bytes per element). The scale test never had real C.
+- 08:25 recomputed from inputs with own code on review/space/out1 (head): fit set (962 tokens, 1,944 contexts) equal;
+  row_mean/row_scale equal (<1e-7); relations 60 sampled tokens: order, cos, z_gene, rank_ba, cos_half1, of_n all
+  equal; drug_similarity cos_pooled / cos_pooled_all (<3e-8), n_shared_sig, rank order equal (79,806 rows);
+  graph module_line_z / _unscaled / module_pooled_z / side_code of 38 modules equal.
+- Finding (minor): Krylov SVD at SVD_ITER 6 vs exact SVD on the fixture (k 32): singular values rel err up to 1.07e-2,
+  gene-vector components 22-31 differ 6-137 %, pairwise unit-vector cosines |diff| median 0.015, p99 0.13, max 0.51.
+  n_iter 12: p99 0.035; n_iter 24: p99 0.0018, sv err 2e-5. Delivery reports only the 3.6e-4 norm relation.
+- Finding (major, scale) confirmed for phase P too: projection_pass at C 56,600 (G 2000/4000, k 64, min chunks):
+  delta 0.674/0.685 GB vs model P terms 0.396/0.410 GB. S2 at real dims: ~1.44 + 0.26 = ~1.70 GB vs need 1.439.
+  test_scale ran at D 283 x L 18 (C 5,094) and k 32, so it could not see the C-dependent part.
