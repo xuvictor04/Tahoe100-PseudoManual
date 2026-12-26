@@ -41,3 +41,6 @@
   explorer-stop patch is not enough. Probes restarted with run_tests patched to run every block on the OUT through
   map (pipeline_ok forced; stand-ins only). Compare fin vs amd statuses -> effect of tables--6 / amend-r2--2 on legacy
   blocks. amendments.md section drafted (placeholders DOS1_RESULT, DOS2_RESULT, PROBE_RESULT) in the worktree.
+- 01:19 dos1 (--to tensor --dossier R,N,K): R PASS, dossier:R 706 commands 0 differ (amend-r2: 18 line dossiers
+  differ); N, K running. dos2 (--to reference --dossier R): R PASS, dossier:R 706 commands, 0 differ. Probes: block
+  statuses identical between finalized and amend so far (266 lines compared, legacy blocks run on the OUT through map).
