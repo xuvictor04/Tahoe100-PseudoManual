@@ -95,3 +95,4 @@ Work folder: W (the work folder the build step names; scratch data, runs, logs)
 - 06:50 scale rerun: inputs done to reference; tables input running (about 34 min, from 06:29).
 - 07:05 scale rerun: embed PASS (peak 0.710 GB, need 0.767 GB, disk 0.077 vs 0.080, 4.0 min); relations running.
 - 07:20 scale rerun: relations PASS (peak 1.586 GB, need 1.711 GB, disk 0.495 vs 0.473, 11.4 min); graph running.
+- 07:39 scale rerun: graph running (HWM 1.51 GB so far).
