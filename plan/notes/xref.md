@@ -391,3 +391,10 @@ delivery, code (xref.py, xref_parts/effects.py, crossref.py). Candidate findings
   (2) request xref--10 to comparisons: rewrite tests/fixtures/comparisons_seed0.tsv with xref's plants (the fixture
   is a seed-0 snapshot of the shared data; xref's expression plants change library sizes and the BH families, so no
   plant change can keep all 69 rows); (3) report fixture_rows as request-caused; (4) land checks from the worktree.
+- 23:3x xref--2 applied (e38eb798): PAIR_SOURCES + comparisons/level_pairs (bit 1), pair_keys merges per table,
+  _n_pairs = relations rows; tests pairs_unordered / output_fixture check both bits. Static: as land (deprecated_unused
+  only). run_tests --seed 0 started 23:30 (work W/rep1/rt, log W/rep1/logs/rt.log). On its run: gene_pairs 75,484
+  rows, in_pair_source 3 on all (level_pairs = ordered relations pairs).
+- Fixture cause confirmed: generator --plants core,tables,space,comparisons + run --to comparisons (W/rep1/noxref):
+  fixture table "no difference"; with every plug-in 60 of 69 rows differ (49 planted, 11 family). Request xref--10
+  (to comparisons: --write-fixture after xref lands; expected table in the request) written and committed.
