@@ -364,3 +364,7 @@ delivery, code (xref.py, xref_parts/effects.py, crossref.py). Candidate findings
   test_contract --static: PASS 18, FAIL 1 (deprecated_unused), LEGACY 11. Invariance --to xref: R PASS (SAME 2,228),
   P FAIL DIFF 8 (gene_pairs sided columns, xref--6, as delivered), chunks:min PASS (SAME 2,400). Inert blank,random:1
   started 21:22 (W/fix/inert, logs/inert.log). Remaining: delivery sections 6/7, review XR-5 + acceptance, final save.
+- 21:3x test_xref at HEAD on fx/out: one run had stage_memory FAIL on the temporary only (.dt_stats.tmp 0 B: polling
+  every 0.1 s missed the 2 MB file); stage_memory now repeats the run (at most 3) while a temporary was never seen,
+  keeping the largest size seen. Then 3/3 PASS alone and the full file 37 PASS. Delivery 6/7, review XR-5 answer and
+  "Acceptance after the fixes" written; delivery section 11 XR-5 with the widths. Inert blank,random:1 running.
