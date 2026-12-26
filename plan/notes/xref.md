@@ -368,3 +368,5 @@ delivery, code (xref.py, xref_parts/effects.py, crossref.py). Candidate findings
   every 0.1 s missed the 2 MB file); stage_memory now repeats the run (at most 3) while a temporary was never seen,
   keeping the largest size seen. Then 3/3 PASS alone and the full file 37 PASS. Delivery 6/7, review XR-5 answer and
   "Acceptance after the fixes" written; delivery section 11 XR-5 with the widths. Inert blank,random:1 running.
+- 21:3x FIX STEP DONE at obj/xref 8e142ada: inert blank,random:1 2 PASS; delivery and review complete (XR-1..XR-9
+  answered fixed; acceptance after the fixes recorded). Returned the structured result.
