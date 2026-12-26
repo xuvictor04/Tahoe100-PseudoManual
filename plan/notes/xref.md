@@ -140,3 +140,5 @@ delivery, code (xref.py, xref_parts/effects.py, crossref.py). Candidate findings
   (rule <= 1.10 x need + 0.10 = 0.251: FAIL already at 3k). Disk at 3k: xref need 112 MB vs 67 MB written
   (gene_pairs 18.7 MB vs 0.74; drug_target_comparisons 7.7 vs 0.95). G 6,122 probe running (review/xref/sc6k).
   Draft review written to review/xref/review.md (XR-1..XR-8).
+- 19:40 G 6,122 (D 283): stage xref peak 0.509 GB vs need 0.187 (rule 0.305 FAIL); disk need 319 MB vs 225 MB
+  written (42 % over). Slope 43 kB/token -> ~2.9 GB at 62,713 tokens before real D / tests / STRING (need 0.61).
