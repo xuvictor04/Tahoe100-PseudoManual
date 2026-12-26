@@ -344,3 +344,8 @@ delivery, code (xref.py, xref_parts/effects.py, crossref.py). Candidate findings
   0.188, FAIL), disk unbounded 312.8 MB need vs 228.1 written (FAIL). Final code (2 runs each): G 1,222 0.278 / 0.283
   (need 0.317; rule 0.449 PASS), G 6,222 0.407 / 0.407 (need 0.419; rule 0.561 PASS); disk 16.41 vs 14.20 MB and
   227.99 vs 225.81 MB (PASS), no loose file.
+- 20:5x allocator settings in xref.run_stage (fixed glibc mmap threshold 1 MB; pyarrow system pool during the stage;
+  memory only): stage peaks G 1,222 0.234 / 0.233 GB (need 0.297), G 6,222 0.316 / 0.316 (need 0.399); with
+  env ARROW_DEFAULT_MEMORY_POOL=system for the whole process 0.283. IMPORTS_GB 0.15. New check stage_memory
+  (test_scale.measure_checks at fixture width): PASS 0.237 vs 0.297; delivered code FAIL (0.268 vs 0.114; disk 14.8
+  vs 160.6 MB). Committed + saved.
