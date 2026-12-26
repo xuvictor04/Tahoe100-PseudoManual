@@ -85,3 +85,7 @@ inert, scale, static checks, delivery file.
   of the vehicle row (DMSO_TF vs VEH_TF0): FIXED in obj/xref (entity drug, label_field drug, as reference) - D to be
   rerun. Static contract after the schema edits: 30 checks PASS 18 FAIL 1 (deprecated_unused) LEGACY 11.
   Plant interaction experiments still in graph stage (exp/{noB,noC,onlyT}).
+- 18:20: plant experiments (pipeline --to graph, test_relations_rules): class only PASS (HDAC 0.52, 6/6); cc+class
+  PASS (0.52, 6/6); bracket+class maps_differ FAIL (0.4999), balanced PASS; all FAIL (0.49; 7/6). Kept the
+  spec plants (no fitting to a 0.01-margin check); request xref--7 to space. Rerunning N,K,D with the schema fixes
+  from snap2 (HEAD 6ce72bd1; outputs unchanged since 9e59ef5b) in work/xref/inv3 (logs/invariance3.log).
