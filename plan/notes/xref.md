@@ -98,3 +98,6 @@ inert, scale, static checks, delivery file.
   (fixed in code, rerun in inv3), S, X, chunks:min, chunks:7 PASS; inert blank, random:1, extreme, min_cells PASS.
   Rerun (snap3 = a1e18c6a, sequential, inv2 only this job): inert blank:options,random:1:options,extreme:options
   (logs/inert_opt.log) then K:options (logs/invariance_kopt.log). inv3: N rerun DIFF 16 (targets text fixed).
+- 18:54: inv3 (snap2): N FAIL DIFF 16 (all xref--4), K FAIL DIFF 20 (14 xref--4 + 6 xref--5), D PASS (DIFF 0,
+  OPTION 20). inert blank:options PASS (snap3, fresh option base, EXTRA 0). random:1:options, extreme:options,
+  K:options running (biw6qoxux).
