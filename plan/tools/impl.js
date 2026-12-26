@@ -134,7 +134,8 @@ function reviewPrompt(pkg, build) {
   return `${COMMON}
 
 THIS IS AN INDEPENDENT REVIEW of package '${pkg}' built in worktree ${wt(pkg)} (branch obj/${pkg}, head ${build.head}).
-Do not modify the worktree or ${MAIN}. Scratch work under ${S}/review/${pkg}/ (copy outputs there; you may run the
+Do not modify the worktree or ${MAIN} (except the notes file and wip_save.sh, below). Disk is limited: check df before
+large runs and delete your own run folders when done with them. Scratch work under ${S}/review/${pkg}/ (copy outputs there; you may run the
 suite from the worktree with --out/--work paths under your scratch folder).
 Read plan/brief.md, plan/spec/read/${pkg}.md, contract sections 1, 8 and 9 (plan/spec/01-contract.md) and the delivery
 plan/deliveries/${pkg}.md in the worktree, then the diff: git -C ${MAIN} diff finalized...obj/${pkg}.
@@ -206,7 +207,9 @@ ${ATTR}
    has new commits, git -C ${MAIN} pull --no-rebase --no-edit origin finalized, re-run the quick checks, then push).
    Report pushed.
 7. git -C ${MAIN} worktree remove --force ${wt(pkg)} (keep the branch). Remove untracked folders in ${MAIN} that hold
-   only __pycache__ and belong to deleted packages' folders.
+   only __pycache__ and belong to deleted packages' folders. Free the disk (the session's disk allowance is small):
+   rm -rf ${work(pkg)} ${S}/review/${pkg} and this package's harness work folders under the temp folder
+   (tahoemap_test_<hash of the removed worktree path>), once the push succeeded.
 8. List the open requests (plan/requests/*.md, STATUS: open) whose OWNER PACKAGE has landed (including this one).`
 }
 
