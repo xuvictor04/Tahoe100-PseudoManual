@@ -81,3 +81,20 @@ run_tests started 15:39
 - 19:00 x10 tile full constants: peak RSS 1.412 GB vs need 0.615 (FAIL of the scale rule); phase E 16.4 min of 17.1
   (735 sets + 60 random, 1.05 M rows, load ~14). review.md drafted with CMP-R1..R4 (review/comparisons/review.md in
   the session scratchpad).
+- 19:05 FINAL independent review (full text: review.md in the session scratchpad review/comparisons/):
+  CMP-R1 major: _log10_n_arr computes C(2 n_low + n_other, n_low) (comparisons.py 1412 via _n_arr_vec 388): wrong
+    log10_n_arr in every row, wrong few-rule / floor in _guard; 9,446 response / 8,525 baseline / 1,885 cells
+    log10_p change when fixed. Fix: C(n_low + n_other, n_low) + unit check on every row + rewrite fixture.
+  CMP-R2 major: test_groups null subsample seeded by group position gi (2958); reversing the group list changes
+    log10_p_pooled in 1,208 / 1,222 rows when the null exceeds NULL_MAX (real size). Fix: seed from seed_parts,
+    n_low, n_other, KIND_CODE.
+  CMP-R3 minor: ref_ratio_best ignores the target's line_used (1343); 1,478 / 83,137 rows differ. Fix: & c.used[t, W].
+  CMP-R4 major: mem_need about half the peak: x10 tile 1.41 GB vs 0.615; x40 tile 2.22 GB vs 1.053 (rule bound 1.26);
+    _phase_level keeps ~17 R2 arrays alive through _level_dd; phase A block 45 B/element (whole G in one block);
+    phase D _overlaps (1.29 GB at S0 20k) not in need(). REAL_DIMS estimate 4.5-5 GB vs 2.314 reported.
+    Fix: split level pairs / level_dd, blocked pair columns, real phase-A bytes, add D sets, recalibrate.
+  CMP-R5 minor: planted_level_pairs fails by construction on the seed-0 fixture (10 of 40 rows q < 0.1; 29 of 40
+    r > 0 with log10_p_uncalibrated < -3). Fix: ask the plan; test uncalibrated p on the fixture.
+  CMP-R6 minor: np.diff in _own_counts outside errstate -> RuntimeWarning every run.
+  CMP-R7 minor: comparisons_view _set_head k_of_n without the file path.
+  Scratch run folders deleted (and a stray out_t10/ the reviewer's first relative-path run left in the worktree).
