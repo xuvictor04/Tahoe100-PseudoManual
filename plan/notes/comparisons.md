@@ -120,3 +120,17 @@ run_tests started 15:39
   float64 jaccard by _OVL_ROWS 256 rows of the SET_BLOCK product; phase A A_GENE_COL_BYTES 48 / A_DD_ROW_BYTES 24.
   W/out2 (new code) byte-identical to W/out1 in all 105 files except info.json run facts. Next: need() rewrite,
   tiles x10 / x40 memory runs (reviewer's tools in review/comparisons/tools: tile.py, memrun.py, need.py).
+
+### fix step 19:45
+- abd9cf22 (saved): phase E blocks (_contrast_rows, _standardise/_own_counts by _CONTRAST_ROWS rows; null sorted in
+  place), level_dd q arrays one at a time, _holds()/need() per phase, phase_memory check (tests). out3 = out1 bytes.
+- phase_memory on fixture (abd9cf22): FAIL E 189 MB traced vs 47.8 holds, F 71 vs 43, G level_dd 109 vs 21 (load 12.4
+  vs 9.2). Delivered code (negative control, tools/traced_old.py + mem/pkg_old with _holds extracted): E 228 vs 53,
+  F 80 vs 44, G pairs 144 vs 24, G level_dd 144 vs 15 -> check catches R4.
+- E per-set (tools/prof_e2.py): _contrast temporaries 16 x rows x C x 8 (rows <= RESP_BLOCK K = 2560: 66 MB per
+  thread); per-set arrays ~9 x targets x C x 8 (E_COPIES 10); dd ~12 D C 8. E holds rewritten: max(THREADS x (blk +
+  ...t_low), blk + random set + null subsample).
+- uncommitted: lean _partner_csr (sort in place + first-of-run; equal to np.unique on out1 and t10), flag_resp_tests
+  by _FLAG_ROWS sub-blocks, E holds. Running: prof_fg (F/G snapshots) and out4 identity rerun.
+- x40 tile (pkg40 before E blocks): peak 1.267 GB; phases load 1.014 A 0.926 B .38 C .425 D .425 E .737 F 1.225
+  G 1.077; need(new, pkg40) 0.873 -> need must rise (load, F).
