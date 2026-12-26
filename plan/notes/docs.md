@@ -31,8 +31,17 @@ Worktree /tmp/claude-0/s/755430931814/scratchpad/wt/docs, branch obj/docs; work 
 - baseline on finalized: 165 PASS, 5 FAIL, 262 SKIP, 16 LEGACY, 2 RETIRED.
 
 ## Independent review
-- 03:35 UTC review started (head c3977e74). test_docs 14 PASS reproduced on an archive copy; generated_current PASS
+- 03:13 UTC review started (head c3977e74). test_docs 14 PASS reproduced on an archive copy; generated_current PASS
   also with TAHOEMAP_TEST_CHUNKS=min/7 and physical memory patched to 4/16/64 GB (sizes block machine-independent).
 - method.md: every sentence of the spec analysis texts (core 9, tables 8, space 7, comparisons 7, refxref 9,
   validate 7, surfaces 7) present verbatim except the listed deviations; params blocks: 111 rows equal schema.param.
-- findings so far: none confirmed.
+- findings so far (03:25):
+  - minor: README layout omits tahoemap/review/ and tahoemap/vault_seed/ (present, read by the legacy vault) and
+    DESIGN 8/9 state their removal as done; test_docs `tracked()` uses glob, so an untracked tahoemap/*.py or
+    docs/*.md makes generated_current/layout_complete FAIL (checked: touch tahoemap/zz_local_scratch.py -> 2 FAIL).
+  - major candidate: gen:sizes prints build memory 1.75 GB = one worker's; need() notes say 4 workers hold 7.17 GB
+    here (workers = min(CPUs, (memory_gb - 0.23) / 1.734)); the note is dropped from README/quick-start tables.
+  - minor: quick-start hf.exe include list omits metadata/pseudobulk_differential_expression/* that
+    `sources --list` prints ("the same include list"); 340 GB in prose vs 430 GB in the --stream help (options table).
+  - minor: method.md 2.4 names TP53 (11.1: entity names only as placeholders), verbatim from 20-tables 8.
+  - DESIGN 2 names cli `status`, which cli has no attribute of that name (cmd_status / status_report?).
