@@ -1,777 +1,704 @@
-"""relations - gene x gene: which genes move with each gene, which move opposite, and how sure we are.
+"""The relations stage (contract 2.0.0; 30-space 3): for each token with a vector, its partners by absolute cosine in
+the embed space, with robust z, reverse rank, half-space cosines, a sign-concordance FDR and a half rule code.
 
-For every gene in the vector space (embed stage) the 100 partners with the largest |cosine| are kept, with:
+Inputs (`INPUTS`): embed/gene_unit.npy and the two half-space unit arrays, the gene and line key tables. The core line
+flags line_cpm_lt_frac_median_line and line_cpm_lt_frac_pooled_cpm are read in the flag pass only (`flag_pairs`).
 
-  cos            signed cosine of the two genes' unit vectors = correlation of their denoised response profiles
-                 across every (drug-dose, cell line) context. + : they go up and down together; - : opposite.
-  z_gene         that cosine as a robust z against all of this gene's partners (a gene with a broad response
-                 has many moderate cosines; z says how exceptional this partner is for this gene)
-  cos_half1/2    the same cosine in the two spaces fitted on two disjoint halves of the compounds
-  fdr            sign-concordance false discovery rate. Pairs are selected in one half's space and their sign is
-                 checked in the other half, whose noise is independent: under no relation the sign agrees half the
-                 time, so FDR(t) = (#disagreeing + 1) / #agreeing pairs with |other-half cos| >= t (both directions
-                 pooled, made monotone). A pair's fdr is read at t = min(|cos_half1|, |cos_half2|) (conservative).
-  evidence       "both halves"     the same sign in both halves of the compounds: the same sign in the full space and
-                                   in both halves, min |half cos| >= 0.2, AND fdr <= 0.10. The halves share the lines
-                                   and plates, so this guards against single-compound effects, not against everything;
-                                   98% of the top-100 partners pass it on the real data.
-                 "one half"        strong (|cos| >= 0.5) in one of the two random halves only (the halves are a
-                                   hash split of compound names): the other half does not show it, no error estimate.
-                                   Often a response driven by a single compound.
-                 "not reproduced"  otherwise
-  genomic flags  same chromosome, gap in bp, same strand, locus (<= 50 kb apart), readthrough_risk (same strand,
-                 <= 20 kb, the 5' gene >= 8x more expressed: transcription running past the 5' gene is counted as
-                 the 3' gene's mRNA, so the pair correlates without any regulation)
-  known flags    shared HGNC gene group, shared pathway (Hallmark, or a Reactome pathway of <= 300 genes),
-                 STRING combined score (>= 400 kept)
-  rank_ba, z_ba  the same pair seen from the partner's side (NaN when a is not among b's 100 strongest partners)
-  mutual_rank    max(rank, rank_ba);  specificity = min(|z_gene|, |z_ba|): how exceptional the pair is for both genes.
-                 At full scale broad programmes give most strong pairs the same sign in both halves; specificity
-                 separates a particular relation from membership of the same large programme (mutually-top pairs are
-                 also ~3x more often already known, so specificity tracks real relations).
-  novel_candidate  mutual_rank <= 10, specificity >= 4, evidence "both halves", fdr <= 0.05, |cos| >= 0.5, not known,
-                 not the same locus, both genes
-                 have a registry (HGNC) record and coordinates (for an undescribed or unplaced gene "not known" and
-                 "not the same locus" mean nothing), and only when the sources that define "known" loaded (HGNC,
-                 Ensembl, STRING, and Hallmark or Reactome); otherwise info.json says which were missing. The lineage
-                 and read-sharing alerts below do not change it: they are alerts, shown with the pair.
+Population: V = tokens with a finite gene_unit row; values are computed for the representatives R (first member of a
+gene_key tie group) and copied to the members (30-space 1.3). Cosines come from fixed GENE_BLOCK x GENE_BLOCK tiles of
+the unit rows, each unordered tile computed once in one orientation, so cos(a, b) == cos(b, a) bit for bit and every
+value is the same for every --memory-gb. Every order is (abs_cos desc, col asc); every tie is counted or marked; the
+lineage null sample uses keys.label_free_seed. No number reads a flag: the lineage columns are flag consequences of the
+flag pass (flag roles)."""
 
-  Lineage pairs (relations version 5). Genes that only some cell lines express often move together whatever their
-  regulation, because their contexts are the responses of the same few lines. On the real data, among genes expressed
-  in <= 30 of 50 lines, the share of pairs with |cos| >= 0.5 rises with the overlap of their expressing lines (Jaccard
-  J): J < 0.3 0.43%, 0.3-0.5 2.2%, 0.5-0.6 5.8%, 0.6-0.7 10.6%, 0.7-0.8 17.1%, 0.8-0.9 27.1%, >= 0.9 38.3% (random
-  pairs of genes expressed in >= 48 lines: 1.6%). The zeros of the lines that do not express a gene do not make the
-  cosine (their offset is < 0.001); the shared lines' responses do.
-  n_lines_a/b    lines that truly express each gene (tensor/line_measured.npy, the mask behind tables
-                 n_lines_expressing; else tables/line_effects.parquet 'expressed')
-  lines_shared   lines expressing both;  lines_jaccard  = shared / lines expressing either
-  lineage_pair   both genes restricted (expressed in <= LINEAGE_MAX_SHARE x the lines: 30 of 50) and J >= 0.5
-  lineage_p      NaN unless lineage_pair: (1 + pairs of restricted genes in the same J bin with |cos| >= this pair's
-                 |cos|) / (1 + pairs in the bin), from the exact |cos| and J of every pair of restricted genes in the
-                 space (a seeded sample of LINEAGE_NULL_MAX genes when there are more); bins LINEAGE_BINS. A small
-                 lineage_p: the pair is stronger than almost all pairs that share their lines as much.
-  Every lineage pair carries the alert 'lineage: both genes are expressed in few lines, mostly the same (...)'.
-
-  Read-sharing copies (relations version 5). Reads of near-identical sequences can be counted for either gene, so
-  such genes correlate without any regulation. read_sharing_pairs() finds them: (a) Ensembl Compara paralogues
-  (reference/paralogues.parquet) with >= READSHARE_PID % protein identity (the larger of the two directions);
-  (b) an HGNC pseudogene and its parent: symbol = parent + 'P' + digits (HERC2P2 -> HERC2), or a sibling that differs
-  in a last single digit, with a base of >= 5 characters that does not end in a digit (PDXDC2P -> PDXDC1, HSP90AB3P ->
-  HSP90AB1), or the HGNC name 'X pseudogene N'; plus two pseudogenes of one parent (HERC2P2 - HERC2P3); (c) an HGNC
-  read-through transcript and its parts (KLRC4-KLRK1 contains KLRK1). Columns read_sharing ('' / 'paralogue' /
-  'pseudogene' / 'read-through') and read_sharing_risk; each such pair carries an alert that says why.
-
-  alert          '' or '⚠ ' + every reason to doubt the pair, in plain words: not reproduced in both random halves
-                 (or strong in one half only), the same locus or a read-through risk, a lineage pair, a read-sharing
-                 copy, a gene that is in the vector space only through drug-doses that carry an alert (embed
-                 genes.parquet evidence_flagged_only). Every pair stays in the table in its ranked place; the alert only
-                 says why to doubt it.
-
-  Counting units (info.json 'units'). rows = (gene, partner) rows: each gene's top 100 partners, so a pair can appear
-  twice (once from each side); pairs = distinct unordered gene pairs. Every count is given in both units.
-
-Without the reference stage the genomic and known flags are empty, nothing is called novel and the read-sharing
-copies are not assessed.
-"""
-
+import math
 import os
 import time
-import warnings
 
 import numpy as np
 import pandas as pd
 
-import json
-import re
+from . import common, flags, keys, schema
+from . import tlib as tl
+from .embed import GENE_BLOCK
 
-from .common import folder, log, stable_seed, stamp_stage, write_csv, write_json, write_parquet
+CONTRACT = "2.0.0"
+VERSION = 6
 
-ALERT = "⚠"
-
-VERSION = 5                 # 4: an alert column (every reason to doubt a pair, in plain words)
-#                             5: lineage pairs (n_lines_a/b, lines_shared, lines_jaccard, lineage_pair, lineage_p),
-#                                read-sharing copies (read_sharing, read_sharing_risk), their alerts, and info.json
-#                                counts in two units (rows and pairs)
+# ----------------------------------------------------------------------------- parameters (30-space 3.3)
 TOP = 100
+MAD_FLOOR = 1e-6
+FDR_TOP = 50
+FDR_GRID_STEP = 0.01
 REPRO_MIN = 0.2
 REPRO_FDR = 0.10
 ONE_HALF = 0.5
-NOVEL_COS = 0.5
-NOVEL_FDR = 0.05
-NOVEL_MUTUAL_RANK = 10      # each gene among the other's 10 strongest partners ...
-NOVEL_SPECIFICITY = 4.0     # ... and exceptional for both (|z_gene| >= 4 both ways)
-LOCUS_BP = 50_000
-READTHROUGH_BP = 20_000
-READTHROUGH_RATIO = 8.0
-PATHWAY_MAX = 300
-# lineage pairs (module docstring)
-LINEAGE_MAX_SHARE = 0.6     # a gene is restricted when expressed in <= this x the lines (30 of 50)
-LINEAGE_MIN_J = 0.5         # ... and a pair of restricted genes is a lineage pair from this Jaccard of their lines
-LINEAGE_BINS = (0.5, 0.6, 0.7, 0.8, 0.9, 1.0001)    # Jaccard bins of the lineage null
-LINEAGE_NULL_MAX = 8000     # more restricted genes than this: the null uses a seeded sample of this many
-LINEAGE_COS = 0.5           # the share of null pairs reported per bin: |cos| >= this
-LINEAGE_TIE = 1e-6          # |cos| values this close count as equal (rounding differs between matrix products)
-# read-sharing copies (module docstring)
-READSHARE_PID = 95.0        # Compara paralogues with >= this % protein identity (the larger direction)
-READSHARE_KINDS = ("paralogue", "pseudogene", "read-through")
-READSHARE_TEXT = {
-    "paralogue": "near-identical paralogues ({pid:.0f}% protein identity): reads can be counted for either gene",
-    "pseudogene": "a pseudogene and its parent gene (or two copies of one parent): reads can be counted for either "
-                  "gene",
-    "read-through": "{rt} is a read-through transcript that contains {part}: reads can be counted for either gene"}
-LINEAGE_TEXT = ("lineage: both genes are expressed in few lines, mostly the same ({na} and {nb} of {L}, {s} shared): "
-                "such genes often move together whatever their regulation ({pct}% of such pairs reach |cos| >= "
-                "{cos:g} here, and this pair is stronger than {beat}% of them)")
-UNITS = ("rows = (gene, partner) rows, each gene's top 100 partners, so a pair can appear twice; pairs = distinct "
-         "unordered gene pairs")
-SAME_SIGN = "same sign in both halves of the compounds"
-SAME_SIGN_NOTE = ("the halves share the lines and plates, so this guards against single-compound effects, not against "
-                  "everything; 98% of the top-100 partners pass it")
+LINEAGE_BIN_WIDTH = 0.1
+LINEAGE_NULL_MAX = 8000
+LINEAGE_TIE = 1e-6
+LINEAGE_COS = 0.5
 
-# the words of the columns this stage adds or rewords (relations version 5); the explorer and the docs show them
-COLUMN_DOCS = {"relations/gene_relations.parquet": {
-    "evidence": f"'both halves': the {SAME_SIGN} (the same sign in the full space and in both halves, min |half cos| "
-                f">= 0.2 and fdr <= 0.10; {SAME_SIGN_NOTE}); 'one half': |cos| >= 0.5 in one half only; otherwise "
-                "'not reproduced'",
-    "reproducible": "evidence is 'both halves' (the same sign in both halves of the compounds)",
-    "n_lines_a": "lines that truly express this gene (tensor/line_measured.npy, as tables n_lines_expressing)",
-    "n_lines_b": "lines that truly express the partner",
-    "lines_shared": "lines that express both genes",
-    "lines_jaccard": "lines_shared / lines that express either gene",
-    "lineage_pair": f"both genes are expressed in <= {LINEAGE_MAX_SHARE:g} x the lines (30 of 50) and lines_jaccard "
-                    f">= {LINEAGE_MIN_J:g}: such genes often move together whatever their regulation (an alert)",
-    "lineage_p": "only for a lineage pair: (1 + pairs of such restricted genes in the same Jaccard bin with |cos| at "
-                 "least this pair's) / (1 + pairs in the bin); small = stronger than almost all pairs that share "
-                 "their lines as much",
-    "read_sharing": "'paralogue' (Compara, >= 95% protein identity), 'pseudogene' (a pseudogene and its parent, or two "
-                    "copies of one parent) or 'read-through' (a read-through transcript and a gene it contains): "
-                    "reads can be counted for either gene; '' none",
-    "read_sharing_risk": "read_sharing is not empty (an alert)"}}
+# implementation constants (3.6)
+RUNTIME_GB = 0.10
+# bytes held per row (measured on the scale fixture, G 62,719, top 100, 6,271,900 rows, above the loaded inputs):
+# ROW_BYTES at the flag pass (the peak: partner columns col_a, col_b, rank, rank_ba, rank_tie_group, of_n int64,
+# cos, abs_cos, z_gene, z_ba float32, the half values, the flag-pass columns and their temporaries; 1.36 GB),
+# ROW_BYTES_PASS1 at the end of pass 1 (the per-token row lists, the partner columns and the tie-group
+# temporaries; 1.04 GB)
+ROW_BYTES = 220
+ROW_BYTES_PASS1 = 170
+ROW_DISK_BYTES = 75
+ROW_GROUP_COLS = 256
+# the e1e107c cross-reference columns of gene_relations that the legacy vault reads without a presence check: written
+# with the value e1e107c wrote when its sources were not loaded (30-space 6.5; contract 7.2 (a)); removed by
+# space--final
+LEGACY_NEUTRAL = {"locus": False, "readthrough_risk": False, "distance_bp": np.nan, "same_strand": False,
+                  "shared_gene_group": False, "shared_pathway": "", "string_score": np.nan, "novel_candidate": False}
+
+EM, RE = "embed", "relations"
+FX = "atlas/effects"
+INPUTS = {"unit": f"{EM}/gene_unit.npy", "unit_h1": f"{EM}/gene_unit_half1.npy", "unit_h2": f"{EM}/gene_unit_half2.npy",
+          "keys_genes": f"{FX}/keys/genes.parquet", "keys_lines": f"{FX}/keys/lines.parquet",
+          "embed_info": f"{EM}/info.json"}
+LINE_FLAGS = ("line_cpm_lt_frac_median_line", "line_cpm_lt_frac_pooled_cpm")
+PAIR_FLAG = "pair_lines_restricted_jaccard_ge"
+
+# ----------------------------------------------------------------------------- deprecated names (30-space 6.3)
+DEPRECATED = {"expressed_mask": "validate-genotype", "read_sharing_pairs": "validate-genotype",
+              "read_sharing_source": "validate-genotype", "SAME_SIGN": "lookups", "SAME_SIGN_NOTE": "lookups",
+              "NOVEL_COS": "vault", "NOVEL_FDR": "vault", "UNITS": "explorer-export", "COLUMN_DOCS": "explorer-export"}
 
 
-
-def _top_partners(U, top, block=2048):
-    """Top partners by |cos| for every row of U (unit rows), plus each row's robust centre / scale of cos."""
-    n = U.shape[0]
-    top = min(top, n - 1)
-    idx = np.zeros((n, top), dtype=np.int64)
-    val = np.zeros((n, top), dtype=np.float32)
-    med = np.zeros(n, dtype=np.float32)
-    mad = np.zeros(n, dtype=np.float32)
-    for r0 in range(0, n, block):
-        r1 = min(n, r0 + block)
-        C = U[r0:r1] @ U.T
-        C[np.arange(r1 - r0), np.arange(r0, r1)] = 0.0
-        a = np.abs(C)
-        part = np.argpartition(-a, top - 1, axis=1)[:, :top]
-        pv = np.take_along_axis(a, part, axis=1)
-        order = np.argsort(-pv, axis=1)
-        part = np.take_along_axis(part, order, axis=1)
-        idx[r0:r1] = part
-        val[r0:r1] = np.take_along_axis(C, part, axis=1)
-        m = np.median(C, axis=1)
-        med[r0:r1] = m
-        mad[r0:r1] = 1.4826 * np.median(np.abs(C - m[:, None]), axis=1)
-    return idx, val, med, mad
+def __getattr__(name):
+    if name in DEPRECATED:
+        from . import space_legacy
+        return space_legacy.served("relations", name)
+    raise AttributeError(f"module 'tahoemap.relations' has no attribute {name!r}")
 
 
-def _pair_cos(Ua, Ub):
-    return np.einsum("ij,ij->i", Ua, Ub)
+def log(msg):
+    common.log(msg)
 
 
-def _fdr_curve(U1, U2, top):
-    """Select pairs in one half, score them in the other (independent noise); both directions pooled."""
-    s_all, agree_all = [], []
-    for A_, B_ in ((U1, U2), (U2, U1)):
-        idx, val, _, _ = _top_partners(A_, top)
-        a = np.repeat(np.arange(A_.shape[0]), idx.shape[1])
-        b = idx.ravel()
-        hb = _pair_cos(B_[a], B_[b])
-        s_all.append(np.abs(hb))
-        agree_all.append(np.sign(hb) == np.sign(val.ravel()))
-    s = np.concatenate(s_all)
-    agree = np.concatenate(agree_all)
-    grid = np.round(np.arange(0.0, 1.0001, 0.01), 2)
-    n_ag = np.array([(agree & (s >= t)).sum() for t in grid], dtype=float)
-    n_dis = np.array([(~agree & (s >= t)).sum() for t in grid], dtype=float)
-    raw = np.minimum(1.0, np.where(n_ag > 0, (n_dis + 1) / np.maximum(n_ag, 1), 1.0))   # +1: target-decoy
-    # a pair passing threshold t is also called at every lower threshold: its q is the smallest FDR over t' <= t
-    fdr = np.minimum.accumulate(raw)
-    return pd.DataFrame({"t": grid, "pairs_agree": n_ag.astype(int), "pairs_disagree": n_dis.astype(int),
-                         "fdr": fdr})
+def _path(out, key):
+    return os.path.join(out, *INPUTS[key].split("/"))
 
 
-def _load_reference(out, gK):
-    rd = os.path.join(out, "reference")
-    ann = sets = string = None
-    p = os.path.join(rd, "annotations.parquet")
-    if os.path.exists(p):
-        ann = pd.read_parquet(p).set_index("col").reindex(np.arange(gK))
-    p = os.path.join(rd, "gene_sets.parquet")
-    if os.path.exists(p):
-        sets = pd.read_parquet(p)
-    p = os.path.join(rd, "string_pairs.parquet")
-    if os.path.exists(p):
-        string = pd.read_parquet(p)
-    return ann, sets, string
+def _require(out, key):
+    p = _path(out, key)
+    if not os.path.exists(p):
+        raise SystemExit(f"relations: input {INPUTS[key]} is missing (written by the embed stage or by effects)")
+    return p
 
 
-def _set_index(sets, gK):
-    """Per gene: frozenset of HGNC groups, and of pathways (Hallmark, Reactome <= PATHWAY_MAX genes)."""
-    groups = [frozenset()] * gK
-    paths = [frozenset()] * gK
-    names = {}
-    if sets is None or not len(sets):
-        return groups, paths, names
-    s = sets.dropna(subset=["col"]).copy()
-    s["col"] = s["col"].astype(int)
-    size = s.groupby(["source", "set"])["col"].transform("size")
-    s["key"] = s["source"].astype(str) + ":" + s["set"].astype(str)
-    names = dict(zip(s["key"], s["set"].astype(str)))
-    g = s[s["source"] == "hgnc_group"].groupby("col")["key"].apply(frozenset)
-    pth = s[(s["source"] == "hallmark") | ((s["source"] == "reactome") & (size <= PATHWAY_MAX))] \
-        .groupby("col")["key"].apply(frozenset)
-    groups = [g.get(c, frozenset()) for c in range(gK)]
-    paths = [pth.get(c, frozenset()) for c in range(gK)]
-    return groups, paths, names
-
-
-NOVEL_SOURCES = (("hgnc",), ("ensembl",), ("string_links",), ("string_info",), ("hallmark", "reactome"))
-
-
-def _source_status(out):
-    """{source key: status} of reference/sources.json ({} when it cannot be read)."""
+def _load(out, key):
+    m = np.load(_require(out, key), mmap_mode="r")
     try:
-        with open(os.path.join(out, "reference", "sources.json"), encoding="utf-8") as fh:
-            return {k: (v or {}).get("status", "") for k, v in json.load(fh).get("sources", {}).items()}
-    except (OSError, ValueError):
-        return {}
+        return np.array(m)
+    finally:
+        common.close_memmap(m)
+        del m
 
 
-def _missing_sources(out):
-    """The sources that define 'known' and 'same locus' and did not load (empty list: novelty can be assessed)."""
-    if not os.path.exists(os.path.join(out, "reference", "sources.json")):
-        return ["reference/sources.json"]
-    st = _source_status(out)
-    ok = {k for k, v in st.items() if v in ("cached", "downloaded")}
-    return [" or ".join(alts) for alts in NOVEL_SOURCES if not any(a in ok for a in alts)]
+# ----------------------------------------------------------------------------- pure functions (3.1)
+def pair_cos(unit_a: np.ndarray, unit_b: np.ndarray) -> float:
+    """The cosine of two stored float32 unit rows (3.4.1): float64 dot, stored float32; NaN when a row is NaN."""
+    return float(np.float32(np.dot(np.asarray(unit_a, np.float64), np.asarray(unit_b, np.float64))))
 
 
-# ----------------------------------------------------------------------------- lineage pairs
-def expressed_mask(out, gK):
-    """(genes x lines bool, source text): the lines that truly express each gene - tensor/line_measured.npy (lines x
-    genes, the mask behind tables n_lines_expressing), else tables/line_effects.parquet 'expressed'; (None, reason)
-    when neither exists."""
-    p = os.path.join(out, "tensor", "line_measured.npy")
-    if os.path.exists(p):
-        m = np.load(p, mmap_mode="r")
-        if m.ndim == 2 and m.shape[1] >= gK:
-            return np.ascontiguousarray(np.asarray(m[:, :gK], dtype=bool).T), "tensor/line_measured.npy"
-    p = os.path.join(out, "tables", "line_effects.parquet")
-    if os.path.exists(p):
-        import pyarrow.parquet as pq
-        if {"col", "line", "expressed"} <= set(pq.ParquetFile(p).schema_arrow.names):
-            le = pd.read_parquet(p, columns=["col", "line", "expressed"])
-            c = pd.to_numeric(le["col"], errors="coerce").fillna(-1).to_numpy(np.int64)
-            ln = pd.to_numeric(le["line"], errors="coerce").fillna(-1).to_numpy(np.int64)
-            L = int(ln.max()) + 1 if len(ln) else 0
-            E = np.zeros((gK, max(L, 0)), dtype=bool)
-            ok = (c >= 0) & (c < gK) & (ln >= 0)
-            E[c[ok], ln[ok]] = le["expressed"].fillna(False).astype(bool).to_numpy()[ok]
-            return E, "tables/line_effects.parquet expressed"
-    return None, "not assessed (no tensor/line_measured.npy and no tables/line_effects.parquet)"
+def fdr_at(curve: pd.DataFrame, abs_cos: float) -> float:
+    """The FDR curve at abs_cos (linear interpolation on the grid; 3.4.4)."""
+    return float(np.interp(abs_cos, np.asarray(curve["t"], np.float64), np.asarray(curve["fdr"], np.float64)))
 
 
-def lineage_columns(ca, cb, E, block=200_000):
-    """Per row (gene cols ca, cb; E genes x lines bool): n_lines_a, n_lines_b, lines_shared (int16) and lines_jaccard
-    (float64: shared / lines expressing either; 0 when neither expresses any line)."""
-    n = E.sum(axis=1).astype(np.int64)
-    sh = np.zeros(len(ca), dtype=np.int64)
-    for r0 in range(0, len(ca), block):
-        sh[r0:r0 + block] = (E[ca[r0:r0 + block]] & E[cb[r0:r0 + block]]).sum(axis=1)
-    un = n[ca] + n[cb] - sh
-    J = np.where(un > 0, sh / np.maximum(un, 1), 0.0)
-    return n[ca].astype(np.int16), n[cb].astype(np.int16), sh.astype(np.int16), J.astype(np.float64)
+class Pop:
+    """The population V of a unit array and its representatives (3.4)."""
+
+    def __init__(self, U, rep):
+        U = np.asarray(U)
+        rep = np.asarray(rep, dtype=np.int64)
+        fin = np.all(np.isfinite(U), axis=1) if U.shape[1] else np.zeros(U.shape[0], bool)
+        self.G = U.shape[0]
+        self.has = fin
+        self.V = np.flatnonzero(fin).astype(np.int64)
+        self.R = np.unique(rep[self.V]).astype(np.int64)
+        self.rep = rep
+        self.ridx = np.full(self.G, -1, dtype=np.int64)           # token -> index into R
+        self.ridx[self.V] = np.searchsorted(self.R, rep[self.V])
+        self.vpos = np.full(self.G, -1, dtype=np.int64)           # token -> position in V
+        self.vpos[self.V] = np.arange(self.V.size)
+        self.rov = self.ridx[self.V]                              # rep index of each token of V
+        self.w = np.bincount(self.rov, minlength=self.R.size).astype(np.int64)
+        self.U = np.asarray(U[self.R], dtype=np.float64)
+        self.n_v, self.n_r = int(self.V.size), int(self.R.size)
+        self.members = {}
+        for i in np.flatnonzero(self.w > 1):
+            self.members[int(i)] = self.V[self.rov == i]
 
 
-def lineage_null(U, cols, E, max_share=LINEAGE_MAX_SHARE, bins=LINEAGE_BINS, null_max=LINEAGE_NULL_MAX,
-                 cos=LINEAGE_COS, block=1024):
-    """The lineage null: every pair of restricted genes (cols: the genes of U's rows; restricted = expressed in <=
-    max_share x the lines) with its exact |cos| (U rows, unit vectors) and Jaccard of expressing lines. More than
-    null_max restricted genes: a seeded sample of null_max of them. Returns a dict: restricted (bool per row of U),
-    L, max_lines, genes (restricted genes), null_genes, sampled, pairs, sorted (one sorted |cos| array per bin),
-    share (per bin: share of its pairs with |cos| >= cos), below (pairs with J below bins[0] and their share)."""
-    L = E.shape[1]
-    nl = E[cols].sum(axis=1)
-    max_lines = int(np.floor(max_share * L + 1e-9))
-    restricted = nl <= max_lines
-    ri = np.flatnonzero(restricted)
-    sampled = ri.size > null_max
-    if sampled:
-        rng = np.random.default_rng(stable_seed("lineage null", int(ri.size), int(null_max)))
-        ri = np.sort(rng.choice(ri, size=null_max, replace=False))
-    R = np.asarray(U[ri], dtype=np.float32)
-    Er = E[cols[ri]].astype(np.float32)
-    nr = Er.sum(axis=1).astype(np.int64)
-    edges = np.asarray(bins, dtype=np.float64)
-    nb = len(edges) - 1
-    parts = [[] for _ in range(nb)]
-    below_n = below_hit = 0
-    for r0 in range(0, ri.size, block):
-        r1 = min(ri.size, r0 + block)
-        C = np.abs(R[r0:r1] @ R.T)
-        I_ = np.rint(Er[r0:r1] @ Er.T).astype(np.int64)
-        Un = nr[r0:r1, None] + nr[None, :] - I_
-        Jm = np.where(Un > 0, I_ / np.maximum(Un, 1), 0.0)
-        upper = np.arange(ri.size)[None, :] > np.arange(r0, r1)[:, None]     # each pair once (i < j)
-        jj, cc = Jm[upper], C[upper]
-        k = np.digitize(jj, edges) - 1
-        lo = k < 0
-        below_n += int(lo.sum())
-        below_hit += int((cc[lo] >= cos).sum())
-        for t in range(nb):
-            sel = k == t
-            if sel.any():
-                parts[t].append(cc[sel])
-    srt = [np.sort(np.concatenate(p_)) if p_ else np.zeros(0, dtype=np.float32) for p_ in parts]
-    share = [float((x >= cos).mean()) if x.size else float("nan") for x in srt]
-    return {"restricted": restricted, "L": int(L), "max_lines": max_lines, "genes": int(restricted.sum()),
-            "null_genes": int(ri.size), "sampled": bool(sampled), "pairs": int(sum(x.size for x in srt) + below_n),
-            "bins": [float(x) for x in edges], "sorted": srt, "share": share, "below": (below_n, below_hit)}
+def _tile(U, i, j):
+    """float64 cosines of row block i x column block j of U (GENE_BLOCK tiles); the unordered tile is computed in the
+    orientation (min, max) and transposed, the diagonal tile symmetrised, so the matrix is exactly symmetric."""
+    a0, a1 = i * GENE_BLOCK, min(U.shape[0], (i + 1) * GENE_BLOCK)
+    b0, b1 = j * GENE_BLOCK, min(U.shape[0], (j + 1) * GENE_BLOCK)
+    if i < j:
+        return U[a0:a1] @ U[b0:b1].T
+    if i > j:
+        return (U[b0:b1] @ U[a0:a1].T).T
+    C = U[a0:a1] @ U[a0:a1].T
+    return np.triu(C) + np.triu(C, 1).T
 
 
-def lineage_p_values(abs_cos, J, null, tie=LINEAGE_TIE):
-    """(lineage_p, share of the pair's bin) per pair: (1 + null pairs in the same J bin with |cos| >= this |cos|) /
-    (1 + pairs in the bin); NaN for a J outside the bins. Values within `tie` of each other count as equal."""
-    abs_cos = np.asarray(abs_cos, dtype=np.float64)
-    k = np.digitize(np.asarray(J, dtype=np.float64), np.asarray(null["bins"])) - 1
-    p = np.full(abs_cos.size, np.nan)
-    sh = np.full(abs_cos.size, np.nan)
-    for t, arr in enumerate(null["sorted"]):
-        sel = np.flatnonzero(k == t)
-        if not sel.size:
-            continue
-        ge = arr.size - np.searchsorted(arr, abs_cos[sel] - tie, side="left")
-        p[sel] = (1.0 + ge) / (1.0 + arr.size)
-        sh[sel] = null["share"][t]
-    return p, sh
+def _cos_block(U, i):
+    """float32 cosines of the reps of block i with every rep (rows of the block x n_r)."""
+    nb = -(-U.shape[0] // GENE_BLOCK)
+    return np.concatenate([_tile(U, i, j) for j in range(nb)], axis=1).astype(np.float32) if nb else \
+        np.zeros((0, 0), np.float32)
 
 
-def _floor(x, nd):
-    f = 10.0 ** nd
-    return np.floor(x * f + 1e-9) / f
+def _wmedian(sorted_vals, n):
+    """Median of n sorted values (mean of the two middle values when n is even); NaN when n == 0."""
+    if n == 0:
+        return np.nan
+    if n % 2:
+        return float(sorted_vals[n // 2])
+    return 0.5 * (float(sorted_vals[n // 2 - 1]) + float(sorted_vals[n // 2]))
 
 
-def lineage_reason(na, nb, L, shared, share, p, cos=LINEAGE_COS):
-    """The alert reason of one lineage pair (one clause; module docstring)."""
-    beat = 100.0 * (1.0 - p)
-    beat_t = f"{_floor(beat, 2):.2f}" if beat > 99 else f"{_floor(beat, 0):.0f}"
-    return LINEAGE_TEXT.format(na=int(na), nb=int(nb), L=int(L), s=int(shared), pct=f"{100.0 * share:.1f}",
-                               cos=cos, beat=beat_t)
+def _median_mad(v):
+    """Median and MAD_SCALE x median abs deviation of the values v (float32 multiset)."""
+    n = v.size
+    if n == 0:
+        return np.nan, np.nan
+    m1 = (n - 1) // 2
+    m2 = n // 2
+    p = np.partition(v, [m1, m2])
+    med = float(p[m1]) if n % 2 else 0.5 * (float(p[m1]) + float(p[m2]))
+    d = np.abs(v.astype(np.float64) - med)
+    q = np.partition(d, [m1, m2])
+    mad = float(q[m1]) if n % 2 else 0.5 * (float(q[m1]) + float(q[m2]))
+    return med, tl.MAD_TO_SD * mad
 
 
-# ----------------------------------------------------------------------------- read-sharing copies
-_PSEUDO_STEM = re.compile(r"^(.+?)P[0-9]*$")
-_ONE_DIGIT = re.compile(r"^(.{5,}?)([0-9])$")
-_PSEUDO_NAME = re.compile(r"^(\S+) pseudogene\b", re.I)
+def _top_rows(av, cols, self_pos, N):
+    """(positions, n_tied_beyond): the first N of av (float32, token level) by (value desc, col asc) without the
+    position self_pos; n_tied_beyond = later positions with the N-th value."""
+    n = av.size
+    keep = np.ones(n, dtype=bool)
+    keep[self_pos] = False
+    idx = np.flatnonzero(keep)
+    vals = av[idx]
+    if N <= 0:
+        return np.zeros(0, np.int64), 0
+    if N >= idx.size:
+        o = np.lexsort((cols[idx], -vals.astype(np.float64)))
+        return idx[o], 0
+    vn = -np.partition(-vals, N - 1)[N - 1]
+    cand = np.flatnonzero(vals >= vn)
+    o = np.lexsort((cols[idx[cand]], -vals[cand].astype(np.float64)))
+    sel = cand[o][:N]
+    tied = int(np.sum(vals == vn)) - int(np.sum(vals[sel] == vn))
+    return idx[sel], tied
 
 
-def _read_ann(out, ann):
-    if ann is None:
-        p = os.path.join(out, "reference", "annotations.parquet")
-        if not os.path.exists(p):
-            return None
-        ann = pd.read_parquet(p)
-    ann = ann.copy()
-    if "col" not in ann:
-        ann["col"] = np.arange(len(ann))
-    return ann
+def partner_table(U: np.ndarray, rep: np.ndarray, top: int | None) -> dict:
+    """Rows (col_a, col_b, rank, cos, abs_cos, z_gene, z_ba, rank_ba, rank_tie_group, of_n) and the per-token values
+    (median_cos, mad_cos, n_tied_beyond, n_rows) of 3.4.1-3.4.3; top None = every other token."""
+    pop = Pop(U, rep)
+    G, n_v = pop.G, pop.n_v
+    Vc = pop.V
+    N = (n_v - 1) if top is None else max(0, min(int(top), n_v - 1))
+    med = np.full(G, np.nan)
+    mad = np.full(G, np.nan)
+    n_tied = np.zeros(G, dtype=np.int64)
+    rows_a, rows_b, rows_c = [], [], []
+    rep_rows = {}
+    nb = -(-pop.n_r // GENE_BLOCK)
+    for i in range(nb):
+        cb = _cos_block(pop.U, i)
+        for k in range(cb.shape[0]):
+            ri = i * GENE_BLOCK + k
+            a = int(pop.R[ri])
+            ct = cb[k][pop.rov]                            # cos of a with every token of V (float32)
+            sp = int(pop.vpos[a])
+            others = np.delete(ct, sp)
+            m, d = _median_mad(others)
+            sel, tied = _top_rows(np.abs(ct), Vc, sp, N)
+            rep_rows[a] = (Vc[sel], ct[sel], tied, m, d)
+    # every token of V: the rep's rows; a member's rows swap the self row (col_b = member) for the rep, re-sorted
+    for a in Vc:
+        a = int(a)
+        r = int(pop.R[pop.ridx[a]])
+        cb_, cc, tied, m, d = rep_rows[r]
+        if a != r:
+            cb_ = np.where(cb_ == a, r, cb_)
+            o = np.lexsort((cb_, -np.abs(cc).astype(np.float64)))
+            cb_, cc = cb_[o], cc[o]
+        rows_a.append(np.full(cb_.size, a, dtype=np.int64))
+        rows_b.append(cb_.astype(np.int64))
+        rows_c.append(cc.astype(np.float32))
+        med[a], mad[a], n_tied[a] = m, d, tied
+    ca = np.concatenate(rows_a) if rows_a else np.zeros(0, np.int64)
+    cbv = np.concatenate(rows_b) if rows_b else np.zeros(0, np.int64)
+    cos = np.concatenate(rows_c) if rows_c else np.zeros(0, np.float32)
+    acs = np.abs(cos)
+    n_rows = np.bincount(ca, minlength=G).astype(np.int64)
+    start = np.zeros(G + 1, dtype=np.int64)
+    start[1:] = np.cumsum(n_rows)
+    rank = (np.arange(ca.size, dtype=np.int64) - start[ca] + 1) if ca.size else np.zeros(0, np.int64)
+    rank_ba = _reverse_ranks(pop, ca, cbv, acs)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        z_gene = (cos.astype(np.float64) - med[ca]) / np.maximum(mad[ca], MAD_FLOOR)
+        z_ba = (cos.astype(np.float64) - med[cbv]) / np.maximum(mad[cbv], MAD_FLOOR)
+    rtg = _rank_tie_groups(pop, ca, acs, start)
+    of_n = np.where(pop.has, n_v - 1, 0).astype(np.int64)
+    return {"col_a": ca, "col_b": cbv, "rank": rank, "rank_tie_group": rtg, "of_n": of_n[ca], "cos": cos,
+            "abs_cos": acs, "z_gene": z_gene.astype(np.float32), "z_ba": z_ba.astype(np.float32),
+            "rank_ba": rank_ba, "median_cos": med.astype(np.float32), "mad_cos": mad.astype(np.float32),
+            "n_tied_beyond": n_tied, "n_rows": n_rows, "token_of_n": of_n, "pop": pop, "N": N}
 
 
-def read_sharing_pairs(out, ann=None):
-    """{(lo, hi): (kind, text)} for every pair of Tahoe genes (gene cols, lo < hi) whose reads can be counted for
-    either gene (module docstring, 'Read-sharing copies'): kind 'paralogue' (reference/paralogues.parquet,
-    max(identity, homology_identity) >= READSHARE_PID), 'pseudogene' (reference/annotations.parquet locus_type
-    'pseudogene' and its parent, or two pseudogenes of one parent) or 'read-through' (locus_type 'readthrough' and
-    its '-' parts); text = the alert reason. A pair matched by more than one rule keeps the first, in that order. ann:
-    the annotations table (default: read from out); missing files or columns: those rules find nothing."""
-    res = {}
-    ann = _read_ann(out, ann)
-    p = os.path.join(out, "reference", "paralogues.parquet")
-    if os.path.exists(p):
-        par = pd.read_parquet(p)
-        if {"col_a", "col_b", "identity", "homology_identity"} <= set(par.columns):
-            pid = np.fmax(pd.to_numeric(par["identity"], errors="coerce").to_numpy(np.float64),
-                          pd.to_numeric(par["homology_identity"], errors="coerce").to_numpy(np.float64))
-            ok = np.flatnonzero(pid >= READSHARE_PID)
-            ca = par["col_a"].to_numpy(np.int64)[ok]
-            cb = par["col_b"].to_numpy(np.int64)[ok]
-            for x, y, v in sorted(zip(ca, cb, pid[ok]), key=lambda t: (min(t[0], t[1]), max(t[0], t[1]), -t[2])):
-                if x != y:
-                    k = (int(min(x, y)), int(max(x, y)))
-                    if k not in res:
-                        res[k] = ("paralogue", READSHARE_TEXT["paralogue"].format(pid=float(v)))
-    if ann is None:
+def _reverse_ranks(pop, ca, cb, acs):
+    """rank_ba of every row (3.4.3): 1 + others of b with abs_cos above + others of b with equal abs_cos and a
+    smaller col than col_a (exact; one sorted array per rep of b)."""
+    res = np.zeros(ca.size, dtype=np.int64)
+    if not ca.size:
         return res
-    col = pd.to_numeric(ann["col"], errors="coerce").fillna(-1).to_numpy(np.int64)
-
-    def txt(c):
-        return ann[c].fillna("").astype(str).to_numpy() if c in ann else np.array([""] * len(ann), dtype=object)
-    sym, hs, lt, name = txt("symbol"), txt("hgnc_symbol"), txt("locus_type"), txt("name")
-    c2s = {int(c): s_ for c, s_ in zip(col, sym)}
-    s2c = {}
-    for arr in (sym, hs):                                 # Tahoe's symbol first, then HGNC's
-        for c, s_ in zip(col, arr):
-            if s_ and c >= 0:
-                s2c.setdefault(s_.upper(), int(c))
-    parents = {}
-    for i in np.flatnonzero(lt == "pseudogene"):
-        c, P = int(col[i]), set()
-        if c < 0:
-            continue
-        for s_ in dict.fromkeys(x.upper() for x in (sym[i], hs[i]) if x):
-            m = _PSEUDO_STEM.match(s_)
-            if not m:
+    rb = pop.ridx[cb]
+    order = np.argsort(rb, kind="stable")
+    bounds = np.searchsorted(rb[order], np.arange(pop.n_r + 1))
+    Vc = pop.V
+    nb = -(-pop.n_r // GENE_BLOCK)
+    for i in range(nb):
+        cbk = _cos_block(pop.U, i)
+        for k in range(cbk.shape[0]):
+            ri = i * GENE_BLOCK + k
+            lo, hi = bounds[ri], bounds[ri + 1]
+            if hi <= lo:
                 continue
-            stem = m.group(1)
-            if s2c.get(stem, c) != c:                     # symbol = parent + 'P' + digits
-                P.add(s2c[stem])
-                continue
-            m2 = _ONE_DIGIT.match(stem)                   # a sibling differing in a last single digit
-            if m2 and not m2.group(1)[-1].isdigit():
-                for d in "0123456789":
-                    sib = m2.group(1) + d
-                    if d != m2.group(2) and s2c.get(sib, c) != c:
-                        P.add(s2c[sib])
-        m3 = _PSEUDO_NAME.match(name[i])                  # HGNC name 'X pseudogene N'
-        if m3 and s2c.get(m3.group(1).upper(), c) != c:
-            P.add(s2c[m3.group(1).upper()])
-        if P:
-            parents[c] = P
-    pseudo = set()
-    bypar = {}
-    for c, P in parents.items():
-        for q in P:
-            pseudo.add((min(c, q), max(c, q)))
-            bypar.setdefault(q, []).append(c)
-    for q, cs in bypar.items():                           # two pseudogenes of one parent
-        cs = sorted(set(cs))
-        for i in range(len(cs)):
-            for j in range(i + 1, len(cs)):
-                pseudo.add((cs[i], cs[j]))
-    for k in sorted(pseudo):
-        res.setdefault(k, ("pseudogene", READSHARE_TEXT["pseudogene"]))
-    for i in np.flatnonzero(lt == "readthrough"):
-        c = int(col[i])
-        if c < 0 or "-" not in sym[i]:
-            continue
-        for part in sym[i].split("-"):
-            q = s2c.get(part.upper())
-            if q is not None and q != c:
-                k = (min(c, q), max(c, q))
-                res.setdefault(k, ("read-through", READSHARE_TEXT["read-through"].format(rt=sym[i],
-                                                                                      part=c2s.get(q) or part)))
+            vt = np.abs(cbk[k][pop.rov])               # abs cos of the rep with every token of V
+            o = np.lexsort((Vc, vt))
+            S, Cs = vt[o], Vc[o]
+            rows = order[lo:hi]
+            x = acs[rows]
+            colb = cb[rows]
+            cola = ca[rows]
+            vself = vt[pop.vpos[colb]]
+            right = np.searchsorted(S, x, side="right")
+            left = np.searchsorted(S, x, side="left")
+            greater = (S.size - right) - (vself > x).astype(np.int64)
+            eq = np.zeros(rows.size, dtype=np.int64)
+            for t in range(rows.size):
+                seg = Cs[left[t]:right[t]]
+                e = int(np.searchsorted(seg, cola[t]))
+                if vself[t] == x[t] and colb[t] < cola[t]:
+                    e -= 1
+                eq[t] = e
+            res[rows] = 1 + greater + eq
     return res
 
 
-def read_sharing_source(out):
-    """What read_sharing_pairs could use: 'Compara 112 + HGNC', 'HGNC only (paralogues not loaded)', 'Compara 112
-    only (HGNC not loaded)', 'not assessed (HGNC and the Compara paralogues not loaded)' or 'not assessed (reference
-    stage not run)'."""
-    if not os.path.exists(os.path.join(out, "reference", "annotations.parquet")):
-        return "not assessed (reference stage not run)"
-    st = _source_status(out)
-    hgnc = st.get("hgnc", "") in ("cached", "downloaded")
-    par = os.path.exists(os.path.join(out, "reference", "paralogues.parquet"))
-    rel_ = "112"
+def _rank_tie_groups(pop, ca, acs, start):
+    """rank_tie_group (3.4.2): equal float32 abs_cos among the rows of one col_a, and every row of the tokens of one
+    gene_key tie group, form one group; the value is the file row index of its first row; -1 for a single row."""
+    n = ca.size
+    tg = np.full(n, -1, dtype=np.int64)
+    if not n:
+        return tg
+    same = np.r_[False, (ca[1:] == ca[:-1]) & (acs[1:] == acs[:-1])]
+    gstart = np.flatnonzero(~same)
+    gid = np.cumsum(~same) - 1
+    size = np.bincount(gid)
+    first = gstart[gid]
+    tg = np.where(size[gid] > 1, first, -1).astype(np.int64)
+    for ri, mem in pop.members.items():
+        r = int(pop.R[ri])
+        f = int(start[r]) if start[r + 1] > start[r] else int(min(start[m] for m in mem))
+        for m in mem:
+            tg[start[m]:start[m + 1]] = f
+    return tg
+
+
+def fdr_curve(U1: np.ndarray, U2: np.ndarray, rep: np.ndarray) -> pd.DataFrame:
+    """The sign-concordance FDR curve (3.4.4) over t = 0.00 .. 1.00."""
+    U1, U2 = np.asarray(U1), np.asarray(U2)
+    fin = np.all(np.isfinite(U1), axis=1) & np.all(np.isfinite(U2), axis=1) if U1.shape[1] and U2.shape[1] \
+        else np.zeros(U1.shape[0], bool)
+    grid = np.round(np.arange(0, int(round(1 / FDR_GRID_STEP)) + 1) * FDR_GRID_STEP, 10)
+    hist_a = np.zeros(grid.size, dtype=np.int64)
+    hist_d = np.zeros(grid.size, dtype=np.int64)
+    n_tok, n_pairs = int(fin.sum()), 0
+    if n_tok >= 2:
+        rep = np.asarray(rep, dtype=np.int64).copy()
+        T = np.flatnonzero(fin)
+        rep_t = rep[T]
+        for A, B in ((U1, U2), (U2, U1)):
+            UA = np.where(fin[:, None], A, 0.0)
+            UA = np.asarray(UA[T], dtype=np.float64)
+            UB = np.asarray(np.where(fin[:, None], B, 0.0)[T], dtype=np.float64)
+            pop = Pop(UA, np.searchsorted(T, rep_t))
+            N = min(FDR_TOP, pop.n_v - 1)
+            nb = -(-pop.n_r // GENE_BLOCK)
+            for i in range(nb):
+                cb = _cos_block(pop.U, i)
+                for k in range(cb.shape[0]):
+                    ri = i * GENE_BLOCK + k
+                    a = int(pop.R[ri])
+                    ct = cb[k][pop.rov]
+                    sel, _tied = _top_rows(np.abs(ct), pop.V, int(pop.vpos[a]), N)
+                    b = pop.V[sel]
+                    cA = ct[sel].astype(np.float64)
+                    cB = (UB[b] @ UB[a]).astype(np.float32).astype(np.float64)
+                    agree = (np.sign(cA) == np.sign(cB)) & (cA != 0) & (cB != 0)
+                    s = np.abs(cB)
+                    idx = np.minimum(np.floor(s / FDR_GRID_STEP + 1e-9).astype(np.int64), grid.size - 1)
+                    wgt = int(pop.w[ri])
+                    hist_a += wgt * np.bincount(idx[agree], minlength=grid.size)
+                    hist_d += wgt * np.bincount(idx[~agree], minlength=grid.size)
+                    n_pairs += wgt * int(b.size)
+    pa = np.cumsum(hist_a[::-1])[::-1]
+    pdis = np.cumsum(hist_d[::-1])[::-1]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        raw = np.where(pa > 0, np.minimum(1.0, (pdis + 1.0) / np.maximum(pa, 1)), 1.0)
+    fdr = np.minimum.accumulate(raw)
+    df = pd.DataFrame({"t": grid.astype(np.float64), "pairs_agree": pa.astype(np.int64),
+                       "pairs_disagree": pdis.astype(np.int64), "fdr": fdr.astype(np.float64)})
+    df.attrs["n_tokens"], df.attrs["pairs"] = n_tok, n_pairs
+    return df
+
+
+def half_rule_code(cos, h1, h2, fdr) -> np.ndarray:
+    """int8 code of 3.4.5: 2, 1, 0, or -1 when a half cosine is NaN."""
+    cos, h1, h2, fdr = (np.asarray(x, dtype=np.float64) for x in (cos, h1, h2, fdr))
+    mn = np.minimum(np.abs(h1), np.abs(h2))
+    mx = np.maximum(np.abs(h1), np.abs(h2))
+    same = (np.sign(h1) == np.sign(h2)) & (np.sign(h1) == np.sign(cos)) & (np.sign(cos) != 0)
+    with np.errstate(invalid="ignore"):
+        c2 = same & (mn >= REPRO_MIN) & (fdr <= REPRO_FDR)
+        c1 = ~c2 & (mx >= ONE_HALF) & (mn < REPRO_MIN)
+    code = np.where(c2, 2, np.where(c1, 1, 0)).astype(np.int8)
+    code[np.isnan(h1) | np.isnan(h2)] = -1
+    return code
+
+
+def _half_values(U1, U2, ca, cb, cos, curve):
+    def dots(H):
+        if not H.shape[1]:
+            return np.full(ca.size, np.nan, np.float32)
+        out = np.empty(ca.size, np.float32)
+        for s in range(0, ca.size, 1 << 18):
+            e = min(ca.size, s + (1 << 18))
+            out[s:e] = np.einsum("ij,ij->i", H[ca[s:e]].astype(np.float64), H[cb[s:e]].astype(np.float64))
+        return out
+    h1, h2 = dots(U1), dots(U2)
+    a1, a2 = np.abs(h1.astype(np.float64)), np.abs(h2.astype(np.float64))
+    mn, mx = np.minimum(a1, a2), np.maximum(a1, a2)
+    s1, s2 = np.sign(h1), np.sign(h2)
+    with np.errstate(invalid="ignore"):
+        agree = (s1 == s2) & (s1 != 0)
+        fdr = np.where(agree, np.interp(np.nan_to_num(mn), curve["t"].to_numpy(), curve["fdr"].to_numpy()), 1.0)
+    fdr[np.isnan(h1) | np.isnan(h2)] = np.nan
+    same = (s1 == s2) & (s1 == np.sign(cos)) & (np.sign(cos) != 0)
+    code = half_rule_code(cos, h1, h2, fdr)
+    return {"cos_half1": h1, "cos_half2": h2, "min_abs_half_cos": mn.astype(np.float32),
+            "max_abs_half_cos": mx.astype(np.float32), "same_sign_halves": same, "fdr": fdr.astype(np.float32),
+            "half_rule_code": code}
+
+
+# ----------------------------------------------------------------------------- flag pass (3.4.6)
+_POP8 = np.array([bin(i).count("1") for i in range(256)], dtype=np.int16)
+
+
+def _shared(bits, a, b):
+    out = np.empty(a.size, dtype=np.int64)
+    for s in range(0, a.size, 1 << 18):
+        e = min(a.size, s + (1 << 18))
+        out[s:e] = _POP8[np.bitwise_and(bits[a[s:e]], bits[b[s:e]])].sum(axis=1)
+    return out
+
+
+def _jaccard(na, nb, sh):
+    un = na + nb - sh
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return np.where(un > 0, sh / np.where(un > 0, un, 1), 0.0)
+
+
+def _bin(sh, na, nb, nbins):
+    un = na + nb - sh
+    with np.errstate(invalid="ignore", divide="ignore"):
+        j = np.where(un > 0, sh / np.where(un > 0, un, 1), 0.0)
+    return np.minimum(np.floor(j / LINEAGE_BIN_WIDTH + 1e-9).astype(np.int64), nbins - 1)
+
+
+def _lineage_null(U, P, bits, n_lines, nbins):
+    """The null sample and the sorted abs cosines of its pairs per Jaccard bin (3.4.6)."""
+    nP = int(P.size)
+    if nP > LINEAGE_NULL_MAX:
+        rng = np.random.default_rng(keys.label_free_seed("relations.lineage_null", nP, LINEAGE_NULL_MAX))
+        S = np.sort(P[np.sort(rng.choice(nP, LINEAGE_NULL_MAX, replace=False))])
+    else:
+        S = P
+    per = [[] for _ in range(nbins)]
+    US = np.asarray(U[S], dtype=np.float64)
+    for i0 in range(0, S.size, GENE_BLOCK):
+        i1 = min(S.size, i0 + GENE_BLOCK)
+        C = np.abs(US[i0:i1] @ US.T).astype(np.float32)
+        ii, jj = np.nonzero(np.arange(i0, i1)[:, None] < np.arange(S.size)[None, :])
+        a, b = S[i0 + ii], S[jj]
+        bn = _bin(_shared(bits, a, b), n_lines[a], n_lines[b], nbins)
+        v = C[ii, jj]
+        for k in range(nbins):
+            per[k].append(v[bn == k])
+    null = [np.sort(np.concatenate(x)) if x else np.zeros(0, np.float32) for x in per]
+    return S, null
+
+
+def flag_pairs(out: str, values: dict) -> dict:
+    """FLAG_FUNCTION of pair_lines_restricted_jaccard_ge (30-space 5): the lineage numbers of every row from the core
+    line flags (final masks) and the flag written with flags.write as a sparse record at every size (the evaluated
+    positions are the rows' (col_a, col_b) pairs sorted by key). values: col_a, col_b, abs_cos (rows),
+    U (G x k unit rows), V (tokens with a vector), G, L."""
+    ca, cb = np.asarray(values["col_a"], np.int64), np.asarray(values["col_b"], np.int64)
+    acs = np.asarray(values["abs_cos"], np.float32)
+    G, L = int(values["G"]), int(values["L"])
+    masked = np.zeros((L, G), dtype=bool)
+    for fid in LINE_FLAGS:
+        p = os.path.join(out, *flags.flag_folder(fid).split("/"), f"{fid}.npy")
+        if os.path.exists(p):
+            masked |= np.asarray(flags.read_mask(out, fid), dtype=bool).reshape(L, G)
+    E = ~masked.T                                                    # G x L: lines counted for each token
+    n_lines = E.sum(axis=1).astype(np.int64)
+    bits = np.packbits(E, axis=1)
+    nbins = int(round(1.0 / LINEAGE_BIN_WIDTH))
+    V = np.asarray(values["V"], np.int64)
+    U = values["U"]
+    P = V[n_lines[V] >= 1]
+    S, null = _lineage_null(U, P, bits, n_lines, nbins)
+
+    def fields(a, b, x):
+        na, nb_, sh = n_lines[a], n_lines[b], _shared(bits, a, b)
+        bn = _bin(sh, na, nb_, nbins)
+        p = np.full(a.size, np.nan)
+        for k in range(nbins):
+            sel = np.flatnonzero(bn == k)
+            if sel.size:
+                arr = null[k]
+                cnt = arr.size - np.searchsorted(arr, x[sel] - LINEAGE_TIE, side="left")
+                p[sel] = (1.0 + cnt) / (1.0 + arr.size)
+        p[(na == 0) | (nb_ == 0)] = np.nan
+        return {"n_lines_a": na.astype(np.int16), "n_lines_b": nb_.astype(np.int16),
+                "lines_shared": sh.astype(np.int16), "lines_jaccard": _jaccard(na, nb_, sh).astype(np.float32),
+                "lineage_p": p.astype(np.float32), "n_lines": np.full(a.size, L, dtype=np.int16)}
+
+    rows = fields(ca, cb, acs)
+    lim = math.floor(flags.threshold(PAIR_FLAG, "max_share") * L + 1e-9)
+    computed = (rows["n_lines_a"] <= lim) & (rows["n_lines_b"] <= lim) & \
+        (rows["lines_jaccard"] >= flags.threshold(PAIR_FLAG, "min_jaccard"))
+    # sparse record at every size (CS6): the rows' index pairs sorted by key are the evaluated positions
+    o = np.lexsort((cb, ca))
+    ev = (ca[o], cb[o])
+    fin = flags.write(out, PAIR_FLAG, computed[o], fields={k: v[o] for k, v in rows.items()}, evaluated=ev)
+    row_set = np.zeros(ca.size, dtype=bool)
+    row_set[o] = np.asarray(fin, dtype=bool)
+    key = np.minimum(ca, cb) * G + np.maximum(ca, cb)
+    share = [float(np.mean(a >= LINEAGE_COS)) if a.size else None for a in null]
+    info = {"n_lines": L, "null_tokens": int(P.size), "null_sampled": int(S.size),
+            "null_pairs": int(sum(a.size for a in null)), "pairs_per_bin": [int(a.size) for a in null],
+            "share_abs_cos_ge_lineage_cos_per_bin": share}
+    tally = {PAIR_FLAG: {"n_set": int(row_set.sum()), "n_set_pairs": int(np.unique(key[row_set]).size),
+                         "n_positions": int(ca.size)}}
+    rows.update({"row_set": row_set, "lineage_info": info, "tallies": tally})
+    return rows
+
+
+def _flag_units(fr, sl):
+    """The flag-role text units of the rows sl of one row group (3.4.7): flag_ids, legacy lineage_pair and alert
+    (flags.render once per set row, from the row's own record values)."""
+    m = np.asarray(fr["row_set"][sl], dtype=bool)
+    ids = flags.ids_column({PAIR_FLAG: m}) if m.size else np.zeros(0, dtype=object)
+    alert = np.full(m.size, "", dtype=object)
+    for i in np.flatnonzero(m):
+        alert[i] = flags.render(PAIR_FLAG, {k: fr[k][sl][i] for k in ("n_lines_a", "n_lines_b", "lines_shared",
+                                                                       "lines_jaccard", "lineage_p", "n_lines")})
+    return ids, m, alert
+
+
+# ----------------------------------------------------------------------------- the stage (3.4.7)
+def _top_option(opts):
+    v = str(getattr(opts, "relations_top", None) or TOP).strip().lower()
+    if v == "all":
+        return None, "all"
     try:
-        from .reference import COMPARA
-        m = re.search(r"release-(\d+)", COMPARA["url"])
-        rel_ = m.group(1) if m else rel_
-    except Exception:  # noqa: BLE001
-        pass
-    if par and hgnc:
-        return f"Compara {rel_} + HGNC"
-    if hgnc:
-        return "HGNC only (paralogues not loaded)"
-    if par:
-        return f"Compara {rel_} only (HGNC not loaded)"
-    return "not assessed (HGNC and the Compara paralogues not loaded)"
+        n = int(v)
+    except ValueError:
+        raise SystemExit(f"relations: --relations-top {v!r}: a whole number or 'all'") from None
+    if n < 1:
+        raise SystemExit(f"relations: --relations-top {v!r}: at least 1")
+    return n, str(n)
 
 
-def read_sharing_columns(ca, cb, pairs):
-    """Per row: read_sharing kind ('' when none) and the alert reason text ('' when none)."""
-    kind = np.full(len(ca), "", dtype=object)
-    text = np.full(len(ca), "", dtype=object)
-    if not pairs:
-        return kind, text
-    keys = pd.DataFrame([(a, b, k_, t) for (a, b), (k_, t) in pairs.items()], columns=["lo", "hi", "kind", "text"])
-    m = pd.DataFrame({"lo": np.minimum(ca, cb), "hi": np.maximum(ca, cb)}).merge(keys, on=["lo", "hi"], how="left")
-    kind = m["kind"].fillna("").to_numpy(dtype=object)
-    text = m["text"].fillna("").to_numpy(dtype=object)
-    return kind, text
+def _nonfinite(rec, rel, unit, v):
+    v = np.asarray(v)
+    if v.dtype.kind != "f":
+        return
+    cur = rec.setdefault(rel, {}).setdefault(unit, {"nan": 0, "posinf": 0, "neginf": 0})
+    cur["nan"] += int(np.isnan(v).sum())
+    cur["posinf"] += int(np.isposinf(v).sum())
+    cur["neginf"] += int(np.isneginf(v).sum())
 
 
-# ----------------------------------------------------------------------------- alerts and counts
-def pair_alerts(rel, flagged_only, sym, have_halves=True, extra=None):
-    """The alert of every pair (module docstring, 'alert'): '' or '⚠ ' + its reasons, '; '-joined. flagged_only:
-    bool per gene col (embed evidence_flagged_only); sym: symbol per gene col; extra: per row, '' or further reasons
-    ('; '-joined: the lineage and read-sharing reasons), placed before the flagged-only reasons."""
-    n = len(rel)
-    ev = rel["evidence"].astype(str).to_numpy() if "evidence" in rel else np.full(n, "")
-    ca, cb = rel["col_a"].to_numpy(np.int64), rel["col_b"].to_numpy(np.int64)
-
-    def col(c):
-        return rel[c].fillna(False).astype(bool).to_numpy() if c in rel else np.zeros(n, dtype=bool)
-    rt, lc = col("readthrough_risk"), col("locus")
-    reasons = [(ev == "one half", "strong in one random half of the compounds only (not replicated)"),
-               (ev == "not reproduced", "not reproduced in both random halves of the compounds" if have_halves else
-                "reproducibility not tested (no half spaces)"),
-               (rt, "read-through risk (neighbours on one strand, the 5' gene far more expressed)"),
-               (lc & ~rt, f"same locus (<= {LOCUS_BP // 1000} kb apart: neighbours can correlate without regulation)")]
-    code = np.zeros(n, dtype=np.int64)                     # one bit per reason: few distinct texts to build
-    for b, (mask, _) in enumerate(reasons):
-        code |= mask.astype(np.int64) << b
-    text = {c: "; ".join(t for b, (_, t) in enumerate(reasons) if c >> b & 1) for c in np.unique(code)}
-    out = pd.Series(code).map(text).to_numpy(dtype=object)
-    if extra is not None:
-        for i in np.flatnonzero(np.asarray([bool(x) for x in extra])):
-            out[i] = f"{out[i]}; {extra[i]}" if out[i] else extra[i]
-    for c in (ca, cb):                                     # a gene in the space only through flagged drug-doses
-        for i in np.flatnonzero(flagged_only[c]):
-            t = f"{sym[c[i]]} is in the vector space only through drug-doses that carry an alert"
-            out[i] = f"{out[i]}; {t}" if out[i] else t
-    return np.array([f"{ALERT} {t}" if t else "" for t in out], dtype=object)
+def _remove_previous(out):
+    root = os.path.join(out, RE)
+    if not os.path.isdir(root):
+        return
+    for dirpath, _dirs, files in os.walk(root):
+        for f in files:
+            common.remove_file(os.path.join(dirpath, f))
 
 
-COUNTS = (("both_halves", lambda r: r["evidence"].astype(str) == "both halves"),
-          ("one_half", lambda r: r["evidence"].astype(str) == "one half"),
-          ("not_reproduced", lambda r: r["evidence"].astype(str) == "not reproduced"),
-          ("fdr_le_0.05", lambda r: pd.to_numeric(r["fdr"], errors="coerce") <= 0.05),
-          ("known", lambda r: r["known"].fillna(False).astype(bool)),
-          ("locus", lambda r: r["locus"].fillna(False).astype(bool)),
-          ("readthrough_risk", lambda r: r["readthrough_risk"].fillna(False).astype(bool)),
-          ("with_alert", lambda r: r["alert"].fillna("").astype(str) != ""),
-          ("novel_candidate", lambda r: r["novel_candidate"].fillna(False).astype(bool)),
-          ("lineage", lambda r: r["lineage_pair"].fillna(False).astype(bool)),
-          ("read_sharing", lambda r: r["read_sharing_risk"].fillna(False).astype(bool)))
-COUNT_COLUMNS = {"both_halves": "evidence", "one_half": "evidence", "not_reproduced": "evidence", "fdr_le_0.05": "fdr",
-                 "known": "known", "locus": "locus", "readthrough_risk": "readthrough_risk", "with_alert": "alert",
-                 "novel_candidate": "novel_candidate", "lineage": "lineage_pair", "read_sharing": "read_sharing_risk"}
-
-
-def count_info(rel):
-    """info.json's counts in both units (module docstring, 'Counting units'): units, rows_total, pairs_total, and
-    rows_<k> / pairs_<k> for every k of COUNTS (None when the table lacks the column), share_rows_both_halves."""
-    ca = rel["col_a"].to_numpy(np.int64)
-    cb = rel["col_b"].to_numpy(np.int64)
-    key = np.minimum(ca, cb) * (int(max(ca.max(initial=0), cb.max(initial=0))) + 1) + np.maximum(ca, cb)
-    res = {"units": UNITS, "rows_total": int(len(rel)), "pairs_total": int(np.unique(key).size)}
-    for k, fn in COUNTS:
-        if COUNT_COLUMNS[k] not in rel:
-            res[f"rows_{k}"] = res[f"pairs_{k}"] = None
-            continue
-        m = np.asarray(fn(rel), dtype=bool)
-        res[f"rows_{k}"] = int(m.sum())
-        res[f"pairs_{k}"] = int(np.unique(key[m]).size)
-    rb = res.get("rows_both_halves")
-    res["share_rows_both_halves"] = round(rb / max(len(rel), 1), 4) if rb is not None else None
-    return res
-
-
-def run(out, top=TOP):
+def run_stage(out, opts) -> dict:
+    """The relations stage (3.4): partners, reverse values, half cosines and the FDR curve, the flag pass, then the
+    rows written by row groups of ROW_GROUP_COLS col_a. Returns the stamp info."""
     t0 = time.time()
-    warnings.filterwarnings("ignore", category=RuntimeWarning)
-    rd = folder(out, "relations")
-    ed = os.path.join(out, "embed")
-    U_all = np.load(os.path.join(ed, "gene_unit.npy"))
-    inc = np.load(os.path.join(ed, "included_cols.npy"))
-    eg = pd.read_parquet(os.path.join(ed, "genes.parquet"))
-    gK = len(eg)
-    sym = eg["symbol"].astype(str).to_numpy()
-    U = U_all[inc].astype(np.float32)
-    have_halves = os.path.exists(os.path.join(ed, "gene_unit_half1.npy"))
-    if have_halves:
-        U1 = np.load(os.path.join(ed, "gene_unit_half1.npy"))[inc].astype(np.float32)
-        U2 = np.load(os.path.join(ed, "gene_unit_half2.npy"))[inc].astype(np.float32)
-    log(f"Relations: {len(inc):,} genes, top {top} partners each")
-    idx, val, med, mad = _top_partners(U, top)
-    n, kk = idx.shape
-    a = np.repeat(np.arange(n), kk)
-    b = idx.ravel()
-    cosv = val.ravel()
-    rel = pd.DataFrame({"col_a": inc[a], "symbol_a": sym[inc[a]], "col_b": inc[b], "symbol_b": sym[inc[b]],
-                        "rank": np.tile(np.arange(1, kk + 1), n), "cos": cosv, "abs_cos": np.abs(cosv)})
-    rel["z_gene"] = (cosv - med[a]) / np.maximum(mad[a], 1e-6)
-    if have_halves:
-        h1 = _pair_cos(U1[a], U1[b])
-        h2 = _pair_cos(U2[a], U2[b])
-        rel["cos_half1"], rel["cos_half2"] = h1, h2
-        curve = _fdr_curve(U1, U2, min(top, 50))
-        write_csv(curve, os.path.join(rd, "fdr_curve.csv"))
-        agree = np.sign(h1) == np.sign(h2)
-        t = np.where(agree, np.minimum(np.abs(h1), np.abs(h2)), 0.0)
-        fdr = np.where(agree, np.interp(t, curve["t"].to_numpy(), curve["fdr"].to_numpy()), 1.0)
-        rel["fdr"] = fdr.astype(np.float32)
-        sg = np.sign(cosv)
-        both = (np.sign(h1) == sg) & (np.sign(h2) == sg) & (np.minimum(np.abs(h1), np.abs(h2)) >= REPRO_MIN) & \
-            (fdr <= REPRO_FDR)
-        one = ~both & (np.maximum(np.abs(h1), np.abs(h2)) >= ONE_HALF) & \
-            (np.minimum(np.abs(h1), np.abs(h2)) < REPRO_MIN)
-        rel["evidence"] = np.where(both, "both halves", np.where(one, "one half", "not reproduced"))
-    else:
-        rel["cos_half1"] = rel["cos_half2"] = np.nan
-        rel["evidence"] = "not reproduced"
-        rel["fdr"] = np.nan
-    rel["reproducible"] = rel["evidence"] == "both halves"
+    _remove_previous(out)
+    os.makedirs(os.path.join(out, RE), exist_ok=True)
+    top, top_txt = _top_option(opts)
+    for k in INPUTS:
+        _require(out, k)
+    U = _load(out, "unit")
+    U1, U2 = _load(out, "unit_h1"), _load(out, "unit_h2")
+    kg = pd.read_parquet(_path(out, "keys_genes"), columns=["col", "symbol", "gene_key_tie_group"]).sort_values("col")
+    L = len(pd.read_parquet(_path(out, "keys_lines"), columns=["line"]))
+    G = U.shape[0]
+    rep = keys.tie_first(kg["gene_key_tie_group"].to_numpy())
+    mem_gb = float(getattr(opts, "memory_gb", None) or common.memory_gb_default())
+    bpr = common.chunk_size(mem_gb, GENE_BLOCK * G * 24, -(-G // GENE_BLOCK),
+                            fixed_gb=sum(_holds("1", common.Dims(G=G, N=0, L=L, D=0, DR=0, P=0, NP=0, VP=0,
+                                                                 K=U.shape[1]), opts).values()))
+    log(f"relations: {G:,} tokens, k {U.shape[1]}, top {top_txt}")
+    pt = partner_table(U, rep, top)
+    pop = pt["pop"]
+    curve = fdr_curve(U1, U2, rep)
+    hv = _half_values(U1, U2, pt["col_a"], pt["col_b"], pt["cos"], curve)
+    rank, rank_ba = pt["rank"], pt["rank_ba"]
+    z_gene, z_ba = pt["z_gene"], pt["z_ba"]
+    spec = np.minimum(np.abs(z_gene), np.abs(z_ba)).astype(np.float32)
+    fr = flag_pairs(out, {"col_a": pt["col_a"], "col_b": pt["col_b"], "abs_cos": pt["abs_cos"], "U": U,
+                          "V": pop.V, "G": G, "L": L})
+    sym = kg["symbol"].fillna("").astype(str).to_numpy(dtype=object)
+    nonfinite = {}
+    ca = pt["col_a"]
+    n = ca.size
+    code = hv["half_rule_code"]
+    rel = f"{RE}/gene_relations.parquet"
+    with common.PartWriter(out, rel, key="col_a") as w:
+        bounds = np.searchsorted(ca, np.arange(0, G + ROW_GROUP_COLS, ROW_GROUP_COLS))
+        for gi in range(bounds.size - 1):
+            s, e = int(bounds[gi]), int(bounds[gi + 1])
+            if e <= s:
+                continue
+            sl = slice(s, e)
+            ids, lp, alert = _flag_units(fr, sl)
+            df = pd.DataFrame({
+                "col_a": ca[sl].astype(np.int32), "col_b": pt["col_b"][sl].astype(np.int32),
+                "rank": rank[sl].astype(np.int32), "rank_tie_group": pt["rank_tie_group"][sl].astype(np.int64),
+                "of_n": pt["of_n"][sl].astype(np.int32), "cos": pt["cos"][sl], "abs_cos": pt["abs_cos"][sl],
+                "z_gene": z_gene[sl], "z_ba": z_ba[sl], "rank_ba": rank_ba[sl].astype(np.int32),
+                "mutual_rank": np.maximum(rank[sl], rank_ba[sl]).astype(np.int32), "specificity": spec[sl],
+                "cos_half1": hv["cos_half1"][sl], "cos_half2": hv["cos_half2"][sl],
+                "min_abs_half_cos": hv["min_abs_half_cos"][sl], "max_abs_half_cos": hv["max_abs_half_cos"][sl],
+                "same_sign_halves": hv["same_sign_halves"][sl], "fdr": hv["fdr"][sl],
+                "half_rule_code": code[sl], "n_lines_a": fr["n_lines_a"][sl], "n_lines_b": fr["n_lines_b"][sl],
+                "lines_shared": fr["lines_shared"][sl], "lines_jaccard": fr["lines_jaccard"][sl],
+                "lineage_p": fr["lineage_p"][sl], "flag_ids": ids, "symbol_a": sym[ca[sl]],
+                "symbol_b": sym[pt["col_b"][sl]],
+                "evidence": np.where(code[sl] >= 0, np.char.add("half_rule_code ", code[sl].astype(str)), "")
+                .astype(object),
+                "reproducible": code[sl] == 2, "lineage_pair": lp, "alert": alert})
+            for c, v in LEGACY_NEUTRAL.items():         # neutral legacy units (contract 7.2 (a); 3.5.1)
+                df[c] = np.full(len(df), v, dtype=object if isinstance(v, str) else type(v))
+            for c in df.columns:
+                if df[c].dtype.kind == "f":
+                    _nonfinite(nonfinite, rel, c, df[c].to_numpy())
+            w.write(df)
+    n_code = {c: np.bincount(ca[code == c], minlength=G) for c in (1, 2)}
+    genes = pd.DataFrame({"col": np.arange(G, dtype=np.int32), "has_vector": pop.has, "rep_col": rep.astype(np.int32),
+                          "of_n": pt["token_of_n"].astype(np.int32), "n_rows": pt["n_rows"].astype(np.int32),
+                          "n_tied_beyond": pt["n_tied_beyond"].astype(np.int32), "median_cos": pt["median_cos"],
+                          "mad_cos": pt["mad_cos"], "n_code_2": n_code[2].astype(np.int32),
+                          "n_code_1": n_code[1].astype(np.int32)})
+    for c in ("median_cos", "mad_cos"):
+        _nonfinite(nonfinite, f"{RE}/genes.parquet", c, genes[c].to_numpy())
+    common.write_table(genes, out, f"{RE}/genes.parquet")
+    common.write_table(curve.reset_index(drop=True), out, f"{RE}/fdr_curve.csv")
+    key = np.minimum(ca, pt["col_b"]) * G + np.maximum(ca, pt["col_b"])
+    ukey, first = np.unique(key, return_index=True)
+    info = {"dims": {"G": G, "L": L, "K": int(U.shape[1])}}
+    info.update(common.stage_records("relations"))
+    info["options"] = {"relations_top": top_txt}
+    info["population"] = {"n_tokens": G, "n_with_vector": pop.n_v, "n_reps": pop.n_r}
+    info["rows_total"] = int(n)
+    info["pairs_total"] = int(ukey.size)
+    info["rows_by_half_rule_code"] = {str(c): int(np.sum(code == c)) for c in (-1, 0, 1, 2)}
+    info["pairs_by_half_rule_code"] = {str(c): int(np.sum(code[first] == c)) for c in (-1, 0, 1, 2)}
+    with np.errstate(invalid="ignore"):
+        info["rows_fdr_le_repro_fdr"] = int(np.sum(hv["fdr"] <= REPRO_FDR))
+    info["share_rows_code_2"] = float(np.sum(code == 2) / n) if n else None
+    info["fdr_curve"] = {"n_tokens": int(curve.attrs.get("n_tokens", 0)), "pairs": int(curve.attrs.get("pairs", 0))}
+    info["lineage"] = fr["lineage_info"]
+    info["flag_tallies"] = fr["tallies"]
+    info["nonfinite"] = nonfinite
+    from .embed import _library
+    info["library"] = _library()
+    info["blocks_per_read"] = {"1": int(bpr)}
+    info["minutes"] = round((time.time() - t0) / 60.0, 3)
+    info["peak_rss_mb"] = common.peak_rss_mb()
+    common.write_json(info, os.path.join(out, RE, "info.json"))
+    tl.write_text_atomic(os.path.join(out, RE, "README.md"), schema.readme("relations"))
+    log(f"relations: {n:,} rows, {ukey.size:,} pairs; half_rule_code 2 on {info['rows_by_half_rule_code']['2']:,} "
+        "rows")
+    return {"dims": info["dims"], "rows": {"gene_relations": int(n), "genes": G}}
 
-    ann, sets, string = _load_reference(out, gK)
-    ca, cb = rel["col_a"].to_numpy(), rel["col_b"].to_numpy()
-    if ann is not None and "chrom" in ann:
-        chrom = ann["chrom"].astype(str).to_numpy()
-        st = pd.to_numeric(ann["start"], errors="coerce").to_numpy()
-        en = pd.to_numeric(ann["end"], errors="coerce").to_numpy()
-        strand = ann["strand"].astype(str).to_numpy()
-        same = (chrom[ca] == chrom[cb]) & (chrom[ca] != "nan") & (chrom[ca] != "None") & np.isfinite(st[ca]) \
-            & np.isfinite(st[cb])
-        gap = np.maximum(0, np.maximum(st[ca], st[cb]) - np.minimum(en[ca], en[cb]))
-        rel["coords_known"] = np.isfinite(st[ca]) & np.isfinite(st[cb])
-        rel["same_chrom"] = same
-        rel["distance_bp"] = np.where(same, gap, np.nan)
-        rel["same_strand"] = same & (strand[ca] == strand[cb])
-        rel["locus"] = same & (gap <= LOCUS_BP)
-        cpm = pd.read_parquet(os.path.join(out, "tables", "genes.parquet"))["pooled_cpm"].to_numpy() \
-            if os.path.exists(os.path.join(out, "tables", "genes.parquet")) else \
-            pd.read_csv(os.path.join(out, "atlas", "effects", "genes.csv"))["pooled_cpm"].to_numpy()[:gK]
-        # the 5' gene on the shared strand: + strand -> smaller start; - strand -> larger end
-        plus = strand[ca] == "+"
-        a_is_5p = np.where(plus, st[ca] < st[cb], en[ca] > en[cb])
-        up, dn = np.where(a_is_5p, ca, cb), np.where(a_is_5p, cb, ca)
-        rel["readthrough_risk"] = rel["same_strand"].to_numpy() & (gap <= READTHROUGH_BP) & \
-            (cpm[up] >= READTHROUGH_RATIO * np.maximum(cpm[dn], 1e-9))
-    else:
-        for c in ("coords_known", "same_chrom", "same_strand", "locus", "readthrough_risk"):
-            rel[c] = False
-        rel["distance_bp"] = np.nan
-    groups, paths, names = _set_index(sets, gK)
-    shared_g = np.array([bool(groups[x] & groups[y]) for x, y in zip(ca, cb)])
-    shared_p = []
-    for x, y in zip(ca, cb):
-        s = paths[x] & paths[y]
-        shared_p.append(names.get(min(s), "") if s else "")
-    rel["shared_gene_group"] = shared_g
-    rel["shared_pathway"] = shared_p
-    if string is not None and len(string):
-        lo, hi = np.minimum(ca, cb), np.maximum(ca, cb)
-        key = pd.Series(string["score"].to_numpy(),
-                        index=pd.MultiIndex.from_arrays([string["col_a"].astype(int), string["col_b"].astype(int)]))
-        key = key[~key.index.duplicated()]
-        rel["string_score"] = key.reindex(pd.MultiIndex.from_arrays([lo, hi])).to_numpy()
-    else:
-        rel["string_score"] = np.nan
-    have_ref = ann is not None
-    rel["known"] = rel["shared_gene_group"] | (rel["shared_pathway"] != "") | rel["string_score"].notna()
-    # "not known" only means something for two genes the registries actually describe
-    if have_ref and "matched_by" in ann:
-        rec = (ann["matched_by"].fillna("none").astype(str) != "none").to_numpy()
-        both_recorded = rec[ca] & rec[cb]
-    else:
-        both_recorded = np.zeros(len(rel), dtype=bool)
-    rel["both_annotated"] = both_recorded
-    # specificity: is each gene among the other's strongest partners, and exceptional for it? At full scale broad
-    # programmes give hundreds of thousands of pairs the same sign in both halves; a candidate must also be specific.
-    rev = pd.DataFrame({"col_a": rel["col_b"].to_numpy(), "col_b": rel["col_a"].to_numpy(),
-                        "rank_ba": rel["rank"].to_numpy(), "z_ba": rel["z_gene"].to_numpy()})
-    rel = rel.merge(rev, on=["col_a", "col_b"], how="left")
-    rel["mutual_rank"] = np.maximum(rel["rank"], rel["rank_ba"].fillna(np.inf))
-    rel["specificity"] = np.minimum(rel["z_gene"].abs(), rel["z_ba"].abs().fillna(0.0))
-    ca, cb = rel["col_a"].to_numpy(), rel["col_b"].to_numpy()
-    both_recorded = rel["both_annotated"].to_numpy()
-    blocked = _missing_sources(out) if have_ref else ["reference stage not run"]
-    rel["novel_candidate"] = (not blocked) & both_recorded & rel["coords_known"] & rel["reproducible"] & \
-        (rel["fdr"] <= NOVEL_FDR) & (rel["abs_cos"] >= NOVEL_COS) & ~rel["known"] & ~rel["locus"] & \
-        (rel["mutual_rank"] <= NOVEL_MUTUAL_RANK) & (rel["specificity"] >= NOVEL_SPECIFICITY)
-    if blocked:
-        log(f"  novel candidates not assessed: missing {', '.join(blocked)} (run 'tahoe run --from reference' "
-            "with network access)")
-    fo = eg["evidence_flagged_only"].fillna(False).astype(bool).to_numpy() if "evidence_flagged_only" in eg \
-        else np.zeros(gK, dtype=bool)
 
-    # lineage pairs: both genes expressed in few lines, mostly the same (module docstring)
-    E, e_src = expressed_mask(out, gK)
-    lin_info = {"source": e_src, "max_share": LINEAGE_MAX_SHARE, "min_jaccard": LINEAGE_MIN_J,
-                "bins": list(LINEAGE_BINS), "cos": LINEAGE_COS}
-    lin_text = np.full(len(rel), "", dtype=object)
-    if E is not None:
-        na, nb_, sh, J = lineage_columns(ca, cb, E)
-        null = lineage_null(U, inc, E)
-        restricted = np.zeros(gK, dtype=bool)
-        restricted[inc[null["restricted"]]] = True
-        lp = restricted[ca] & restricted[cb] & (J >= LINEAGE_MIN_J)
-        p_, share_ = lineage_p_values(rel["abs_cos"].to_numpy(), J, null)
-        p_ = np.where(lp, p_, np.nan)
-        for i in np.flatnonzero(lp):
-            lin_text[i] = lineage_reason(na[i], nb_[i], null["L"], sh[i], share_[i], p_[i])
-        rel["n_lines_a"], rel["n_lines_b"], rel["lines_shared"] = na, nb_, sh
-        rel["lines_jaccard"] = J.astype(np.float32)
-        rel["lineage_pair"] = lp
-        rel["lineage_p"] = p_.astype(np.float32)
-        bn, bh = null["below"]
-        lin_info.update({"lines": null["L"], "max_lines": null["max_lines"], "restricted_genes": null["genes"],
-                         "null_genes": null["null_genes"], "null_sampled": null["sampled"],
-                         "null_pairs": null["pairs"],
-                         "share_ge_0.5": {f"{lo:g}-{min(hi, 1.0):g}": (round(v, 4) if np.isfinite(v) else None)
-                                          for lo, hi, v in zip(LINEAGE_BINS[:-1], LINEAGE_BINS[1:], null["share"])},
-                         "pairs_per_bin": [int(x.size) for x in null["sorted"]],
-                         "share_ge_0.5_below_min_jaccard": round(bh / bn, 4) if bn else None})
-        log(f"  lineage pairs: {int(lp.sum()):,} rows of genes expressed in <= {null['max_lines']} of {null['L']} "
-            f"lines with Jaccard >= {LINEAGE_MIN_J:g} ({null['genes']:,} restricted genes; null of "
-            f"{null['pairs']:,} pairs)")
+# ----------------------------------------------------------------------------- need (3.6)
+def _rows_bound(dims, opts):
+    G = int(dims.G)
+    top, _ = _top_option(opts) if opts is not None else (TOP, str(TOP))
+    return G * (max(G - 1, 0) if top is None else min(int(top), max(G - 1, 0)))
+
+
+def _holds(phase, dims, opts):
+    G, L, k = int(dims.G), int(dims.L), int(getattr(dims, "K", 64) or 64)
+    rows = _rows_bound(dims, opts)
+    gb = 1e-9
+    h = {"runtime": RUNTIME_GB}
+    if phase == "1":
+        h.update({"u": G * k * 8 * gb, "halves": 2 * G * k * 4 * gb,
+                  "tiles": GENE_BLOCK * G * (8 + 4 + 4 + 8) * gb, "rows": rows * ROW_BYTES_PASS1 * gb,
+                  "medians": G * 16 * gb})
+    elif phase == "2":
+        h.update({"u_halves": (G * k * 8 + 2 * G * k * 4) * gb, "rows": rows * ROW_BYTES * gb,
+                  "sorted": GENE_BLOCK * G * 4 * gb})
+    elif phase == "F":
+        nm = min(G, LINEAGE_NULL_MAX)
+        h.update({"rows": rows * ROW_BYTES * gb, "e_masks": (G * 8 + 2 * L * G) * gb,
+                  "null": nm * nm / 2 * 4 * gb,
+                  "null_block": GENE_BLOCK * nm * 12 * gb, "u": G * k * 4 * gb})
     else:
-        rel["n_lines_a"] = rel["n_lines_b"] = rel["lines_shared"] = np.int16(-1)
-        rel["lines_jaccard"] = np.float32(np.nan)
-        rel["lineage_pair"] = False
-        rel["lineage_p"] = np.float32(np.nan)
-        log(f"  lineage pairs {e_src}")
+        h.update({"rows": rows * ROW_BYTES * gb, "row_group": ROW_GROUP_COLS * TOP * 150 * gb})
+    return h
 
-    # read-sharing copies (module docstring)
-    rs_src = read_sharing_source(out)
-    rs = read_sharing_pairs(out) if not rs_src.startswith("not assessed") else {}
-    rs_kind, rs_text = read_sharing_columns(ca, cb, rs)
-    rel["read_sharing"] = rs_kind
-    rel["read_sharing_risk"] = rs_kind != ""
-    extra = np.array(["; ".join(t for t in (x, y) if t) for x, y in zip(lin_text, rs_text)], dtype=object)
-    before = pair_alerts(rel, fo, sym, have_halves)
-    rel["alert"] = pair_alerts(rel, fo, sym, have_halves, extra=extra)
-    write_parquet(rel, os.path.join(rd, "gene_relations.parquet"))
 
-    counts = count_info(rel)
-    fo_rows = fo[ca] | fo[cb]
-    key = np.minimum(ca, cb) * (gK + 1) + np.maximum(ca, cb)
-    nov = rel["novel_candidate"].to_numpy(bool)
-    lpm = rel["lineage_pair"].to_numpy(bool)
-    rsm = rel["read_sharing_risk"].to_numpy(bool)
-    lpv = rel["lineage_p"].to_numpy(np.float64)
-    lin_info.update({"rows": counts["rows_lineage"], "pairs": counts["pairs_lineage"],
-                     "novel_candidate_pairs": int(np.unique(key[nov & lpm]).size),
-                     "novel_candidate_pairs_lineage_p_ge_0.01": int(np.unique(key[nov & lpm & (lpv >= 0.01)]).size)})
-    kinds = {k: sum(1 for v in rs.values() if v[0] == k) for k in READSHARE_KINDS}
-    rs_info = {"source": rs_src, "pid": READSHARE_PID, "pairs_among_genes": int(len(rs)), "by_kind": kinds,
-               "rows": counts["rows_read_sharing"], "pairs": counts["pairs_read_sharing"],
-               "rows_without_another_alert": int((rsm & (before == "")).sum()),
-               "novel_candidate_pairs": int(np.unique(key[nov & rsm]).size)}
-    info = {"version": VERSION, "genes": int(n), "top": int(kk), **counts,
-            "rows_flagged_only_gene": int(fo_rows.sum()), "pairs_flagged_only_gene": int(np.unique(key[fo_rows]).size),
-            "evidence_both_halves": f"{SAME_SIGN} ({SAME_SIGN_NOTE})",
-            "lineage": lin_info, "read_sharing_source": rs_src, "read_sharing": rs_info,
-            "reference": bool(have_ref), "novel_assessed": not blocked, "novel_blocked_by": blocked,
-            "repro_fdr": REPRO_FDR, "minutes": round((time.time() - t0) / 60, 2)}
-    write_json(info, os.path.join(rd, "info.json"))
-    stamp_stage(out, "relations", VERSION, info)
-    log(f"  read-sharing copies {rs_src}" if rs_src.startswith("not assessed") else
-        f"  read-sharing copies ({rs_src}): {len(rs):,} pairs among the genes, {counts['pairs_read_sharing']:,} of "
-        "them among the partners")
-    log(f"Relations done: {counts['pairs_both_halves']:,} pairs with the {SAME_SIGN} "
-        f"({counts['share_rows_both_halves']:.1%} of partner rows), {counts['pairs_novel_candidate']:,} novel "
-        f"candidate pairs ({info['minutes']} min)")
-    return info
+def need(dims, opts) -> common.Need:
+    holds = {ph: _holds(ph, dims, opts) for ph in ("1", "2", "F", "W")}
+    peak = max(holds, key=lambda p: sum(holds[p].values()))
+    G = int(dims.G)
+    rows = _rows_bound(dims, opts)
+    disk = {f"{RE}/gene_relations.parquet": rows * ROW_DISK_BYTES, f"{RE}/gene_relations_parts.json": 200_000,
+            f"{RE}/genes.parquet": G * 40, f"{RE}/fdr_curve.csv": 4096, f"{RE}/info.json": 200_000,
+            f"{RE}/README.md": 100_000}
+    fl = tl.flag_disk_bytes("relations", dims)
+    disk.update(fl)
+    bound = {k: max(v, rows * 24) for k, v in fl.items() if not k.endswith(".npy")}
+    return common.Need(stage="relations", mem_holds=holds[peak], disk_bytes=disk, tmp_bytes={}, disk_bound=bound,
+                       notes=[f"peak phase {peak}", f"rows bound {rows:,} (every token with a vector)"])

@@ -1,227 +1,372 @@
-"""graph - the 2D nodal map of gene relatedness, its modules, and a signed map for comparison.
+"""The graph stage (contract 2.0.0; 30-space 4): an edge graph of tokens from relations rows, Louvain communities,
+module arms, t-SNE and spread layouts, and per-module mean per-line z over every drug-dose and line.
 
-Two different questions give two different maps:
+Nodes: one node per representative token (first member of a gene_key tie group) with a vector, in col order; the
+other members of the tie group share the node (one position per tie group). Edges: each node's K_EDGES strongest
+relations rows by abs cosine (ties at the cut kept) with abs_cos >= MIN_EDGE and half_rule_code 2, or half_rule_code 1
+with abs_cos >= ONE_HALF_EDGE. Communities: networkx Louvain (seed keys.label_free_seed), refined by Louvain on the
+community's own subgraph when it holds more than MAX_MODULE tokens or is loose (mean off-diagonal abs cos below
+LOOSE_COS), at most SPLIT_DEPTH levels, processed in order of the smallest member col. Modules: communities of at least
+MIN_MODULE tokens. Arms: the sign of each member's projection on the module's first right singular vector; a module
+has two arms when at least MIN_MODULE members sit on the minus side and the mean cosine between the sides is at most
+ARMS_OPPOSITE. Maps: t-SNE of the K_LAYOUT nearest nodes by abs cos (nodal map, x y) and by cos (signed map, xs ys);
+spread layouts (xm ym, xsm ysm) move the groups apart as blocks. Module values: arm-1 mean minus arm-(-1) mean of the
+per-line z (DDL_z) and pooled z (DD_z) over every drug-dose and line, with the unscaled twins. Covariates: Pearson and
+Spearman correlation of each module's pooled z with four per-drug-dose measures of core, with a permutation null. No
+number reads a flag: flag columns come from the flag pass after every numeric file is written."""
 
-  nodal map (x, y)    "how closely related are these genes?"  Distance = 1 - |cos|. Genes that respond in OPPOSITE
-                      directions to the same perturbations (cos near -1) are as related as genes that respond the
-                      same way, so they land next to each other: the two arms of one pathway form one island.
-  signed map (xs, ys) "do these genes do the same thing?"  Distance = 1 - cos. Opposite genes land far apart; this
-                      is the 2D picture of the vector space (embed stage).
-
-Both are t-SNE layouts of the top-90 neighbour distances (sklearn, precomputed sparse metric, the same PCA-based
-start, a fixed seed). Modules are Louvain communities (networkx) of the kNN graph that links each gene to its 15
-strongest partners by |cos| >= 0.3 whose relation has the same sign in both halves of the compounds ("both halves",
-fdr <= 0.10) or is very strong in one half (|cos| >= 0.5) (weight |cos|, sign kept). Inside a module, each gene's
-side of the module's main direction gives its arm; a module has a real "-" arm only when >= 5 genes sit on that side
-AND the two sides anti-correlate (mean cosine between them <= -0.2): then the + arm and the - arm move opposite to
-each other under the same drugs. Otherwise every member is "+" (a single-armed module). Modules larger than 300 genes or
-looser than a mean member |cosine| of 0.3 are split again by Louvain on their own subgraph (up to 4 levels): at full
-scale the first pass returns programme-sized communities of 1,000+ loosely related genes. modules.parquet records the
-mean cosine within each arm and between the arms. Module scores per (drug-dose, line) = mean z of the + arm minus
-mean z of the - arm (the + arm alone in single-armed modules), from tensor DDL_z; pooled scores likewise from atlas
-DD_z. A module's responsive lines are those with the largest mean |score| over its 8 strongest drug-doses. Its drug
-lists (drugs_up / drugs_down) are the 8 strongest pooled module z, flagged drug-doses included in their ranked
-place: a drug-dose with an artifact flag (common.has_artifact on its flags of record, tables.dd_flags_of_record, so
-'like a neighbouring well' counts) reads '... (+4.2) (⚠ toxic; transcription drop)' (its flags of record), and any of
-the 8 strongest without an alert that falls beyond the first 8 is listed too.
-
-Module covariates (graph version 6). A module whose pooled score rises and falls with a technical measure of the
-wells, or with the cell-cycle shift, may be partly that measure. For each module and each covariate of
-tables/drugdoses.parquet - UMI per cell, genes per cell, cells per well (cell loss), the composition shift (technical),
-the S-phase shift, the G2/M shift (cell cycle) - modules.parquet gives cov_<k>_r (Pearson) and cov_<k>_rho
-(Spearman) over the trusted drug-doses (not 'unreliable plate only', 'position not correctable' or 'wells disagree').
-covariate_tag lists 'moves with <covariate> across drug-doses (r .., rank r ..)' for each covariate with
-min(|r|, |rank r|) >= 0.3 ('' when none); covariate_kinds says 'technical', 'cell cycle' or both. A note, not an
-alert: a cell-cycle module is expected to move with the cell-cycle shift. info.json covariate_null_max_r: per
-covariate, the 99% quantile over 200 shuffles of the largest |r| over the modules (about 0.12-0.16 on the real
-data), so 0.3 is well above chance.
-
-Partner preservation (graph version 6). info.json partner_preservation: for each layout (x,y; xs,ys; xm,ym; xsm,ysm),
-the share of the genes' 15 strongest relation partners (both on the map) that are among the gene's 50 nearest genes
-on that layout, and chance = 50 / (genes - 1). On the real data 0.358 (nodal), 0.357 (signed), 0.314 (nodal spread)
-and 0.310 (signed spread), against 0.0033 by chance: a flat map keeps about a third of each gene's closest partners
-nearby, far more than chance but far from all. Read the partner lists (relations), not the distance on the map.
-
-graph/modules.gmt: one gene set per module arm ('module <m> +', 'module <m> -'), members ordered by |projection|.
-
-Spread layouts (xm, ym on the nodal map; xsm, ysm on the signed map). t-SNE keeps each gene's near neighbours but
-packs the groups against each other, so on the 2D maps the modules look mushed. The spread layouts keep each group's
-own t-SNE arrangement and move the groups apart as blocks:
-  groups     nodal map: the modules; signed map: the arms of the modules (a two-armed module is two groups there,
-             because its arms sit apart on the signed map)
-  anchors    from how far apart the groups are in the full vector space (embed gene vectors, k dimensions): a group's
-             direction is its main axis (first right singular vector of its unit gene vectors; nodal) or its mean
-             unit vector (signed); distance 1 - |cos| (nodal) or 1 - cos (signed) between the directions; 2D positions
-             by classical MDS refined by SMACOF (stress majorisation)
-  blocks     each group becomes one compact block: its islands on the t-SNE map (members within SPREAD_LINK x the
-             map's median neighbour distance of each other, single linkage) keep their own arrangement and are
-             packed together (a lone far-away member is an island of one); the block's disc covers its members
-  packing    the anchors are scaled so that neighbouring discs about touch; overlapping discs are pushed apart (gap
-             SPREAD_GAP x the median radius), then the whole set is drawn toward its centre in small steps, each
-             followed by the collision pass, until the discs cover SPREAD_FILL of their bounding circle (so the empty
-             space between far-apart groups goes, while neighbours stay neighbours)
-  the rest   a gene without a module moves rigidly with one group: of the groups of its SPREAD_NEAR nearest grouped
-             genes on the t-SNE map, the one it is most similar to in the vector space (summed |cos| on the nodal
-             map, summed positive cos on the signed map, to those neighbours of that group); it keeps its offset
-             from the nearest of them, so it stays where it was relative to them (moves are never averaged across
-             groups, whose blocks move in different directions)
-Deterministic (no random draws). info.json "spread" records, per map, how mixed the groups are: the share of the 5
-nearest grouped genes of every grouped gene that belong to another group, on the t-SNE layout and on the spread one
-(mixing_tsne, mixing_spread); and, for the genes without a group, their mean |cos| (nodal) or cos (signed) to their 5
-nearest grouped genes on each layout (free_sim_tsne, free_sim_spread: how alike the genes they are drawn next to are).
-
-modules.parquet top_plus / top_minus: the arm's members by |projection| on the module's main direction, cut at 15
-with the cap rule (capped: the 15 strongest, and any of the 15 strongest without an alert beyond them); a gene in the
-vector space only through drug-doses that carry an alert (embed genes.parquet evidence_flagged_only) is written
-'SYMBOL ⚠' in its ranked place.
-"""
-
+import gc
+import heapq
 import os
 import time
 import warnings
 
 import numpy as np
 import pandas as pd
+import pyarrow as pa
 
-from .common import folder, has_artifact, log, read_effects_index, replace_file, save_npy, stable_seed, \
-    stamp_stage, write_json, write_parquet
+from . import common, flags, keys, schema
+from . import tlib as tl
+from .embed import GENE_BLOCK
+from .relations import Pop, _tile
 
-VERSION = 7                # 4: spread layouts (xm, ym, xsm, ysm); flagged drug-doses marked in the module drug lists
-#                            5: genes without a module move with one group; top_plus / top_minus marked and capped
-#                            6: the drug lists read the flags of record (common.has_artifact); module covariates
-#                               (cov_<k>_r / _rho, covariate_kinds, covariate_tag); info.json partner_preservation;
-#                               graph/modules.gmt
-#                            7: the module drug lists write doses in µM ('Trametinib 5 µM (+3.2)'), as the tables,
-#                               the explorer, the vault and the report do (was 'uM')
+CONTRACT = "2.0.0"
+VERSION = 8
+
+# ----------------------------------------------------------------------------- parameters (30-space 4.3)
 K_EDGES = 15
-K_LAYOUT = 90
-MIN_MODULE = 5
 MIN_EDGE = 0.3
-ONE_HALF_EDGE = 0.5      # a "one half" relation joins the graph only when this strong
-ARMS_OPPOSITE = -0.2     # mean cosine between the two sides at or below this: two real, opposite arms
-MAX_MODULE = 300         # larger modules are split again (Louvain on their own subgraph) ...
-LOOSE_COS = 0.3          # ... and so are modules whose members' mean |cosine| is below this
+ONE_HALF_EDGE = 0.5
+RESOLUTION = 1.0
+MIN_MODULE = 5
+MAX_MODULE = 300
+LOOSE_COS = 0.3
 SPLIT_DEPTH = 4
-N_MOD_DRUGS = 8          # drugs_up / drugs_down: the strongest pooled module z (plus unflagged ones beyond them)
-SPREAD_LINK = 3.0        # a group's islands: members within this x the map's median neighbour distance, linked
-SPREAD_GAP = 0.3         # gap between two group discs, x the median disc radius
-SPREAD_FILL = 0.4        # groups packed until their discs cover this share of their bounding circle
-SPREAD_FILL_ISLANDS = 0.6  # the same for the islands of one group
-SPREAD_NEAR = 5          # a gene without a module moves with one group, chosen among this many nearest module genes
-ALERT = "⚠"
-UNTRUSTED = ("unreliable plate only", "position not correctable", "wells disagree")    # as embed.UNTRUSTED
-# module covariates (module docstring): key, tables/drugdoses.parquet column, words, kind
-COVARIATES = (("umi_per_cell", "umi_per_cell_log2_vs_plate", "UMI per cell", "technical"),
-              ("genes_per_cell", "genes_per_cell_log2_vs_plate", "genes per cell", "technical"),
-              ("cells", "cells_log2_vs_plate", "cells per well (cell loss)", "technical"),
-              ("composition", "composition_shift_log2", "the composition shift", "technical"),
-              ("S_phase", "S_PHASE_lfc", "the S-phase shift", "cell cycle"),
-              ("G2M_phase", "G2M_PHASE_lfc", "the G2/M shift", "cell cycle"))
-COV_MIN = 0.3            # a module is tagged when min(|r|, |rank r|) >= this for a covariate
-COV_PERM = 200           # shuffles of the permutation null (info.json covariate_null_max_r)
-COV_NULL_Q = 0.99        # ... its reported quantile of the largest |r| over the modules
-COV_TEXT = "moves with {name} across drug-doses (r {r:+.2f}, rank r {rho:+.2f})"
-PRESERVE_TOP = 15        # partner preservation: each gene's 15 strongest partners ...
-PRESERVE_K = 50          # ... found among its 50 nearest genes on a 2-D layout
+ARMS_OPPOSITE = -0.2
+K_LAYOUT = 90
+TSNE_PERPLEXITY_MAX = 30
+TSNE_ITER = 1000
+TSNE_INIT_SD = 1e-4
+SPREAD_LINK = 3.0
+SPREAD_GAP = 0.3
+SPREAD_FILL = 0.4
+SPREAD_FILL_ISLANDS = 0.6
+SPREAD_NEAR = 5
+N_MOD_DRUGS = 8
+N_SPREAD_DD = 8
+COV_PERM = 200
+COV_NULL_Q = 0.99
+PRESERVE_TOP = 15
+PRESERVE_K = 50
+NX_BYTES_PER_EDGE = 600
+NX_BYTES_PER_NODE = 500
+TSNE_BYTES_PER_NODE = 10000
+# relations rows (measured on the scale fixture, G 62,719, 6,271,900 rows): REL_ROW_BYTES_READ while the edges are
+# selected (the parquet read and select_edges' int64 and reordered copies: 1.23 GB above the inputs), and
+# REL_ROW_BYTES_HELD from then on (the six columns kept for partner_preservation and the read's retained pools:
+# 0.80 GB)
+REL_ROW_BYTES_READ = 200
+REL_ROW_BYTES_HELD = 128
+# left after the rows are freed and the arrow pool released (6,271,300 rows of the six columns read with
+# pd.read_parquet: 0.397 GB held, 0.061 GB left)
+REL_ROW_BYTES_LEFT = 10
+
+COVARIATES = (("umi_per_cell", "umi_per_cell_log2_vs_plate"), ("genes_per_cell", "genes_per_cell_log2_vs_plate"),
+              ("cells", "cells_log2_vs_plate"), ("composition", "composition_shift_log2"))
 LAYOUTS = (("x", "y"), ("xs", "ys"), ("xm", "ym"), ("xsm", "ysm"))
+MAPS = ("nodal", "signed")
 
-# the words of the columns this stage adds (graph version 6); the explorer and the docs show them
-COLUMN_DOCS = {"graph/modules.parquet": {
-    **{f"cov_{k}_r": f"Pearson r between the module's pooled score and {w} ({c}) over the trusted drug-doses"
-       for k, c, w, _ in COVARIATES},
-    **{f"cov_{k}_rho": f"Spearman (rank) r between the module's pooled score and {w} over the trusted drug-doses"
-       for k, _, w, _ in COVARIATES},
-    "covariate_kinds": "'technical', 'cell cycle' or 'technical and cell cycle': the kinds of covariate in the tag",
-    "covariate_tag": f"'moves with <covariate> across drug-doses (r .., rank r ..)' for each covariate with "
-                     f"min(|r|, |rank r|) >= {COV_MIN:g}, '; '-joined; a note, not an alert; '' none"}}
-FILE_DOCS = {"graph/modules.gmt": "one gene set per module arm ('module <m> +' / 'module <m> -'), members by "
-                                  "|projection|"}
+# implementation constants (4.6; legacy label units)
+RUNTIME_GB = 0.10
+NM_DESIGN = 1000
+LEGACY_TOP_MEMBERS = 15
+LEGACY_RESPONSIVE_LINES = 8
+MIX_K = 5
+
+EM, RE, GR = "embed", "relations", "graph"
+FX = "atlas/effects"
+INPUTS = {"unit": f"{EM}/gene_unit.npy", "relations": f"{RE}/gene_relations.parquet",
+          "keys_genes": f"{FX}/keys/genes.parquet", "keys_dds": f"{FX}/keys/dds.parquet",
+          "keys_lines": f"{FX}/keys/lines.parquet", "ddl_z": "tensor/DDL_z.npy",
+          "ddl_z_unscaled": "tensor/DDL_z_unscaled.npy", "dd_z": f"{FX}/DD_z.npy",
+          "dd_z_unscaled": f"{FX}/DD_z_unscaled.npy", "covariates": f"{FX}/drugdoses.parquet"}
+LINE_LABELS = "tables/lines.parquet"          # cell_name for the legacy responsive_lines label unit
+DD_FLAG_STAGES = ("effects", "tables")
+MODULE_FLAG = "module_covariate_abs_r_ge"
+
+DEPRECATED = {"COLUMN_DOCS": "explorer-export", "FILE_DOCS": "explorer-export"}
 
 
-def _layout(n, rows, cols, dist, init, seed):
-    from scipy.sparse import csr_matrix
-    from sklearn.manifold import TSNE
-    D = csr_matrix((np.maximum(dist, 1e-6), (rows, cols)), shape=(n, n))
-    k = int(D.getnnz(axis=1).min())
-    perp = float(max(2.0, min(30.0, (k - 2) / 3.0)))      # t-SNE reads int(3 * perplexity + 1) neighbours
-    kw = dict(n_components=2, metric="precomputed", init=init, random_state=seed, perplexity=perp,
-              learning_rate="auto")
-    try:
-        ts = TSNE(max_iter=1000, **kw)
-    except TypeError:                                    # scikit-learn < 1.5
-        ts = TSNE(n_iter=1000, **kw)
+def __getattr__(name):
+    if name in DEPRECATED:
+        from . import space_legacy
+        return space_legacy.served("graph", name)
+    raise AttributeError(f"module 'tahoemap.graph' has no attribute {name!r}")
+
+
+def log(msg):
+    common.log(msg)
+
+
+def _path(out, key):
+    return os.path.join(out, *INPUTS[key].split("/"))
+
+
+def _require(out, key):
+    p = _path(out, key)
+    if not os.path.exists(p):
+        raise SystemExit(f"graph: input {INPUTS[key]} is missing")
+    return p
+
+
+# ----------------------------------------------------------------------------- edges (4.4.1)
+def select_edges(rows: pd.DataFrame, rep: np.ndarray) -> pd.DataFrame:
+    """The undirected edges of 4.4.1 from relations rows (col_a, col_b, rank, cos, abs_cos, half_rule_code; file
+    order: col_a asc, rank asc). rep: per token the col of its tie group's representative. Returns col_a < col_b
+    (rep cols), cos, abs_cos, sign, half_rule_code, sorted by (col_a, col_b); attrs edges_tied_at_cut."""
+    rep = np.asarray(rep, dtype=np.int64)
+    ca = rows["col_a"].to_numpy(np.int64)
+    cb = rows["col_b"].to_numpy(np.int64)
+    rk = rows["rank"].to_numpy(np.int64)
+    ac = rows["abs_cos"].to_numpy(np.float32)
+    co = rows["cos"].to_numpy(np.float32)
+    hc = rows["half_rule_code"].to_numpy(np.int8)
+    o = np.lexsort((rk, ca))
+    ca, cb, rk, ac, co, hc = ca[o], cb[o], rk[o], ac[o], co[o], hc[o]
+    keep = (ac >= np.float32(MIN_EDGE)) & ((hc == 2) | ((hc == 1) & (ac >= np.float32(ONE_HALF_EDGE))))
+    keep &= rep[ca] == ca
+    bp = rep[cb]
+    keep &= bp != ca
+    ca, bp, rk, ac, co, hc = ca[keep], bp[keep], rk[keep], ac[keep], co[keep], hc[keep]
+    # first row per (col_a, b') in rank order (rows are in (col_a, rank) order)
+    _, first = np.unique(np.stack([ca, bp], axis=1), axis=0, return_index=True)
+    first = np.sort(first)
+    ca, bp, rk, ac, co, hc = ca[first], bp[first], rk[first], ac[first], co[first], hc[first]
+    # per col_a: (abs_cos desc, b' asc); the first K_EDGES plus rows equal to the K_EDGES-th
+    o = np.lexsort((bp, -ac.astype(np.float64), ca))
+    ca, bp, rk, ac, co, hc = ca[o], bp[o], rk[o], ac[o], co[o], hc[o]
+    start = np.r_[0, np.flatnonzero(ca[1:] != ca[:-1]) + 1] if ca.size else np.zeros(0, np.int64)
+    pos = np.arange(ca.size) - np.repeat(start, np.diff(np.r_[start, ca.size])) if ca.size else np.zeros(0, np.int64)
+    sel = pos < K_EDGES
+    cut_idx = start + K_EDGES - 1
+    grp = np.repeat(np.arange(start.size), np.diff(np.r_[start, ca.size])) if ca.size else np.zeros(0, np.int64)
+    ends = np.r_[start[1:], ca.size] if ca.size else np.zeros(0, np.int64)
+    has_cut = cut_idx < ends
+    cutv = np.full(start.size, np.nan, dtype=np.float32)
+    cutv[has_cut] = ac[cut_idx[has_cut]]
+    extra = ~sel & has_cut[grp] & (ac == cutv[grp]) if ca.size else np.zeros(0, bool)
+    tied = int(extra.sum())
+    sel |= extra
+    ca, bp, rk, ac, co, hc = ca[sel], bp[sel], rk[sel], ac[sel], co[sel], hc[sel]
+    # undirected: first occurrence in (col_a, rank) order
+    o = np.lexsort((rk, ca))
+    ca, bp, rk, ac, co, hc = ca[o], bp[o], rk[o], ac[o], co[o], hc[o]
+    lo, hi = np.minimum(ca, bp), np.maximum(ca, bp)
+    _, first = np.unique(np.stack([lo, hi], axis=1), axis=0, return_index=True) if lo.size else (None, np.zeros(0, int))
+    first = np.sort(first)
+    e = pd.DataFrame({"col_a": lo[first].astype(np.int32), "col_b": hi[first].astype(np.int32), "cos": co[first],
+                      "abs_cos": ac[first], "sign": np.sign(co[first]).astype(np.int8), "half_rule_code": hc[first]})
+    e = e.sort_values(["col_a", "col_b"], kind="stable").reset_index(drop=True)
+    e.attrs["edges_tied_at_cut"] = tied
+    return e
+
+
+# ----------------------------------------------------------------------------- communities (4.4.2)
+def _mean_abs_cos(U, idx, w):
+    """Mean off-diagonal abs cos over the tokens of the nodes idx (w tokens per node; a tie group's tokens are
+    identical, cosine 1); NaN with fewer than 2 tokens."""
+    idx = np.asarray(idx, dtype=np.int64)
+    ww = np.asarray(w, dtype=np.float64)[idx]
+    T = float(ww.sum())
+    if T < 2:
+        return float("nan")
+    M = np.asarray(U[idx], dtype=np.float64)
+    tot = 0.0
+    for r0 in range(0, idx.size, GENE_BLOCK):
+        r1 = min(idx.size, r0 + GENE_BLOCK)
+        C = np.abs(M[r0:r1] @ M.T)
+        tot += float(ww[r0:r1] @ C @ ww)
+    tot -= float(ww @ ww)                     # the diagonal: each token with itself
+    return tot / (T * (T - 1.0))
+
+
+def communities(nodes: np.ndarray, edges: pd.DataFrame, U: np.ndarray, w=None, stats=None):
+    """Louvain communities of the node graph and their refinement (4.4.2). nodes: node cols (col order); edges:
+    select_edges output; U: unit rows of the nodes; w: tokens per node (1 when None). Returns (community per node,
+    numbered 1..nc by (tokens desc, smallest col asc); depth per community); stats receives modules_split."""
+    import networkx as nx
+    nodes = np.asarray(nodes, dtype=np.int64)
+    n = nodes.size
+    w = np.ones(n, dtype=np.int64) if w is None else np.asarray(w, dtype=np.int64)
+    pos = {int(c): i for i, c in enumerate(nodes)}
+    Gx = nx.Graph()
+    Gx.add_nodes_from(int(c) for c in nodes)
+    Gx.add_weighted_edges_from(zip(edges["col_a"].astype(int).tolist(), edges["col_b"].astype(int).tolist(),
+                                   edges["abs_cos"].astype(float).tolist()))
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        Y = ts.fit_transform(D)
-    return Y.astype(np.float32)
-
-
-def _within_abs_cos(U, c, block=2048):
-    """Mean off-diagonal |cos| among the members: relatedness as the nodal map sees it (two opposite arms of one
-    module are tightly related although their signed cosine is negative)."""
-    n = len(c)
-    if n < 2:
-        return float("nan")
-    M = U[c]
-    tot = 0.0
-    for r0 in range(0, n, block):
-        tot += float(np.abs(M[r0:r0 + block] @ M.T).sum())
-    return (tot - n) / (n * (n - 1))
-
-
-def _refine(G, U, comms, seed):
-    """Louvain on a whole-genome kNN graph returns a few programme-sized communities of 1,000+ genes whose members
-    are only loosely alike. Split, by Louvain on the module's own subgraph, every module larger than MAX_MODULE
-    genes or looser than LOOSE_COS (mean |cosine| among members, so opposite arms count as related), up to
-    SPLIT_DEPTH times; members left in pieces
-    smaller than MIN_MODULE become unassigned (module 0)."""
-    import networkx as nx
-    out, n_split = [], 0
-    stack = [(c, 0) for c in comms]
-    while stack:
-        c, depth = stack.pop()
-        loose = len(c) > MAX_MODULE or (len(c) > 2 * MIN_MODULE and _within_abs_cos(U, c) < LOOSE_COS)
+        first = nx.community.louvain_communities(Gx, weight="weight", resolution=RESOLUTION,
+                                                 seed=keys.label_free_seed("graph.louvain", 0) % 2 ** 31) if n \
+            else []
+    heap = []
+    for c in first:
+        idx = np.sort(np.array([pos[int(x)] for x in c], dtype=np.int64))
+        heapq.heappush(heap, (int(idx[0]), 0, idx.tolist()))
+    final, n_split = [], 0
+    while heap:
+        _, depth, idx = heapq.heappop(heap)
+        idx = np.asarray(idx, dtype=np.int64)
+        tokens = int(w[idx].sum())
+        loose = tokens > MAX_MODULE or (tokens > 2 * MIN_MODULE and _mean_abs_cos(U, idx, w) < LOOSE_COS)
         if not loose or depth >= SPLIT_DEPTH:
-            out.append(c)
+            final.append((idx, depth))
             continue
-        parts = nx.community.louvain_communities(G.subgraph(c), weight="weight", resolution=1.0, seed=seed + depth)
-        parts = [sorted(p) for p in parts]
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            parts = nx.community.louvain_communities(Gx.subgraph([int(nodes[i]) for i in idx]), weight="weight",
+                                                     resolution=RESOLUTION,
+                                                     seed=keys.label_free_seed("graph.louvain", depth + 1) % 2 ** 31)
         if len(parts) <= 1:
-            out.append(c)
+            final.append((idx, depth))
             continue
         n_split += 1
-        stack.extend((p, depth + 1) for p in parts)
-    return out, n_split
+        for p in parts:
+            pi = np.sort(np.array([pos[int(x)] for x in p], dtype=np.int64))
+            heapq.heappush(heap, (int(pi[0]), depth + 1, pi.tolist()))
+    final.sort(key=lambda t: (-int(w[t[0]].sum()), int(t[0][0])))
+    comm = np.zeros(n, dtype=np.int64)
+    depth = np.zeros(len(final), dtype=np.int64)
+    for k, (idx, d) in enumerate(final, 1):
+        comm[idx] = k
+        depth[k - 1] = d
+    if stats is not None:
+        stats["modules_split"] = n_split
+    return comm, depth
 
 
-def _knn(U, k, signed, block=2048):
+# ----------------------------------------------------------------------------- arms (4.4.3)
+def _mean_cos(M, a, b, same):
+    if same:
+        n = a.size
+        if n * (n - 1) < 2:
+            return float("nan")
+        S = M[a] @ M[a].T
+        return float((S.sum() - np.trace(S)) / (n * (n - 1)))
+    if a.size * b.size < 2:
+        return float("nan")
+    return float((M[a] @ M[b].T).mean())
+
+
+def arms(U_members: np.ndarray, cols: np.ndarray) -> dict:
+    """The arms of one module (4.4.3). U_members: unit rows of the member tokens; cols: their cols. Returns p
+    (axis_proj), vt0, side_code, arm_code, member_order and the arm statistics."""
+    M = np.asarray(U_members, dtype=np.float64)
+    cols = np.asarray(cols, dtype=np.int64)
+    _, _, vt = np.linalg.svd(M, full_matrices=False)
+    vt0 = vt[0].copy()
+    p = M @ vt0
+    npos, nneg = int((p > 0).sum()), int((p < 0).sum())
+    flip = npos < nneg
+    if npos == nneg:
+        s = float(p.sum())
+        if s != 0.0:
+            flip = s < 0
+        else:
+            nz = np.flatnonzero(p != 0)
+            flip = bool(nz.size) and bool(p[nz[np.argmin(cols[nz])]] < 0)
+    if flip:
+        p, vt0 = -p, -vt0
+    side = np.where(p >= 0, 1, -1).astype(np.int8)
+    plus, minus = np.flatnonzero(side == 1), np.flatnonzero(side == -1)
+    between = _mean_cos(M, plus, minus, False)
+    opposite = bool(minus.size >= MIN_MODULE and np.isfinite(between) and between <= ARMS_OPPOSITE)
+    arm = side.copy() if opposite else np.ones_like(side)
+    order = np.zeros(cols.size, dtype=np.int64)
+    for a in (1, -1):
+        idx = np.flatnonzero(arm == a)
+        o = idx[np.lexsort((cols[idx], -np.abs(p[idx])))]
+        order[o] = np.arange(1, o.size + 1)
+    return {"p": p, "vt0": vt0, "side_code": side, "arm_code": arm, "member_order": order,
+            "n_plus": int(plus.size), "n_minus": int(minus.size),
+            "mean_cos_within_plus": _mean_cos(M, plus, plus, True),
+            "mean_cos_within_minus": _mean_cos(M, minus, minus, True),
+            "mean_cos_between_arms": between, "arms_opposite": opposite}
+
+
+# ----------------------------------------------------------------------------- layout neighbours and t-SNE (4.4.4-5)
+def _knn(U, signed):
+    """Per node the kk = min(K_LAYOUT, n - 1) most similar other nodes by (similarity desc, col asc) (keys.top_k on
+    the candidates at or above the kk-th value), distance max(1 - S, 1e-6); S = cos (signed) or abs cos."""
     n = U.shape[0]
-    k = min(k, n - 1)
+    kk = min(K_LAYOUT, n - 1)
     rows, cols, dist = [], [], []
-    for r0 in range(0, n, block):
-        r1 = min(n, r0 + block)
-        C = U[r0:r1] @ U.T
-        C[np.arange(r1 - r0), np.arange(r0, r1)] = -np.inf if signed else 0.0
+    if kk < 1:
+        return np.zeros(0, np.int64), np.zeros(0, np.int64), np.zeros(0, np.float64)
+    nb = -(-n // GENE_BLOCK)
+    allc = np.arange(n, dtype=np.int64)
+    for i in range(nb):
+        C = np.concatenate([_tile(U, i, j) for j in range(nb)], axis=1)
+        r0 = i * GENE_BLOCK
         S = C if signed else np.abs(C)
-        part = np.argpartition(-S, k - 1, axis=1)[:, :k]
-        sv = np.take_along_axis(S, part, axis=1)
-        rows.append(np.repeat(np.arange(r0, r1), k))
-        cols.append(part.ravel())
-        dist.append((1.0 - sv).ravel())
-    return np.concatenate(rows), np.concatenate(cols), np.concatenate(dist).astype(np.float64)
+        for k in range(S.shape[0]):
+            s = S[k].copy()
+            s[r0 + k] = -np.inf
+            kth = -np.partition(-s, kk - 1)[kk - 1]
+            cand = np.flatnonzero(s >= kth)
+            idx, _t, _n = keys.top_k(s[cand], kk, allc[cand], descending=True)
+            sel = cand[idx]
+            rows.append(np.full(sel.size, r0 + k, dtype=np.int64))
+            cols.append(sel)
+            dist.append(np.maximum(1.0 - s[sel], 1e-6))
+    return np.concatenate(rows), np.concatenate(cols), np.concatenate(dist)
 
 
-def capped(order, alert, k):
-    """The first k of `order` (indices, strongest first), plus any of the first k without an alert that fall beyond
-    them, in their ranked order: flagged items keep their place, and they never push an unflagged one out of view."""
-    order = list(order)
-    keep = set(order[:k]) | set([i for i in order if not alert[i]][:k])
-    return [i for i in order if i in keep]
+def _tsne_init(U):
+    """The first two left singular vectors of U - mean, sign fixed (largest abs entry positive; ties: smallest
+    index), scaled to standard deviation TSNE_INIT_SD."""
+    n = U.shape[0]
+    X = np.asarray(U, dtype=np.float64) - np.asarray(U, dtype=np.float64).mean(axis=0)
+    u = np.linalg.svd(X, full_matrices=False)[0]
+    init = np.zeros((n, 2), dtype=np.float64)
+    for c in range(min(2, u.shape[1])):
+        v = u[:, c]
+        a = np.abs(v)
+        j = int(np.flatnonzero(a == a.max())[0])
+        v = -v if v[j] < 0 else v
+        sd = float(v.std())
+        init[:, c] = v / sd * TSNE_INIT_SD if sd > 0 else 0.0
+    return init.astype(np.float32)
 
 
+def _tsne(n, rows, cols, dist, init, map_id, facts):
+    from scipy.sparse import csr_matrix
+    from sklearn.manifold import TSNE
+    if n < 4 or rows.size == 0:
+        facts.setdefault("tsne_argument", "")
+        facts.setdefault("tsne_method", "")
+        return np.asarray(init, dtype=np.float32).copy()
+    Dm = csr_matrix((dist, (rows, cols)), shape=(n, n))
+    kmin = int(np.diff(Dm.indptr).min())
+    perp = float(max(2.0, min(float(TSNE_PERPLEXITY_MAX), (kmin - 2) / 3.0)))
+    kw = dict(n_components=2, metric="precomputed", init=init, learning_rate="auto", perplexity=perp,
+              random_state=keys.label_free_seed("graph.tsne", map_id) % 2 ** 31, method="barnes_hut")
+    try:
+        ts = TSNE(max_iter=TSNE_ITER, **kw)
+        facts["tsne_argument"] = "max_iter"
+    except TypeError:
+        ts = TSNE(n_iter=TSNE_ITER, **kw)
+        facts["tsne_argument"] = "n_iter"
+    facts["tsne_method"] = "barnes_hut"
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        Y = ts.fit_transform(Dm)
+    return np.asarray(Y, dtype=np.float32)
+
+
+# ----------------------------------------------------------------------------- spread layouts (4.4.6; GI-07)
 def _mds2(Dm, iters=300):
-    """2D points whose distances fit the dissimilarities Dm: classical MDS, refined by SMACOF (stress majorisation:
-    the Guttman transform, unweighted). Deterministic: the eigenvector signs are fixed (largest entry positive)."""
+    """2D points whose distances fit the dissimilarities Dm: classical MDS refined by SMACOF; eigenvector signs fixed
+    (largest entry positive); deterministic."""
     from scipy.linalg import eigh
     n = len(Dm)
     if n == 1:
@@ -233,9 +378,11 @@ def _mds2(Dm, iters=300):
     w, V = eigh(B, subset_by_index=[n - 2, n - 1])
     X = V[:, ::-1] * np.sqrt(np.maximum(w[::-1], 0.0))
     for c in range(2):
-        if X[np.argmax(np.abs(X[:, c])), c] < 0:
+        a = np.abs(X[:, c])
+        j = int(np.flatnonzero(a == a.max())[0])
+        if X[j, c] < 0:
             X[:, c] = -X[:, c]
-    t = np.arange(n, dtype=np.float64)                    # coincident points: a tiny fixed offset parts them
+    t = np.arange(n, dtype=np.float64)
     X = X + 1e-6 * max(float(Dm.max()), 1e-9) * np.column_stack([np.cos(t), np.sin(t)])
     for _ in range(iters):
         d = np.sqrt(((X[:, None, :] - X[None, :, :]) ** 2).sum(-1))
@@ -252,8 +399,8 @@ def _mds2(Dm, iters=300):
 
 
 def _collide(P, R, gap, iters=3000):
-    """Push discs (centres P, radii R) apart until no two overlap (closer than R_a + R_b + gap); the larger disc of a
-    pair moves less (shares by the other's area). Deterministic."""
+    """Discs (centres P, radii R) pushed apart until no two overlap; coincident centres part along the angle
+    (7 a + 3 b) radians, a and b the group numbers (index + 1)."""
     from scipy.spatial import cKDTree
     P = np.array(P, dtype=np.float64)
     w = R.astype(np.float64) ** 2
@@ -263,6 +410,7 @@ def _collide(P, R, gap, iters=3000):
         pr = cKDTree(P).query_pairs(reach, output_type="ndarray")
         if not len(pr):
             break
+        pr = pr[np.lexsort((pr[:, 1], pr[:, 0]))]
         a, b = pr[:, 0], pr[:, 1]
         dv = P[b] - P[a]
         d = np.hypot(dv[:, 0], dv[:, 1])
@@ -272,8 +420,8 @@ def _collide(P, R, gap, iters=3000):
             break
         a, b, dv, d, ov = a[m], b[m], dv[m], d[m], ov[m]
         z = d < 1e-12
-        if z.any():                                       # the same point: a fixed direction per pair
-            ang = (a[z] * 7 + b[z] * 3).astype(np.float64)
+        if z.any():
+            ang = ((a[z] + 1) * 7 + (b[z] + 1) * 3).astype(np.float64)
             dv[z] = np.column_stack([np.cos(ang), np.sin(ang)])
             d[z] = 1.0
         u = dv / d[:, None]
@@ -285,20 +433,34 @@ def _collide(P, R, gap, iters=3000):
     return P
 
 
-def _mixing(xy, t_of, k=5):
-    """Share of the k nearest grouped genes (on this layout) of every grouped gene that belong to another group."""
+def _near(tree_pts, query, k, exclude_self=False):
+    """The k nearest points of tree_pts to each query point in (distance, index) order (self removed by index when
+    exclude_self: query point i is tree point i)."""
     from scipy.spatial import cKDTree
+    n = tree_pts.shape[0]
+    kq = min(n, k + (1 if exclude_self else 0))
+    d, j = cKDTree(tree_pts).query(query, k=kq)
+    d, j = d.reshape(len(query), -1), j.reshape(len(query), -1)
+    if exclude_self:
+        selfm = j == np.arange(len(query))[:, None]
+        drop = np.where(selfm.any(axis=1), np.argmax(selfm, axis=1), kq - 1)
+        keep = np.ones_like(j, dtype=bool)
+        keep[np.arange(len(query)), drop] = False
+        d, j = d[keep].reshape(len(query), -1), j[keep].reshape(len(query), -1)
+    o = np.lexsort((j, d), axis=1) if d.size else np.zeros_like(j)
+    return np.take_along_axis(d, o, axis=1)[:, :k], np.take_along_axis(j, o, axis=1)[:, :k]
+
+
+def _mixing(xy, t_of, k=MIX_K):
+    """Share of the k nearest grouped nodes of every grouped node (self removed by index) in another group."""
     g = t_of >= 0
     if g.sum() <= k or len(np.unique(t_of[g])) < 2:
         return 0.0
-    _, j = cKDTree(xy[g]).query(xy[g], k=k + 1)
-    return float((t_of[g][j[:, 1:]] != t_of[g][:, None]).mean())
+    _, j = _near(xy[g], xy[g], k, exclude_self=True)
+    return float((t_of[g][j] != t_of[g][:, None]).mean())
 
 
 def _pack(P, R, gap, fill):
-    """Discs (centres P, radii R) packed: overlaps pushed apart (_collide), then the whole set drawn toward its
-    area-weighted centre in small steps, each followed by a collision pass, until the discs cover `fill` of their
-    bounding circle or stop getting closer. Neighbours stay neighbours; empty space between far-apart discs goes."""
     P = _collide(P, R, gap)
     w = R.astype(np.float64) ** 2
     area = float(np.pi * w.sum())
@@ -318,9 +480,7 @@ def _pack(P, R, gap, fill):
 
 
 def _block(p, spacing):
-    """A group's members as one compact block: its islands on the t-SNE map (members within SPREAD_LINK x the map's
-    typical neighbour spacing of each other, single linkage) keep their own arrangement and are packed together
-    (_pack). Returns the members' offsets from the block's centre and the block's radius."""
+    """A group's members as one block: islands (single linkage within SPREAD_LINK x spacing) packed together."""
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import connected_components
     from scipy.spatial import cKDTree
@@ -341,30 +501,29 @@ def _block(p, spacing):
     return off, float(np.hypot(off[:, 0], off[:, 1]).max()) + 0.5 * spacing
 
 
-def _free_sim(xy, unit, vecs, signed, k=5):
-    """Mean |cos| (signed: cos) of every gene without a group to its k nearest grouped genes on this layout; None
-    without vectors or without such genes."""
-    from scipy.spatial import cKDTree
+def _free_sim(xy, unit, vecs, signed, k=MIX_K):
     g, f = unit >= 0, unit < 0
     if vecs is None or not f.any() or g.sum() < k:
         return None
-    _, j = cKDTree(xy[g]).query(xy[f], k=k)
-    c = np.einsum("fk,fjk->fj", vecs[f], vecs[g][j.reshape(int(f.sum()), -1)])
-    return round(float((c if signed else np.abs(c)).mean()), 4)
+    _, j = _near(xy[g], xy[f], k)
+    c = np.einsum("fk,fjk->fj", vecs[f], vecs[g][j])
+    return float((c if signed else np.abs(c)).mean())
 
 
-def spread_layout(xy, unit, dirs, signed, vecs=None):
-    """The spread layout of one map (module docstring, 'Spread layouts'). xy: the t-SNE layout (genes x 2); unit:
-    group per gene, 0..G-1, -1 = no group; dirs: G x k unit directions of the groups in the vector space; signed:
-    distance 1 - cos (else 1 - |cos|); vecs: the genes' unit vectors (genes x k), which choose the group a gene
-    without a group moves with (None: the group of its nearest grouped gene). Returns (genes x 2 float32, stats)."""
+def spread_layout(xy, groups, directions, sim, signed: bool):
+    """The spread layout of one map (GI-07): xy the t-SNE coordinates of the nodes; groups: group index per node
+    (0.., -1 = none; index order = group number order); directions: unit direction per group; sim: node unit vectors;
+    signed: distance 1 - cos (else 1 - abs cos). Returns (nodes x 2 float32, stats)."""
     from scipy.spatial import cKDTree
     xy = np.asarray(xy, dtype=np.float64)
+    unit = np.asarray(groups, dtype=np.int64)
     out = xy.copy()
-    G = len(dirs)
+    G = len(directions)
     grouped = unit >= 0
+    base = {"groups": float(G), "mixing_tsne": 0.0, "mixing_spread": 0.0, "free_nodes": float((~grouped).sum()),
+            "free_sim_tsne": None, "free_sim_spread": None}
     if G < 2 or not grouped.any():
-        return out.astype(np.float32), {"groups": int(G), "mixing_tsne": 0.0, "mixing_spread": 0.0}
+        return out.astype(np.float32), base
     spacing = float(np.median(cKDTree(xy).query(xy, k=2)[0][:, 1])) if len(xy) > 1 else 1.0
     spacing = spacing if spacing > 0 else 1e-3
     R, off = np.full(G, 0.5 * spacing), np.zeros_like(xy)
@@ -372,6 +531,7 @@ def spread_layout(xy, unit, dirs, signed, vecs=None):
         m = np.flatnonzero(unit == t)
         if len(m):
             off[m], R[t] = _block(xy[m], spacing)
+    dirs = np.asarray(directions, dtype=np.float64)
     C = np.clip(dirs @ dirs.T, -1.0, 1.0)
     Dm = (1.0 - C) if signed else (1.0 - np.abs(C))
     Dm = np.clip((Dm + Dm.T) / 2.0, 0.0, 2.0)
@@ -380,355 +540,640 @@ def spread_layout(xy, unit, dirs, signed, vecs=None):
     gap = SPREAD_GAP * float(np.median(R))
     dA = np.sqrt(((Aa[:, None, :] - Aa[None, :, :]) ** 2).sum(-1))
     np.fill_diagonal(dA, np.inf)
-    nn = np.argmin(dA, axis=1)
+    nn = np.argmin(dA, axis=1)                             # ties: the smaller group number
     dnn = dA[np.arange(G), nn]
     ok = np.isfinite(dnn) & (dnn > 1e-9)
     s = float(np.median((R + R[nn] + gap)[ok] / dnn[ok])) if ok.any() else 1.0
     P = _pack(Aa * s, R, gap, SPREAD_FILL)
     out[grouped] = P[unit[grouped]] + off[grouped]
     free = ~grouped
-    if free.any():                                        # a gene without a group moves rigidly with one group
+    vecs = None if sim is None else np.asarray(sim, dtype=np.float64)
+    if free.any():
         gi, fi = np.flatnonzero(grouped), np.flatnonzero(free)
         kk = int(min(SPREAD_NEAR, gi.size))
-        _, j = cKDTree(xy[gi]).query(xy[fi], k=kk)
-        j = j.reshape(fi.size, -1)                         # nearest first
+        _, j = _near(xy[gi], xy[fi], kk)                   # (distance, node) order
         anchor = j[:, 0]
         if vecs is not None and kk > 1:
-            sim = np.einsum("fk,fjk->fj", vecs[fi], vecs[gi][j])
-            sim = np.clip(sim, 0.0, None) if signed else np.abs(sim)
-            tj = unit[gi][j]                                # the neighbours' groups
-            score = (sim[:, :, None] * (tj[:, :, None] == tj[:, None, :])).sum(axis=1)   # summed sim of its group
-            best = tj[np.arange(fi.size), np.argmax(score, axis=1)]
-            anchor = j[np.arange(fi.size), np.argmax(tj == best[:, None], axis=1)]       # nearest of that group
+            sv = np.einsum("fk,fjk->fj", vecs[fi], vecs[gi][j])
+            sv = np.clip(sv, 0.0, None) if signed else np.abs(sv)
+            tj = unit[gi][j]
+            score = (sv[:, :, None] * (tj[:, :, None] == tj[:, None, :])).sum(axis=1)
+            best = np.empty(fi.size, dtype=np.int64)
+            for r in range(fi.size):                       # the largest score; ties: the smaller group number
+                mx = score[r].max()
+                best[r] = tj[r][score[r] == mx].min()
+            anchor = j[np.arange(fi.size), np.argmax(tj == best[:, None], axis=1)]
         out[fi] = xy[fi] + (out[gi][anchor] - xy[gi][anchor])
-    return out.astype(np.float32), {"groups": int(G), "mixing_tsne": round(_mixing(xy, unit), 4),
-                                    "mixing_spread": round(_mixing(out, unit), 4),
-                                    "free_genes": int(free.sum()), "free_sim_tsne": _free_sim(xy, unit, vecs, signed),
-                                    "free_sim_spread": _free_sim(out, unit, vecs, signed)}
+    st = {"groups": float(G), "mixing_tsne": _mixing(xy, unit), "mixing_spread": _mixing(out, unit),
+          "free_nodes": float(free.sum()), "free_sim_tsne": _free_sim(xy, unit, vecs, signed),
+          "free_sim_spread": _free_sim(out, unit, vecs, signed)}
+    return out.astype(np.float32), st
 
 
-# ----------------------------------------------------------------------------- module covariates
+# ----------------------------------------------------------------------------- module values (4.4.8)
+def _accumulate(X3, X2, cols, arm, D, L, bpr):
+    """Sums and finite counts per arm (1, -1) of X3[cols] (tokens x D x L) and X2[:, cols] (D x tokens), float64,
+    added per block of GENE_BLOCK member cols in col order (the read size bpr does not change a value)."""
+    acc = {a: [np.zeros((D, L)), np.zeros((D, L), np.int64), np.zeros(D), np.zeros(D, np.int64)] for a in (1, -1)}
+    step = GENE_BLOCK * max(1, int(bpr))
+    for r0 in range(0, cols.size, step):
+        ch = cols[r0:r0 + step]
+        X = np.asarray(X3[ch], dtype=np.float32)
+        P = np.asarray(X2[:, ch], dtype=np.float32)
+        for s0 in range(0, ch.size, GENE_BLOCK):
+            s1 = min(ch.size, s0 + GENE_BLOCK)
+            a = arm[r0 + s0:r0 + s1]
+            for sgn in (1, -1):
+                sel = np.flatnonzero(a == sgn)
+                if not sel.size:
+                    continue
+                x = X[s0:s1][sel].astype(np.float64)
+                fin = np.isfinite(x)
+                acc[sgn][0] += np.where(fin, x, 0.0).sum(axis=0)
+                acc[sgn][1] += fin.sum(axis=0)
+                p = P[:, s0:s1][:, sel].astype(np.float64)
+                pf = np.isfinite(p)
+                acc[sgn][2] += np.where(pf, p, 0.0).sum(axis=1)
+                acc[sgn][3] += pf.sum(axis=1)
+    return acc
+
+
+def module_arrays(out, members, arm_rows, D, L, bpr, nonfinite):
+    """Phase M (4.4.8): per module (members[m], arm_rows[m]) the line z, its unscaled twin and the float16 legacy copy
+    written row by row into graph/module_line_z.npy, module_line_z_unscaled.npy and module_scores.npy; returns the
+    pooled z, its unscaled twin and the line spread (nm x D, nm x D, nm x L); nonfinite counts are added to
+    `nonfinite`. Resident memory: one module's input pages and one output row, whatever the number of modules."""
+    nm = len(members)
+    pooled = np.full((nm, D), np.nan, np.float32)
+    pooled_u = np.full((nm, D), np.nan, np.float32)
+    spread = np.full((nm, L), np.nan, np.float32)
+    # the input maps are opened per module and closed after it (1.5): the pages a module touched leave the process;
+    # the three output arrays are BlockWriters (each row mapped, written, flushed and closed), so the written rows do
+    # not stay resident (an open map keeps nm x D x L x 10 bytes: 0.57 GB per 1,000 modules at the real D x L)
+    with common.open_array(out, f"{GR}/module_line_z.npy", (nm, D, L), np.float32, blocks=True) as A, \
+            common.open_array(out, f"{GR}/module_line_z_unscaled.npy", (nm, D, L), np.float32, blocks=True) as Au, \
+            common.open_array(out, f"{GR}/module_scores.npy", (nm, D, L), np.float16, blocks=True) as S16:
+        for m in range(nm):
+            T, a = members[m], arm_rows[m]
+            armc = a["arm_code"].astype(np.int64)
+            maps = {}
+            try:
+                for key in ("ddl_z", "ddl_z_unscaled", "dd_z", "dd_z_unscaled"):
+                    maps[key] = np.load(_path(out, key), mmap_mode="r")
+                acc = _accumulate(maps["ddl_z"], maps["dd_z"], T, armc, D, L, bpr)
+                lz, pz = module_values(acc, a["arms_opposite"])
+                acc = _accumulate(maps["ddl_z_unscaled"], maps["dd_z_unscaled"], T, armc, D, L, bpr)
+                lzu, pzu = module_values(acc, a["arms_opposite"])
+            finally:
+                for key in list(maps):
+                    common.close_memmap(maps[key])
+                maps.clear()
+            A[m], Au[m], S16[m] = lz, lzu, lz.astype(np.float16)
+            pooled[m], pooled_u[m] = pz, pzu
+            spread[m] = _spread_row(lz, pz)
+            for rel_, v in (("module_line_z.npy", lz), ("module_line_z_unscaled.npy", lzu)):
+                _nonfinite(nonfinite, f"{GR}/{rel_}", "value", v)
+    return pooled, pooled_u, spread
+
+
+def _arm_mean(s, c):
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return np.where(c > 0, s / np.maximum(c, 1), np.nan)
+
+
+def module_values(acc, opposite):
+    """(line z D x L, pooled z D) of one module from the arm sums (4.4.8)."""
+    lz = _arm_mean(acc[1][0], acc[1][1])
+    pz = _arm_mean(acc[1][2], acc[1][3])
+    if opposite:
+        lz = lz - _arm_mean(acc[-1][0], acc[-1][1])
+        pz = pz - _arm_mean(acc[-1][2], acc[-1][3])
+    return lz.astype(np.float32), pz.astype(np.float32)
+
+
+def _spread_row(lz, pz):
+    """module_line_spread of one module: over the N_SPREAD_DD drug-doses with the largest abs pooled z (finite; ties
+    by dd), the mean of abs line z per line (NaN excluded; NaN when none)."""
+    D, L = lz.shape
+    idx, _t, _n = keys.top_k(np.abs(pz.astype(np.float64)), N_SPREAD_DD, np.arange(D), descending=True)
+    idx = idx[np.isfinite(pz[idx])]
+    if not idx.size:
+        return np.full(L, np.nan, np.float32)
+    v = np.abs(lz[idx].astype(np.float64))
+    fin = np.isfinite(v)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        r = np.where(fin.sum(axis=0) > 0, np.where(fin, v, 0.0).sum(axis=0) / np.maximum(fin.sum(axis=0), 1), np.nan)
+    return r.astype(np.float32)
+
+
+def _top_dd(pz, descending):
+    D = pz.size
+    idx, tied, n = keys.top_k(pz.astype(np.float64), N_MOD_DRUGS, np.arange(D), descending=descending)
+    idx = idx[np.isfinite(pz[idx])]
+    return idx.astype(np.int32), int(tied), int(n)
+
+
+# ----------------------------------------------------------------------------- covariates (4.4.9)
 def _pearson(a, b):
-    """Pearson r over the entries where both are finite (NaN with < 3 such entries or no spread)."""
-    ok = np.isfinite(a) & np.isfinite(b)
-    if ok.sum() < 3:
+    a, b = np.asarray(a, np.float64), np.asarray(b, np.float64)
+    if a.size < 3:
         return float("nan")
-    x, y = a[ok] - a[ok].mean(), b[ok] - b[ok].mean()
+    x, y = a - a.mean(), b - b.mean()
     d = np.sqrt((x @ x) * (y @ y))
     return float(x @ y / d) if d > 0 else float("nan")
 
 
-def _spearman(a, b):
+def module_covariates(pooled, cov) -> dict:
+    """Per module and covariate (COVARIATES order): Pearson r, Spearman rho and n_dd over the drug-doses with a
+    finite covariate and a finite module_pooled_z; the permutation null per covariate (4.4.9). pooled: nm x D;
+    cov: D x 4."""
     from scipy.stats import rankdata
-    ok = np.isfinite(a) & np.isfinite(b)
-    if ok.sum() < 3:
-        return float("nan")
-    return _pearson(rankdata(a[ok]), rankdata(b[ok]))
-
-
-def module_covariates(pooled, cov, trusted, seed=None, n_perm=COV_PERM):
-    """Per module: Pearson r and Spearman rho of its pooled score (pooled: modules x drug-doses) with each covariate
-    of COVARIATES (cov: {key: values per drug-dose}) over the trusted drug-doses; covariate_kinds and covariate_tag
-    (COV_TEXT for each covariate with min(|r|, |rho|) >= COV_MIN, '; '-joined; '' when none). Also the permutation
-    null: per covariate, the COV_NULL_Q quantile over n_perm shuffles of the covariate (among the trusted drug-doses
-    with a value) of the largest |r| over the modules. Returns (DataFrame, {key: null max |r|})."""
     pooled = np.asarray(pooled, dtype=np.float64)
+    cov = np.asarray(cov, dtype=np.float64)
     nm = pooled.shape[0]
-    tr = np.asarray(trusted, dtype=bool)
-    cols, null = {}, {}
-    rng = np.random.default_rng(stable_seed("module covariates") if seed is None else seed)
-    tags = [[] for _ in range(nm)]
-    kinds = [[] for _ in range(nm)]
-    for key, _col, name, kind in COVARIATES:
-        x = np.asarray(cov.get(key, np.full(pooled.shape[1], np.nan)), dtype=np.float64)
-        sel = tr & np.isfinite(x)
-        r = np.array([_pearson(pooled[m, sel], x[sel]) for m in range(nm)])
-        rho = np.array([_spearman(pooled[m, sel], x[sel]) for m in range(nm)])
-        cols[f"cov_{key}_r"] = r.astype(np.float32)
-        cols[f"cov_{key}_rho"] = rho.astype(np.float32)
-        hit = np.minimum(np.abs(np.nan_to_num(r)), np.abs(np.nan_to_num(rho))) >= COV_MIN
-        for m in np.flatnonzero(hit):
-            tags[m].append(COV_TEXT.format(name=name, r=r[m], rho=rho[m]))
-            if kind not in kinds[m]:
-                kinds[m].append(kind)
-        if sel.sum() >= 3 and nm and n_perm:              # the null: shuffle the covariate, keep the modules
-            Z = pooled[:, sel]
-            Z = Z - np.nanmean(Z, axis=1, keepdims=True)
-            Z = np.nan_to_num(Z)
+    nc = cov.shape[1]
+    r = np.full((nm, nc), np.nan)
+    rho = np.full((nm, nc), np.nan)
+    n_dd = np.zeros((nm, nc), dtype=np.int64)
+    null, n_cov = [], []
+    for c in range(nc):
+        x = cov[:, c]
+        fx = np.isfinite(x)
+        n_cov.append(int(fx.sum()))
+        for m in range(nm):
+            sel = fx & np.isfinite(pooled[m])
+            n_dd[m, c] = int(sel.sum())
+            if sel.sum() >= 3:
+                r[m, c] = _pearson(pooled[m, sel], x[sel])
+                rho[m, c] = _pearson(rankdata(pooled[m, sel]), rankdata(x[sel]))
+        sc = np.flatnonzero(fx)
+        if nm and sc.size >= 3 and COV_PERM:
+            Z = pooled[:, sc]
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                Z = Z - np.nanmean(Z, axis=1, keepdims=True)
+            Z = np.nan_to_num(Z, nan=0.0)
             zn = np.sqrt((Z ** 2).sum(axis=1))
-            xs = x[sel] - x[sel].mean()
+            xs = x[sc] - x[sc].mean()
             xn = float(np.sqrt(xs @ xs))
-            mx = []
-            for _ in range(n_perm):
+            rng = np.random.default_rng(keys.label_free_seed("graph.covariates", int(sc.size), COV_PERM, c))
+            mx = np.empty(COV_PERM)
+            for t in range(COV_PERM):
                 xp = rng.permutation(xs)
-                with np.errstate(invalid="ignore", divide="ignore"):
-                    rr = (Z @ xp) / np.maximum(zn * xn, 1e-12)
-                mx.append(float(np.abs(rr).max()))
-            null[key] = round(float(np.quantile(mx, COV_NULL_Q)), 4)
+                mx[t] = float(np.max(np.abs(Z @ xp) / np.maximum(zn * xn, 1e-12)))
+            null.append(float(np.quantile(mx, COV_NULL_Q)))
         else:
-            null[key] = None
-    order = {"technical": 0, "cell cycle": 1}
-    df = pd.DataFrame(cols)
-    df["covariate_kinds"] = [" and ".join(sorted(k_, key=order.get)) for k_ in kinds]
-    df["covariate_tag"] = ["; ".join(t) for t in tags]
-    return df, null
+            null.append(None)
+    return {"r": r.astype(np.float32), "rho": rho.astype(np.float32), "n_dd": n_dd, "null_max_r": null,
+            "n_dd_covariate": n_cov}
 
 
-# ----------------------------------------------------------------------------- partner preservation
-def partner_preservation(nodes, rel, top=PRESERVE_TOP, k=PRESERVE_K):
-    """For each layout of LAYOUTS: the share of the genes' top-`top` relation partners (rank <= top; both genes on
-    the map) that are among the gene's k nearest genes on that 2-D layout, over all such (gene, partner) rows; chance
-    = k / (genes - 1). How faithfully a flat map keeps the vector space's near neighbours."""
+# ----------------------------------------------------------------------------- partner preservation (4.4.11)
+def _neighbour_sets(P, kk):
+    """Per node the other nodes within the kk-th smallest distance (self removed by index; every node at the kk-th
+    distance included); returns (node, neighbour) arrays, the cut distance per node and the distance per pair."""
     from scipy.spatial import cKDTree
-    cols = nodes["col"].to_numpy(np.int64)
-    pos = pd.Series(np.arange(len(cols)), index=cols)
-    r = rel[rel["rank"] <= top]
-    r = r[r["col_a"].isin(pos.index) & r["col_b"].isin(pos.index)]
-    a = pos.reindex(r["col_a"]).to_numpy(np.int64)
-    b = pos.reindex(r["col_b"]).to_numpy(np.int64)
-    n = len(cols)
-    kk = int(min(k, n - 1))
-    res = {"top": int(top), "k": kk, "genes": int(n), "rows": int(len(a)),
-           "chance": round(kk / max(n - 1, 1), 4), "layouts": {}}
-    for xc, yc in LAYOUTS:
-        if xc not in nodes or yc not in nodes or not len(a) or kk < 1:
-            continue
-        P = nodes[[xc, yc]].to_numpy(np.float64)
-        _, nn = cKDTree(P).query(P, k=kk + 1)
-        nn = nn[:, 1:]                                    # the gene itself first (distinct positions)
-        key_nn = np.sort((np.arange(n)[:, None] * n + nn).ravel())
-        hit = np.isin(a * n + b, key_nn, assume_unique=False)
-        res["layouts"][f"{xc},{yc}"] = round(float(hit.mean()), 4)
+    n = P.shape[0]
+    tree = cKDTree(P)
+    kq = min(n, kk + 1 + 8)
+    while True:
+        d, j = tree.query(P, k=kq)
+        d, j = d.reshape(n, -1), j.reshape(n, -1)
+        selfm = j == np.arange(n)[:, None]
+        has_self = selfm.any(axis=1)
+        drop = np.where(has_self, np.argmax(selfm, axis=1), kq - 1)
+        keep = np.ones_like(j, dtype=bool)
+        keep[np.arange(n), drop] = False
+        d2, j2 = d[keep].reshape(n, -1), j[keep].reshape(n, -1)
+        cut = d2[:, kk - 1]
+        if kq >= n or np.all(d2[:, -1] > cut):
+            break
+        kq = min(n, kq * 2)
+    m = d2 <= cut[:, None]
+    rows = np.repeat(np.arange(n), m.sum(axis=1))
+    return rows, j2[m], cut, d2[m]
+
+
+def partner_preservation(rows, xy, node_of) -> dict:
+    """Per layout: the share of relations rows with rank <= PRESERVE_TOP (two tokens with different nodes) whose
+    partner's node is among the token's node's kk = min(PRESERVE_K, n_nodes - 1) nearest other nodes (ties at the
+    cut included); chance = kk / (n_nodes - 1). xy: {layout: nodes x 2}; node_of: node index per token (-1 none)."""
+    node_of = np.asarray(node_of, dtype=np.int64)
+    r = rows[rows["rank"] <= PRESERVE_TOP]
+    a = node_of[r["col_a"].to_numpy(np.int64)]
+    b = node_of[r["col_b"].to_numpy(np.int64)]
+    valid = (a >= 0) & (b >= 0)
+    same = valid & (a == b)
+    use = valid & (a != b)
+    a, b = a[use], b[use]
+    res = {}
+    for name, P in xy.items():
+        P = np.asarray(P, dtype=np.float64)
+        n = P.shape[0]
+        kk = int(min(PRESERVE_K, n - 1))
+        out = {"share": None, "chance": (kk / (n - 1)) if n > 1 else None, "rows": float(a.size),
+               "rows_same_node": float(same.sum()), "rows_tied_at_cut": 0.0}
+        if kk >= 1 and a.size and np.all(np.isfinite(P)):
+            nr, nj, cut, dd = _neighbour_sets(P, kk)
+            key = nr * n + nj
+            o = np.argsort(key, kind="stable")
+            key, dd = key[o], dd[o]
+            q = a * n + b
+            pos = np.minimum(np.searchsorted(key, q), key.size - 1)
+            hit = key[pos] == q
+            size = np.bincount(nr, minlength=n)
+            tied = hit & (size[a] > kk) & (dd[pos] == cut[a])
+            out["share"] = float(hit.mean())
+            out["rows_tied_at_cut"] = float(tied.sum())
+        res[name] = out
     return res
 
 
-def write_gmt(path, rows):
-    """graph/modules.gmt: one gene set per module arm ('module <m> +' / 'module <m> -'), its member symbols; rows:
-    (name, description, symbols)."""
-    text = "".join("\t".join([nm, desc] + list(g)) + "\n" for nm, desc, g in rows if len(g))
-    tmp = path + ".part"
-    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(text)
-    replace_file(tmp, path)
+def write_gmt(path, sets) -> None:
+    """graph/modules.gmt: one line per (name, description, symbols) with symbols; LF; atomic."""
+    text = "".join("\t".join([nm, desc] + list(g)) + "\n" for nm, desc, g in sets if len(g))
+    tl.write_text_atomic(path, text)
 
 
-def run(out, k_edges=K_EDGES, resolution=1.0):
-    import networkx as nx
+# ----------------------------------------------------------------------------- flag pass (4.4.10)
+def _flag_present(out, fid):
+    return os.path.exists(os.path.join(out, *flags.flag_folder(fid).split("/"), f"{fid}.npy"))
+
+
+def flag_modules(out: str, values: dict) -> dict:
+    """FLAG_FUNCTION of module_covariate_abs_r_ge (30-space 5): computed from r and rho (module x covariate), written
+    with flags.write after every numeric file of the stage. values: r, rho, n_dd (nm x 4)."""
+    r = np.asarray(values["r"], dtype=np.float64)
+    rho = np.asarray(values["rho"], dtype=np.float64)
+    thr = flags.threshold(MODULE_FLAG, "min_abs_r")
+    with np.errstate(invalid="ignore"):
+        computed = np.minimum(np.abs(r), np.abs(rho)) >= thr
+    computed &= np.isfinite(r) & np.isfinite(rho)
+    final = flags.write(out, MODULE_FLAG, computed,
+                        fields={"r": r.astype(np.float32), "rho": rho.astype(np.float32),
+                                "n_dd": np.asarray(values["n_dd"]).astype(np.int32),
+                                "covariate_index": np.broadcast_to(np.arange(r.shape[1], dtype=np.int8),
+                                                                   r.shape).copy()})
+    return {"module_mask": np.asarray(final, dtype=bool)}
+
+
+def _flag_units(out, fv, top_up, top_down, G):
+    """The flag-role units of nodes.parquet and modules.parquet (4.4.10): flag_ids of tokens (embed gene flags and
+    core's no_reads_in_source) and of modules (the module flag set at any covariate), top_dd_*_n_flagged (effects and
+    tables dd flags), n_covariates_flagged; the tallies."""
+    gene_masks = {}
+    for fid in flags.ids(stage="embed", level=("gene",)) + ["no_reads_in_source"]:
+        if _flag_present(out, fid):
+            gene_masks[fid] = np.asarray(flags.read_mask(out, fid), dtype=bool).reshape(-1)
+    node_ids = flags.ids_column(gene_masks) if gene_masks else np.full(G, "", dtype=object)
+    dd_any = None
+    for st in DD_FLAG_STAGES:
+        for fid in flags.ids(stage=st, level=("dd",)):
+            if _flag_present(out, fid):
+                m = np.asarray(flags.read_mask(out, fid), dtype=bool).reshape(-1)
+                dd_any = m if dd_any is None else (dd_any | m)
+    mm = fv["module_mask"]
+    nm = mm.shape[0]
+    any_cov = mm.any(axis=1) if nm else np.zeros(0, dtype=bool)
+    mod_ids = flags.ids_column({MODULE_FLAG: any_cov}) if nm else np.zeros(0, dtype=object)
+
+    def n_fl(lists):
+        if dd_any is None:
+            return np.zeros(len(lists), dtype=np.int32)
+        return np.array([int(dd_any[np.asarray(x, dtype=np.int64)].sum()) for x in lists], dtype=np.int32)
+    return {"node_flag_ids": node_ids, "module_flag_ids": mod_ids,
+            "n_covariates_flagged": mm.sum(axis=1).astype(np.int8) if nm else np.zeros(0, np.int8),
+            "top_dd_up_n_flagged": n_fl(top_up), "top_dd_down_n_flagged": n_fl(top_down),
+            "tallies": {MODULE_FLAG: {"n_set": int(mm.sum()), "n_positions": int(mm.size),
+                                      "n_modules_set": int(any_cov.sum())}}}
+
+
+# ----------------------------------------------------------------------------- the stage (4.4)
+def _remove_previous(out):
+    root = os.path.join(out, GR)
+    if not os.path.isdir(root):
+        return
+    for dirpath, _dirs, files in os.walk(root):
+        for f in files:
+            common.remove_file(os.path.join(dirpath, f))
+
+
+def _nonfinite(rec, rel, unit, v):
+    v = np.asarray(v)
+    if v.dtype.kind != "f":
+        return
+    cur = rec.setdefault(rel, {}).setdefault(unit, {"nan": 0, "posinf": 0, "neginf": 0})
+    cur["nan"] += int(np.isnan(v).sum())
+    cur["posinf"] += int(np.isposinf(v).sum())
+    cur["neginf"] += int(np.isneginf(v).sum())
+
+
+def _load_unit(out):
+    m = np.load(_require(out, "unit"), mmap_mode="r")
+    try:
+        return np.array(m)
+    finally:
+        common.close_memmap(m)
+        del m
+
+
+def _covariates(out, D):
+    df = pd.read_parquet(_require(out, "covariates"))
+    if "dd" in df:
+        df = df.sort_values("dd", kind="stable").reset_index(drop=True)
+    if len(df) != D:
+        raise SystemExit(f"graph: {INPUTS['covariates']} has {len(df)} rows, the drug-dose keys {D}")
+    miss = [c for _k, c in COVARIATES if c not in df]
+    if miss:
+        raise SystemExit(f"graph: {INPUTS['covariates']} has no column " + ", ".join(miss))
+    return np.column_stack([pd.to_numeric(df[c], errors="coerce").to_numpy(np.float64) for _k, c in COVARIATES])
+
+
+def _cell_names(out, L):
+    kl = pd.read_parquet(_require(out, "keys_lines")).sort_values("line").reset_index(drop=True)
+    names = kl["cell_line_id"].astype(str).to_numpy(dtype=object) if "cell_line_id" in kl else \
+        np.array([str(i) for i in range(L)], dtype=object)
+    p = os.path.join(out, *LINE_LABELS.split("/"))
+    if os.path.exists(p):
+        tl_ = pd.read_parquet(p)
+        if "cell_name" in tl_ and "line" in tl_ and len(tl_) == L:
+            tl_ = tl_.sort_values("line").reset_index(drop=True)
+            cn = tl_["cell_name"]
+            names = np.where(cn.notna() & (cn.astype(str) != ""), cn.astype(str), names).astype(object)
+    return names
+
+
+def run_stage(out, opts) -> dict:
+    """The graph stage (4.4): nodes, edges, communities, arms, maps, module values and covariates; the flag pass;
+    then the tables with flag columns. Returns the stamp info."""
     t0 = time.time()
-    warnings.filterwarnings("ignore", category=RuntimeWarning)
-    gd = folder(out, "graph")
-    ed = os.path.join(out, "embed")
-    inc = np.load(os.path.join(ed, "included_cols.npy"))
-    U = np.load(os.path.join(ed, "gene_unit.npy"))[inc].astype(np.float32)
-    eg = pd.read_parquet(os.path.join(ed, "genes.parquet"))
-    sym = eg["symbol"].astype(str).to_numpy()
-    fo_all = eg["evidence_flagged_only"].fillna(False).astype(bool).to_numpy() if "evidence_flagged_only" in eg \
-        else np.zeros(len(eg), dtype=bool)
-    n = len(inc)
-    fo = fo_all[inc]                                      # per map gene: in the space only through flagged drug-doses
-    glab = np.array([s_ + (f" {ALERT}" if f_ else "") for s_, f_ in zip(sym[inc], fo)], dtype=object)
-    pos = {c: i for i, c in enumerate(inc)}
-    rel = pd.read_parquet(os.path.join(out, "relations", "gene_relations.parquet"),
-                          columns=["col_a", "col_b", "rank", "cos", "abs_cos", "evidence"])
-    log(f"Graph: {n:,} genes")
-
-    # kNN graph for communities: each gene's strongest partners that are not 'not reproduced'
-    e = rel[(rel["abs_cos"] >= MIN_EDGE) & ((rel["evidence"] == "both halves") |
-                                            ((rel["evidence"] == "one half") & (rel["abs_cos"] >= ONE_HALF_EDGE)))]
-    e = e.sort_values(["col_a", "abs_cos"], ascending=[True, False]).groupby("col_a").head(k_edges)
-    a = e["col_a"].map(pos).to_numpy()
-    b = e["col_b"].map(pos).to_numpy()
-    lo, hi = np.minimum(a, b), np.maximum(a, b)
-    edges = pd.DataFrame({"i": lo, "j": hi, "cos": e["cos"].to_numpy()}).drop_duplicates(["i", "j"])
-    G = nx.Graph()
-    G.add_nodes_from(range(n))
-    G.add_weighted_edges_from(zip(edges["i"], edges["j"], np.abs(edges["cos"])))
-    seed_l = stable_seed("louvain") % (2 ** 31)
-    comms = nx.community.louvain_communities(G, weight="weight", resolution=resolution, seed=seed_l)
-    comms, n_split = _refine(G, U, [sorted(c) for c in comms], seed_l)
-    comms = sorted([c for c in comms if len(c) >= MIN_MODULE], key=lambda c: (-len(c), c[0]))
-    module = np.zeros(n, dtype=np.int64)
-    for m, c in enumerate(comms, 1):
-        module[c] = m
-    arm = np.array([""] * n, dtype=object)
-    axis_proj = np.zeros(n, dtype=np.float32)
-    arm_stats = {}
-    mod_axis = np.zeros((len(comms), U.shape[1]), dtype=np.float64)   # each module's main direction
-
-    def mean_cos(A, B, same):
-        if len(A) < 2 if same else (len(A) == 0 or len(B) == 0):
-            return float("nan")
-        C = U[A] @ U[B].T
-        if same:
-            C = C[~np.eye(len(A), dtype=bool)]
-        return float(C.mean())
-
-    for m, c in enumerate(comms, 1):
-        M = U[c]
-        _, _, vt = np.linalg.svd(M, full_matrices=False)
-        p = M @ vt[0]
-        if (p > 0).sum() < (p < 0).sum():                 # the larger side is "+"
-            p = -p
-        cp = [i for i, v in zip(c, p) if v >= 0]
-        cm = [i for i, v in zip(c, p) if v < 0]
-        mod_axis[m - 1] = vt[0]
-        between = mean_cos(cp, cm, False)
-        opposite = len(cm) >= MIN_MODULE and np.isfinite(between) and between <= ARMS_OPPOSITE
-        arm[c] = np.where(p >= 0, "+", "-") if opposite else "+"
-        axis_proj[c] = p
-        arm_stats[m] = {"mean_cos_within_plus": mean_cos(cp, cp, True), "mean_cos_within_minus": mean_cos(cm, cm, True),
-                        "mean_cos_between_arms": between, "arms_opposite": bool(opposite)}
-    log(f"  {len(comms)} modules of >= {MIN_MODULE} genes (Louvain on {len(edges):,} edges, {n_split} large or loose "
-        f"modules split again); "
-        f"{int((module == 0).sum()):,} genes unassigned")
-
-    # layouts
-    init = np.linalg.svd(U - U.mean(axis=0), full_matrices=False)[0][:, :2]
-    init = (init / np.maximum(init.std(axis=0), 1e-9) * 1e-4).astype(np.float32)
-    seed = stable_seed("tsne") % (2 ** 31)
-    r, c_, d = _knn(U, K_LAYOUT, signed=False)
-    xy = _layout(n, r, c_, d, init, seed)
-    log(f"  nodal map laid out ({(time.time() - t0) / 60:.1f} min)")
-    r, c_, d = _knn(U, K_LAYOUT, signed=True)
-    xys = _layout(n, r, c_, d, init, seed)
-    log(f"  signed map laid out ({(time.time() - t0) / 60:.1f} min)")
-
-    # spread layouts: the groups moved apart as blocks (module docstring)
-    unit_n = np.where(module > 0, module - 1, -1)
-    U64 = U.astype(np.float64)
-    xym, st_n = spread_layout(xy, unit_n, mod_axis, signed=False, vecs=U64)
-    key = np.where(module > 0, 2 * module + (arm == "-"), -1)
-    keys = np.unique(key[key >= 0])
-    unit_s = np.where(key >= 0, np.searchsorted(keys, key), -1)
-    sdir = np.zeros((len(keys), U.shape[1]), dtype=np.float64)
-    for t in range(len(keys)):
-        v = U[unit_s == t].astype(np.float64).mean(axis=0)
+    _remove_previous(out)
+    os.makedirs(os.path.join(out, GR), exist_ok=True)
+    for k in INPUTS:
+        _require(out, k)
+    U = _load_unit(out)
+    G, k = U.shape
+    kg = pd.read_parquet(_path(out, "keys_genes"), columns=["col", "symbol", "gene_key_tie_group"]).sort_values("col")
+    kd = pd.read_parquet(_path(out, "keys_dds"), columns=["dd", "drug", "dose"]).sort_values("dd")
+    D = len(kd)
+    L = len(pd.read_parquet(_path(out, "keys_lines"), columns=["line"]))
+    rep = keys.tie_first(kg["gene_key_tie_group"].to_numpy()).astype(np.int64)
+    sym = kg["symbol"].fillna("").astype(str).to_numpy(dtype=object)
+    pop = Pop(U, rep)
+    nodes, n_nodes = pop.R, pop.n_r
+    node_of = pop.ridx                                    # token -> node index (-1 outside V)
+    Un, w = pop.U, pop.w
+    log(f"graph: {G:,} tokens, {pop.n_v:,} with a vector, {n_nodes:,} nodes")
+    rel = pd.read_parquet(_path(out, "relations"), columns=["col_a", "col_b", "rank", "cos", "abs_cos",
+                                                             "half_rule_code"])
+    edges = select_edges(rel, rep)
+    stats = {}
+    comm_n, depth = communities(nodes, edges, Un, w, stats)
+    nc = depth.size
+    tok_c = np.bincount(comm_n, weights=w, minlength=nc + 1).astype(np.int64)[1:] if n_nodes else np.zeros(0, int)
+    nod_c = np.bincount(comm_n, minlength=nc + 1)[1:] if n_nodes else np.zeros(0, int)
+    mod_c = np.where(tok_c >= MIN_MODULE, np.arange(1, nc + 1), 0)
+    nm = int((mod_c > 0).sum())
+    has = node_of >= 0
+    comm_t = np.zeros(G, dtype=np.int64)
+    comm_t[has] = comm_n[node_of[has]]
+    mod_t = np.where(comm_t > 0, mod_c[np.maximum(comm_t - 1, 0)], 0)
+    mod_n = np.where(comm_n > 0, mod_c[np.maximum(comm_n - 1, 0)], 0)
+    # arms per module
+    side_t = np.zeros(G, np.int8)
+    arm_t = np.zeros(G, np.int8)
+    proj_t = np.full(G, np.nan, np.float32)
+    order_t = np.zeros(G, np.int32)
+    vt0 = np.zeros((nm, k))
+    arm_rows, members = [], []
+    for m in range(1, nm + 1):
+        T = np.flatnonzero(mod_t == m)
+        a = arms(U[T], T)
+        side_t[T], arm_t[T], proj_t[T], order_t[T] = a["side_code"], a["arm_code"], a["p"], a["member_order"]
+        vt0[m - 1] = a["vt0"]
+        arm_rows.append(a)
+        members.append(T)
+    log(f"graph: {len(edges):,} edges, {nc:,} communities, {nm:,} modules ({stats.get('modules_split', 0)} split)")
+    # maps
+    facts = {}
+    init = _tsne_init(Un) if n_nodes else np.zeros((0, 2), np.float32)
+    r_, c_, d_ = _knn(Un, signed=False)
+    xy = _tsne(n_nodes, r_, c_, d_, init, 0, facts)
+    r_, c_, d_ = _knn(Un, signed=True)
+    xys = _tsne(n_nodes, r_, c_, d_, init, 1, facts)
+    del r_, c_, d_
+    arm_n = np.zeros(n_nodes, dtype=np.int64)
+    arm_n[node_of[pop.R]] = arm_t[pop.R]
+    g_nodal = np.where(mod_n > 0, mod_n - 1, -1)
+    key_s = np.where(mod_n > 0, 2 * mod_n + (arm_n == -1), -1)
+    skeys = np.unique(key_s[key_s >= 0])
+    g_signed = np.where(key_s >= 0, np.searchsorted(skeys, key_s), -1)
+    sdir = np.zeros((skeys.size, k))
+    for t, kv in enumerate(skeys):
+        mtok = np.flatnonzero((mod_t == kv // 2) & (arm_t == (-1 if kv % 2 else 1)))
+        v = U[mtok].astype(np.float64).mean(axis=0)
         sdir[t] = v / max(float(np.linalg.norm(v)), 1e-12)
-    xysm, st_s = spread_layout(xys, unit_s, sdir, signed=True, vecs=U64)
-    spread_info = {"nodal": st_n, "signed": st_s}
-    log(f"  spread layouts: {st_n['groups']} modules on the nodal map (a module gene's 5 nearest module genes in "
-        f"another module: {st_n['mixing_tsne']:.1%} on the t-SNE layout, {st_n['mixing_spread']:.1%} spread), "
-        f"{st_s['groups']} module arms on the signed map ({st_s['mixing_tsne']:.1%} -> {st_s['mixing_spread']:.1%})")
-    if st_n.get("free_sim_tsne") is not None and st_s.get("free_sim_tsne") is not None:
-        log(f"  genes without a module, mean |cos| to their 5 nearest module genes: {st_n['free_sim_tsne']:.3f} on the "
-            f"t-SNE layout, {st_n['free_sim_spread']:.3f} spread (signed map, mean cos: {st_s['free_sim_tsne']:.3f} -> "
-            f"{st_s['free_sim_spread']:.3f})")
-
-    deg = np.bincount(np.concatenate([edges["i"], edges["j"]]), minlength=n)
-    nodes = pd.DataFrame({"col": inc, "symbol": sym[inc], "module": module, "arm": arm, "axis_proj": axis_proj,
-                          "x": xy[:, 0], "y": xy[:, 1], "xs": xys[:, 0], "ys": xys[:, 1], "degree": deg,
-                          "xm": xym[:, 0], "ym": xym[:, 1], "xsm": xysm[:, 0], "ysm": xysm[:, 1]})
-    write_parquet(nodes, os.path.join(gd, "nodes.parquet"))
-    write_parquet(pd.DataFrame({"col_a": inc[edges["i"].to_numpy()], "col_b": inc[edges["j"].to_numpy()],
-                                "cos": edges["cos"].to_numpy(), "sign": np.sign(edges["cos"].to_numpy())}),
-                  os.path.join(gd, "edges.parquet"))
-
-    # module scores per (drug-dose, line), and the module table
-    fxd = os.path.join(out, "atlas", "effects")
-    ix = read_effects_index(fxd)
-    dd, lines = ix["drugdose"], ix["lines"]
-    DDL_z = np.load(os.path.join(out, "tensor", "DDL_z.npy"), mmap_mode="r")
-    DD_z = np.load(os.path.join(fxd, "DD_z.npy"), mmap_mode="r")
-    Dn, L = len(dd), len(lines)
-    nm = len(comms)
-    scores = np.zeros((nm, Dn, L), dtype=np.float32)
-    pooled = np.zeros((nm, Dn), dtype=np.float32)
-    dlabel = (dd["drug"].astype(str) + " " + dd["dose"].astype(str) + " µM").to_numpy()   # as tables, explorer, vault
-    from .tables import dd_flags_of_record                # the flags of record (+ neighbouring-well, translation)
-    dflags = np.asarray(dd_flags_of_record(out), dtype=object) if "flags" in dd else np.array([""] * Dn, dtype=object)
-    dalert = np.array([has_artifact(f) for f in dflags], dtype=bool)
-
-    def dlist(m, order):
-        return "; ".join(f"{dlabel[i]} ({pooled[m - 1, i]:+.1f})" + (f" (⚠ {dflags[i]})" if dalert[i] else "")
-                         for i in capped(order, dalert, N_MOD_DRUGS))
-    cell = lines["cell_name"].fillna(lines["cell_line_id"]).astype(str).to_numpy()
-    rows = []
-    for m, c in enumerate(comms, 1):
-        cols = inc[c]
-        is_plus = arm[c] == "+"
-        order = np.argsort(cols)
-        Zm = np.asarray(DDL_z[cols[order]], dtype=np.float32)          # members x drug-doses x lines
-        plus_o = is_plus[order]
-        with np.errstate(invalid="ignore"), warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            sc = np.nanmean(Zm[plus_o], axis=0)
-            pz = np.nanmean(np.asarray(DD_z[:, cols[is_plus]], dtype=np.float32), axis=1)
-            if (~plus_o).any():                                        # + arm minus - arm
-                sc = sc - np.nanmean(Zm[~plus_o], axis=0)
-                pz = pz - np.nanmean(np.asarray(DD_z[:, cols[~is_plus]], dtype=np.float32), axis=1)
-        scores[m - 1] = sc
-        pooled[m - 1] = pz
-        o = np.argsort(-np.nan_to_num(pooled[m - 1], nan=0.0))
-        strongest = np.argsort(-np.abs(np.nan_to_num(pooled[m - 1], nan=0.0)))[:8]
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            spread = np.nanmean(np.abs(scores[m - 1][strongest]), axis=0)
-        ol = np.argsort(-np.nan_to_num(spread, nan=-1.0))
-        plus = [cc for cc, a_ in zip(c, arm[c]) if a_ == "+"]
-        minus = [cc for cc, a_ in zip(c, arm[c]) if a_ == "-"]
-        plus = sorted(plus, key=lambda i: -abs(axis_proj[i]))
-        minus = sorted(minus, key=lambda i: -abs(axis_proj[i]))
-        rows.append({"module": m, "n_genes": len(c), "n_plus": len(plus), "n_minus": len(minus),
-                     "top_plus": ", ".join(glab[capped(plus, fo, 15)]),
-                     "top_minus": ", ".join(glab[capped(minus, fo, 15)]),
-                     "x": float(xy[c, 0].mean()), "y": float(xy[c, 1].mean()),
-                     "xs": float(xys[c, 0].mean()), "ys": float(xys[c, 1].mean()),
-                     "drugs_up": dlist(m, o), "drugs_down": dlist(m, o[::-1]),
-                     "responsive_lines": ", ".join(cell[ol[:8]]), **arm_stats[m]})
-    mods = pd.DataFrame(rows)
-    # technical and cell-cycle covariates of each module's pooled score (module docstring)
-    tp = os.path.join(out, "tables", "drugdoses.parquet")
-    cov, trusted, cov_src = {}, np.array([not any(u in f for u in UNTRUSTED) for f in dflags], dtype=bool), ""
-    if os.path.exists(tp):
-        tdd = pd.read_parquet(tp)
-        if len(tdd) == Dn:
-            cov = {k: pd.to_numeric(tdd[c], errors="coerce").to_numpy(np.float64) if c in tdd else
-                   np.full(Dn, np.nan) for k, c, _, _ in COVARIATES}
-            cov_src = "tables/drugdoses.parquet"
-    if not cov:
-        cov = {k: pd.to_numeric(dd[c], errors="coerce").to_numpy(np.float64) if c in dd else np.full(Dn, np.nan)
-               for k, c, _, _ in COVARIATES}
-        cov_src = "atlas/effects/drugdose.csv"
-    cdf, cov_null = module_covariates(pooled, cov, trusted)
-    for c in cdf.columns:
-        mods[c] = cdf[c].to_numpy() if nm else []
-    write_parquet(mods, os.path.join(gd, "modules.parquet"))
-    save_npy(os.path.join(gd, "module_scores.npy"), scores.astype(np.float16))
-    save_npy(os.path.join(gd, "module_pooled_z.npy"), pooled)
+    xym, st_n = spread_layout(xy, g_nodal, vt0, Un, signed=False)
+    xysm, st_s = spread_layout(xys, g_signed, sdir, Un, signed=True)
+    log(f"graph: maps laid out ({(time.time() - t0) / 60:.1f} min)")
+    # partner preservation is the last reader of the relations rows: computed here, the rows are freed before the
+    # module values (phase M holds no relations row)
+    pres = partner_preservation(rel[["col_a", "col_b", "rank"]], {f"{a_},{b_}": np.column_stack([v1, v2]) for
+                                                                   (a_, b_), (v1, v2) in
+                                                                   zip(LAYOUTS, ((xy[:, 0], xy[:, 1]),
+                                                                                 (xys[:, 0], xys[:, 1]),
+                                                                                 (xym[:, 0], xym[:, 1]),
+                                                                                 (xysm[:, 0], xysm[:, 1])))},
+                                node_of)
+    del rel
+    gc.collect()
+    pa.default_memory_pool().release_unused()     # the parquet read's pool pages (0.4 GB at 6.3 M rows)
+    deg_n = np.bincount(np.r_[node_of[edges["col_a"].to_numpy(np.int64)], node_of[edges["col_b"].to_numpy(np.int64)]],
+                        minlength=n_nodes) if len(edges) else np.zeros(n_nodes, np.int64)
+    # module values
+    mem_gb = float(getattr(opts, "memory_gb", None) or common.memory_gb_default())
+    dims = common.Dims(G=G, N=0, L=L, D=D, DR=0, P=0, NP=0, VP=0, K=k)
+    bpr = common.chunk_size(mem_gb, GENE_BLOCK * D * L * 4 * 2, max(1, -(-G // GENE_BLOCK)),
+                            fixed_gb=sum(_holds("M", dims, opts).values()) + common.INTERPRETER_GB)
+    need_bytes = nm * D * L * (4 * 2 + 2) + nm * D * 4 * 2 + nm * L * 4
+    free = common.free_disk_bytes(os.path.join(out, GR))
+    if need_bytes > free:
+        raise SystemExit(f"graph: the module arrays need {need_bytes:,} bytes; {free:,} bytes are free")
+    nonfinite = {}
+    pooled, pooled_u, spread = module_arrays(out, members, arm_rows, D, L, bpr, nonfinite)
+    common.write_array(pooled, out, f"{GR}/module_pooled_z.npy")
+    common.write_array(pooled_u, out, f"{GR}/module_pooled_z_unscaled.npy")
+    common.write_array(spread, out, f"{GR}/module_line_spread.npy")
+    for rel_, v in (("module_pooled_z.npy", pooled), ("module_pooled_z_unscaled.npy", pooled_u),
+                    ("module_line_spread.npy", spread)):
+        _nonfinite(nonfinite, f"{GR}/{rel_}", "value", v)
+    cov = module_covariates(pooled, _covariates(out, D))
+    tops = [(_top_dd(pooled[m], True), _top_dd(pooled[m], False)) for m in range(nm)]
+    # edges and communities (no flag column)
+    common.write_table(edges, out, f"{GR}/edges.parquet")
+    comm_df = pd.DataFrame({"community": np.arange(1, nc + 1, dtype=np.int32), "n_tokens": tok_c.astype(np.int32),
+                            "n_nodes": nod_c.astype(np.int32),
+                            "smallest_col": np.array([int(nodes[np.flatnonzero(comm_n == c)[0]])
+                                                      for c in range(1, nc + 1)], dtype=np.int32),
+                            "depth": depth.astype(np.int8), "module": mod_c.astype(np.int32)})
+    common.write_table(comm_df, out, f"{GR}/communities.parquet")
+    # flag pass
+    fv = flag_modules(out, {"r": cov["r"], "rho": cov["rho"], "n_dd": cov["n_dd"]})
+    fu = _flag_units(out, fv, [t[0][0] for t in tops], [t[1][0] for t in tops], G)
+    # nodes
+    def tok(v, fill):
+        o = np.full(G, fill, dtype=np.asarray(v).dtype if np.asarray(v).dtype.kind != "f" else np.float32)
+        o[has] = np.asarray(v)[node_of[has]]
+        return o
+    X = {nmn: tok(c.astype(np.float32), np.nan) for nmn, c in (("x", xy[:, 0]), ("y", xy[:, 1]), ("xs", xys[:, 0]),
+                                                                ("ys", xys[:, 1]), ("xm", xym[:, 0]),
+                                                                ("ym", xym[:, 1]), ("xsm", xysm[:, 0]),
+                                                                ("ysm", xysm[:, 1]))}
+    node_col = np.where(has, nodes[np.maximum(node_of, 0)], -1).astype(np.int32)
+    nd = pd.DataFrame({"col": np.arange(G, dtype=np.int32), "node_col": node_col,
+                       "community": comm_t.astype(np.int32), "module": mod_t.astype(np.int32),
+                       "side_code": side_t, "arm_code": arm_t, "axis_proj": proj_t, "member_order": order_t,
+                       **X, "degree": tok(deg_n.astype(np.int32), 0).astype(np.int32),
+                       "flag_ids": fu["node_flag_ids"], "symbol": sym,
+                       "arm": np.where(arm_t == 1, "+", np.where(arm_t == -1, "-", "")).astype(object)})
+    for c in ("axis_proj", "x", "y", "xs", "ys", "xm", "ym", "xsm", "ysm"):
+        _nonfinite(nonfinite, f"{GR}/nodes.parquet", c, nd[c].to_numpy())
+    common.write_table(nd, out, f"{GR}/nodes.parquet")
+    # modules
+    dlabel = (kd["drug"].astype(str) + " " + kd["dose"].astype(str) + " µM").to_numpy(dtype=object)
+    cells = _cell_names(out, L)
+    mrows = []
     gmt = []
-    for m, c in enumerate(comms, 1):
-        for a_, word in (("+", "+"), ("-", "-")):
-            mem = sorted((cc for cc in c if arm[cc] == a_), key=lambda i: -abs(axis_proj[i]))
-            if mem:
-                gmt.append((f"module {m} {word}", f"graph module {m}, {word} arm: {len(mem)} genes (by |projection|)",
-                            [str(x) for x in sym[inc[mem]]]))
-    write_gmt(os.path.join(gd, "modules.gmt"), gmt)
-    preserve = partner_preservation(nodes, rel)
-    n_tag = int((cdf["covariate_tag"] != "").sum()) if nm else 0
-    cov_counts = {k: int((np.minimum(cdf[f"cov_{k}_r"].abs().fillna(0), cdf[f"cov_{k}_rho"].abs().fillna(0))
-                          >= COV_MIN).sum()) if nm else 0 for k, *_ in COVARIATES}
-    log(f"  module covariates: {n_tag} of {nm} modules move with a technical or cell-cycle covariate "
-        f"(min(|r|, |rank r|) >= {COV_MIN:g}: " + ", ".join(f"{k} {v}" for k, v in cov_counts.items()) + ")")
-    log("  partner preservation (a gene's 15 strongest partners among its 50 nearest on the map): " +
-        ", ".join(f"{k} {v:.3f}" for k, v in preserve["layouts"].items()) + f" (chance {preserve['chance']:.4f})")
-    info = {"version": VERSION, "genes": int(n), "modules": nm, "unassigned": int((module == 0).sum()),
-            "modules_split": int(n_split), "max_module": MAX_MODULE, "loose_cos": LOOSE_COS,
-            "edges": int(len(edges)), "k_edges": k_edges, "k_layout": K_LAYOUT, "resolution": resolution,
-            "min_edge": MIN_EDGE, "one_half_edge": ONE_HALF_EDGE, "min_module": MIN_MODULE,
-            "arms_opposite_cos": ARMS_OPPOSITE, "split_depth": SPLIT_DEPTH, "spread": spread_info,
-            "covariates": {"source": cov_src, "columns": {k: c for k, c, _, _ in COVARIATES},
-                           "words": {k: w for k, _, w, _ in COVARIATES}, "kinds": {k: t for k, _, _, t in COVARIATES},
-                           "trusted_drugdoses": int(trusted.sum()), "min_abs_r": COV_MIN,
-                           "rule": f"tagged when min(|r|, |rank r|) >= {COV_MIN:g} between the module's pooled score "
-                                   "and the covariate over the trusted drug-doses (not " +
-                                   ", ".join(f"'{u}'" for u in UNTRUSTED) + "); a note, not an alert",
-                           "modules_tagged": n_tag, "modules_per_covariate": cov_counts},
-            "covariate_null_max_r": cov_null,
-            "covariate_null_rule": f"{COV_NULL_Q:.0%} quantile, over {COV_PERM} shuffles of the covariate among the "
-                                   "trusted drug-doses, of the largest |r| over the modules",
-            "partner_preservation": preserve, "gmt": {"file": "modules.gmt", "sets": len(gmt)},
-            "minutes": round((time.time() - t0) / 60, 2)}
-    write_json(info, os.path.join(gd, "info.json"))
-    stamp_stage(out, "graph", VERSION, info)
-    log(f"Graph done: {nm} modules, {len(edges):,} edges ({info['minutes']} min)")
-    return info
+    for m in range(1, nm + 1):
+        T, a = members[m - 1], arm_rows[m - 1]
+        (up, up_t, n_up), (dn, dn_t, _n) = tops[m - 1]
+        pz = pooled[m - 1]
+        lines_idx, _t, _n = keys.top_k(spread[m - 1].astype(np.float64), LEGACY_RESPONSIVE_LINES, np.arange(L))
+        lines_idx = lines_idx[np.isfinite(spread[m - 1][lines_idx])]
+        row = {"module": m, "n_genes": T.size, "n_nodes": int(np.unique(node_of[T]).size),
+               "n_plus": a["n_plus"], "n_minus": a["n_minus"]}
+        for c in ("x", "y", "xs", "ys"):
+            v = X[c][T].astype(np.float64)
+            row[c] = float(np.mean(v)) if np.all(np.isfinite(v)) else float("nan")
+        row.update({"mean_cos_within_plus": a["mean_cos_within_plus"],
+                    "mean_cos_within_minus": a["mean_cos_within_minus"],
+                    "mean_cos_between_arms": a["mean_cos_between_arms"], "arms_opposite": a["arms_opposite"],
+                    "top_dd_up": up, "top_dd_down": dn, "top_dd_up_z": pz[up].astype(np.float32),
+                    "top_dd_down_z": pz[dn].astype(np.float32), "n_dd_with_value": int(np.isfinite(pz).sum()),
+                    "top_dd_up_n_tied_beyond": up_t, "top_dd_down_n_tied_beyond": dn_t})
+        for ci, (ck, _c) in enumerate(COVARIATES):
+            row[f"cov_{ck}_r"] = cov["r"][m - 1, ci]
+            row[f"cov_{ck}_rho"] = cov["rho"][m - 1, ci]
+            row[f"cov_{ck}_n_dd"] = int(cov["n_dd"][m - 1, ci])
+        row.update({"top_dd_up_n_flagged": int(fu["top_dd_up_n_flagged"][m - 1]),
+                    "top_dd_down_n_flagged": int(fu["top_dd_down_n_flagged"][m - 1]),
+                    "flag_ids": fu["module_flag_ids"][m - 1],
+                    "n_covariates_flagged": int(fu["n_covariates_flagged"][m - 1])})
+        arm_lists = {}
+        for sgn in (1, -1):
+            idx = np.flatnonzero(a["arm_code"] == sgn)
+            idx = idx[np.argsort(a["member_order"][idx], kind="stable")]
+            arm_lists[sgn] = T[idx]
+        row["top_plus"] = "; ".join(sym[arm_lists[1][:LEGACY_TOP_MEMBERS]])
+        row["top_minus"] = "; ".join(sym[arm_lists[-1][:LEGACY_TOP_MEMBERS]])
+        row["drugs_up"] = "; ".join(f"{dlabel[i]} ({pz[i]:+.1f})" for i in up)
+        row["drugs_down"] = "; ".join(f"{dlabel[i]} ({pz[i]:+.1f})" for i in dn)
+        row["responsive_lines"] = "; ".join(str(cells[i]) for i in lines_idx)
+        mrows.append(row)
+        for sgn, word in ((1, "+"), (-1, "-")):
+            mem = arm_lists[sgn]
+            if mem.size:
+                gmt.append((f"module {m} {word}", f"graph module {m}, arm {word}: {mem.size} tokens ordered by abs "
+                            "axis_proj", [str(x) for x in sym[mem]]))
+    md = _modules_frame(mrows)
+    common.write_table(md, out, f"{GR}/modules.parquet")
+    write_gmt(os.path.join(out, GR, "modules.gmt"), gmt)
+    info = {"dims": {"G": G, "D": D, "L": L, "K": int(k), "NM": nm}}
+    info.update(common.stage_records("graph"))
+    info["counts"] = {"n_tokens": G, "n_tokens_with_node": int(has.sum()), "n_nodes": int(n_nodes),
+                      "n_communities": int(nc), "n_modules": nm, "n_tokens_in_modules": int((mod_t > 0).sum()),
+                      "modules_split": int(stats.get("modules_split", 0)), "edges": int(len(edges)),
+                      "edges_tied_at_cut": int(edges.attrs.get("edges_tied_at_cut", 0))}
+    info["spread"] = {"nodal": st_n, "signed": st_s}
+    info["covariate_null_max_r"] = {ck: cov["null_max_r"][i] for i, (ck, _c) in enumerate(COVARIATES)}
+    info["covariates"] = {ck: {"n_dd": int(cov["n_dd_covariate"][i])} for i, (ck, _c) in enumerate(COVARIATES)}
+    info["partner_preservation"] = pres
+    info["gmt"] = {"sets": len(gmt)}
+    info["flag_tallies"] = fu["tallies"]
+    info["nonfinite"] = nonfinite
+    from .embed import _library
+    info["library"] = _library()
+    info["blocks_per_read"] = {"M": int(bpr)}
+    info["tsne_argument"] = facts.get("tsne_argument", "")
+    info["tsne_method"] = facts.get("tsne_method", "")
+    info["minutes"] = round((time.time() - t0) / 60.0, 3)
+    info["peak_rss_mb"] = common.peak_rss_mb()
+    common.write_json(info, os.path.join(out, GR, "info.json"))
+    tl.write_text_atomic(os.path.join(out, GR, "README.md"), schema.readme("graph"))
+    log(f"graph: {nm} modules, {int((mod_t > 0).sum()):,} tokens in modules; partner preservation " +
+        ", ".join(f"{k_} {v['share']}" for k_, v in pres.items()))
+    return {"dims": info["dims"], "rows": {"nodes": G, "edges": int(len(edges)), "modules": nm}}
+
+
+def _modules_frame(rows):
+    from .schema_parts.space import GR_MODULES
+    cols = [c.name for c in GR_MODULES]
+    if not rows:
+        return pd.DataFrame({c.name: pd.Series([], dtype=schema.pandas_dtype(c.dtype)) for c in GR_MODULES})
+    df = pd.DataFrame(rows)[cols]
+    for c in GR_MODULES:
+        if c.dtype in schema.NUMERIC_DTYPES:
+            df[c.name] = df[c.name].astype(c.dtype)
+    return df
+
+
+# ----------------------------------------------------------------------------- need (4.6)
+def _holds(phase, dims, opts):
+    G, D, L = int(dims.G), int(dims.D), int(dims.L)
+    k = int(getattr(dims, "K", 64) or 64)
+    rows = G * TOP_ROWS
+    gb = 1e-9
+    h = {"runtime": RUNTIME_GB}
+    if phase == "E":
+        h.update({"relations_rows": rows * REL_ROW_BYTES_READ * gb, "u": G * k * 4 * gb})
+    elif phase == "L":
+        h.update({"graph": (G * K_EDGES * NX_BYTES_PER_EDGE + G * NX_BYTES_PER_NODE) * gb, "u": G * k * 4 * gb,
+                  "preservation_rows": G * PRESERVE_TOP * 8 * gb, "relations_rows": rows * REL_ROW_BYTES_HELD * gb})
+    elif phase == "T":
+        h.update({"tsne": G * TSNE_BYTES_PER_NODE * gb, "knn": G * K_LAYOUT * 20 * gb, "u": G * k * 4 * gb,
+                  "relations_rows": rows * REL_ROW_BYTES_HELD * gb})
+    else:
+        # the mapped input pages of one module (closed after it): MAX_MODULE member rows of the two G x D x L maps;
+        # one output row of the three BlockWriters; the relations rows are freed before phase M (partner preservation
+        # is computed after the layouts) and the arrow pool released: REL_ROW_BYTES_LEFT per row stay
+        h.update({"accumulators": 4 * D * L * 8 * 2 * gb, "member_block": GENE_BLOCK * D * L * 4 * 2 * gb,
+                  "output_row": D * L * 10 * gb, "relations_rows_left": rows * REL_ROW_BYTES_LEFT * gb,
+                  "module_pages": MAX_MODULE * (D * L + D) * 4 * 2 * gb})
+    return h
+
+
+TOP_ROWS = 100      # relations rows per token at the default --relations-top (relations.TOP)
+
+
+def _disk(dims, nm):
+    G, D, L = int(dims.G), int(dims.D), int(dims.L)
+    return {f"{GR}/module_line_z.npy": nm * D * L * 4, f"{GR}/module_line_z_unscaled.npy": nm * D * L * 4,
+            f"{GR}/module_scores.npy": nm * D * L * 2, f"{GR}/module_pooled_z.npy": nm * D * 4,
+            f"{GR}/module_pooled_z_unscaled.npy": nm * D * 4, f"{GR}/module_line_spread.npy": nm * L * 4,
+            f"{GR}/nodes.parquet": G * 78, f"{GR}/edges.parquet": G * K_EDGES * 11,
+            f"{GR}/communities.parquet": nm * 26, f"{GR}/modules.parquet": nm * 2000,
+            f"{GR}/modules.gmt": G * 12 + nm * 100, f"{GR}/info.json": 100_000, f"{GR}/README.md": 100_000}
+
+
+def need(dims, opts) -> common.Need:
+    holds = {ph: _holds(ph, dims, opts) for ph in ("E", "L", "T", "M")}
+    peak = max(holds, key=lambda p: sum(holds[p].values()))
+    disk = _disk(dims, NM_DESIGN)
+    nm_max = int(dims.G) // MIN_MODULE
+    bound = {k_: v for k_, v in _disk(dims, nm_max).items() if "module" in k_}
+    bound[f"{GR}/communities.parquet"] = int(dims.G) * 26      # one row per community: at most one per node
+    fl = tl.flag_disk_bytes("graph", dims)
+    disk.update(fl)
+    return common.Need(stage="graph", mem_holds=holds[peak], disk_bytes=disk, tmp_bytes={}, disk_bound=bound,
+                       notes=[f"peak phase {peak}", f"module arrays at NM_DESIGN = {NM_DESIGN} modules (design "
+                              f"estimate); bound at floor(G / MIN_MODULE) = {nm_max:,}"])

@@ -1,0 +1,165 @@
+{
+ "part": "space",
+ "flags": [
+  {
+   "id": "gene_space_row_zero",
+   "level": [
+    "gene"
+   ],
+   "stage": "embed",
+   "source": "numeric",
+   "function": "tahoemap.embed.flag_genes",
+   "rule": "vector_norm == 0",
+   "definition": "the token's projection on the embed space is the zero vector: every standardised value of its row is 0 (no finite per-line z, or a constant row equal to its mean)",
+   "inputs": [
+    "embed/genes.parquet:vector_norm",
+    "embed/genes.parquet:n_finite_contexts"
+   ],
+   "thresholds": {},
+   "fields": {
+    "n_finite_contexts": {
+     "dtype": "int32",
+     "definition": "contexts with a finite per-line z"
+    }
+   },
+   "template": "projection norm 0; {n_finite_contexts} contexts with a finite per-line z"
+  },
+  {
+   "id": "gene_calls_only_at_flagged_dd",
+   "level": [
+    "gene"
+   ],
+   "stage": "embed",
+   "source": "numeric",
+   "function": "tahoemap.embed.flag_genes",
+   "rule": "n_sig_drugdoses + n_dd_line_evidence > 0 and n_sig_dd_flagged == n_sig_drugdoses and n_line_dd_flagged == n_dd_line_evidence",
+   "definition": "every drug-dose at which the token is called (DD_call != 0), and every drug-dose giving it line evidence, carries at least one flag of stage effects or tables at level dd or (dd, gene)",
+   "inputs": [
+    "atlas/effects/DD_call.npy:value",
+    "tensor/DDL_z.npy:value",
+    "embed/genes.parquet:n_sig_drugdoses"
+   ],
+   "thresholds": {},
+   "fields": {
+    "n_sig_drugdoses": {
+     "dtype": "int32",
+     "definition": "drug-doses with DD_call != 0"
+    },
+    "n_sig_dd_flagged": {
+     "dtype": "int32",
+     "definition": "of those, drug-doses with an effects or tables flag at level dd or (dd, gene)"
+    },
+    "n_dd_line_evidence": {
+     "dtype": "int32",
+     "definition": "drug-doses with >= 2 lines at abs per-line z >= line_z"
+    },
+    "n_line_dd_flagged": {
+     "dtype": "int32",
+     "definition": "of those, drug-doses with an effects or tables flag at level dd or (dd, gene)"
+    }
+   },
+   "template": "{n_sig_dd_flagged} of {n_sig_drugdoses} called drug-doses and {n_line_dd_flagged} of {n_dd_line_evidence} line-evidence drug-doses carry an effects or tables flag"
+  },
+  {
+   "id": "pair_lines_restricted_jaccard_ge",
+   "level": [
+    "gene",
+    "gene_b"
+   ],
+   "stage": "relations",
+   "source": "numeric",
+   "function": "tahoemap.relations.flag_pairs",
+   "rule": "n_lines_a <= floor({max_share} * n_lines + 1e-9) and n_lines_b <= floor({max_share} * n_lines + 1e-9) and lines_jaccard >= {min_jaccard}",
+   "definition": "both tokens of a relations row are counted in at most max_share of the lines (lines not set in line_cpm_lt_frac_median_line nor line_cpm_lt_frac_pooled_cpm) and the Jaccard index of their line sets is at least min_jaccard; evaluated at the rows of relations/gene_relations.parquet",
+   "inputs": [
+    "atlas/effects/flags/line_cpm_lt_frac_median_line.npy:mask",
+    "tensor/flags/line_cpm_lt_frac_pooled_cpm.npy:mask",
+    "relations/gene_relations.parquet:abs_cos"
+   ],
+   "thresholds": {
+    "max_share": {
+     "value": 0.6,
+     "option": null,
+     "unit": "share of lines",
+     "definition": "largest share of lines counted for each token"
+    },
+    "min_jaccard": {
+     "value": 0.5,
+     "option": null,
+     "unit": "Jaccard index",
+     "definition": "smallest Jaccard index of the two line sets"
+    }
+   },
+   "fields": {
+    "n_lines_a": {
+     "dtype": "int16",
+     "definition": "lines counted for the first token"
+    },
+    "n_lines_b": {
+     "dtype": "int16",
+     "definition": "lines counted for the second token"
+    },
+    "lines_shared": {
+     "dtype": "int16",
+     "definition": "lines counted for both"
+    },
+    "lines_jaccard": {
+     "dtype": "float32",
+     "definition": "lines_shared / lines counted for either"
+    },
+    "lineage_p": {
+     "dtype": "float32",
+     "definition": "(1 + null pairs of the Jaccard bin with abs cos >= the row's abs cos - 1e-6) / (1 + null pairs of the bin)"
+    },
+    "n_lines": {
+     "dtype": "int16",
+     "definition": "lines L"
+    }
+   },
+   "template": "lines {n_lines_a} and {n_lines_b} of {n_lines}, {lines_shared} shared, Jaccard {lines_jaccard:.2f}, lineage_p {lineage_p:.3g}; flag rule share <= {max_share}, Jaccard >= {min_jaccard}"
+  },
+  {
+   "id": "module_covariate_abs_r_ge",
+   "level": [
+    "module",
+    "covariate"
+   ],
+   "stage": "graph",
+   "source": "numeric",
+   "function": "tahoemap.graph.flag_modules",
+   "rule": "min(abs(r), abs(rho)) >= {min_abs_r}",
+   "definition": "the module's pooled z over drug-doses has Pearson r and Spearman rho with the covariate both at least min_abs_r in absolute value (NaN: not set); covariates in graph.COVARIATES order",
+   "inputs": [
+    "graph/modules.parquet:cov_umi_per_cell_r",
+    "graph/modules.parquet:cov_umi_per_cell_rho"
+   ],
+   "thresholds": {
+    "min_abs_r": {
+     "value": 0.3,
+     "option": null,
+     "unit": "correlation",
+     "definition": "smallest absolute r and rho"
+    }
+   },
+   "fields": {
+    "r": {
+     "dtype": "float32",
+     "definition": "Pearson r over the drug-doses used"
+    },
+    "rho": {
+     "dtype": "float32",
+     "definition": "Spearman rank correlation over the drug-doses used"
+    },
+    "n_dd": {
+     "dtype": "int32",
+     "definition": "drug-doses with a finite covariate and a finite module pooled z"
+    },
+    "covariate_index": {
+     "dtype": "int8",
+     "definition": "position in graph.COVARIATES"
+    }
+   },
+   "template": "covariate {covariate_index}: r {r:+.2f}, rank r {rho:+.2f} over {n_dd} drug-doses; flag rule min(abs r, abs rho) >= {min_abs_r}"
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+# tests/retire/space.txt: legacy blocks that fail on the converted space stages (30-space 10.1; contract 8.6).
+# block id <TAB> replacement <TAB> until <TAB> reasons
+checks::HMOX1 moves with the NRF2 core	test_relations_rules::planted_partners	-	TESTS-36
+checks::un-planted genes rarely form strong relations	test_relations_rules::null_tokens_quiet	-	TESTS-36
+checks::the module drug lists mark the neighbouring-well copy with '⚠ ... like a neighbouring well'	test_relations_rules::module_dd_lists	-	TESTS-54
+checks::lineage pairs: the planted lineage-restricted genes are marked, their broad twin is not	test_relations_rules::lineage_planted	-	TESTS-68
+checks::counts in two units (rows and pairs); read-sharing copies not assessed without HGNC and Compara	test_relations_rules::count_units	-	TESTS-69
+checks::drug-dose similarity (50 per drug-dose), flags of record, salt-form and resemblance notes, broad components named	test_relations_rules::similarity_every_pair	-	TESTS-70, TESTS-71, TESTS-72, TESTS-73
+checks::module covariates, partner preservation of the four layouts, modules.gmt	test_relations_rules::graph_tables	-	TESTS-74
+test_surfaces::look-ups: no similarity ranking without a pooled signature; vs DMSO in TOP GENES	test_relations_rules::similarity_every_pair	lookups	TESTS-147, TESTS-148
+test_surfaces::map: vs DMSO in the drug-dose tables, µM labels, the search's drug lines, one ⚠ on a module card (browser)	test_relations_rules::module_dd_lists	map	TESTS-150
