@@ -47,3 +47,8 @@
 - 01:25 dos1 dossier:N FAIL 56 differ: harness bug (variant named with base names: Planted mapping off when truth
   labels_of 'variant'). Filed + applied amend-r3--1 (harness, tests/test_invariance.py surface_compare: pv.mapping =
   pv.relabel is not None), commit 6b8b9647. dos3 rerun started (log dos3.log). amendments.md needs an amend-r3--1 row.
+- 01:40 probes done (legacy blocks forced to run on the OUT through map; stand-ins removed): finalized 308 PASS
+  21 FAIL 32 SKIP 1 WARN 16 LEGACY 28 RETIRED 18 RETIRED_PENDING; amend 310 PASS 19 FAIL (same otherwise). Only
+  status changes: test_reference::output_fixture FAIL->PASS, test_surfaces_rules::legacy_and_converted FAIL->PASS.
+  label_rule col 182 core 'SYNTH0955' -> 'SYNTH0955;SYNTH0955B'. The 19 FAIL are the same in both (direction/map/
+  explorer legacy blocks, core--4, finals). dos3 still running.
