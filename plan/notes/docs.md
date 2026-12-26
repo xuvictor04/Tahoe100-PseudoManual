@@ -29,3 +29,4 @@ Worktree /tmp/claude-0/s/755430931814/scratchpad/wt/docs, branch obj/docs; work 
 - 02:50 commit 3: DESIGN.md (9 sections), method.md (stage texts extracted verbatim from the reading file by
   W/tools/make_method.py, inventory, controlled table, source tables, provenance + gen:versions). Only quick-start
   left before acceptance. test_docs: 5 PASS, 8 FAIL (all in old quick-start.md).
+- 02:58 commit 4: quick-start.md rewritten. test_docs 13 PASS. Next: core--10 status, acceptance runs, delivery.
