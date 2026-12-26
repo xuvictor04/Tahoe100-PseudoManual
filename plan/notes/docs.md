@@ -30,6 +30,20 @@ Worktree /tmp/claude-0/s/755430931814/scratchpad/wt/docs, branch obj/docs; work 
   pipeline/explorer step D tables--1, schema_complete, lists_off_on, explorer_command_line, deprecated_unused).
 - baseline on finalized: 165 PASS, 5 FAIL, 262 SKIP, 16 LEGACY, 2 RETIRED.
 
+## Fix step (after the independent review)
+- 03:36 UTC fix step started at obj/docs c3977e74; review copied to plan/reviews/docs.md in the worktree.
+  Plan: reproduce R1-R6 on archive copies under W/fix/, fix in test_docs.py / owned docs, add negative controls,
+  rerun test_docs, test_contract --static, run_tests --seed 0; answer in plan/reviews/docs.md; update delivery.
+- 03:55 reproduced: R1 (archive copy W/fix/r1, marker explorer_data.py + direction files deleted: no_deleted_names
+  FAIL DESIGN.md:223/224 + quick-start/README test_direction.py substring; also gen_versions crashes when
+  direction.py is gone and comparisons has not landed), R6 (method.md:211 TP53, only hit). Design decided:
+  hand text refuses every name a later package deletes; generated blocks are checked on their regeneration with the
+  names of landed deleters (DELETED_AFTER gains vault: tahoemap/review, vault_seed); boundary matching;
+  tracked() from git ls-files; gen:stages status lines for suite-lists / review-seed / direction-modules;
+  sizes notes at a stated reference machine; hf.exe block generated from `sources --list`; request docs--3 (cli
+  --stream help 430 GB vs launcher 340 GB); new checks negative_controls, sizes_complete, download_sources,
+  no_entity_names.
+
 ## Independent review
 - 03:13 UTC review started (head c3977e74). test_docs 14 PASS reproduced on an archive copy; generated_current PASS
   also with TAHOEMAP_TEST_CHUNKS=min/7 and physical memory patched to 4/16/64 GB (sizes block machine-independent).
