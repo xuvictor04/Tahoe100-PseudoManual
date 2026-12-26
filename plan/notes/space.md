@@ -164,3 +164,8 @@ Work folder: W (the work folder the build step names; scratch data, runs, logs)
   left after release_unused); fixture graph byte-identical (W/fix/g1 vs W/fix/base1 = review out1 hard-link copy);
   toy check module_arrays_memory (delivered code: growth 101 MB FAIL; fixed 1.8 MB PASS); bench_outmaps 0.555 vs
   blocks 0.003 GB. Next: SP-R1 (fit rule reads_total > 0).
+- 09:00 SP-R1 fixed (committed + saved): in_fit &= keys reads_total > 0; fixture W/fix/r1 (embed..graph from the
+  review out1 copy): fit 955 of 1,222 (was 962), the 7 zero-read tokens in_fit False, vector_norm 41.3, module 10;
+  test_relations_rules on r1: 41 PASS, 2 FAIL (every_token: zero-vector clause only, space--1 narrowed; norms 4.2e-4).
+  Reproduced the review numbers first (zero_read_effect.py on W/fix/base1: S 232.1/197.7 vs 227.3/178.2, min
+  principal cosine 0.9236, cos change median 0.0047 p99 0.0419 max 0.156). Next: SP-R3 embed block copies + model.
