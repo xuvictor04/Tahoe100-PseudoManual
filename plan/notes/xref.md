@@ -92,3 +92,9 @@ inert, scale, static checks, delivery file.
 - 18:25: inert blank, random:1, extreme, min_cells PASS; blank:options FAIL only EXTRA 6 = manifest keys
   files.<name>.parquet.* split at the dot -> FIXED (files.*.*.bytes/sha256/source_path declared). S, X, chunks:min
   PASS. To rerun the :options inert modes after inert2 ends (snap3).
+- 18:40: invariance2 job hit the 2-h background limit at K:options while rebuilding inv2/inv/base_options (it ran
+  without --reuse-base) -> corrupted inert extreme:options / random:1:options compares (MISSING_BASE graph files,
+  .pipeline.lock). Results kept: R PASS, N FAIL (xref--4), K FAIL (xref--4, xref--5), P FAIL (xref--6), D FAIL
+  (fixed in code, rerun in inv3), S, X, chunks:min, chunks:7 PASS; inert blank, random:1, extreme, min_cells PASS.
+  Rerun (snap3 = a1e18c6a, sequential, inv2 only this job): inert blank:options,random:1:options,extreme:options
+  (logs/inert_opt.log) then K:options (logs/invariance_kopt.log). inv3: N rerun DIFF 16 (targets text fixed).
