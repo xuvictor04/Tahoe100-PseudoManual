@@ -44,3 +44,6 @@
 - 01:19 dos1 (--to tensor --dossier R,N,K): R PASS, dossier:R 706 commands 0 differ (amend-r2: 18 line dossiers
   differ); N, K running. dos2 (--to reference --dossier R): R PASS, dossier:R 706 commands, 0 differ. Probes: block
   statuses identical between finalized and amend so far (266 lines compared, legacy blocks run on the OUT through map).
+- 01:25 dos1 dossier:N FAIL 56 differ: harness bug (variant named with base names: Planted mapping off when truth
+  labels_of 'variant'). Filed + applied amend-r3--1 (harness, tests/test_invariance.py surface_compare: pv.mapping =
+  pv.relabel is not None), commit 6b8b9647. dos3 rerun started (log dos3.log). amendments.md needs an amend-r3--1 row.
