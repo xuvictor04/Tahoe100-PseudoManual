@@ -1,31 +1,48 @@
 # xref (round 5) build notes
 
 Worktree /tmp/claude-0/s/755430931814/scratchpad/wt/xref (branch obj/xref from finalized c9f98272); work folder
-/tmp/claude-0/s/755430931814/scratchpad/work/xref (data_seed0, out0 base OUT up to graph, logs/, scripts/).
+/tmp/claude-0/s/755430931814/scratchpad/work/xref (rt/ = run_tests fixture without plants, rt2/ = with plants,
+plant/ = plant data + run, inv/ = invariance, logs/).
 
 ## Done (by spec item)
 - 4.1 data/gene_set_lists.json (unions equal e1e107c S_GENES 44 / G2M_GENES 56); 1.3 `_suite_list` key and
   `name_patterns` in control_sets.json, `_suite_list` in drug_classes.json.
-- 8.2 schema_parts/xref.py (axes xmodule, dt_test; entities; FileSpecs 4.3/5.6; params 3.3; XREF_PARTS, XREF_USES,
-  LABEL_RULES, LEGACY_MODULES, FLAG_UNIT_WRITERS, SOURCE_IDENTIFIERS); schema.check_records() == [].
-- 7.2 data/flags/xref.json (30 entries); flags.problems() == [].
-- 6.1/6.3 mechanisms.py converted (target_text_split, drug_name_keys, suite_rules, suite_classes, DEPRECATED +
-  __getattr__); mechanisms_legacy.py (e1e107c copy, imports SALT_WORDS etc. from reference, normcase cache keys).
-- 3.1 tahoemap/xref.py (parts_requested, run_stage, need), xref_parts/__init__.py (info helpers).
-- 4 xref_parts/effects.py: runs on out0 (2 modules; 22 with suite lists), cc fit solved 1222/1222.
-- 5 xref_parts/crossref.py: runs on out0 (75,735 gene pairs; 102 classes / 204 tests; 137 / 274 with suite lists).
+- 8.2 schema_parts/xref.py; 7.2 data/flags/xref.json (30 entries); docs/flags/xref.md generated.
+- 6.1/6.3 mechanisms.py converted; mechanisms_legacy.py (e1e107c copy).
+- 3.1 tahoemap/xref.py, xref_parts/__init__.py; 4 xref_parts/effects.py; 5 xref_parts/crossref.py.
+- 8.7 surface_parts/xref.py (X2, X3, X5, X6, X7).
+- 9 docs/xref.md. 12.2 tests/test_xref.py (34 checks incl. planted_xref); tests/retire/xref.txt;
+  tests/test_mechanisms.py deleted. 12.3 tests/synth_plants/xref.py (cc_shift, target_class, bracket_pair).
+- requests xref--2 (own, comparisons pair table), xref--3 (docs), xref--final (round 9).
+
+## Fixes found by checks
+- token_set_effects takes token ids, effects passed cols (module columns were the wrong tokens): found by the
+  cc_shift plant; fixed (commit 1298ff6b), module_columns_via_core now maps cols to token ids.
+- stages/xref.json info.rows flattened to "part/file" keys; inputs_used.*.* declared (keys with an extension):
+  compare_outputs same-mode EXTRA 69 -> 0.
+- drugs.parquet flag_ids definition no longer names suite_list: (lists_off_on).
+- XrefUse of surface_parts.xref covers bare xref/effects and xref/crossref.
 
 ## Decisions / deviations
 - manifest moved to xref/effects/tahoe_pseudobulk_de_manifest.json (path overlap with tahoe_pseudobulk_de/*).
-- row_rule "xref" also on drug_target_classes and drug_target_comparisons (K/N variants change target text).
-- suite_drug_classes route -1 = not_members note row (class the drug is not in by a rule); route 3 rows are
-  compared only (not memberships): memberships = routes 0-2.
+- row_rule "xref" also on drug_target_classes and drug_target_comparisons.
+- suite_drug_classes route -1 = not_members note row; memberships = routes 0-2 (route 3 compared only).
 - 4.1 gives 22 modules with suite lists (2 + 19 sets + PROTEASOME pattern); 10.3 says 21. Followed 4.1.
-- pseudogene rules 1/3 gated on HGNC locus_type 'pseudogene' (as e1e107c); the e1e107c "two pseudogenes of one
-  parent" pairs are not in the spec rules (codes 0, 1, 3) and are not written.
-- N < 2: log10_p NaN, j_best/m_best/m_tied 0.
-- cli remembers --xref-parts between runs (OUT/run options): pass --xref-parts explicitly in runs.
+- pseudogene rules 1/3 gated on HGNC locus_type 'pseudogene'; no "two pseudogenes of one parent" pairs.
+- N < 2: log10_p NaN, j_best/m_best/m_tied 0. `read_sharing_table` (not read_sharing_pairs: a relations
+  DEPRECATED name). crossref reads control_sets via effects.suite_sets.
+- cli remembers --xref-parts between runs: pass --xref-parts explicitly.
+- plants: bracket_pair relabels one inert drug's wells (label only, biology kept) at design time.
+
+## Results so far
+- test_xref (rt fixture, no plants): 33 PASS; planted_xref on plant run: PASS (cc flags 3/3, follower slopes > 0,
+  class log10 p -4.83 smallest, bracket flag set).
+- test_contract --out (rt): FAIL deprecated_unused (cli, core--final), schema_complete (explorer.tmp only,
+  tables--1), lists_off_on (explorer stamp, tables--1), lists_off_on:with_suite_lists (explorer stop, tables--1);
+  xref_uses PASS after fix.
+- run_tests rt (before plants and fixes): 205 PASS, 9 FAIL (5 baseline + xref_uses, lists_off_on flag_ids,
+  compare_memory EXTRA, generated_current (land-step regenerate)).
 
 ## Left
-surface_parts/xref.py, docs/xref.md, docs/flags/xref.md, tests/test_xref.py, tests/retire/xref.txt (delete
-tests/test_mechanisms.py), tests/synth_plants/xref.py, requests xref--2/3/final, acceptance runs, delivery.
+run_tests rt2 (with plants) in background, invariance in background (logs/run_tests2.log, logs/invariance1.log),
+inert, scale, static checks, delivery file.
