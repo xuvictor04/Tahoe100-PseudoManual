@@ -78,3 +78,6 @@ run_tests started 15:39
   level_dd ~2.4 GB held + ~1.5 GB own -> ~5 GB vs reported 2.314. Phase A block 45 B per element (declared D*12 per
   gene column; whole G in one block at --memory-gb 3..6: ~3.2 GB at REAL_DIMS). Phase D (_overlaps) absent from
   need(): 1.29 GB traced at S0 20,000.
+- 19:00 x10 tile full constants: peak RSS 1.412 GB vs need 0.615 (FAIL of the scale rule); phase E 16.4 min of 17.1
+  (735 sets + 60 random, 1.05 M rows, load ~14). review.md drafted with CMP-R1..R4 (review/comparisons/review.md in
+  the session scratchpad).
