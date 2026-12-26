@@ -2065,29 +2065,179 @@ def text_frame_problems(df, spec):
     return schema.validate_frame(df, dataclasses.replace(spec, columns=tuple(cols)))
 
 
+PARQUET_BATCH_ROWS = 65_536     # rows per record batch of check_unit_file's parquet reader (request space--8)
+
+
+def _rows_declared(spec, dims):
+    return schema.dims_expr(spec.rows, dims) if spec.rows and not spec.rows.startswith(("rows:", "json:")) else None
+
+
+def _order_keys(spec, columns):
+    """(sort columns, ascending flags) of the declared order: the order columns, then the keys not among them; None
+    when the spec declares no order or a column of it is absent."""
+    order = [c.name for c in spec.columns if c.order]
+    if not order or not all(c in columns for c in order):
+        return None
+    rest = [k for k in spec.keys if k not in order and k in columns]
+    asc = [next(c.order for c in spec.columns if c.name == o) == "asc" for o in order]
+    return order + rest, asc + [True] * len(rest)
+
+
+def _in_order(df, cols, asc):
+    """Whether the rows of df are in the declared order (a stable sort leaves them where they are; NaN last)."""
+    df = df[cols].reset_index(drop=True)
+    return df.sort_values(cols, ascending=asc, kind="stable").index.equals(df.index)
+
+
+def _arrow_to_pandas(tbl):
+    """A pyarrow table converted as pd.read_parquet converts it (pandas' own conversion where it has one)."""
+    try:
+        from pandas.io._util import arrow_table_to_pandas
+    except ImportError:  # pragma: no cover - older pandas
+        return tbl.to_pandas()
+    return arrow_table_to_pandas(tbl)
+
+
+def combine_dtypes(per_batch):
+    """The schema.dtype_of_series name of a whole column from the names of its record batches (request space--8):
+    a batch with no value ("empty") says nothing; integers read as float64 once any batch holds a null; a text
+    column is "string" only when every batch holding a value is; otherwise the first batch holding a value decides
+    (dtype_of_series looks at the first value of the column)."""
+    vals = [d for d in per_batch if d != "empty"]
+    if not vals:
+        return "empty"
+    if len(set(vals)) == 1:
+        return vals[0]
+    if "float64" in vals and all(d == "float64" or d.startswith(("int", "uint")) for d in vals):
+        return "float64"
+    if vals[0] in ("string", "mixed"):
+        return "mixed"
+    return vals[0]
+
+
+def parquet_problems(p, spec, dims, batch_rows=PARQUET_BATCH_ROWS):
+    """check_unit_file's problems of a parquet file read by record batch (request space--8): the column names and
+    dtypes from the batches (combine_dtypes), nulls and the declared order per batch (each batch compared with the
+    last row of the one before), the row count from the metadata. Memory: one batch, not the file."""
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    with open(p, "rb") as fh:
+        pf = pq.ParquetFile(fh)
+        n_rows = pf.metadata.num_rows
+        star = len(spec.columns) == 1 and spec.columns[0].name == "*"
+        got, per, nulls, keys_, prev, ordered = None, {}, set(), None, None, True
+        batches = pf.iter_batches(batch_size=batch_rows) if n_rows else iter([pf.schema_arrow.empty_table()])
+        for b in batches:
+            df = _arrow_to_pandas(b if isinstance(b, pa.Table) else pa.Table.from_batches([b]))
+            if got is None:
+                got = [str(c) for c in df.columns]
+                keys_ = _order_keys(spec, df.columns)
+            for c in spec.columns:
+                if star or c.name not in df.columns:
+                    continue
+                per.setdefault(c.name, []).append(schema.dtype_of_series(df[c.name]))
+                if not c.nullable and c.dtype in ("string",) and df[c.name].isna().any():
+                    nulls.add(c.name)
+            if keys_ and ordered and len(df):
+                part = df[keys_[0]] if prev is None else pd.concat([prev, df[keys_[0]]], ignore_index=True)
+                ordered = _in_order(part, *keys_)
+                prev = df[keys_[0]].iloc[[-1]]
+            del df
+    probs = schema.validate_columns(got or [], {k: combine_dtypes(v) for k, v in per.items()}, nulls, spec)
+    want = _rows_declared(spec, dims)
+    if want is not None and n_rows != want:
+        probs.append(f"{n_rows} rows, declared {spec.rows} = {want}")
+    if not ordered:
+        probs.append(f"rows are not in the declared order {[c.name for c in spec.columns if c.order]}")
+    return probs
+
+
+def _whole_frame_problems(p, spec, dims):
+    """The parquet problems of check_unit_file read whole (the rule before request space--8; parquet_batches)."""
+    df = pd.read_parquet(p)
+    probs = schema.validate_frame(df, spec)
+    want = _rows_declared(spec, dims)
+    if want is not None and len(df) != want:
+        probs.append(f"{len(df)} rows, declared {spec.rows} = {want}")
+    keys_ = _order_keys(spec, df.columns)
+    if keys_ and not df.empty and not _in_order(df, *keys_):
+        probs.append(f"rows are not in the declared order {[c.name for c in spec.columns if c.order]}")
+    return probs
+
+
+def c_parquet_batches(ctx=None):
+    """Request space--8: parquet_problems by record batch (batches of 1, 2, 3 and 5 rows and the default) gives the
+    problems of the whole-frame rule on toy files with planted problems: rows out of order across batches, NaN
+    before a value in a descending order column, an int column with a null in one batch only (float64 as a whole),
+    a string column with a null in the last batch, a float column declared int, a list of floats after batches
+    with no value, an undeclared column, a row count against a declared size, an empty file; and two files with no
+    problem: the clean file (negative control) and a list column with no value in its first batches."""
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    C, F = schema.Col, schema.FileSpec
+    cols = (C("g", "int64", "key", "t", order="asc"), C("v", "float64", "value", "t", order="desc"),
+            C("n", "int64", "value", "t"), C("s", "string", "label", "t"), C("ls", "list<int32>", "value", "t"))
+    spec = F(path="toy/t.parquet", stage="toy", package="contract", kind="parquet", definition="t", columns=cols,
+             keys=("g",), rows="G")
+    dims = common.Dims(G=8, N=0, L=0, D=0, DR=0, P=0, NP=0, VP=0, K=0)
+    good = {"g": [0, 0, 1, 1, 2, 2, 3, 3], "v": [2.0, 1.0, 5.0, np.nan, 3.0, 3.0, 1.0, 0.0],
+            "n": [1, 2, 3, 4, 5, 6, 7, 8], "s": list("abcdefgh"), "ls": [[], [], [], [1], [2, 3], [], [4], [5]]}
+    lsf = [None, None, None, [1.5], [2.0], [], [4.0], [5.0]]
+    cases = [("clean", good, False), ("list empty in the first batches", dict(good, ls=[None] * 3 + good["ls"][3:]),
+                                     False),
+             ("order across a boundary", dict(good, g=[0, 0, 1, 1, 2, 1, 3, 3]), True),
+             ("NaN before a value (desc)", dict(good, v=[2.0, 1.0, np.nan, 5.0, 3.0, 3.0, 1.0, 0.0]), True),
+             ("int with nulls in one batch", dict(good, n=[1, 2, 3, 4, 5, None, 7, 8]), True),
+             ("string null in the last batch", dict(good, s=list("abcdefg") + [None]), True),
+             ("float declared int", dict(good, n=[float(x) for x in good["n"]]), True),
+             ("list of floats after empty batches", dict(good, ls=lsf), True),
+             ("columns", {"v": good["v"], "g": good["g"], "x": good["n"], "s": good["s"], "ls": good["ls"]}, True),
+             ("rows", {k: v[:6] for k, v in good.items()}, True), ("empty", {k: [] for k in good}, True)]
+    probs, n, n_planted = [], 0, 0
+    tmp = tempfile.mkdtemp(prefix="tm_pqb_")
+    try:
+        for name, data, planted in cases:
+            p = os.path.join(tmp, "t.parquet")
+            if name == "empty":
+                tb = pa.table({"g": pa.array([], pa.int64()), "v": pa.array([], pa.float64()),
+                               "n": pa.array([], pa.int64()), "s": pa.array([], pa.string()),
+                               "ls": pa.array([], pa.list_(pa.int32()))})
+            else:
+                lt = pa.list_(pa.float64() if data["ls"] is lsf else pa.int32())
+                tb = pa.table({k: (pa.array(v, lt) if k == "ls" else v) for k, v in data.items()})
+            pq.write_table(tb, p, row_group_size=3)
+            want = _whole_frame_problems(p, spec, dims)
+            n_planted += bool(want)
+            if bool(want) != planted:
+                probs.append(f"{name}: whole-frame problems {want}, planted {planted}")
+            for bs in (1, 2, 3, 5, PARQUET_BATCH_ROWS):
+                n += 1
+                got = parquet_problems(p, spec, dims, batch_rows=bs)
+                if got != want:
+                    probs.append(f"{name}, batches of {bs}: {got} != {want}")
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    return verdict(probs, counted=f"; {len(cases)} toy files ({n_planted} with planted problems), {n} batched reads "
+                                  f"equal to the whole-frame rule")
+
+
 def check_unit_file(out, rel, spec, dims):
     """Problems of one file against its FileSpec (tables: columns, dtypes, rows; arrays: axes, dtype; json: keys).
-    CSV / TSV dtypes are compared by family (text_dtype_ok); parquet and npy exactly."""
+    CSV / TSV dtypes are compared by family (text_dtype_ok); parquet and npy exactly. Parquet files are read by record
+    batch (parquet_problems), CSV / TSV whole."""
     p = os.path.join(out, *rel.split("/"))
     probs = []
-    if spec.kind in ("parquet", "csv", "tsv"):
-        if spec.kind == "parquet":
-            df = pd.read_parquet(p)
-            probs += schema.validate_frame(df, spec)
-        else:
-            df = read_text_table(p, spec)
-            probs += text_frame_problems(df, spec)
-        want = schema.dims_expr(spec.rows, dims) if spec.rows and not spec.rows.startswith(("rows:", "json:")) \
-            else None
+    if spec.kind == "parquet":
+        probs += parquet_problems(p, spec, dims)
+    elif spec.kind in ("csv", "tsv"):
+        df = read_text_table(p, spec)
+        probs += text_frame_problems(df, spec)
+        want = _rows_declared(spec, dims)
         if want is not None and len(df) != want:
             probs.append(f"{len(df)} rows, declared {spec.rows} = {want}")
-        order = [c.name for c in spec.columns if c.order]
-        if order and not df.empty and all(c in df.columns for c in order):
-            asc = [next(c.order for c in spec.columns if c.name == o) == "asc" for o in order]
-            srt = df.sort_values(order + [k for k in spec.keys if k not in order], ascending=asc +
-                                 [True] * len([k for k in spec.keys if k not in order]), kind="stable")
-            if not srt.index.equals(df.index):
-                probs.append(f"rows are not in the declared order {order}")
+        keys_ = _order_keys(spec, df.columns)
+        if keys_ and not df.empty and not _in_order(df, *keys_):
+            probs.append(f"rows are not in the declared order {[c.name for c in spec.columns if c.order]}")
     elif spec.kind == "npy":
         arr = np.load(p, mmap_mode="r")
         probs += schema.check_array_shape(spec, tuple(arr.shape), arr.dtype, out)
@@ -2172,9 +2322,18 @@ def read_options(out):
     return opts
 
 
+def _twin_due(out, spec):
+    """Whether the run had to write the twin unit `spec` (request space--5): a FileSpec with `when` is due only when
+    the run's options meet it (cli._when_met, as schema_complete), one with required False and no `when` never."""
+    if spec.when:
+        from tahoemap import cli
+        return cli._when_met(argparse.Namespace(**read_options(out)), spec.when)
+    return bool(spec.required)
+
+
 def c_twins(out):
     sch = schema.load()
-    probs, due, n = [], 0, 0
+    probs, due, n, n_optional = [], 0, 0, 0
     for brief, stage, unit, twin in TWIN_NAMES:
         if not common.is_converted(stage):
             continue
@@ -2200,7 +2359,9 @@ def c_twins(out):
                 folder = s.path.rsplit("/", 1)[0]
                 a = os.path.join(out, *s.path.split("/"))
                 b = os.path.join(out, *(c.twin_of if "/" in c.twin_of else f"{folder}/{c.twin_of}").split("/"))
-                if os.path.exists(a) != os.path.exists(b):
+                if not os.path.exists(a) and os.path.exists(b) and not _twin_due(out, s):
+                    n_optional += 1
+                elif os.path.exists(a) != os.path.exists(b):
                     probs.append(f"{s.path}: twin and corrected unit not both present")
                 elif os.path.exists(a):
                     x, y = np.load(a, mmap_mode="r"), np.load(b, mmap_mode="r")
@@ -2211,7 +2372,8 @@ def c_twins(out):
     if not due and not n:
         return "SKIP", (f"no stage of TWIN_NAMES is converted yet ({len(TWIN_NAMES)} units due with effects, tensor "
                         "and comparisons)")
-    return verdict(probs, counted=f"; {due} TWIN_NAMES units due, {n} twin units declared")
+    return verdict(probs, counted=f"; {due} TWIN_NAMES units due, {n} twin units declared, {n_optional} optional "
+                                  f"twin files not written (FileSpec when not met or required False)")
 
 
 def c_keys_output(out):
@@ -3362,6 +3524,7 @@ STATIC_CHECKS = (
     ("flags_random_blocks", c_flags_random_blocks), ("in_use_text", c_in_use_text),
     ("numeric_clean:code", c_numeric_clean), ("preflight_peak", c_preflight_peak), ("bh_memory", c_bh_memory),
     ("lists_off_on:code", c_lists_code), ("runner_items", c_runner_items), ("retire_entries", c_retire_entries),
+    ("parquet_batches", c_parquet_batches),
 )
 OUTPUT_CHECKS = (
     ("schema_complete", c_schema_complete), ("twins", c_twins), ("keys:output", c_keys_output),

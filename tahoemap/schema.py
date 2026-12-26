@@ -495,8 +495,20 @@ def validate_frame(df, spec: FileSpec) -> list[str]:
     """Problems of a table against its FileSpec (missing, extra, dtype, column order); [] when valid."""
     if len(spec.columns) == 1 and spec.columns[0].name == "*":
         return []
+    names = {str(c) for c in df.columns}
+    dtypes = {c.name: dtype_of_series(df[c.name]) for c in spec.columns if c.name in names}
+    nulls = {c.name for c in spec.columns if c.name in names and not c.nullable and c.dtype in ("string",)
+             and df[c.name].isna().any()}
+    return validate_columns([str(c) for c in df.columns], dtypes, nulls, spec)
+
+
+def validate_columns(got: list, dtypes: dict, nulls: set, spec: FileSpec) -> list[str]:
+    """validate_frame's problems from what a reader found: the column names in file order, the dtype_of_series name
+    of each declared column present, and the declared non-nullable string columns holding a null (a reader that goes
+    by record batch combines its batches first: tests/test_contract.py, request space--8)."""
+    if len(spec.columns) == 1 and spec.columns[0].name == "*":
+        return []
     want = [c.name for c in spec.columns]
-    got = [str(c) for c in df.columns]
     probs = []
     miss = [c for c in want if c not in got]
     extra = [c for c in got if c not in want]
@@ -507,11 +519,11 @@ def validate_frame(df, spec: FileSpec) -> list[str]:
     if not miss and not extra and got != want:
         probs.append(f"column order {got} differs from the declared {want}")
     for c in spec.columns:
-        if c.name in df.columns:
-            d = dtype_of_series(df[c.name])
+        if c.name in dtypes:
+            d = dtypes[c.name]
             if not _dtype_ok(c.dtype, d):
                 probs.append(f"column {c.name}: dtype {d}, declared {c.dtype}")
-            if not c.nullable and c.dtype in ("string",) and df[c.name].isna().any():
+            if c.name in nulls:
                 probs.append(f"column {c.name}: null values in a column not declared nullable")
     return probs
 

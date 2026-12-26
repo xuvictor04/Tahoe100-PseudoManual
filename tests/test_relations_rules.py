@@ -1251,7 +1251,9 @@ def doc_numbers(ctx):
 def every_token(ctx):
     """embed/genes, relations/genes and graph/nodes have G rows; gene_vectors, gene_unit (finite where vector_norm
     > 0), context_vectors (D*L rows), drugdoses (D) and drugs (DR) complete; zero-vector tokens are exactly the set
-    rows of gene_space_row_zero, and every zero-read token is among them."""
+    rows of gene_space_row_zero; no zero-read token is in the fit set (2.4.2). Their projections are written as
+    computed and counted, not required to be zero: core writes their z as computed (CORE-63; request space--1,
+    amend-r4)."""
     F = _fix(ctx)
     G = F.G()
     D = len(F.pq(f"{FX}/keys/dds.parquet"))
@@ -1278,11 +1280,11 @@ def every_token(ctx):
         np.flatnonzero(F.keys_genes()["reads_total"].to_numpy() == 0)
     zr_in = np.isin(zr, zero)
     zr_fit = int(F.pq("embed/genes.parquet", ["in_fit"])["in_fit"].to_numpy(bool)[zr].sum())
-    ok = sizes_ok and unit_ok and flag_ok and bool(np.all(zr_in)) and zr_fit == 0
+    ok = sizes_ok and unit_ok and flag_ok and zr_fit == 0
     return ok, (f"rows {n} (expected {want}); unit finite where norm > 0 {unit_ok}; zero-vector tokens {zero.size} = "
                 f"flag rows {flagged.size}: {flag_ok}; zero-read tokens {zr.size}, of them in the fit set {zr_fit} "
-                f"(2.4.2: 0), zero-vector {int(zr_in.sum())} (the others have vectors: their per-line z is finite in "
-                f"tensor/DDL_z.npy, request space--1)")
+                f"(2.4.2: 0), zero-vector {int(zr_in.sum())} (not required: their z is written as computed, CORE-63, "
+                f"request space--1)")
 
 
 def _sets(F):
@@ -1560,7 +1562,7 @@ def graph_tables(ctx):
         st = M.common.read_stamp(F.out, s) or {}
         vers[s] = st.get("version")
     ok = not miss and isinstance(null, (dict, list)) and pp_ok and len(gmt) == want and \
-        vers == {"embed": 6, "relations": 6, "graph": 8}
+        vers == {"embed": 7, "relations": 6, "graph": 8}
     return ok, (f"missing covariate columns {miss}; null {null}; preservation {lay}; gmt sets {len(gmt)} (modules x "
                 f"arms with members {want}); versions {vers}")
 

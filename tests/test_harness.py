@@ -350,6 +350,7 @@ def controls():
     out.extend(key_source_controls())
     out.extend(xref_flag_controls())
     out.extend(label_order_controls())
+    out.extend(compound_label_controls())
     return out
 
 
@@ -401,6 +402,37 @@ def label_order_controls():
                 status_of(r, "fl")))
     r = run_pair({"toy/line_eff.parquet": eb}, {"toy/line_eff.parquet": ev2}, [LINE_EFF], "inert", tie_rep=tie3)
     out.append((32, "a label changed inside a tie group (inert)", "DIFF", status_of(r, "symbol")))
+    return out
+
+
+DD_TOPS = FileSpec("toy/dd_tops.parquet", "toy", keys=("dd",), columns=(
+    Col("dd", "int32", "key", entity="dd"),
+    Col("tops", "string", "label", entity="dd", label_field="*", key_list="; ", multiset=True)))
+
+
+def compound_label_controls():
+    """Controls 33-34: (33, request space--2) a '; '-joined gene symbol list one of whose elements is a token's
+    ';'-joined symbols (the key table's symbol as stored): relabelled element by element gives SAME (R), also when
+    the variant's own symbols sort the other way; an element with one other symbol gives DIFF. (34, request
+    space--3) a '*' label unit declared multiset: the same elements in another order give SAME (P), one element
+    changed gives DIFF."""
+    out = []
+    rm = _rmap(gene__symbol={"A1": "V1", "B1": "V2", "a": "x", "b": "y", "c": "z"})
+    tb = _t(dd=pa.array([0], pa.int32()), top=["A1; a;b; B1"])
+    for name, v, m, want in (("relabelled", "V1; x;y; V2", rm, "SAME"),
+                             ("relabelled, the variant's symbols sorting the other way", "V1; x;y; V2",
+                              _rmap(gene__symbol={"A1": "V1", "B1": "V2", "a": "y", "b": "x"}), "SAME"),
+                             ("one symbol of the element changed", "V1; x;z; V2", rm, "DIFF")):
+        r = run_pair({"toy/tops.parquet": tb}, {"toy/tops.parquet": _t(dd=pa.array([0], pa.int32()), top=[v])},
+                     [TOPS], "invariance", "R", m)
+        out.append((33, f"an 'a;b' element of a '; ' symbol list, {name} (R)", want, status_of(r, "top")))
+    db = _t(dd=pa.array([0], pa.int32()), tops=["p 1 (+3.7); q 5 (+7.9); r 5 (+7.8)"])
+    for name, v, want in (("the same elements in another order", "q 5 (+7.9); r 5 (+7.8); p 1 (+3.7)", "SAME"),
+                          ("one element changed", "q 5 (+7.9); r 5 (+7.8); s 1 (+3.7)", "DIFF")):
+        r = run_pair({"toy/dd_tops.parquet": db}, {"toy/dd_tops.parquet": _t(dd=pa.array([0], pa.int32()),
+                                                                             tops=[v])},
+                     [DD_TOPS], "invariance", "P")
+        out.append((34, f"a '*' multiset label unit, {name} (P)", want, status_of(r, "tops")))
     return out
 
 

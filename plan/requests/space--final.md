@@ -39,4 +39,5 @@ TEST: `python3 tests/test_contract.py --static` (no LEGACY hit of space_legacy, 
   `python3 tests/run_tests.py --seed 0` PASS with no legacy unit in embed/, relations/, graph/;
   `python3 tests/test_relations_rules.py` PASS (legacy_units is removed with the legacy units); `grep -rn
   "space_legacy" tahoemap tests` finds nothing.
+NOTE (amend-r4): embed VERSION is 7 since request space--9 (SVD_ITER 24); the final bump of embed is to 8.
 ANSWER:

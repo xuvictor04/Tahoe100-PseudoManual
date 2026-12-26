@@ -3407,7 +3407,7 @@ Axes: plate, plate_b.
 | `nb_touching_resembles` | top_share_min | 0.3 | - |
 | `plate_pair_shared_dd_share_ge` | dd_share_min | 0.5 | - |
 
-# embed (version 6, contract 2.0.0)
+# embed (version 7, contract 2.0.0)
 
 Folder `embed/`. Reads the outputs of: effects, tensor, tables.
 
@@ -3971,7 +3971,7 @@ Axes: dim.
 | `LINE_RESP_MIN_LINES` | 2 | lines | token line evidence: lines with abs(per-line z) >= line_z at one drug-dose |
 | `SIM_CLIP` | 10.0 | z | signatures clipped to +-SIM_CLIP |
 | `SIM_KEEP_Z` | 3.0 | z | keep rule of the pooled signature: abs(DD_z) >= SIM_KEEP_Z or log10 q below log10(Q_CUT) |
-| `SVD_ITER` | 6 | iterations | subspace iterations of the Krylov SVD |
+| `SVD_ITER` | 24 | iterations | subspace iterations of the Krylov SVD |
 | `SVD_OVERSAMPLE` | 20 | columns | oversampling of the Krylov SVD |
 | `Z_CLIP` | 8.0 | z | per-line z clipped to +-Z_CLIP in X and every projection input |
 

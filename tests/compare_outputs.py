@@ -455,7 +455,8 @@ def _tie_label_map(ctx, side, how):
         tr = (lambda x: ctx.norm_runs(ctx.text_map(x))) if side == "var" else ctx.norm_runs
     else:
         inv = ctx.inv.get(("gene", how)) or {}
-        tr = (lambda x: inv.get(x, x)) if side == "var" else (lambda x: x)
+        comp = how == "symbol"                      # the key table's ';'-joined symbols (request space--2)
+        tr = (lambda x: _map_part(inv, x, comp)) if side == "var" else (lambda x: _norm_compound(x) if comp else x)
     groups = {}
     for c, lab in pairs:
         if lab is None or (isinstance(lab, float) and math.isnan(lab)) or (how == "text" and not str(lab).strip()):
@@ -867,11 +868,13 @@ def map_labels(ctx, side, col, a):
         return _sorted_multiset(col, a) if lf and ctx.mode == "invariance" else a
     ent = _g(col, "entity", "")
     if lf == "*":
-        return a                                        # not mapped: decide() gives the unit EXCLUDED_LABEL
+        return _sorted_multiset(col, a)                 # not mapped (decide() gives EXCLUDED_LABEL under a relabel);
+        #                                                 a multiset unit sorted as the base side (request space--3)
     inv = ctx.inv.get((ent, lf))
     if not inv:
         return _sorted_multiset(col, a)
     sep = _g(col, "key_list", "")
+    comp = _compound(col)
     arr = np.asarray(a)
     if not sep and (arr.dtype.kind in "iuUS" or (arr.dtype == object and not any(
             isinstance(v, (list, tuple, np.ndarray)) for v in arr))):
@@ -880,6 +883,9 @@ def map_labels(ctx, side, col, a):
         hit = m.notna().to_numpy()
         out = arr.astype(object)
         out[hit] = m.to_numpy(dtype=object)[hit]
+        if comp:
+            for i in np.flatnonzero(~hit):
+                out[i] = _map_part(inv, out[i], True)
         if arr.dtype.kind in "iu":
             return out.astype(arr.dtype)
         return out
@@ -888,12 +894,12 @@ def map_labels(ctx, side, col, a):
         if v is None or (isinstance(v, float) and math.isnan(v)):
             out[i] = v
         elif isinstance(v, (list, tuple, np.ndarray)):
-            out[i] = [inv.get(_py(x), _py(x)) for x in v]
+            out[i] = [_map_part(inv, _py(x), comp) for x in v]
         elif sep and isinstance(v, str):
-            m_ = [inv.get(x, x) for x in v.split(sep)] if v else []
+            m_ = [_map_part(inv, x, comp) for x in v.split(sep)] if v else []
             out[i] = sep.join(sorted(m_) if _g(col, "multiset", False) else m_) if v else v
         else:
-            out[i] = inv.get(_py(v), _py(v))
+            out[i] = _map_part(inv, _py(v), comp)
     if np.asarray(a).dtype.kind in "iu" and all(isinstance(x, (int, np.integer)) for x in out):
         return np.asarray(out, dtype=np.asarray(a).dtype)
     return out
@@ -912,28 +918,59 @@ def map_tie_labels(ctx, side, col, a):
     if not m:
         return a
     multiset = bool(_g(col, "multiset", False))
+    comp = _compound(col)
     out = np.empty(len(a), dtype=object)
     for i, v in enumerate(a):
         if isinstance(v, str) and v:
-            parts = [m.get(x, x) for x in v.split(sep)]
+            parts = [m.get(_norm_compound(x) if comp else x, x) for x in v.split(sep)]
             out[i] = sep.join(sorted(parts) if multiset else parts)
         else:
             out[i] = v
     return out
 
 
+def _compound(col):
+    """Request space--2: a label unit of the gene symbol whose elements are not split at ';' (key_list "" or another
+    separator, e.g. graph/modules `top_plus` '; ') can hold the key table's symbol of a token as stored: its distinct
+    symbols joined by ';' (keys/genes `symbol`, core 3.3.7)."""
+    return _g(col, "entity", "") == "gene" and _g(col, "label_field", "") == "symbol" and \
+        _g(col, "key_list", "") != ";"
+
+
+def _norm_compound(x):
+    """The ';'-joined symbols of one token with the parts sorted (a multiset, as the key table joins them)."""
+    return ";".join(sorted(x.split(";"))) if isinstance(x, str) and ";" in x else x
+
+
+def _map_part(inv, x, comp):
+    """One label through an inverse map. In a compound unit (_compound) a ';'-joined label that the map does not
+    hold whole is split at ';', each part mapped, the parts sorted and joined with ';' (request space--2)."""
+    if not comp or not isinstance(x, str) or ";" not in x or x in inv:
+        return inv.get(x, x)
+    return ";".join(sorted(inv.get(p, p) for p in x.split(";")))
+
+
 def _sorted_multiset(col, a):
     """A `key_list` text column declared `multiset`: elements sorted by code point (the order is not part of the
-    value; request core--8). Other columns unchanged."""
+    value; request core--8). In a compound unit (_compound, request space--2) each element's ';'-joined parts are
+    sorted too, multiset or not. Other columns unchanged."""
     sep = _g(col, "key_list", "")
-    if not sep or not _g(col, "multiset", False):
+    multiset = bool(_g(col, "multiset", False))
+    comp = _compound(col)
+    if not (sep and multiset) and not comp:
         return a
     arr = np.asarray(a)
     if arr.dtype.kind not in "OU":
         return a
     out = np.empty(len(arr), dtype=object)
     for i, v in enumerate(arr):
-        out[i] = sep.join(sorted(v.split(sep))) if isinstance(v, str) and v else v
+        if not isinstance(v, str) or not v:
+            out[i] = v
+        elif not sep:
+            out[i] = _norm_compound(v)
+        else:
+            parts = [_norm_compound(x) for x in v.split(sep)] if comp else v.split(sep)
+            out[i] = sep.join(sorted(parts) if multiset else parts)
     return out
 
 

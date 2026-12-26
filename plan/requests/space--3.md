@@ -1,7 +1,7 @@
 FROM: space
 TARGET FILE: tests/compare_outputs.py (`map_labels`: the variant side of a label unit with label_field '*')
 OWNER PACKAGE: harness
-STATUS: open
+STATUS: applied in amend-r4
 ROUND: 4
 ITEM: contract 5.6.3 (label units; `multiset` key_list units compare as multisets), 5.7 variant P; A1, A6
 CHANGE: `python3 tests/test_invariance.py --to graph --variants P` (seed 0) reports DIFF on six '*' label units that
@@ -18,4 +18,4 @@ NOTE (space, later in round 4): space now declares these ordered lists without `
   asymmetry remains for any '*' label unit declared `multiset` (it gives DIFF in every non-relabel variant).
 TEST: `python3 tests/test_invariance.py --to graph --variants P` (seed 0): the six units SAME; a toy '*' multiset
   unit with the same elements in another order gives SAME and with one element changed gives DIFF.
-ANSWER:
+ANSWER: amend-r4 (as written): tests/compare_outputs.py `map_labels`: the variant side of a '*' label unit returns `_sorted_multiset(col, a)` like the base side (a multiset unit sorted on both sides; other units unchanged; relabel variants still give EXCLUDED_LABEL through decide()). tests/test_harness.py control 34: a '*' multiset unit with the same elements in another order SAME (P), one element changed DIFF; the finalized compare_outputs gives DIFF for the SAME case (non-vacuous). As the NOTE says, the merged schema now declares no '*' multiset unit (space declares the ordered lists without multiset), so on the fixture the six units are compared in order: `test_invariance.py --to graph --variants P` (seed 0, all variants run): P PASS SAME 2040, DIFF 0, EXCLUDED_LABEL 4; embed/components.parquet, embed/broad_components.csv `top_pos_drugdoses`, `top_neg_drugdoses` and graph/modules.parquet `drugs_up`, `drugs_down` SAME.

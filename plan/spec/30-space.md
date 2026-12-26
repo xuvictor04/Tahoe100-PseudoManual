@@ -28,7 +28,7 @@ computed from these by the formula next to it.
 ### 0.2 Stage modules and versions (contract 2.4)
 | stage | module | e1e107c VERSION | new VERSION | CONTRACT |
 |---|---|---|---|---|
-| embed | `tahoemap/embed.py` | 5 | 6 | "2.0.0" |
+| embed | `tahoemap/embed.py` | 5 | 7 | "2.0.0" |
 | relations | `tahoemap/relations.py` | 5 | 6 | "2.0.0" |
 | graph | `tahoemap/graph.py` | 7 | 8 | "2.0.0" |
 Each module defines `CONTRACT`, `VERSION`, `run_stage(out, opts) -> dict` and `need(dims, opts) -> common.Need`;
@@ -139,12 +139,12 @@ Halves come from `atlas/effects/keys/dds.parquet` column `half` (`keys.compound_
 
 ---------------------------------------------------------------------------------------------------------------------
 
-## 2. Stage embed (`tahoemap/embed.py`, VERSION 6)
+## 2. Stage embed (`tahoemap/embed.py`, VERSION 7)
 
 ### 2.1 Interface and options
 ```python
 CONTRACT = "2.0.0"
-VERSION = 6
+VERSION = 7
 GENE_BLOCK = 128
 def run_stage(out: str, opts: argparse.Namespace) -> dict
 def need(dims: common.Dims, opts: argparse.Namespace) -> common.Need
@@ -195,7 +195,7 @@ Not read any more: `tables/drug_effects.parquet` (SPACE-12), `tables.dd_flags_of
 | `BROAD_MAXPC` | 3 | components | only the first BROAD_MAXPC may be removed |
 | `BROAD_R` | 0.3 | cosine | a token follows a component when abs(cosine of its row with the component) >= BROAD_R |
 | `BROAD_FRAC`, `BROAD_MIN` | 0.05, 200 | share, tokens | removal needs max(BROAD_MIN, BROAD_FRAC x n_fit_genes) following tokens |
-| `SVD_ITER` | 6 | iterations | subspace iterations of the Krylov SVD |
+| `SVD_ITER` | 24 | iterations | subspace iterations of the Krylov SVD (6 until amend-r4, request space--9) |
 | `SVD_OVERSAMPLE` | 20 | columns | oversampling of the Krylov SVD |
 | `SIM_KEEP_Z` | 3.0 | z | keep rule of the pooled signature: abs(DD_z) >= SIM_KEEP_Z or log10 q below log10(Q_CUT) |
 | `SIM_CLIP` | 10.0 | z | signatures clipped to +-SIM_CLIP |
@@ -261,7 +261,7 @@ Block subspace iteration with Rayleigh-Ritz, deterministic:
    Wt^T diag(s) Ub_t^T`); `U = Q @ Wt^T[:, :k]`, `S = s[:k]`, `V = Ub_t[:, :k]`.
 5. Sign rule: for each component, the entry of `U[:, j]` with the largest absolute value is made positive (U and V
    flipped together); equal absolute values: the smallest row index (col order) decides.
-Reads: `2 n_iter + 2` passes over X (14 at SVD_ITER 6). Steps of one stage run in lockstep: the broad step serves
+Reads: `2 n_iter + 2` passes over X (50 at SVD_ITER 24). Steps of one stage run in lockstep: the broad step serves
 the full, half 0 and half 1 operators in each pass; the main step serves full (`X'`), with_broad (`X`), half 0 and
 half 1 (`X'_h`). The Rayleigh-Ritz SVDs run one after another after the last pass.
 
@@ -1291,8 +1291,8 @@ quotes are Params read through `schema.parameters_record` when the doc is genera
 14. **Determinism.** Every order is a key order, every tie is broken by a key or marked, every seed is built from a
     purpose and sizes, the arithmetic is done in fixed blocks of 128 tokens, so results do not change with labels,
     input order, file splits or `--memory-gb`. Library versions are recorded in each `info.json`.
-15. **Versions.** embed 6, relations 6, graph 8 (this conversion); the e1e107c history (embed 1-5, relations 1-5,
-    graph 1-7) is summarised as a list of the rule changes, moved here from the module comments (SPACE-83).
+15. **Versions.** embed 7 (6 for this conversion, 7 for SVD_ITER 24: request space--9), relations 6, graph 8;
+    the e1e107c history (embed 1-5, relations 1-5, graph 1-7) is summarised as a list of the rule changes, moved here from the module comments (SPACE-83).
 
 The e1e107c sections "What this looks like on planted data / on the real data", "Partners: how far to trust each
 relation", "Cell lines, drugs and 'where'", "Arrows on the maps" and "Limits" are removed (REVIEW-DATA-DOCS-330..345);
@@ -1350,7 +1350,9 @@ Output checks (on the land pipeline output; planted sets from the generator's tr
 prefix; TESTS-36):
 - `every_token`: embed/genes, relations/genes, graph/nodes have G rows; gene_vectors, gene_unit (finite where
   vector_norm > 0), context_vectors (D*L rows), drugdoses (D), drugs (DR) complete; zero-vector tokens are exactly the
-  set rows of `gene_space_row_zero`, and every zero-read token is among them.
+  set rows of `gene_space_row_zero`; no zero-read token is in the fit set (2.4.2). (amend-r4, request space--1: the
+  clause "every zero-read token is among them" is dropped; core writes the z of zero-read tokens as computed, CORE-63,
+  so their projections are written as computed and counted.)
 - `planted_modules`: each planted set of >= 8 tokens other than COMPOSITION and the one-drug-dose sets has mean
   within-set cosine >= 0.35 (TESTS-38: the one-dose set reported, not judged).
 - `random_pairs_flat`: 3,000 random token pairs from `label_free_seed("space.test_random", G)`: abs mean cosine < 0.05

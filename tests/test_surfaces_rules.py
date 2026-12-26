@@ -648,7 +648,8 @@ def twins_beside(ctx):
 def line_lists(ctx):
     """Review F3: L3 prints the e1e107c conditions as counts (recomputed here from the files); L7 lists, for every
     component shown, its tokens by gene_vectors[:, j] descending and ascending, then col, first n with k of N (legacy:
-    N = tokens of embed/included_cols; converted: component_gene_rank shown as stored over every token)."""
+    N = tokens of embed/included_cols; converted: component_gene_rank shown as stored over every token, N = G, path
+    embed/component_gene_rank.npy, on the fixture as on the toy output: request space--6)."""
     out = _need_out(ctx)
     S = _S()
     from tahoemap import common
@@ -667,7 +668,11 @@ def line_lists(ctx):
     nexp = g["n_lines_expressing"].to_numpy(dtype=np.float64) if "n_lines_expressing" in g.columns else None
     gv_path = os.path.join(out, "embed", "gene_vectors.npy")
     gv = np.load(gv_path, mmap_mode="r")
-    inc = np.intersect1d(np.load(os.path.join(out, "embed", "included_cols.npy")), tok)
+    rk_path = os.path.join(out, "embed", "component_gene_rank.npy")
+    conv = S.source(out, "embed/gene_vectors.npy") == "converted"
+    rk = np.load(rk_path, mmap_mode="r") if conv and os.path.exists(rk_path) else None
+    inc = tok if conv else np.intersect1d(np.load(os.path.join(out, "embed", "included_cols.npy")), tok)
+    want_path = "embed/component_gene_rank.npy" if conv else "embed/gene_vectors.npy"
     p, n_comp = [], 0
     try:
         for line in lines:
@@ -701,18 +706,29 @@ def line_lists(ctx):
                 j = int(s.title.split()[3].rstrip(","))
                 desc = "descending" in s.title
                 v = np.asarray(gv[inc, j], dtype=np.float64)
-                o = np.lexsort((inc, -v if desc else v))
+                if conv and desc and rk is not None:            # the order of component_gene_rank (1 = largest)
+                    o = np.lexsort((inc, np.asarray(rk[inc, j], dtype=np.int64)))
+                else:
+                    nan = np.isnan(v)
+                    o = np.lexsort((inc, np.where(nan, 0.0, -v if desc else v), nan))
                 k = min(S.N_DOSSIER["components"], len(inc))
                 n_comp += 1
                 if s.rows["col"].tolist() != inc[o][:k].tolist() or s.n_total != len(inc) or s.k != k:
                     p.append(f"line {line} component {j} {'desc' if desc else 'asc'}: cols "
                              f"{s.rows['col'].tolist()} k {s.k} of {s.n_total}; want {inc[o][:k].tolist()} of "
                              f"{len(inc)}")
-                if s.path != "embed/gene_vectors.npy" or "symbol" not in s.rows.columns:
-                    p.append(f"line {line} component {j}: path {s.path}, columns {list(s.rows.columns)}")
+                if s.path != want_path or "symbol" not in s.rows.columns:
+                    p.append(f"line {line} component {j}: path {s.path} (want {want_path}), columns "
+                             f"{list(s.rows.columns)}")
+                if conv and (rk is None or "component_gene_rank" not in s.rows.columns or
+                             s.rows["component_gene_rank"].tolist() != np.asarray(rk[inc[o][:k], j]).tolist()):
+                    p.append(f"line {line} component {j}: component_gene_rank not shown as stored")
     finally:
         common.close_memmap(gv)
         del gv
+        if rk is not None:
+            common.close_memmap(rk)
+            del rk
     # the converted array: component_gene_rank as stored, over every token
     tmp = tempfile.mkdtemp(prefix="tm_surf_comp_")
     try:
@@ -731,8 +747,8 @@ def line_lists(ctx):
         S._ctx_cached.cache_clear()
         shutil.rmtree(tmp, ignore_errors=True)
     return not p and n_comp > 0, (f"{len(lines)} lines: L3 counts and L2 order recomputed; {n_comp} component token "
-                                  f"lists (legacy: {len(inc)} included tokens) and a toy component_gene_rank; "
-                                  f"{len(p)} problems {p[:3]}")
+                                  f"lists ({'converted: every token' if conv else 'legacy: included tokens'}, N "
+                                  f"{len(inc)}, {want_path}) and a toy component_gene_rank; {len(p)} problems {p[:3]}")
 
 
 def notes(ctx):
@@ -761,7 +777,8 @@ def notes(ctx):
     if m0:
         g9 = [s for s in _secs(out, "gene", int(m0[0])) if s.sid == "G9"][0]
         ginfo = json.load(open(os.path.join(out, "graph", "info.json"), encoding="utf-8"))
-        mm = (ginfo.get("parameters") or {}).get("min_module_size", ginfo.get("min_module"))
+        mm = next((v for k in ("min_module_size", "MIN_MODULE", "min_module")       # as surfaces._min_module
+                   for v in ((ginfo.get("parameters") or {}).get(k), ginfo.get(k)) if v is not None), None)
         if "None" in g9.absent or f"at least {mm} tokens" not in g9.absent:
             p.append(f"G9 of module-0 col {m0[0]}: {g9.absent!r} (graph/info.json {mm})")
     drug = [k for kind, k in ents if kind == "drug"][0]

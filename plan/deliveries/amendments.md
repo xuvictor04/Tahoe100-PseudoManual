@@ -173,3 +173,80 @@ worktree's numbers (R: SAME 912, XREF_LABEL 48, EXCLUDED_LABEL 4; N: 943, RULE 1
 EXCLUDED_LABEL 2; D: 951, OPTION 10; S: 961; X: 600, OPTION 1, schema_complete PASS 0 problems, 254 files;
 chunks:min, chunks:7: 961; DIFF 0 everywhere). `test_inert.py --to reference --seed 0`: 4 of 4 PASS (changed 63,
 114, 75, 9; DIFF 0). Docs regeneration not run (docs has not landed).
+
+## amend-r4 (after round 4; landed packages: contract, harness, core, surfaces-base, tables, reference, space, docs)
+
+Branch `obj/amend-r4` from `finalized` 036940f7; worktree checks on synthetic data seed 0 with
+`TAHOEMAP_TEST_MEMORY_GB=6` and `--memory-gb 6` (logs and scratch tools in the session scratchpad, not committed).
+
+### Requests
+
+| Request | Owner | Status | Change |
+|---|---|---|---|
+| `docs--3` | contract | applied in amend-r4 | `tahoemap/cli.py`: the `--stream` help says "no ~340 GB download", the launcher's figure (`tahoe`: "the download needs ~340 GB"); `docs/quick-start.md` gen:options regenerated. `test_docs --only download_sources,generated_current`: 2 PASS, "launcher 340 GB" with no docs--3 note. |
+| `space--1` | core | applied in amend-r4 (second alternative) | Core keeps the computed z of zero-read tokens by design: 10-core CORE-63 ("values computed by the same formulas", flagged `no_reads_in_source` / `line_no_reads`) and the user's D5 (every token in every layer, zero-read tokens flagged) and A3/A4 (a flag changes no value). `tahoemap/atlas_core.py` and `tahoemap/tensor.py` unchanged. With this answer the zero-vector clause of `test_relations_rules::every_token` is dropped (the fit clause stays; the zero-vector count is reported) and the sentence of `plan/spec/30-space.md` 8.1 (and `plan/spec/read/space.md`) amended. Fixture: every_token PASS (zero-read tokens 7, in the fit set 0); before FAIL. |
+| `space--2` | harness | applied in amend-r4 | `tests/compare_outputs.py`: `_compound` (a label unit of the gene symbol whose `key_list` is not ';'), `_map_part` (a ';'-joined label the inverse map does not hold whole is split at ';', each part mapped, the parts sorted and joined with ';'), `_norm_compound` (the parts sorted); used by `map_labels` (every element path), `_sorted_multiset` (both sides, multiset or not) and `_tie_label_map` / `map_tie_labels`. `tests/test_harness.py` control 33 (3 cases). |
+| `space--3` | harness | applied in amend-r4 | `tests/compare_outputs.py` `map_labels`: the variant side of a '*' label unit returns `_sorted_multiset(col, a)` like the base side (relabel variants still give EXCLUDED_LABEL through decide()). Control 34 (2 cases). |
+| `space--5` | contract | applied in amend-r4 | `tests/test_contract.py` `c_twins` / `_twin_due`: an absent twin file beside a present corrected unit is no problem when its FileSpec's `when` is not met by the run's options (`cli._when_met`, as schema_complete) or it has no `when` and required False; counted in the detail. A twin whose `when` is met stays required; the shape comparison is unchanged. |
+| `space--6` | surfaces-base | applied in amend-r4 | `tests/test_surfaces_rules.py` `line_lists`: for an embed that `surfaces.source` gives as converted, every token (N = G), path `embed/component_gene_rank.npy`, the descending order of component_gene_rank and its column shown as stored; else the legacy expectation. `notes`: the smallest module size under ('min_module_size', 'MIN_MODULE', 'min_module') as `surfaces._min_module`. |
+| `space--8` | contract | applied in amend-r4 (deviation with the same effect: a contract-owned helper added) | `tests/test_contract.py`: `check_unit_file` reads parquet by record batch (`parquet_problems`: dtypes per batch combined by `combine_dtypes` into the name `schema.dtype_of_series` gives the whole column, nulls and the declared order per batch with the last row of the batch before, rows from the metadata; batches of `PARQUET_BATCH_ROWS` 65,536); CSV / TSV whole as before. `tahoemap/schema.py`: `validate_columns` (validate_frame's messages from column names, dtypes and nulls; `validate_frame` calls it, unchanged behaviour). New static check `parquet_batches` (11 toy files, batches of 1, 2, 3, 5 and the default against the whole-frame rule). |
+| `space--9` | space | applied in amend-r4 (SVD_ITER 24) | Decided: `tahoemap/embed.py` `SVD_ITER = 24` and `VERSION = 7` (a method change: embed and the stages after it are redone). Spec 30-space (and read/space.md) 0.2, 2.1, 2.6, 2.4.5 and item 15; `docs/vector-space-and-nodal-map.md` sections 5 and 15; `tests/test_relations_rules.py` graph_tables version check (embed 7); docs/method.md and docs/files.md regenerated. Reason and measurements: below. |
+| `space--final` | space | open (deferred), NOTE added | Standing final request; NOTE: embed VERSION is 7 since space--9, so the final bump of embed is to 8. |
+| `contract--final`, `core--final`, `harness--final`, `reference--final`, `surfaces-base--final`, `tables--final` | their packages | open (deferred) | Standing final requests (contract 8.3: STATUS open until round 9; their readers have not landed). Not applied, not rejected. |
+| `core--4`, `tables--1` | explorer-data | open (owner not landed) | Not in this step. |
+| `docs--1` | map | open (owner not landed) | Not in this step. |
+| `docs--2` | vault | open (owner not landed) | Not in this step. |
+
+No request was rejected. No request was filed by this step.
+
+space--9, the decision: the gene vectors are defined as the principal coordinates of the SVD of the standardised fit
+matrix (doc section 5), and the user's rules ask for numbers that follow their mathematical definition. Measured with
+the stage's own `BlockOperator` and `krylov_svd` against `numpy.linalg.svd` of the same matrix (run_tests fixture seed
+0, fit 955 x 1,944, k 32, no broad component removed), per iteration count: largest relative singular-value error;
+residual |X v_j - s_j u_j| / s_j of components 1-10 / 11-22 / 23-32; unit-vector cosines of every pair of fit tokens
+against the exact ones (median / 99th percentile / largest); squared-norm relation of `output_relations`:
+
+| SVD_ITER | singular values | residuals | cosines | norms | passes per step |
+|---|---|---|---|---|---|
+| 6 | 8.5e-3 | 1.5e-3 / 3.1e-2 / 6.5e-2 | 0.011 / 0.080 / 0.21 | 4.2e-4 (FAIL at 1e-4) | 14 |
+| 12 | 8.9e-4 | 5.7e-6 / 3.0e-3 / 1.7e-2 | 0.0023 / 0.018 / 0.066 | 1.6e-5 | 26 |
+| 24 | 1.1e-5 | 8.3e-11 / 3.1e-5 / 2.0e-3 | 0.00016 / 0.0013 / 0.0036 | 1.0e-7 | 50 |
+| 36 | 6.1e-8 | 4.9e-15 / 2.6e-7 / 1.6e-4 | 0.000011 / 0.000087 / 0.00028 | 5.8e-10 | 74 |
+
+At 12 the cosines that relations ranks still differ by up to 0.066; at 24 by at most 0.0036. Memory does not change;
+the cost is time: 36 more passes of the main step than at 6 (4.5 min per lockstep pass at the real size in the
+request's benchmark: about +2.7 h) and of the broad step. The per-component residuals stay written in
+`embed/components.parquet` and `embed/info.json`, so the accuracy of every run is stated.
+
+### Checks (worktree, after the changes; code at 20fe8125, answers after it)
+
+Landed packages whose files changed: contract (`tahoemap/cli.py`, `tahoemap/schema.py`, `tests/test_contract.py`),
+harness (`tests/compare_outputs.py`, `tests/test_harness.py`), space (`tahoemap/embed.py`,
+`tests/test_relations_rules.py`, `docs/vector-space-and-nodal-map.md`), surfaces-base (`tests/test_surfaces_rules.py`),
+docs (`docs/quick-start.md`, `docs/method.md`, `docs/files.md`: generated blocks only). Core's files did not change
+(space--1 answered by its owner with no change).
+
+| Command | Result |
+|---|---|
+| `python3 tests/test_contract.py --static` | 30 checks: PASS 18, FAIL 1, LEGACY 11 (docs land: 29 checks, PASS 17, FAIL 1, LEGACY 11). New `parquet_batches` PASS (11 toy files, 9 with planted problems, 55 batched reads equal to the whole-frame rule; with `combine_dtypes` reduced to "first batch with a value" or without the carried last row: FAIL 4 each). FAIL `deprecated_unused`: the same 10 uses in cli as on `finalized` (the standing finals). `line_length`, `no_model_names` LEGACY only (legacy files of packages not landed). |
+| `python3 tests/run_tests.py --seed 0` | 218 PASS, 5 FAIL, 261 SKIP, 0 WARN, 16 LEGACY, 3 RETIRED, 0 RETIRED_PENDING (docs land: 212 PASS, 10 FAIL). Gone: `test_contract::twins` (space--5), `test_surfaces_rules::line_lists` and `::notes` (space--6), `test_relations_rules::every_token` (space--1) and `::output_relations` 'norms' (space--9, rel err 6.8e-08). Left: `run_tests::pipeline` (the explorer stage stops: core--4, tables--1), `test_export::explorer_command_line`, `test_contract::schema_complete` (1520 problems, all under the leftover `explorer.tmp/`; 0 elsewhere), `test_contract::lists_off_on` (no explorer stamp), `test_contract::deprecated_unused` (the standing finals). Per file: test_contract 22 PASS, 3 FAIL, 3 SKIP, 16 LEGACY; test_harness 19 PASS, 2 SKIP (`compare_controls` 88 controls, numbers 0-34, 0 wrong); test_surfaces_rules 15 PASS, 1 SKIP; test_relations_rules 92 PASS (toy and fixture parts); test_docs 18 PASS; test_reference 26 PASS; test_tables_rules 58 PASS; test_core_rules 56 SKIP (the fixture pipeline exits 1 at explorer, as at every land since core). |
+| `python3 tests/test_invariance.py --to graph --seed 0` | 9 of 9 PASS, DIFF 0 in every variant (space land: R FAIL DIFF 1, `top_plus`). R: SAME 1987, XREF_LABEL 48, EXCLUDED_LABEL 12; N: SAME 2017, RULE 15, EXCLUDED_LABEL 12; K: SAME 2017, RULE 15, EXCLUDED_LABEL 12; P: SAME 2040, EXCLUDED_LABEL 4; D: SAME 2020, OPTION 18, EXCLUDED_LABEL 6; S: SAME 2044; X: SAME 1683, OPTION 1, schema_complete (batched) PASS 0 problems, 372 files; chunks:min, chunks:7: SAME 2044 (CERTIFIED 28, EXCLUDED_RUN_FACT 109 or 94 everywhere). `graph/modules.parquet` `top_plus` / `top_minus` SAME in R, N, K (the base holds 'SYNTH0955;SYNTH0955B' in module 7); the six '*' units SAME in P. |
+| `python3 tests/test_inert.py --to graph --seed 0` | 4 of 4 PASS, DIFF 0: blank changed 173 (SAME 1722, EXCLUDED_FLAG 350), random:1 changed 240 (SAME 1704, EXCLUDED_FLAG 368), extreme changed 189 (SAME 1715, EXCLUDED_FLAG 355), min_cells changed 11 (SAME 1720, OPTION 2, EXCLUDED_FLAG 323); CERTIFIED 28, EXCLUDED_RUN_FACT 109 each (space land: random:1 changed 240, SAME 1704). |
+| `python3 tests/test_docs.py --regenerate` and `generated_current` | 8.5 step 5, first time (docs landed in round 4): the step's own regenerations changed docs/quick-start.md (docs--3) and docs/method.md, docs/files.md (space--9); afterwards 0 files changed; `generated_current` PASS (70 generated blocks); `download_sources` PASS (launcher 340 GB). |
+| space--5 TEST | run_tests fixture (no --space-uncorrected): twins PASS, 0 problems, 5 optional twin files not written (finalized: FAIL, 5 problems). A copy of that OUT with embed rerun with --space-uncorrected: PASS, the 5 refit twins compared by shape; one refit file removed: FAIL, 1 problem. |
+| space--6 TEST | `test_surfaces_rules --only line_lists,notes` on the fixture: both PASS, 0 problems (the finalized file on the same OUT: 120 and 1 problems). A copy of the OUT with a legacy embed stamp (version 5) and no component_gene_rank.npy: line_lists PASS with the legacy expectation (N 955 included tokens). |
+| space--8, fixture | scratchpad tool eq_parquet.py: the 112 parquet files of the fixture OUT that a FileSpec declares, checked whole (the finalized rule) and by batch (65,536, 1,000 and 7 rows; 1 row for files under 200 kB): 0 problems either way, 0 differences. `schema_complete` on the fixture: 0 problems outside the leftover `explorer.tmp/`, as before. |
+| line length and model names | `line_length`, `no_model_names` LEGACY only (unchanged legacy files); the added lines (421): 0 Python lines over 120 characters, 0 model-name hits. |
+| `ulimit -v 8000000; test_scale --stages embed,relations,graph --genes 62713 --memory-gb 6` (space--8 TEST; G 62,719, D 283, L 18, k 32) | 5 PASS, 0 FAIL in 155.7 min (input stages 56.3 min, under a load of 8-11 from the other builder). generator PASS; embed PASS: peak 0.505 GB, need 0.505 GB, disk 0.077 against 0.080 GB, 57.8 min (space land, SVD_ITER 6: 4.0 min; 50 instead of 14 reads of the matrix, and the machine shared), SVD residual largest 1.4e-2; relations PASS: peak 1.597 GB, need 1.711 GB, disk 0.494 against 0.473 GB, 12.6 min; graph PASS: peak 1.579 GB, need 1.731 GB, disk 0.015 against 0.015 GB, 23.6 min; d5_tokens PASS: 61,511 added tokens, schema_complete PASS 0 problems (370 files, 370 checked), 200 zero-read tokens, 0 without no_reads_in_source; report.json written (space land: the d5_tokens block ran out of address space after graph). |
+
+### Land
+
+`git merge --squash obj/amend-r4` into a clean `finalized` (with `plan/wip/amend-r4.bundle` deleted); the checks ran
+from `/home/user/Tahoe100-PseudoManual` on the staged tree of the branch's code (5bf291f6; after it only files under
+plan/ changed, and the squash was staged again for the commit): `py_compile` of the 81 tracked Python files outside
+plan/: 0 errors. `test_contract --static`: 30 checks, PASS 18, FAIL 1 (`deprecated_unused`, the standing finals),
+LEGACY 11. `run_tests --seed 0`: 218 PASS, 5 FAIL, 261 SKIP, 0 WARN, 16 LEGACY, 3 RETIRED, 0 RETIRED_PENDING (the same
+5 FAILs as in the worktree). `test_invariance --to graph --seed 0`: 9 of 9 PASS, DIFF 0 (R SAME 1987, N and K SAME
+2017 RULE 15, P 2040, D 2020 OPTION 18, S 2044, X 1683 OPTION 1, chunks:min and chunks:7 2044). `test_inert --to graph
+--seed 0`: 4 of 4 PASS, DIFF 0 (changed 173 / 240 / 189 / 11). `test_docs --regenerate`: 0 files changed;
+`generated_current` PASS. Added lines: 0 Python lines over 120 characters, 0 model-name hits.

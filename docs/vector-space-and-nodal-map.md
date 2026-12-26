@@ -49,7 +49,7 @@ drug-dose loadings) are saved (`embed/broad_*`), and the space fitted without re
 
 ## 5. The space
 
-A deterministic block Krylov SVD: k components (`--dims`), 6 (SVD_ITER) subspace iterations, 20 (SVD_OVERSAMPLE)
+A deterministic block Krylov SVD: k components (`--dims`), 24 (SVD_ITER) subspace iterations, 20 (SVD_OVERSAMPLE)
 extra columns, a Gaussian start from a seed built from sizes only, signs fixed by the largest entry of each left
 vector. Token vectors are the standardised rows times the right singular vectors (principal coordinates); unit
 vectors give cosines. Context vectors and drug-dose vectors are the standardised columns projected on the left
@@ -59,13 +59,14 @@ drug-dose).
 
 The Krylov SVD is approximate, and its error grows with the component index: per component j the residual
 |X v_j - s_j u_j| / s_j over the fit tokens (0 for an exact SVD) is written in `embed/components.parquet`
-(`svd_residual`, full space) and in `embed/info.json` (`svd_residual`, every space). On the synthetic test data (955 fit
-tokens x 1,944 fit contexts, k 32) the residuals are below 2e-3 for the first 10 components and reach 3e-2 to 6e-2
-for components 11-32; against the exact SVD of the same matrix the singular values differ by up to 1.2e-2 (relative;
-1.3e-4 for the first 16), and the cosines between the unit gene vectors differ by median 0.016, 99th percentile 0.13,
-largest 0.50. Twice the subspace iterations (12) give 0.026 and 0.094, four times (24) 0.0019 and 0.007; each
-iteration is two more reads of the per-line z of every fit token. Cosines and ranks built on the trailing components
-carry this error.
+(`svd_residual`, full space) and in `embed/info.json` (`svd_residual`, every space). On the synthetic test data
+(`tests/run_tests.py --seed 0`: 955 fit tokens x 1,944 fit contexts, k 32) the residuals of every space are below 1e-9
+for components 1-10, 1e-4 for components 11-22 and 3e-3 for components 23-32. Against the exact SVD of the same matrix
+(full space) the singular values differ by up to 1.1e-5 (relative), and the cosines between the unit gene vectors by
+median 0.00016, 99th percentile 0.0013, largest 0.0036. With 6 iterations (embed version 6) the same comparison gave
+8.5e-3 for the singular values and 0.011, 0.080 and 0.21 for the cosines, with 12 iterations 0.0023, 0.018 and 0.066.
+Each iteration is two more reads of the per-line z of every fit token: a step reads it 2 x SVD_ITER + 2 times.
+Cosines and ranks built on the trailing components carry the remaining error.
 
 ## 6. Half spaces
 
@@ -150,7 +151,8 @@ file splits or `--memory-gb`. Library versions are recorded in each `info.json`.
 
 ## 15. Versions
 
-embed 6, relations 6, graph 8 (this conversion). The e1e107c history, moved here from the module comments:
+embed 7, relations 6, graph 8 (this conversion: embed 6; embed 7 raised SVD_ITER from 6 to 24). The e1e107c
+history, moved here from the module comments:
 
 - embed 3: called pooled drug-doses with flags counted as evidence; 4: the flagged-only evidence also read per-line
   evidence; 5: the drug-doses' flags of record, the drug-dose similarity table, the drug-dose resemblance and salt

@@ -28,7 +28,7 @@ from . import atlas_core, common, flags, keys, schema
 from . import tlib as tl
 
 CONTRACT = "2.0.0"
-VERSION = 6
+VERSION = 7
 GENE_BLOCK = 128
 
 # ----------------------------------------------------------------------------- parameters (30-space 2.3)
@@ -46,7 +46,7 @@ BROAD_MAXPC = 3
 BROAD_R = 0.3
 BROAD_FRAC = 0.05
 BROAD_MIN = 200
-SVD_ITER = 6
+SVD_ITER = 24
 SVD_OVERSAMPLE = 20
 SIM_KEEP_Z = 3.0
 SIM_CLIP = 10.0

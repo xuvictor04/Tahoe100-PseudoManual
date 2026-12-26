@@ -75,7 +75,7 @@ GLOBAL_OPTIONS = [
     _o(["--data"], "data", default=None, help="Tahoe-100M folder (default $TAHOE_DATA or ~/Tahoe-100M)"),
     _o(["--out"], "out", default=None, help="output folder (default <data>/tahoemap)"),
     _o(["--stream"], "stream", action="store_true",
-       help="build: read the expression files straight from Hugging Face, one at a time (no 430 GB download; ~17 GB "
+       help="build: read the expression files straight from Hugging Face, one at a time (no ~340 GB download; ~17 GB "
             "of disk for the build). A stopped streamed build continues streaming."),
     _o(["--reuse-atlas"], "reuse_atlas", default=None,
        help="an old tahoe_atlas.py output folder whose build to adopt (the build only; effects runs here)"),

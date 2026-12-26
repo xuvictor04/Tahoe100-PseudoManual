@@ -189,7 +189,7 @@ changes and every stage after it.
 |---|---|---|---|---|
 | `--data` | none | - | - | Tahoe-100M folder (default $TAHOE_DATA or ~/Tahoe-100M) |
 | `--out` | none | - | - | output folder (default <data>/tahoemap) |
-| `--stream` | off | - | - | build: read the expression files straight from Hugging Face, one at a time (no 430 GB download; ~17 GB of disk for the build). A stopped streamed build continues streaming. |
+| `--stream` | off | - | - | build: read the expression files straight from Hugging Face, one at a time (no ~340 GB download; ~17 GB of disk for the build). A stopped streamed build continues streaming. |
 | `--reuse-atlas` | none | - | - | an old tahoe_atlas.py output folder whose build to adopt (the build only; effects runs here) |
 | `--reindex` | off | - | - | build: index the expression files again |
 | `--workers` | 0 | - | - | build: plates at once (default: from CPUs and memory) |

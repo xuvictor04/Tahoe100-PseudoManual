@@ -298,7 +298,7 @@ Parameters of stage `embed` (`schema.param`; 22 records):
 | `LINE_RESP_MIN_LINES` | 2 | lines | token line evidence: lines with abs(per-line z) >= line_z at one drug-dose |
 | `SIM_CLIP` | 10.0 | z | signatures clipped to +-SIM_CLIP |
 | `SIM_KEEP_Z` | 3.0 | z | keep rule of the pooled signature: abs(DD_z) >= SIM_KEEP_Z or log10 q below log10(Q_CUT) |
-| `SVD_ITER` | 6 | iterations | subspace iterations of the Krylov SVD |
+| `SVD_ITER` | 24 | iterations | subspace iterations of the Krylov SVD |
 | `SVD_OVERSAMPLE` | 20 | columns | oversampling of the Krylov SVD |
 | `Z_CLIP` | 8.0 | z | per-line z clipped to +-Z_CLIP in X and every projection input |
 <!-- /gen:params -->
@@ -898,7 +898,7 @@ id, and `plan/deliveries/<package>.md` gives its tests and their counts. Sizes m
 | effects | `tahoemap/atlas_core.py` | 4 | 2.0.0 |
 | tensor | `tahoemap/tensor.py` | 3 | 2.0.0 |
 | tables | `tahoemap/tables.py` | 8 | 2.0.0 |
-| embed | `tahoemap/embed.py` | 6 | 2.0.0 |
+| embed | `tahoemap/embed.py` | 7 | 2.0.0 |
 | relations | `tahoemap/relations.py` | 6 | 2.0.0 |
 | graph | `tahoemap/graph.py` | 8 | 2.0.0 |
 | comparisons | `tahoemap/comparisons.py` not present | - | - (`direction` runs in its place, version 6) |
