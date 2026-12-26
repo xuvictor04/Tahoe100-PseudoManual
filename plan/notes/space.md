@@ -85,3 +85,10 @@ Work folder: W (the work folder the build step names; scratch data, runs, logs)
   1.535 (220 bytes per row). Fixed models committed (e6c04b20.. -> e27f8fb9): need scale embed 0.767, relations
   1.711; REAL_DIMS embed 1.439, relations 1.723. Graph HWM 1.497 vs need 0.93 (running; profiling graph now,
   prof_graph.log). Plan: fix graph model, then rerun test_scale end to end (~90 min) and finish the delivery.
+- 06:16 graph at scale: peak 3.72 GB (own peak_rss 3.55) = the touched pages of the 4 input maps kept open over
+  all modules; fixed (maps per module; fixture graph outputs byte-identical, peak 739 -> 277 MB) and graph model
+  recalibrated (relations rows 200 / 128 bytes; disk nodes 78, edges 11, communities bounded). The first scale run's
+  harness process was OOM-killed in d5_tokens (schema_complete reads parquet whole, 12.5 GB): request space--8.
+  need at REAL_DIMS now embed 1.439, relations 1.723, graph 1.739 GB. Delivery 8/9/10/11 updated.
+  Running: test_scale rerun (ulimit -v 8000000; log scale.log; old log scale1.log), run_tests on HEAD (W/rt5,
+  run_tests5.log). contract --static on HEAD: PASS 17, FAIL 1 (deprecated_unused), LEGACY 11.
