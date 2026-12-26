@@ -159,13 +159,19 @@ Work folder: W (the work folder the build step names; scratch data, runs, logs)
 - 08:40 fix step start (head d2b1c7d8; review copied to plan/reviews/space.md, 0e73b5da, saved). Plan: R2 (graph
   output maps blocks=True), R1 (fit rule reads_total > 0), R3 (embed in-place block transforms + model), R4
   (per-component residuals in components.parquet / info.json + doc), R5 (relations-top all: stream or document).
-- 08:50 SP-R2 fixed (aacd0824, saved): graph.module_arrays() with blocks=True BlockWriters; partner preservation
+- 08:40 SP-R2 fixed (aacd0824, saved): graph.module_arrays() with blocks=True BlockWriters; partner preservation
   before phase M, rows freed + arrow pool released (pyarrow mimalloc keeps 0.40 GB of 6.27 M rows otherwise; 0.06
   left after release_unused); fixture graph byte-identical (W/fix/g1 vs W/fix/base1 = review out1 hard-link copy);
   toy check module_arrays_memory (delivered code: growth 101 MB FAIL; fixed 1.8 MB PASS); bench_outmaps 0.555 vs
   blocks 0.003 GB. Next: SP-R1 (fit rule reads_total > 0).
-- 09:00 SP-R1 fixed (committed + saved): in_fit &= keys reads_total > 0; fixture W/fix/r1 (embed..graph from the
+- 08:45 SP-R1 fixed (committed + saved): in_fit &= keys reads_total > 0; fixture W/fix/r1 (embed..graph from the
   review out1 copy): fit 955 of 1,222 (was 962), the 7 zero-read tokens in_fit False, vector_norm 41.3, module 10;
   test_relations_rules on r1: 41 PASS, 2 FAIL (every_token: zero-vector clause only, space--1 narrowed; norms 4.2e-4).
   Reproduced the review numbers first (zero_read_effect.py on W/fix/base1: S 232.1/197.7 vs 227.3/178.2, min
   principal cosine 0.9236, cos change median 0.0047 p99 0.0419 max 0.156). Next: SP-R3 embed block copies + model.
+- 08:53 committed + saved: embed in-place block transforms + Krylov list freeing (outputs byte-identical on fixture,
+  default and min chunks: W/fix/r2, r3 vs r1) and SP-R4 residuals (components svd_residual, info svd_residual; doc 5;
+  toy svd_residual_rule; output_relations svd_residual). Benches (W/fix/bench, bench1.log; delivered in
+  s2_4000_old.log, p_2000_old.log): S2 G4000 0.746 -> 0.375 GB, G8000 -> 0.369; P G2000 0.674 -> 0.419, G4000 ->
+  0.430. Krylov vs exact on W/fix/r2 (scripts/krylov_acc.py): n_iter 6 sv 1.17e-2, cos p99 0.133 max 0.503; 12:
+  0.026/0.094; 24: 0.0019/0.007. Next: _holds model for B/S1/S2/P per step, phase_memory check, need at REAL_DIMS.
