@@ -19,3 +19,8 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/space
   embed/info.json {"k"} after S2 so the axis 'dim' (dims_of K) checks the arrays; refit twin fits full only (the
   with_broad refit has no output).
 - W/out0_tables: hard-link copy of the run up to tables (base for stage reruns).
+- 02:53 relations.py (VERSION 6) and graph.py (VERSION 8) converted and run on W/out0: relations 120,800 rows,
+  74,447 pairs, code 2 on 38,586 rows, rank_ba brute force on 500 rows 0 mismatches; graph 11,273 edges, 58
+  communities, 48 modules (12 split), 1,175 tokens in modules. Decision: nodes.node_col = -1 for a token without a
+  vector (schema has no nullable int32). Next: surface part, test_relations_rules, synth plants, retire file, doc,
+  acceptance.
