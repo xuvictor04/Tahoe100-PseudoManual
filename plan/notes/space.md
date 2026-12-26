@@ -76,3 +76,6 @@ Work folder: W (the work folder the build step names; scratch data, runs, logs)
   DIFF 1 each = modules top_plus with the joined symbol of the duplicate gene row, space--2); base 3.7 min, peak
   1.14 GB. Inert (inert2.log) 4 of 4 PASS. contract --static PASS 17, FAIL 1 (deprecated_unused, pre-existing),
   LEGACY 11. Running: run_tests on HEAD (W/rt4, run_tests4.log), scale (tables input at real width).
+- 05:36 scale (W/scalew): generator PASS; tables input 34 min; embed FAIL memory: peak 0.698 GB vs need 0.463 GB
+  (blocks_per_read 1, k 32). Profiling embed by function (W/scripts/prof_embed.py, W/prof/out symlinks the scale
+  inputs; log prof_embed.log) to find the unmodelled hold. Delivery sections 1-11 committed (scale pending).
