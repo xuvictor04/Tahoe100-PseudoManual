@@ -349,3 +349,11 @@ delivery, code (xref.py, xref_parts/effects.py, crossref.py). Candidate findings
   env ARROW_DEFAULT_MEMORY_POOL=system for the whole process 0.283. IMPORTS_GB 0.15. New check stage_memory
   (test_scale.measure_checks at fixture width): PASS 0.237 vs 0.297; delivered code FAIL (0.268 vs 0.114; disk 14.8
   vs 160.6 MB). Committed + saved.
+- 21:2x CAUTION: ctx_sizes.py ran `xref --xref-parts crossref` on fx/out and sc4900/out, which stored xref_parts in
+  their run_options.json, so later stage runs there ran crossref only (the 0.334/0.316/0.283/0.234 numbers were
+  crossref only). Removed the key; remeasured the full stage (final code): G 1,222 0.249-0.251 GB, G 6,222
+  0.357-0.365, G 12,222 (sc10900, 938,001 pairs) 0.434-0.446. Without the allocator settings (var_none): 6,222
+  0.406-0.407, 12,222 0.499; threshold only (var_thr): 6,222 0.386-0.389. Delivered code: 12,222 0.792 (need 0.259),
+  disk 1,043.8 vs 813.7 MB. Phase profile (logs/phase_prof3.log): base at crossref phase entries grows ~4.5 kB per
+  token (effects leaves 0.205/0.213/0.226; pair_keys keeps ~10 B per relation row). need base now IMPORTS_GB 0.15 +
+  G x 4.5 kB: need 0.302 / 0.427 / 0.670 at the widths, 0.83 GB at REAL_DIMS. Disk OK at all three widths.
