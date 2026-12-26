@@ -134,3 +134,12 @@ run_tests started 15:39
   by _FLAG_ROWS sub-blocks, E holds. Running: prof_fg (F/G snapshots) and out4 identity rerun.
 - x40 tile (pkg40 before E blocks): peak 1.267 GB; phases load 1.014 A 0.926 B .38 C .425 D .425 E .737 F 1.225
   G 1.077; need(new, pkg40) 0.873 -> need must rise (load, F).
+
+### fix step 19:47
+- 7cd1f1a0 saved: lean partner CSR (= np.unique result), flag_resp_tests sub-blocks (_FLAG_ROWS), E/F/G holds from
+  traced per-step costs (E_COPIES 10, E_DD_COPIES 12, F_ROW_BYTES 110, F_GROUP_ROW_BYTES 850, CAL_VALUE_BYTES 120).
+  out4 (that code) = out1 bytes. f74e3d7b saved: fixture rewritten (3 family rows), "phase G-level_dd" log line.
+- phase_memory PASS on fixture now (E 244 vs 292, F 71 vs 74, G level_dd 109 vs 123 MB).
+- need: fixture 0.552 GB (E), REAL 2.236 GB (F 2.156, E 2.113).
+- running: mem2_t10 (pkg10 = worktree code) and mem2_t40 (pkg40 reduced consts) memrun2 chunks=min since 19:42;
+  tc_full (fresh seed-0 pipeline + all checks) since 19:47. logs in work/comparisons/logs.
