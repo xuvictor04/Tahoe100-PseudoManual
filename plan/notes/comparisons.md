@@ -163,3 +163,14 @@ run_tests started 15:39
 - 21:30 LAND round 5 NOT DONE: diff finalized...obj/comparisons has 3 paths outside owns, added by commit 05a599d0
   (reference cache sidecars written by a test run): tests/fixtures/reference_cache/{Homo_sapiens.GRCh38.112.gtf.gz,
   chembl_drugs.json,gtf_genes.parquet}.meta.json. Fix: git rm them on obj/comparisons, then land again.
+
+## Land repair 1 (round 5)
+- 21:29 merged finalized (only WIP saves since c9f98272) -> 23fc974b. No open request addressed to comparisons.
+- 21:30 39e30321: git rm the 3 reference_cache/*.meta.json; root cause: test_comparisons passed
+  tests/fixtures/reference_cache itself as --reference-cache (legacy_without_direction and main's pipeline), so the
+  reference stage wrote sidecars + gtf_genes/gtf_proteins.parquet into the repo. Now _cache_copy() gives a fresh copy
+  in the work folder; legacy_without_direction FAILs when a file appears in the fixture folder. Untracked
+  gtf_*.parquet leftovers removed from the worktree fixture folder. Saved be42af21.
+- 21:30 running: run_tests --seed 0 (W/rt3, W/logs/run_tests_land1.log). rt2 deleted (results kept in
+  W/logs/rt2_test_results.json). Next: test_contract --static, line length / model names, test_docs --regenerate +
+  generated_current, delivery 'Land repair 1', commit, wip_save.
