@@ -18,3 +18,10 @@
 - rt1 (run_tests --seed 0, baseline with the first changes) running: log ../amend-r3-logs/rt1.log, work
   ../amend-r3-work. Left: tables--6 (core genes.csv label), reference--1 (tables retire lines), amend-r2--2
   (cellosaurus), then checks (static, run_tests, invariance/inert --to reference), amendments.md, land.
+- (times above after 00:26 were written wrong; real times: 00:36 tables--6 committed, 00:38 amend-r2--2 committed)
+- 00:41 rt1 (intermediate tree): 166 PASS, 5 FAIL (core--4 x4, deprecated_unused), 261 SKIP, 16 LEGACY, 2 RETIRED;
+  schema_complete 0 problems outside explorer.tmp (reference--4). test_surfaces_rules on rt1 OUT: 15 PASS 1 SKIP
+  (legacy_and_converted, cellosaurus_link PASS). reference--1: entries (l), (n), f2 already in tests/retire/tables.txt
+  (tables wrote them); per_line_rise PASS as a unit block -> no entry needed.
+- 00:42 started rt2 (run_tests, final tree 6a0c0255, log rt2.log) and inv1 (invariance --to reference, all variants,
+  workdir ../amend-r3-inv, log inv1.log). Next: inert --to reference; invariance --dossier R,N,K (amend-r2--2 TEST).
