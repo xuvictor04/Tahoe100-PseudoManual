@@ -298,3 +298,6 @@ delivery, code (xref.py, xref_parts/effects.py, crossref.py). Candidate findings
   without `--with-suite-lists` after one with it leaves no suite files (test_xref::suite_off PASS).
 - `common.close_memmap` releases the map (a view used after it crashes the process, as expected); xref does not use
   views after closing them, and every temporary is closed before `remove_temp` (Windows).
+
+## Fix step (contract 8.1 step 6), started 19:45
+- Review copied to obj/xref plan/reviews/xref.md (commit). Findings XR-1..XR-9 to answer there.
