@@ -154,3 +154,8 @@ Work folder: W (the work folder the build step names; scratch data, runs, logs)
   Confirmed OK: recomputations (fit set, row stats, relations sample, drug_similarity, module values, line responses,
   drug vectors, component ranks), invariance R/P/chunks:min and inert random:1 on the final head, no banned words
   outside contract-7.2 legacy units, no long lines or model names.
+
+## Fix step (review findings SP-R1..R5)
+- 08:40 fix step start (head d2b1c7d8; review copied to plan/reviews/space.md, 0e73b5da, saved). Plan: R2 (graph
+  output maps blocks=True), R1 (fit rule reads_total > 0), R3 (embed in-place block transforms + model), R4
+  (per-component residuals in components.parquet / info.json + doc), R5 (relations-top all: stream or document).
