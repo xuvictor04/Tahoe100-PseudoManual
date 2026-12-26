@@ -1,7 +1,8 @@
 # xref (round 5) build notes
 
-Worktree /tmp/claude-0/s/755430931814/scratchpad/wt/xref (branch obj/xref from finalized c9f98272); work folder
-/tmp/claude-0/s/755430931814/scratchpad/work/xref (rt/ = run_tests fixture without plants, rt2/ = with plants,
+S = the session's scratch folder (under the system temporary folder; review XR-9: the path text is not written
+here). Worktree S/wt/xref (branch obj/xref from finalized c9f98272); work folder
+S/work/xref (rt/ = run_tests fixture without plants, rt2/ = with plants,
 plant/ = plant data + run, inv/ = invariance, logs/).
 
 ## Done (by spec item)
@@ -118,7 +119,7 @@ inert, scale, static checks, delivery file.
   test_xref --with-suite-lists at HEAD 34 PASS. Scale DEFERRED.
 
 ## Independent review
-Reviewer start 19:10 (scratch /tmp/claude-0/s/755430931814/scratchpad/review/xref). Read brief, spec read/xref.md, contract 1/8/9,
+Reviewer start 19:10 (scratch S/review/xref). Read brief, spec read/xref.md, contract 1/8/9,
 delivery, code (xref.py, xref_parts/effects.py, crossref.py). Candidate findings being verified (not final):
 - BH of drug_target_tests holds several n_rows x 8 B copies (fin list + concat + sort, then bh_sorted arange/r/accumulate)
   while need T counts one copy: measure on synthetic data (brief 4 lesson "BH via a sorted copy ... mem_need must match").
@@ -309,3 +310,15 @@ delivery, code (xref.py, xref_parts/effects.py, crossref.py). Candidate findings
   counts over the whole family), string_pairs identical (scripts/sp_equal.py), cc_fit_block / pearson identical with
   sub-blocks. Background: scale_widths.sh (pipeline to xref at extra 4,900 and 10,900 tokens from snapshot snapA,
   logs/scale_widths.log, work W/fix/sc4900, sc10900); then rerun xref alone measured with the final code.
+- 20:10 committed and saved (wip 3c4c7c58, 687339f0, 71540845): need_part phases S/P/F/Q/T/V with measured bytes
+  (GP_BLOCK_BYTES 520, PAIR_FLAG_BYTES 40, STRING_BLOCK_BYTES 140, DD_PAIR_BYTES 220, DT_ROW_BYTES 160, T counts
+  n_tests x blk x 16: the sb block plus its mapped written pages; CC_FIT_BYTES 175, CC_CORR_BYTES 50; IMPORTS 0.09 GB);
+  flag disk from xref_parts.flag_disk (dense masks exact; record files estimate 5 % of positions, bound every evaluated
+  position; suite flags only with --with-suite-lists); gene_pairs / drug_pairs estimate 6 / 3 B per row + 50 kB,
+  bound uncompressed (144 + 4 x 64 B / 40 B). Fixture fx/out: unbounded disk 16.41 MB need vs 14.20 meas (OK), no
+  loose files. New checks in test_xref: phase_memory (child probes, PASS; delivered tree measured over: dt 1,200 tests
+  254 MB, string 1.5 M links 172 MB, gp 0.9 M pairs 412 MB, cc 2048 376 MB), bh_blocked_equals_full extended with
+  bh_counts (bit-identical), corr_w0_twins (PASS 1.2e-08), need_formula rewritten (PASS; REAL_DIMS 0.48 GB).
+- XR-6: bracket plant now reuses the cc_shift drug as the bracket base (1 relabelled drug, 110 tokens x 8 at 5 uM; was
+  2 drugs, 130 + 130 tokens). Experiment W/exp/xr6 (run.sh: generate, pipeline --to graph, relations checks) started
+  20:01, result in W/exp/xr6.res.
