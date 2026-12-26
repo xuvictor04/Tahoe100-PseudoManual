@@ -75,3 +75,8 @@ inert, scale, static checks, delivery file.
   base 6/6). Experiments in work/xref/exp (run.sh: noB = no bracket folds, noC = no cc folds, onlyT = class only),
   pipeline --to graph + test_relations_rules --only maps_differ,balanced_arms. Other FAILs: tables--1 explorer (4),
   deprecated_unused (core--final), generated_current (land-step regenerate).
+- 17:33: probe (explorer step-D stop disabled) stopped: the legacy explorer then fails at step G self-check
+  (explorer.py _col_diff on a list-valued column of a table source; sources are reference/, tables/, direction/
+  files, none written by xref) -> legacy blocks still SKIP; no information on legacy blocks broken by xref.
+- K: FAIL DIFF 22: xref--4 units + reference/chembl_drug_targets.parquet 6 record columns at (21,1) (bracket
+  plant label '<A> (citrate)' -> name rules) -> request xref--5 to reference (label_rule on record columns).
