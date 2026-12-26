@@ -191,3 +191,9 @@ Work folder: W (the work folder the build step names; scratch data, runs, logs)
   fix/logs/scale_fix.log, started 09:26, ~90 min) and run_tests seed 0 (fix/rt, log fix/logs/run_tests.log).
   Remaining after them: fill PENDING_SCALE in delivery section 7 + run_tests row, review answers acceptance list,
   final commit + wip_save, StructuredOutput.
+- 09:56 run_tests seed 0 (fix/rt): 194 PASS, 11 FAIL: the 10 delivered + embed_phase_memory measured 0 (child
+  ru_maxrss inherits the parent's peak across fork/exec; module_arrays_memory passed trivially). Fixed: children
+  reset and read /proc VmHWM (f13921f2); model pass step counts BLAS's copy of the transposed block (51 MB at C
+  56,600; S2 G512 0.364 measured vs 0.337 model). run_tests --only test_relations_rules*: both PASS => 195/10.
+  Delivered tree: embed_phase_memory S2 0.750/0.448, P 0.542/0.264 FAIL; open-map loop growth 103.8 MB FAIL.
+  test_scale running (tables stage of inputs); expected done ~10:55.
