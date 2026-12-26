@@ -150,3 +150,10 @@ run_tests started 15:39
 - fixture rewritten (f74e3d7b). tc_full (fresh pipeline, all checks): 31 PASS so far, waiting for flags_inert_toy,
   legacy_without_direction, fixture_rows. R4 answer written in plan/reviews/comparisons.md.
 - next: delivery sections 7/8/12 + status; run_tests --seed 0; invariance subset; final save + StructuredOutput.
+
+### fix step 20:22
+- tc_full (fresh seed-0 pipeline, 34 checks): 33 PASS, 1 FAIL legacy_without_direction (tables--1). fixture_rows PASS.
+- delivery updated (status, 7, 8, 9 dev 2/7/8/9, 10 with --5/--6, 11, 12 review responses); answers in
+  plan/reviews/comparisons.md for R1-R7; request comparisons--6 (need holds table). Saved 9bd72b1c.
+- running since 20:05: run_tests --seed 0 (W/rt2, logs/run_tests_fix.log), invariance P,R,chunks:min,chunks:7
+  (W/inv2, logs/invariance_fix.log; base 9.8 min done). After: fill section 7 rows, StructuredOutput.
