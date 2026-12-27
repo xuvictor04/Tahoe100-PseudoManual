@@ -26,3 +26,5 @@ deferred to round 9. Not landed owners: comparisons--5, -6, validate-genotype--8
 - 19:33 vault--3 checks PASS (view_rows, view_blocks 1222 genes, view_flags_twins); vault--1 applied (controls 38-41,
   152 controls 0 wrong; 7 wrong with the old compare_outputs). Dev OUT was rebuilt by test_comparisons (to comparisons);
   next: run reference..vault on it, then validate-genotype--2, --3, --5.
+- 19:35 validate-genotype--2 applied (cb323da8): blocks.tsv 176 -> 159; retire entries 66, 0 problems. Dev rerun
+  reference..vault in progress (rerun_dev.log).
