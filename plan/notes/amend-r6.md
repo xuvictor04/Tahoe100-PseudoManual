@@ -36,3 +36,7 @@ deferred to round 9. Not landed owners: comparisons--5, -6, validate-genotype--8
   (run_tests --seed 0, default work dir /tmp/tahoemap_test_447b9a90). After the inv base: inv2 with --reuse-base
   D,S,X,chunks:min,chunks:7,K:options. static: 31 checks (numeric_clean:xref_marks new) PASS 21 FAIL 1 (deprecated
   10, the standing finals) LEGACY 9 after fixes. If the container restarts: rerun these.
+- 19:45 dev fixture (code 2b789b4e, vault rerun 3.2 min): test_vault 28 PASS (twins_surfaces PASS: 3814 tables, 9369
+  values; row_flags 152584 rows). genotype tests 2.969 min / 284 units x 460 = 4.8 min PASS (loaded machine); ctx
+  bench: one load 0.009 s, 72 per run. inv2.log started 19:41 (D,S,X,chunks:min,chunks:7,K:options, workdir
+  amend-r6-work/inv2, own base: HEAD changed by the answers commit). Section draft: amend-r6-logs/amend_section_head.md.
