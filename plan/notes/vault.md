@@ -63,3 +63,6 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/vault
 - run_tests (W/rt, started 05:03 on 11a3246f): test_contract output FAILs: xref_uses + imports_resolve (fixed since),
   numeric_clean 1 (X5 moa_texts 'activated' in an Xref cell: vault--2), schema_complete (manifest files: fixed; the
   rest explorer.tmp: tables--1), lists_off_on x2 (explorer: tables--1).
+- 06:14 test_vault on the dev fixture (f7aa0271): 20 PASS, 2 FAIL (test-side, fixed in d375dfa5: suite count included
+  How to read; XrefUse lacked xref/info.json), 1 SKIP (genotype part). Started test_scale --stages vault --genes 6122
+  (mid width; W/scale6k, log W/logs/scale6k.log, --keep): the 62,713 run is bounded by C (vault--3) and the shared lock.
