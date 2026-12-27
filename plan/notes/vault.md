@@ -342,3 +342,9 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/vault
   invariance base + R,N,K (inv/*_61275146), P,D,S,K_options (inv/inv) and inert base, base_options and the 7 mode
   outputs; log W/fix/logs/rerun_run.log, per run W/fix/logs/vault_<name>.log); then rerun.py compare (reports
   W/fix/reports). Upstream stages unchanged by the fix (only vault.py / tests), so the vault stage alone suffices.
+- 14:05 reruns: fix_out (final code 3e9d3bc9) 522 s, peak 0.502 GB (need 0.567: rule PASS), vault/ 59,150,259 B vs
+  disk need 59,754,140 B (PASS); inv_base 527 s 0.507 GB; inert_base 524 s 0.521 GB (3 workers, load 6-7). Static on
+  the head: PASS 20, FAIL 1 (deprecated_unused, pre-existing), LEGACY 9. Final test_vault on W/fix/out started (log
+  W/fix/logs/test_vault_final.log). Review answers drafted in plan/reviews/vault.md (placeholders @@...@@ for the
+  acceptance numbers); delivery sections 0-3, 7-11 updated (bbd3b96c). Next: test_contract --out W/fix/out; the
+  compare step of rerun.py after all vault reruns; fill placeholders; final commit + wip_save.
