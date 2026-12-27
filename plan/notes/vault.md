@@ -144,3 +144,8 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/vault
 - 12:48 test_vault on the base copy: 23 PASS, 1 SKIP (genotype). V-3 extended: module member lists (423 of 675 rows
   with a gene id) and module pooled z lists (all 24,500 rows with a dd id) show no Flags. need() at REAL_DIMS:
   8.94 GB (comparisons 8.35), disk 2.43 GB. X2 frame 36 B/row at G 6,128 (need counts 100 B: fine).
+- 12:46 review draft renumbered by severity: V-1 blocker twins G5/G6; V-2 blocker flag ids not shown (G6, predicted
+  z, member and pooled z lists; P6 surfaces, C rows comparisons); V-3 major scale (comparisons per note, ~8.3 GB and
+  ~10.7 s per gene note at real width; test_scale 62,713 not run); V-4 minor "tables not run" x409; V-5 minor R10;
+  V-6 minor Home/How-to/index titles. G8 partner lists (80) and X2 rows (942) recomputed: 0 differences.
+  Waiting for the 6k vault run (2,115 of 6,128 gene notes at 12:45).
