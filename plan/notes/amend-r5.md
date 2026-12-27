@@ -35,3 +35,6 @@ Not landed owners: comparisons--5, -6 (plan), core--4, tables--1 (explorer-data)
   --regenerate 0 files changed, generated_current PASS (70 blocks); added lines 572: 0 long, 0 model names.
   main2_inv D, S PASS; main2_inert min_cells PASS; main2_rt at test_harness. Commit message drafted in
   scratchpad amend-r5-logs/commit_msg.txt.
+- 04:01 main2_inv D S X chunks:min chunks:7 PASS (K:options running); main2_inert min_cells, blank:options,
+  random:1:options PASS (extreme:options running); main2_rt at test_comparisons, 6 known FAILs so far,
+  generator_unchanged PASS, compare_controls 140 controls 0 wrong.
