@@ -11,3 +11,4 @@ Not landed owners: comparisons--5, -6 (plan), core--4, tables--1 (explorer-data)
 ## Progress
 - 00:50 worktree created.
 - 00:55 xref--9, xref--5 applied (commit 7f9ee63f); baseline run_tests running (log rt_base.log).
+- 00:50 xref--8 (46606026), xref--4 (6b839019, control 35) applied; next xref--6, comparisons--4, xref--10, docs requests.
