@@ -297,3 +297,10 @@ Clean base worktree for comparisons: /tmp/claude-0/s/755430931814/scratchpad/wt/
   _q_families +837 MB (was +1,142). Fixture outputs bit-identical except arm mean_cos (1 ulp) and arm _parts.json
   (one row group). Genotype time: G 12,220 tile (W/tile10) 5.8 s/unit (0.475 ms per target), L x3 tile 1.17x;
   4 spawned processes with single-thread BLAS 2.1x. Real estimate ~35 s/unit x 460 = 4.5 h one CPU: N06 not met.
+- 15:05 own tests on the fixture copy W/fx (xref genotype + validate rerun with the fix code; genotype outputs 101 of
+  102 files identical, info.json run facts only): test_validate_rules 35 PASS (5 new: arm_rows_blocks, phase_memory,
+  need_raises, need_counts, report_comparisons_complete); test_xref_genotype 16 PASS + planted_genotype (rule-caused,
+  as before; 2 new: pseudo_phi_floor, q_family_memory). Requests --8 (N06 time bound) and --9 (pseudo acceptance)
+  to the plan written; --7's cost claim corrected. docs/validation.md generated sections regenerated.
+- 15:04 run_tests --seed 0 started (W/rt3, log W/logs/run_tests3.log, json W/rt3_results.json); 15:10 invariance
+  R,N,K,P,chunks:min,K:options started (W/inv2, log W/logs/invariance6.log). No tahoemap/ change while they run.
