@@ -407,3 +407,4 @@ delivery, code (xref.py, xref_parts/effects.py, crossref.py). Candidate findings
 - 00:09 invariance --to xref: P FAIL only the 8 xref--6 units (SAME 2,771; in_pair_source SAME), chunks:min PASS
   (SAME 2,783). test_docs after the docs/xref.md edit: 18 PASS (regenerated files reverted). Static at head: as before.
   LAND REPAIR 1 DONE: obj/xref head after this note's commit; delivered (only request- or rule-caused FAILs).
+  (obj/xref head d452a8bd)
