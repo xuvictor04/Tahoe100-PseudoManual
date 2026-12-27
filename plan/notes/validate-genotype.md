@@ -279,3 +279,9 @@ Clean base worktree for comparisons: /tmp/claude-0/s/755430931814/scratchpad/wt/
 - Problem: a broken `comparisons.need` makes the preflight report 0.55 GB for phase T instead of 2.1 GB, silently.
 - Fix: catch only the absence of an input (FileNotFoundError, KeyError for a missing info key) and let other errors
   raise; note the estimate used in `notes`.
+
+## Fix step (review answers)
+- 14:40 fix step started (HEAD 29926ff6). Review copied to plan/reviews/validate-genotype.md in the worktree.
+  Plan: VG-R7 (narrow except), VG-R1 (arm temporaries + need X_rows), VG-R3 (holds recount, modules hold, U one
+  suffix at a time), VG-R5 (report section 9 leaves table, comparisons/info counts), VG-R2 (parallel unit blocks,
+  wider-tile timing, delivery 7 correction, spec request), VG-R4 / VG-R6 delivery corrections.
