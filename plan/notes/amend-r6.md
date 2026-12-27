@@ -54,3 +54,8 @@ deferred to round 9. Not landed owners: comparisons--5, -6, validate-genotype--8
   whose every column is cut; control 42. All runs killed and restarted 21:21 on 40a0f0c5: inv1 (P,R,N,K; work inv),
   inert1, rt1; inv2 to start with --reuse-base in work inv (K:options,D,X,S,chunks:min,chunks:7) once the inv base
   exists (do not commit in the worktree until then). Old logs amend-r6-logs/old2.
+- 22:04 on 40a0f0c5: inert blank PASS (SAME 4524, DIFF 0, EXCLUDED_FLAG 520 changed 257); invariance P PASS (SAME 4987,
+  DIFF 0, EXCLUDED_LABEL 13).
+- 22:25 inert random:1 PASS (SAME 4493, changed 358); invariance K:options PASS (SAME 4836, RULE 1807, DIFF 0; manifest
+  run_id SAME; 18 line notes SAME). run_tests FAILs so far: pipeline, explorer_command_line, deprecated_unused (10,
+  pre-existing), schema_complete (explorer.tmp), lists_off_on x2 (known).
