@@ -71,3 +71,8 @@ deferred to round 9. Not landed owners: comparisons--5, -6, validate-genotype--8
   (deprecated 10) LEGACY 9; test_docs --regenerate 0 changed; added lines 1565: 0 long, 0 model names; main_rt
   (pipeline + explorer_command_line known FAILs so far); main_inv1 (R,N,K,P,K:options; work amend-r6-work/main_inv),
   main_inv2 (--reuse-base, D,X,S,chunks:min,chunks:7; base reused), main_inert (work main_inert).
+- 23:52 worktree run_tests (40a0f0c5 tests; warn_list fixed after): 355 PASS, 9 FAIL, 194 SKIP, 0 WARN, 13 LEGACY, 3 RETIRED;
+  FAILs: pipeline, explorer_command_line, deprecated_unused (10), schema_complete (explorer.tmp), lists_off_on x2,
+  legacy_without_direction, planted_genotype (known) + warn_list (fixed 8975d50c). Per file: comparisons 35/1,
+  contract 27 P 4 F 13 L 1 S, harness 18/1/2, surfaces_rules 18, vault 28, validate_rules 36, xref_genotype 17/1,
+  xref 37, reference 26, relations 46, tables 29, docs 18. test_harness rerun: harness_wt.log.
