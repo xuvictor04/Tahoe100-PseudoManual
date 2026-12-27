@@ -348,3 +348,9 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/vault
   W/fix/logs/test_vault_final.log). Review answers drafted in plan/reviews/vault.md (placeholders @@...@@ for the
   acceptance numbers); delivery sections 0-3, 7-11 updated (bbd3b96c). Next: test_contract --out W/fix/out; the
   compare step of rerun.py after all vault reruns; fill placeholders; final commit + wip_save.
+- 14:25 final test_vault on W/fix/out (head 3e9d3bc9 code): 26 PASS, 1 FAIL (twins_surfaces: request vault--7),
+  1 SKIP (genotype); twins 26,846 tables / 49,849 values PASS; row_flags 152,584 rows PASS. Reference implementation
+  of dossier_sections (W/fix/tools/cv_blocks.py, appended to vault--3): text equal (175/175 at G 1,222; 16/16 at
+  6,128), 0.021-0.023 s per gene, but the single-row-group test tables make memory grow with the file (+0.37 GB at
+  6,128): vault--3 asks for row groups <= 250k rows and a target index. test_contract --out W/fix/out started (log
+  W/fix/logs/contract_out.log). Reruns: 7 of 19 vault runs done at 14:25.
