@@ -1,0 +1,352 @@
+{
+ "part": "validate-genotype",
+ "flags": [
+  {
+   "id": "module_read_sharing_share_ge",
+   "level": [
+    "module"
+   ],
+   "stage": "validate",
+   "source": "xref:crossref",
+   "function": "tahoemap.validate.flag_modules",
+   "rule": "n_read_sharing_members >= {share_min} x n_genes and n_read_sharing_members > 0",
+   "definition": "at least share_min of the module's members are in a read_sharing_pairs row with another member",
+   "inputs": [
+    "validation/modules.csv:n_read_sharing_members",
+    "validation/modules.csv:n_genes"
+   ],
+   "thresholds": {
+    "share_min": {
+     "value": 0.2,
+     "option": null,
+     "unit": "share",
+     "definition": "share of the members at or above which the flag is set"
+    }
+   },
+   "fields": {
+    "n_read_sharing_members": {
+     "dtype": "int32",
+     "definition": "members in a read_sharing_pairs row with another member"
+    },
+    "n_genes": {
+     "dtype": "int32",
+     "definition": "members of the module"
+    }
+   },
+   "template": "{n_read_sharing_members} of {n_genes} members in read_sharing_pairs rows; flag rule share >= {share_min}"
+  },
+  {
+   "id": "module_median_lines_not_low_lt",
+   "level": [
+    "module"
+   ],
+   "stage": "validate",
+   "source": "numeric",
+   "function": "tahoemap.validate.flag_modules",
+   "rule": "median_lines_not_low < {share_max} x n_lines",
+   "definition": "the median over members of the lines where the member is not on the low side is below share_max of the lines",
+   "inputs": [
+    "validation/modules.csv:median_lines_not_low"
+   ],
+   "thresholds": {
+    "share_max": {
+     "value": 0.6,
+     "option": null,
+     "unit": "share of lines",
+     "definition": "share of the lines below which the flag is set"
+    }
+   },
+   "fields": {
+    "median_lines_not_low": {
+     "dtype": "float32",
+     "definition": "median over members of the lines where comparisons side is not 1"
+    },
+    "n_lines": {
+     "dtype": "int16",
+     "definition": "lines L"
+    }
+   },
+   "template": "median member not low in {median_lines_not_low:.1f} of {n_lines} lines; flag rule < {share_max} x lines"
+  },
+  {
+   "id": "module_chry_members_ge",
+   "level": [
+    "module"
+   ],
+   "stage": "validate",
+   "source": "xref:reference",
+   "function": "tahoemap.validate.flag_modules",
+   "rule": "n_chry_members >= {n_any} or (n_chry_members >= {n_min} and n_chry_members >= {share_min} x n_genes)",
+   "definition": "members on chromosome Y (reference chrom Y or chrY) reach n_any, or n_min and share_min of the members",
+   "inputs": [
+    "validation/modules.csv:n_chry_members",
+    "validation/modules.csv:n_genes"
+   ],
+   "thresholds": {
+    "n_any": {
+     "value": 3,
+     "option": null,
+     "unit": "members",
+     "definition": "members on chromosome Y that set the flag alone"
+    },
+    "n_min": {
+     "value": 2,
+     "option": null,
+     "unit": "members",
+     "definition": "members on chromosome Y needed with share_min"
+    },
+    "share_min": {
+     "value": 0.1,
+     "option": null,
+     "unit": "share",
+     "definition": "share of the members needed with n_min"
+    }
+   },
+   "fields": {
+    "n_chry_members": {
+     "dtype": "int32",
+     "definition": "members on chromosome Y"
+    },
+    "n_genes": {
+     "dtype": "int32",
+     "definition": "members of the module"
+    }
+   },
+   "template": "{n_chry_members} of {n_genes} members on chromosome Y; flag rule >= {n_any}, or >= {n_min} and >= {share_min} of members"
+  },
+  {
+   "id": "vlist_dd_cc_share_rule",
+   "level": [
+    "vlist",
+    "dd"
+   ],
+   "stage": "validate",
+   "source": "xref:effects",
+   "function": "tahoemap.validate.flag_list_dd",
+   "rule": "isfinite(cc_share) and {safety} x cc_share < {share_max} and abs(mean_lfc) x (1 - {safety} x cc_share) >= {rest_min}",
+   "definition": "the cell-cycle prediction scaled by safety is below share_max of the list's mean change and the change left after it is at least rest_min",
+   "inputs": [
+    "validation/set_dd_cc_share.npy:value",
+    "validation/set_dd_mean_lfc.npy:value"
+   ],
+   "thresholds": {
+    "safety": {
+     "value": 2.0,
+     "option": null,
+     "unit": "factor",
+     "definition": "factor applied to the share before the rule"
+    },
+    "share_max": {
+     "value": 0.5,
+     "option": null,
+     "unit": "share",
+     "definition": "scaled share below which the first condition holds"
+    },
+    "rest_min": {
+     "value": 0.263034,
+     "option": null,
+     "unit": "log2",
+     "definition": "log2(1.2): change left after the scaled prediction needed for the second condition"
+    }
+   },
+   "fields": {
+    "cc_share": {
+     "dtype": "float32",
+     "definition": "set_dd_cc_share at (vlist, dd)"
+    },
+    "mean_lfc": {
+     "dtype": "float32",
+     "definition": "set_dd_mean_lfc at (vlist, dd)"
+    }
+   },
+   "template": "cell-cycle share {cc_share:.2f} of mean lfc {mean_lfc:.3f}; flag rule {safety} x share < {share_max} and rest >= {rest_min}"
+  },
+  {
+   "id": "line_gene_records_ge",
+   "level": [
+    "line"
+   ],
+   "stage": "xref",
+   "source": "xref:genotype",
+   "function": "tahoemap.xref_parts.genotype.flag_lines",
+   "rule": "n_genes_recorded >= {n_min}",
+   "definition": "the line's metadata records name at least n_min distinct genes",
+   "inputs": [
+    "xref/genotype/lines.parquet:n_genes_recorded"
+   ],
+   "thresholds": {
+    "n_min": {
+     "value": 15,
+     "option": null,
+     "unit": "genes",
+     "definition": "distinct recorded genes at or above which the flag is set"
+    }
+   },
+   "fields": {
+    "n_genes_recorded": {
+     "dtype": "int16",
+     "definition": "distinct recorded genes of the line"
+    }
+   },
+   "template": "{n_genes_recorded} genes recorded for the line; flag rule >= {n_min}"
+  },
+  {
+   "id": "geno_unit_heavy_lines_ratio_ge",
+   "level": [
+    "geno_unit"
+   ],
+   "stage": "xref",
+   "source": "xref:genotype",
+   "function": "tahoemap.xref_parts.genotype.flag_units",
+   "rule": "n_alt_heavy >= {k_min} and n_alt_heavy / n_alt >= {ratio_min} x n_cmp_heavy / n_cmp",
+   "definition": "lines with line_gene_records_ge set are at least k_min on the alt side and their share there is at least ratio_min times their share on the cmp side",
+   "inputs": [
+    "xref/genotype/units.parquet:n_alt_heavy",
+    "xref/genotype/units.parquet:n_cmp_heavy"
+   ],
+   "thresholds": {
+    "k_min": {
+     "value": 2,
+     "option": null,
+     "unit": "lines",
+     "definition": "alt lines with the line flag needed"
+    },
+    "ratio_min": {
+     "value": 2.0,
+     "option": null,
+     "unit": "ratio",
+     "definition": "ratio of the two shares needed"
+    }
+   },
+   "fields": {
+    "n_alt_heavy": {
+     "dtype": "int16",
+     "definition": "alt lines with the line flag"
+    },
+    "n_alt": {
+     "dtype": "int16",
+     "definition": "alt lines"
+    },
+    "n_cmp_heavy": {
+     "dtype": "int16",
+     "definition": "cmp lines with the line flag"
+    },
+    "n_cmp": {
+     "dtype": "int16",
+     "definition": "cmp lines"
+    }
+   },
+   "template": "{n_alt_heavy} of {n_alt} alt lines and {n_cmp_heavy} of {n_cmp} cmp lines have line_gene_records_ge; flag rule >= {k_min} and share ratio >= {ratio_min}"
+  },
+  {
+   "id": "geno_def_other_gene_jaccard_ge",
+   "level": [
+    "geno_def"
+   ],
+   "stage": "xref",
+   "source": "xref:genotype",
+   "function": "tahoemap.xref_parts.genotype.flag_definitions",
+   "rule": "max_jaccard_other >= {jaccard_min}",
+   "definition": "the alt lines overlap the lines with a record of another gene with a Jaccard index of at least jaccard_min",
+   "inputs": [
+    "xref/genotype/definitions.parquet:max_jaccard_other"
+   ],
+   "thresholds": {
+    "jaccard_min": {
+     "value": 0.5,
+     "option": null,
+     "unit": "Jaccard",
+     "definition": "Jaccard index at or above which the flag is set"
+    }
+   },
+   "fields": {
+    "max_jaccard_other": {
+     "dtype": "float32",
+     "definition": "largest Jaccard index with another gene's any-record lines"
+    },
+    "max_jaccard_def": {
+     "dtype": "int32",
+     "definition": "the definition reaching it"
+    }
+   },
+   "template": "Jaccard {max_jaccard_other:.2f} with definition {max_jaccard_def}; flag rule >= {jaccard_min}"
+  },
+  {
+   "id": "geno_def_other_gene_phi_le",
+   "level": [
+    "geno_def"
+   ],
+   "stage": "xref",
+   "source": "xref:genotype",
+   "function": "tahoemap.xref_parts.genotype.flag_definitions",
+   "rule": "min_phi_other <= {phi_max}",
+   "definition": "the phi coefficient of the definition's sides with another gene's any-record sides is at most phi_max",
+   "inputs": [
+    "xref/genotype/definitions.parquet:min_phi_other"
+   ],
+   "thresholds": {
+    "phi_max": {
+     "value": -0.5,
+     "option": null,
+     "unit": "phi",
+     "definition": "phi at or below which the flag is set"
+    }
+   },
+   "fields": {
+    "min_phi_other": {
+     "dtype": "float32",
+     "definition": "smallest phi with another gene's any-record sides"
+    },
+    "min_phi_def": {
+     "dtype": "int32",
+     "definition": "the definition reaching it"
+    }
+   },
+   "template": "phi {min_phi_other:.2f} with definition {min_phi_def}; flag rule <= {phi_max}"
+  },
+  {
+   "id": "geno_def_gene_low_in_alt_share_ge",
+   "level": [
+    "geno_def"
+   ],
+   "stage": "xref",
+   "source": "xref:genotype",
+   "function": "tahoemap.xref_parts.genotype.flag_definitions",
+   "rule": "for a token of cols: x_low_alt >= {low_min} and x_kept_cmp >= {kept_min}",
+   "definition": "a token of the recorded gene is on the low side in at least low_min of the alt lines and not on it in at least kept_min of the cmp lines",
+   "inputs": [
+    "xref/genotype/definitions.parquet:x_low_alt",
+    "xref/genotype/definitions.parquet:x_kept_cmp"
+   ],
+   "thresholds": {
+    "low_min": {
+     "value": 0.5,
+     "option": null,
+     "unit": "share",
+     "definition": "share of alt lines with the token low"
+    },
+    "kept_min": {
+     "value": 0.5,
+     "option": null,
+     "unit": "share",
+     "definition": "share of cmp lines with the token not low"
+    }
+   },
+   "fields": {
+    "col": {
+     "dtype": "int32",
+     "definition": "the token with the largest x_low_alt among those meeting the rule"
+    },
+    "x_low_alt": {
+     "dtype": "float32",
+     "definition": "share of alt lines with the token low"
+    },
+    "x_kept_cmp": {
+     "dtype": "float32",
+     "definition": "share of cmp lines with the token not low"
+    }
+   },
+   "template": "token {col}: low in {x_low_alt:.2f} of alt lines, not low in {x_kept_cmp:.2f} of cmp lines; flag rule >= {low_min} and >= {kept_min}"
+  }
+ ]
+}

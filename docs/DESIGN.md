@@ -28,9 +28,9 @@ e1e107c vault imports the first and copies the notes into `vault/`.
 <!-- /gen:stages -->
 
 <!-- gen:stages suite-lists -->
-Status of the suite-list rule: in force in packages space, comparisons, xref; the e1e107c modules of packages
-validate-genotype, vault, map, lookups, explorer-data read `tahoemap/data/control_sets.json` or
-`tahoemap/data/drug_classes.json` with or without `--with-suite-lists` until their package lands.
+Status of the suite-list rule: in force in packages space, comparisons, xref, validate-genotype; the e1e107c modules of
+packages vault, map, lookups, explorer-data read `tahoemap/data/control_sets.json` or `tahoemap/data/drug_classes.json`
+with or without `--with-suite-lists` until their package lands.
 <!-- /gen:stages -->
 
 Numbers are compared with one tolerance (contract 1.1): integers, strings, keys, labels and flag ids exactly; float64
@@ -93,8 +93,8 @@ part marks the package as landed.
     --with-tahoe-de; status: converted (package xref, contract 2.0.0).
 11. `validate`: published gene lists in the vector space, per drug-dose and against the modules. Writes `validation/`;
     reads `atlas/`, `atlas/effects/`, `tensor/`, `tables/`, `embed/`, `relations/`, `graph/`, `comparisons/`,
-    `reference/`, `xref/`; reads from the Tahoe source: as xref, through xref_registry; status: e1e107c behaviour until
-    package validate-genotype lands.
+    `reference/`, `xref/`; reads from the Tahoe source: as xref, through xref_registry; status: converted (package
+    validate-genotype, contract 2.0.0).
 12. `vault`: Obsidian notes built from the numbers and the schema. Writes `vault/`; reads `atlas/`, `atlas/effects/`,
     `tensor/`, `tables/`, `embed/`, `relations/`, `graph/`, `comparisons/`, `reference/`, `xref/`, `validation/`; reads
     from the Tahoe source: none; status: e1e107c behaviour until package vault lands.
@@ -174,13 +174,14 @@ ids beside the numbers with the rule and the thresholds in effect: the vault, th
 dossier and the validation report. Format, storage, thresholds and test modes: [flags.md](flags.md).
 
 <!-- gen:flags-index -->
-Flag ids in the merged registry: 110, in 6 package parts:
+Flag ids in the merged registry: 119, in 7 package parts:
 
 - [docs/flags/comparisons.md](flags/comparisons.md): 21 flag ids
 - [docs/flags/core.md](flags/core.md): 33 flag ids
 - [docs/flags/reference.md](flags/reference.md): 10 flag ids
 - [docs/flags/space.md](flags/space.md): 4 flag ids
 - [docs/flags/tables.md](flags/tables.md): 12 flag ids
+- [docs/flags/validate-genotype.md](flags/validate-genotype.md): 9 flag ids
 - [docs/flags/xref.md](flags/xref.md): 30 flag ids
 <!-- /gen:flags-index -->
 
@@ -204,9 +205,9 @@ Status of `xref`: converted (package xref, contract 2.0.0).
 <!-- /gen:stages -->
 
 <!-- gen:stages suite-lists -->
-Status of the suite-list rule: in force in packages space, comparisons, xref; the e1e107c modules of packages
-validate-genotype, vault, map, lookups, explorer-data read `tahoemap/data/control_sets.json` or
-`tahoemap/data/drug_classes.json` with or without `--with-suite-lists` until their package lands.
+Status of the suite-list rule: in force in packages space, comparisons, xref, validate-genotype; the e1e107c modules of
+packages vault, map, lookups, explorer-data read `tahoemap/data/control_sets.json` or `tahoemap/data/drug_classes.json`
+with or without `--with-suite-lists` until their package lands.
 <!-- /gen:stages -->
 
 ## 8. Surfaces
@@ -297,7 +298,7 @@ repository until package explorer-data lands and deletes them; until then e1e107
 <!-- /gen:stages -->
 
 <!-- gen:stages suite-lists -->
-Status of the suite-list rule: in force in packages space, comparisons, xref; the e1e107c modules of packages
-validate-genotype, vault, map, lookups, explorer-data read `tahoemap/data/control_sets.json` or
-`tahoemap/data/drug_classes.json` with or without `--with-suite-lists` until their package lands.
+Status of the suite-list rule: in force in packages space, comparisons, xref, validate-genotype; the e1e107c modules of
+packages vault, map, lookups, explorer-data read `tahoemap/data/control_sets.json` or `tahoemap/data/drug_classes.json`
+with or without `--with-suite-lists` until their package lands.
 <!-- /gen:stages -->

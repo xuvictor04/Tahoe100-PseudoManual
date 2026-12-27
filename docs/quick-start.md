@@ -59,9 +59,9 @@ once the rule is in force (status below). The times of each command are in
 [testing.md](testing.md#1-commands-and-times).
 
 <!-- gen:stages suite-lists -->
-Status of the suite-list rule: in force in packages space, comparisons, xref; the e1e107c modules of packages
-validate-genotype, vault, map, lookups, explorer-data read `tahoemap/data/control_sets.json` or
-`tahoemap/data/drug_classes.json` with or without `--with-suite-lists` until their package lands.
+Status of the suite-list rule: in force in packages space, comparisons, xref, validate-genotype; the e1e107c modules of
+packages vault, map, lookups, explorer-data read `tahoemap/data/control_sets.json` or `tahoemap/data/drug_classes.json`
+with or without `--with-suite-lists` until their package lands.
 <!-- /gen:stages -->
 
 <!-- gen:test-commands -->
@@ -78,9 +78,11 @@ validate-genotype, vault, map, lookups, explorer-data read `tahoemap/data/contro
 - `python3 tests/test_relations_rules.py`: package space, kind unit, required land
 - `python3 tests/test_comparisons.py`: package comparisons, kind unit, required land
 - `python3 tests/test_xref.py`: package xref, kind unit, required land
+- `python3 tests/test_validate_rules.py`: package validate-genotype, kind unit, required land
+- `python3 tests/test_xref_genotype.py`: package validate-genotype, kind unit, required land
 
-Legacy scripts without a TEST dict, run by `tests/run_tests.py` as one block each: `tests/test_validate_rules.py`,
-`tests/test_export.py`, `tests/test_windows.py`.
+Legacy scripts without a TEST dict, run by `tests/run_tests.py` as one block each: `tests/test_export.py`,
+`tests/test_windows.py`.
 
 Legacy block files (block ids, owners and e1e107c lines: `tests/retire/blocks.tsv`; a retired block is replaced by the
 check its retire entry names):
@@ -226,7 +228,6 @@ changes and every stage after it.
 | `--github` | none | - | - | export --explorer: the GitHub repository of the pages (branch 'site'); the data go to OWNER/REPO-data (default: this code's repository, from `git remote get-url origin`) |
 | `--pin-data` | none | - | - | export DEST --explorer --pin-data SHA: point DEST/site at this commit of the data repository (rewrites site/d/hosts.js and its MANIFEST.tsv line; publish.ps1 does it) |
 | `--pin-data-dd` | none | - | - | export DEST --explorer --pin-data-dd SHA: the same for the optional data_dd repository |
-| `--truth` | none | - | - | validate: ground_truth.json of synthetic test data (tests only) |
 | `--site-url` | none | validate, vault, map, explorer | - | the explorer's web address, which the validation report, the vault, the map, the look-ups and the explorer link to (default: the GitHub Pages address of this code's repository, https://OWNER.github.io/REPO/, read from `git remote get-url origin`; 'none': no site, the links name the local files) |
 | `--data-url` | none | explorer | - | explorer: where the pages read the data repository from (default: https://raw.githubusercontent.com/OWNER/REPO-data/main/ of the same repository) |
 | `--with-line-dd` / `--no-line-dd` | off | explorer | - | explorer: also the optional volume data_dd (per drug-dose, every gene's value in every cell line; about 4.3 GB on the real data); export --explorer: publish it too |
@@ -242,6 +243,7 @@ changes and every stage after it.
 | `--space-uncorrected` | off | embed | embed | embed: also refit the space on the uncorrected input (files *_refit_unscaled) |
 | `--relations-top` | 100 | relations | relations | relations: partners written per token (a number, or 'all' for every ordered pair: every row is held in memory, n_v (n_v - 1) x 220 bytes; small data only) |
 | `--json` | off | - | - | dossier and look-ups: print the sections as JSON (numbers as stored; NaN as null, infinities as the strings 'inf' and '-inf') (commands: dossier, gene, drug, line, pair, module, similar, signature) |
+| `--truth` | none | - | - | ground_truth.json of synthetic test data: read by the tests, not by any stage |
 <!-- /gen:options -->
 
 ## 6. Windows commands
@@ -361,12 +363,12 @@ at once, and chunk sizes grow with `--memory-gb`; the notes of each estimate bel
 | graph | 1.74 | 0.59 (bound 7.26) | 0.00 | not measured | need() estimate |
 | comparisons | 2.24 | 9.29 (bound 18.97) | 1.40 | not measured | need() estimate |
 | reference | 1.27 | 0.21 (bound 0.57) | 0.08 | not measured | need() estimate; downloads cache 0.25 GB |
-| xref | 0.83 | 2.10 (bound 5.97) | 0.50 | not measured | need() estimate |
-| validate | - | - | - | - | not estimated (legacy module) |
+| xref | 2.42 | 6.43 (bound 18.90) | 0.50 | not measured | need() estimate |
+| validate | 1.05 | 1.36 (bound 5.48) | 0.68 | not measured | need() estimate |
 | vault | - | - | - | - | not estimated (legacy module) |
 | map | - | - | - | - | not estimated (legacy module) |
 | explorer | - | - | - | - | not estimated (legacy module) |
-| 10 estimated stages | 2.24 (largest) | 148.51 (sum; bound 169.24) | - | - | sum of the rows above |
+| 11 estimated stages | 2.42 (largest) | 154.20 (sum; bound 187.64) | - | - | sum of the rows above |
 
 Notes of the estimates (each stage's `need()` notes; counts that depend on the machine are evaluated for 4 CPUs and 15
 GB of physical memory, `--memory-gb` default 12; "here" in a note means that machine):
@@ -408,5 +410,26 @@ GB of physical memory, `--memory-gb` default 12; "here" in a note means that mac
 - xref: 2 modules, 2090 graph modules
 - xref: crossref: peak hold F pair flags
 - xref: 6,271,300 gene pairs, 1,000 tests
-- xref: part genotype: module not present
+- xref: genotype: xref/genotype/units.parquet absent: U_d is the plan value
+- xref: genotype: comparisons/line_sets.parquet absent: S0 is the plan value
+- xref: genotype: phase T reads comparisons.need: E set tests: 2.113 GB
+- xref: genotype: R records and definitions 0.184 GB
+- xref: genotype: T tests (one block) 2.339 GB
+- xref: genotype: Q families 1.028 GB
+- xref: genotype: O organ tables 0.201 GB
+- xref: genotype: U_d 400 (plan), pseudo units 60, S0 20005, Q 25
+- validate: validate: lists not counted (reference and xref outputs absent): S estimated
+- validate: validate: units, enrichment rows and arm rows not counted (graph or embed outputs absent): estimates
+- validate: validate: genotype units not counted (xref/genotype absent): U_g estimated
+- validate: validate: A lists 0.278 GB
+- validate: validate: B list statistics and null 0.328 GB
+- validate: validate: D list x drug-dose 0.432 GB
+- validate: validate: P list pairs 0.416 GB
+- validate: validate: E enrichment 0.972 GB
+- validate: validate: R arm tokens 0.574 GB
+- validate: validate: C classes 0.528 GB
+- validate: validate: U unit x list 0.750 GB
+- validate: validate: L suite tables 0.546 GB
+- validate: validate: S 4100, M 235, A 705, U_g 460, n_max 2500, n_arm 2000, E_rows 722625 (estimate), X_rows 25085200
+  (estimate)
 <!-- /gen:sizes -->

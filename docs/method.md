@@ -708,10 +708,11 @@ genes within 50 kb, cell-cycle share at most 0.5). They change no value.
 Full text: [xref.md](xref.md).
 
 <!-- gen:params xref -->
-Parameters of stage `xref` (`schema.param`; 13 records):
+Parameters of stage `xref` (`schema.param`; 22 records):
 
 | name | value | unit | definition |
 |---|---|---|---|
+| `ANTI_MIN_LINES` | 6 | lines | the phi of two definitions is computed over the lines both compare when there are at least this many |
 | `CC_COND_MAX` | 1000000000000.0 |  | largest condition number of X'WX (without ridge) for which slopes are written |
 | `CC_GENE_BLOCK` | 512 | tokens | tokens per block of the fit and the correlations (memory only: every column is computed on its own) |
 | `CC_HUBER` | 2.5 | robust SD | Huber cut in robust SDs of the OLS residuals (weights min(1, CC_HUBER sc / abs(R))) |
@@ -721,16 +722,24 @@ Parameters of stage `xref` (`schema.param`; 13 records):
 | `DT_GENE_BLOCK` | 2048 | tokens | tokens per block of the drug-target test |
 | `DT_MEMBER_TYPES` | ["SINGLE PROTEIN", "PROTEIN FAMILY", "CHIMERIC PROTEIN"] |  | ChEMBL target types whose genes form drug-target classes |
 | `DT_TESTS_PLAN` | 1000 | tests | tests assumed by need_part when reference/ is absent |
+| `GENO_BLOCK_UNITS` | 8 | units | units passed to one comparisons.test_groups call (memory only) |
+| `N_PSEUDO` | 60 | units | pseudo units (label-free negative control of the genotype units) |
+| `ORGAN_PERMS` | 2000 | permutations | Monte Carlo permutations of the organ x side chi-square statistic per line group |
 | `PAIR_BLOCK` | 250000 | pairs | gene pairs per computation and write block (memory only) |
 | `PAIR_SOURCES` | [["relations", "relations/gene_relations.parquet", "col_a", "col_b"], ["comparisons", "comparisons/level_pairs.parquet", "col_x", "col_y"]] |  | pair tables whose rows give the gene pairs: (name, path, column a, column b) |
 | `PSEUDOGENE_NAME_STEM` | ["^(.+?)P[0-9]*$", "^(\\S+) pseudogene\\b"] |  | rule pseudogene_name_stem (default on; e1e107c tahoemap/relations.py:374, 376, 428-439, 446-448): the regular expressions of rule 1 (HGNC symbol <stem>P<digits>) and rule 3 (HGNC name '<symbol> pseudogene ...', case ignored), applied to tokens of HGNC locus type 'pseudogene' |
+| `PSEUDO_CSET_SIDE` | 5 | lines | the low-count sets entering the PSEUDO_PHI_CSET rule |
+| `PSEUDO_DRAWS` | 200 | draws | candidate draws per pseudo unit |
+| `PSEUDO_PHI` | 0.3 | abs(phi) | a draw is accepted when abs(phi) to every testable definition unit is below this |
+| `PSEUDO_PHI_CSET` | 0.5 | abs(phi) | and abs(phi) to every comparisons low-count set with both sides >= PSEUDO_CSET_SIDE lines is below this |
+| `Q_BH_BYTES` | 20 | bytes | need_part(): bytes per test of a q family's BH copies |
 | `TSE_PLAN_GB` | 0.3 | GB | memory of token_set_effects assumed by need_part when core gives no token_set_need |
 <!-- /gen:params -->
 
 ### 2.11 validate and the genotype part
 
 <!-- gen:stages validate -->
-Status of `validate`: e1e107c behaviour until package validate-genotype lands.
+Status of `validate`: converted (package validate-genotype, contract 2.0.0).
 <!-- /gen:stages -->
 
 **What the validate stage computes.** For every gene list read from a published source (the lists of
@@ -791,7 +800,39 @@ rows named); `validation/metrics.json` holds the counts with their cuts stated i
 Genotype data are in `xref/genotype/`. Full text: [validation.md](validation.md).
 
 <!-- gen:params validate -->
-Parameters of stage `validate`: no Param record yet (package validate-genotype has not landed).
+Parameters of stage `validate` (`schema.param`; 29 records):
+
+| name | value | unit | definition |
+|---|---|---|---|
+| `ARM_BLOCK_BYTES` | 80 | bytes | need(): bytes held per row of an arm_gene_list_cos compute block (measured) |
+| `ARM_BLOCK_ROWS` | 65536 | rows | arm_gene_list_cos: rows computed at once (memory only) |
+| `ARM_FILE_ROW_BYTES` | 17 | bytes | need(): bytes per arm_gene_list_cos row in the file (measured) |
+| `ARM_GROUP_BYTES` | 300 | bytes | need(): bytes held per row of an arm_gene_list_cos row group being written: the frame, the Arrow table and the parquet writer's buffers (measured RSS) |
+| `ARM_GROUP_ROWS` | 262144 | rows | arm_gene_list_cos: rows per row group of the file (at least one token's rows) |
+| `AUROC_CUT` | 0.6 | AUROC | metrics counts: lists with auroc_cos >= AUROC_CUT |
+| `ENR_CELL_BYTES` | 40 | bytes | need(): bytes per module unit x list of the enrichment phase (overlap, log10_p, BH copies, log10_q) |
+| `ENR_ROW_BYTES` | 800 | bytes | need(): bytes per enrichment row while the rows are built and sorted (measured) |
+| `ENR_TABLE_ROW_BYTES` | 300 | bytes | need(): bytes per enrichment row of the table kept for the later phases |
+| `LINEAGE_CORE` | 0.5 | share | a line is a core line of a module when at least this share of the members are not low there |
+| `LINE_PERM` | 2000 | arrangements | line controls: exact enumeration when C(n, k) - 1 <= LINE_PERM, else LINE_PERM random arrangements |
+| `MAP_MIX_K` | 5 | tokens | nearest map neighbours per token in map_mixing |
+| `MOD_TOP_DD` | 10 | drug-doses | module x class: drug-doses counted among the module's MOD_TOP_DD largest (smallest) module_pooled_z |
+| `MOD_TOP_GENES` | 8 | tokens | members per arm in the top_plus / top_minus columns of modules.csv |
+| `MOD_Z` | 3.0 | z | module x class: drug-doses of the class with module_pooled_z >= MOD_Z (<= -MOD_Z) are counted |
+| `NAME_CHARS` | 60 | characters | report: list and class names longer than this are shown as their first NAME_CHARS - 1 characters and an ellipsis |
+| `NB_TABLE_MAX` | 200 | rows | report section 4: drug-dose pairs shown by share |
+| `NULL_SETS` | 200 | sets | random token sets per list size for the random-set p of a list |
+| `PAIR_BLOCK_MAX` | 256 | lists | lists per compute block of set_pairs (memory only) |
+| `PAIR_ROW_BYTES` | 64 | bytes | need(): bytes per set_pairs row |
+| `P_RANDOM_CUT` | 0.05 | p | metrics counts: lists with random-set p <= P_RANDOM_CUT |
+| `RANDOM_PAIRS` | 20000 | pairs | random token pairs of the background distribution of cosines |
+| `REPORT_LISTS` | 12 | rows | report section 1: lists shown per source |
+| `REPORT_MODULES` | 20 | rows | report section 5: modules shown by n_genes |
+| `REPORT_PAIRS` | 25 | rows | report sections 2 and 6: pairs shown |
+| `REPORT_ROWS` | 25 | rows | report sections 3, 7, 8: rows shown per table |
+| `SET_TOP_DD` | 5 | drug-doses | drug-doses per list in the dd_up / dd_down columns |
+| `ULT_CELL_BYTES` | 125 | bytes | need(): bytes per genotype unit x list of the unit_list_tests phase (measured) |
+| `X_ROWS_PER_TOKEN` | 400 | rows | need(): arm_gene_list_cos rows per token when the inputs are not there to count them |
 <!-- /gen:params -->
 
 ### 2.12 Surfaces and look-ups: vault, map, explorer, look-ups, dossier
@@ -983,7 +1024,7 @@ id, and `plan/deliveries/<package>.md` gives its tests and their counts. Sizes m
 | comparisons | `tahoemap/comparisons.py` | 1 | 2.0.0 |
 | reference | `tahoemap/reference.py` | 4 | 2.0.0 |
 | xref | `tahoemap/xref.py` | 1 | 2.0.0 |
-| validate | `tahoemap/validate.py` | 9 | e1e107c (legacy) |
+| validate | `tahoemap/validate.py` | 10 | 2.0.0 |
 | vault | `tahoemap/vault.py` | 9 | e1e107c (legacy) |
 | map | `tahoemap/html_map.py` | 11 | e1e107c (legacy) |
 | explorer | `tahoemap/explorer.py` | 4 | e1e107c (legacy) |
