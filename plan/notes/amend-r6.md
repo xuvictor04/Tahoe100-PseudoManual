@@ -47,3 +47,4 @@ deferred to round 9. Not landed owners: comparisons--5, -6, validate-genotype--8
   Flags lines). Fixed (2f6dcc55: surfaces.comparisons_lines_count, used by surfaces._c and vault._comparisons). All
   runs killed and restarted at 20:28 on 2f6dcc55: inv1 (R,P,N,K; work inv), inv2 (K:options,D,S,X,chunks:min,
   chunks:7; work inv2), inert1 (work inert), rt1 (run_tests). Old logs in amend-r6-logs/old.
+- 21:07 runs in progress (bases done ~20:53; first variants running). run_tests: pipeline, explorer_command_line FAIL (known).
