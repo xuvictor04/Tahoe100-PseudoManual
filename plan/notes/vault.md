@@ -107,3 +107,4 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/vault
   frontmatter token_id lines and 2,424 table rows differ only by the token id (mapped back they are equal: vault--1
   b); 12 rows of tie-group members (member table, index rows: vault--1 c, extended to index rows). No other DIFF.
 - 09:46 invariance D PASS (OPTION 35); inert min_cells PASS (OPTION 4).
+- 10:06 invariance S PASS (SAME 4263, DIFF 0).
