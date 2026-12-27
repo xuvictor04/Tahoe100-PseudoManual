@@ -145,3 +145,11 @@ Clean base worktree for comparisons: /tmp/claude-0/s/755430931814/scratchpad/wt/
 ## Independent review
 - 14:20 review started (head 29926ff6). Scratch: /tmp/claude-0/s/755430931814/scratchpad/review/validate-genotype/.
   Fixture output reused: W/rt2/out_seed0 (code at 2e31df22 = head code). Findings so far: none yet.
+- 14:25 findings so far (evidence in review scratch scripts/):
+  - MAJOR arm_gene_list_cos at real size: synthetic G 62,713, S 4,100 (149k memberships), M 235, n_v 40k:
+    20.8 M rows, +2.66 GB RSS in the arm phase, 319 MB parquet; need() says validate 0.309 GB (phase R 0.065 GB),
+    disk entry 0.019 GB (bound 0.075). Quarter size: 2.8 M rows, +415 MB. Spec 2.9 column temporaries
+    (validation/_tmp/arm_gene_list_cos, tmp_bytes) not implemented: all rows held as pandas frames, concat, sort.
+  - MAJOR genotype time: one Monte Carlo unit (both test_groups calls, 4 kinds) = 1.75-2.15 s at G 1,222, L 18;
+    linear in targets; real G 62,713 -> ~100 s/unit x 460 units ~ 12 h (L 50 adds more) vs N06 bound 60 min;
+    delivery section 7 extrapolates 4.0 min (ignores the G factor).
