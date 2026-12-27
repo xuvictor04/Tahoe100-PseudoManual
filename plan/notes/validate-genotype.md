@@ -314,3 +314,6 @@ Clean base worktree for comparisons: /tmp/claude-0/s/755430931814/scratchpad/wt/
   blank,random:1,extreme started (W/inert2, log W/logs/inert4.log); old W/inert, W/inv, W/rt, o1-o3 removed (disk).
   Delivery sections 8, 9 (D7 corrected, D8-D10 new), 10b, 12 (review responses) written; section 6 waits for the
   suites.
+- 15:37 added test_xref_genotype::unit_time_model (5eb9eb6b; on the loaded machine 1.73 ms per gene target, about
+  13.9 h for 460 units). Suites running: run_tests at its test_contract output phase; invariance and inert bases
+  done (12.1 min each, peak 1.14-1.15 GB).
