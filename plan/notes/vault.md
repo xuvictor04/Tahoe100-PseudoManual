@@ -354,3 +354,7 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/vault
   6,128), 0.021-0.023 s per gene, but the single-row-group test tables make memory grow with the file (+0.37 GB at
   6,128): vault--3 asks for row groups <= 250k rows and a target index. test_contract --out W/fix/out started (log
   W/fix/logs/contract_out.log). Reruns: 7 of 19 vault runs done at 14:25.
+- 14:27 compare (vault stage, fix code) on the kept outputs: P DIFF 1,214 (token_id lines, vault--1 b; per-file line
+  counts identical to the delivered P report: 3,645 lines), D PASS (OPTION 14), S PASS, R DIFF 0 + MISSING 19/19
+  (vault--1 a), K:options DIFF 20 (run_id vault--5, 18 line notes vault--1 a, M28.canvas vault--1 d) + MISSING 1/1:
+  every count as delivered, no new DIFF. Waiting: N, K, inert modes.
