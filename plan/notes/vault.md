@@ -152,3 +152,4 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/vault
 - 12:58 6k vault run at 3,558 of ~6,300 notes (peak so far ~0.95 GB RSS); no new finding.
 - 13:06 6k vault run at 4,329 notes; RSS ~0.95 GB.
 - 13:13 6k vault run at 5,039 notes.
+- 13:19 6k vault run at 5,569 notes.
