@@ -21,3 +21,5 @@ deferred to round 9. Not landed owners: comparisons--5, -6, validate-genotype--8
   numeric_clean:xref_marks PASS) committed. Dev OUT vault stage crashed (code edited mid-run): rerun vault later.
 - 19:24 vault--3 WIP committed (comparisons_view dossier_sections, Flags lines, twins); verifying against the old
   module (scratch tools amend-r6-tools/cv_compare.py; tahoemap/_cv_old_tmp.py in the worktree is a scratch copy, never commit).
+- 19:28 vault--3: block text equals the old module's (row_text of the old module): 1222 genes, 283 dd, 18 lines,
+  0 differ; blocks 26.2 s vs old 157.3 s. Checks view_blocks, view_flags_twins added (running).
