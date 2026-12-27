@@ -84,3 +84,9 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/vault
 - 08:10 invariance N: DIFF 1 (vault/Modules/M28.canvas: node of a ';'-joined symbol run mapped in another part
   order; canvas compare lacks norm_runs: vault--1 (d) added), RULE 1415, MISSING 19 + 19 (vault--1 a). Inert random:1
   PASS (DIFF 0, flag units changed 318).
+- 08:40 invariance K (61275146): DIFF 19 = 18 line notes (file names by cell_name paired wrongly in K: vault--1 a) +
+  M28.canvas (vault--1 d); MISSING 1 + 1 (';' symbol titles). Inert extreme PASS (DIFF 0, changed 241).
+  Line note frontmatter printed a repeated depmap_id column as a Series (surfaces._lines repeats the label column):
+  fixed (88755e1c). Runs restarted 08:41 on 88755e1c: invariance P,D,S,X,chunks:min,chunks:7,K:options (log
+  inv_rest.log; R, N, K reports of 61275146 kept in W/inv/*_61275146), inert min_cells + 3 option modes (log
+  inert_rest.log). Request vault--5 (surfaces.run_id hashes exclude_plates labels: K:options run_id).
