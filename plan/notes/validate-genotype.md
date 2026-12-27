@@ -107,3 +107,9 @@ Clean base worktree for comparisons: /tmp/claude-0/s/755430931814/scratchpad/wt/
   report's marks. Checked locally: the base-like and R-like reports now hold 251 xref spans each (before: a
   different count), and a self-comparison of the whole output gives 1,093 SAME, 0 DIFF, 0 EXTRA.
 - 09:19 both suites restarted again (logs W/logs/invariance4.log, W/logs/inert3.log).
+- 10:07-10:28 fourth suite run: R PASS (SAME 3215, DIFF 0, XREF_LABEL 309); inert blank, random:1, extreme PASS
+  (flag units changed 256, 357, 275). N and K FAIL with the same 6-7 units: the `set_dd_*` arrays, whose FileSpecs
+  carried no `label_rule`, so an xref unit that differs in N or K was DIFF instead of RULE; the arrays are means
+  over the list's matched tokens, and in N and K the symbols the lists are matched by are renamed (the published
+  lists of data/gene_set_lists.json are not). Fixed at 10:10 (`_varr(..., rule=_LIST_RULES)`); a label rule changes
+  no output, so the suite kept running and N and K are rerun at the end.
