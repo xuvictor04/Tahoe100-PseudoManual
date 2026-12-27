@@ -73,3 +73,6 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/vault
   fails); stage info bytes_total follows the flag text. Runs stopped; fixes: no '|' in cells ('&#124;'; links as
   'key [[target]]'), cross-reference flags on 'Cross-reference flags' lines (flag and xref marks), frontmatter
   xref_flags, bytes_total left out of the stage info.
+- 06:49 (61275146) fixes in; invariance (W/inv), inert (W/inert, --keep) and run_tests (W/rt, log run_tests2.log)
+  restarted on 61275146. test_scale --genes 6122 (W/scale6k) still running its inputs (graph at 06:47); its vault stage
+  will run on 61275146. Simulated compare_text on a new gene note: inert SAME, R SAME + XREF_LABEL.
