@@ -67,3 +67,7 @@ deferred to round 9. Not landed owners: comparisons--5, -6, validate-genotype--8
   obj/amend-r6 (8975d50c) staged on finalized 06b13c7f (59 files); py_compile 97 files 0 errors; main run_tests
   started (main_rt.log, work /tmp/tahoemap_test_86dd6940). Worktree runs left: S, chunks:min, chunks:7, inert
   min_cells and :options modes, rt1 tail.
+- 23:48 worktree: S PASS (SAME 5000), inert min_cells PASS. Main (staged squash): static 31 checks PASS 21 FAIL 1
+  (deprecated 10) LEGACY 9; test_docs --regenerate 0 changed; added lines 1565: 0 long, 0 model names; main_rt
+  (pipeline + explorer_command_line known FAILs so far); main_inv1 (R,N,K,P,K:options; work amend-r6-work/main_inv),
+  main_inv2 (--reuse-base, D,X,S,chunks:min,chunks:7; base reused), main_inert (work main_inert).
