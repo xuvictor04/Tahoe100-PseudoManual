@@ -59,3 +59,7 @@ deferred to round 9. Not landed owners: comparisons--5, -6, validate-genotype--8
 - 22:25 inert random:1 PASS (SAME 4493, changed 358); invariance K:options PASS (SAME 4836, RULE 1807, DIFF 0; manifest
   run_id SAME; 18 line notes SAME). run_tests FAILs so far: pipeline, explorer_command_line, deprecated_unused (10,
   pre-existing), schema_complete (explorer.tmp), lists_off_on x2 (known).
+- 22:45 invariance R PASS (SAME 4710, XREF_LABEL 1663, DIFF 0), D PASS (OPTION 37), N PASS (RULE 1561); inert extreme
+  PASS (changed 276). Remaining: K, X, S, chunks:min, chunks:7; inert min_cells and the :options modes; run_tests.
+- 22:50 run_tests showed test_harness::warn_list FAIL (NON_REQUIRED_WARN named the deleted RIBI block): emptied
+  (8975d50c), status_mapping uses a toy entry; both PASS standalone.
