@@ -141,3 +141,6 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/vault
   no `flags` column; registry cmp_* ids set: resp_test_flagged_dd_share_ge 77,697 ...): added to V-3.
   Draft review: /tmp/claude-0/s/755430931814/scratchpad/review/vault/review.md (V-1..V-6). Waiting: 6k vault run
   (peak), test_vault on the base copy.
+- 12:48 test_vault on the base copy: 23 PASS, 1 SKIP (genotype). V-3 extended: module member lists (423 of 675 rows
+  with a gene id) and module pooled z lists (all 24,500 rows with a dd id) show no Flags. need() at REAL_DIMS:
+  8.94 GB (comparisons 8.35), disk 2.43 GB. X2 frame 36 B/row at G 6,128 (need counts 100 B: fine).
