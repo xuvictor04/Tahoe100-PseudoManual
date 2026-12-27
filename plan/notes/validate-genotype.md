@@ -113,3 +113,15 @@ Clean base worktree for comparisons: /tmp/claude-0/s/755430931814/scratchpad/wt/
   over the list's matched tokens, and in N and K the symbols the lists are matched by are renamed (the published
   lists of data/gene_set_lists.json are not). Fixed at 10:10 (`_varr(..., rule=_LIST_RULES)`); a label rule changes
   no output, so the suite kept running and N and K are rerun at the end.
+- 11:40 inert: 7 PASS, 0 FAIL (every mode; the flag layer changes in each).
+- 12:16 invariance (first pass): R, P, D, S, X, chunks:min, chunks:7 PASS; N, K, K:options FAIL. Causes, all
+  declarations: the `set_dd_*` arrays had no label rule; the suite drug classes follow `drug_name_keys` (K:options:
+  classes, module_classes, drug_class_check, metrics); the suite hotspot definitions follow the gene names, which
+  moves a kind-7 definition and the whole unit order (K:options: definitions, units, every test array, organ_groups,
+  unit_list_tests). Declared: a new LabelRule `genotype_hotspot_names`, the rule family `_JL = (line_metadata_join,
+  genotype_hotspot_names)` on every genotype unit and array, `row_rule` on definitions, units, organ_groups and
+  unit_list_tests, `_CLASS_RULES` on the class tables and the metrics class keys, and the list rules on the
+  enrichment tie columns.
+- 12:59 N PASS (SAME 3311, RULE 207), K PASS (SAME 3319, RULE 197), K:options PASS (SAME 3348, RULE 446). The whole
+  invariance acceptance passes.
+- 12:59 a final `run_tests.py --seed 0` started in W/rt2 with the current code.
