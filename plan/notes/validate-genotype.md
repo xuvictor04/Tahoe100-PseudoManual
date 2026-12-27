@@ -53,3 +53,32 @@ Clean base worktree for comparisons: /tmp/claude-0/s/755430931814/scratchpad/wt/
 - `python3 tests/test_validate_rules.py --out W/o1`: 25 PASS, 2 FAIL (report_marks, legacy_units_header_only:
   both fixed afterwards), 2 SKIP (planted_*: same data).
 - `python3 tests/test_contract.py --out W/o1 --only schema_complete,twins,keys`: PASS (686 files, 19 TWIN_NAMES).
+
+## Progress log (continued)
+- 07:19 `run_tests.py --seed 0` finished (2.2 h under heavy load): 305 PASS, 16 FAIL, 211 SKIP, 13 LEGACY, 3 RETIRED,
+  0 RETIRED_PENDING. test_validate_rules 28 PASS / 1 FAIL (report_marks: a return-value bug of the check, fixed),
+  test_xref_genotype 14 PASS / 1 FAIL (planted_genotype: rule-caused, see below). Of the other 14 FAILs, 12 are the
+  known pre-existing ones (the explorer stops at step D: request tables--1; core--final / contract--final
+  deprecated names; test_docs regenerate; test_harness::compare_memory; test_xref::stage_memory) and 2 were stale
+  static results (ft_scan, one_definition, imports_resolve were fixed between the run's static phase and its end;
+  rerun standalone: PASS / LEGACY only).
+- 07:21 fixed from that run: the suite-list wording of 4 column definitions (test_contract::lists_off_on reads a Col
+  whose definition names a suite list as "its values come from one" and wants the column empty without the option;
+  `sets.source`, `sets.source_code`, `classes.class_source` and `definitions.source` now describe the suite source
+  without naming it), `report_marks` returning a list, `row_rule` on the files whose row set follows a label rule
+  (enrichment, arm_gene_list_cos: symbol_tokens; classes, module_classes, drug_class_check: xref; line_controls:
+  drug_name_keys), the empty-list paths of `enrichment` and `sets_table` (variants R, N and K match no list token:
+  the published lists of data/gene_set_lists.json are not relabelled).
+- 07:22 the first invariance suite was stopped and restarted (W/inv, log W/logs/invariance2.log): its base ran before
+  the parameter renames (MIX_K -> MAP_MIX_K, BYTES_PAIR_ROW -> PAIR_ROW_BYTES, SOURCES -> LIST_SOURCES) and the
+  reworded definitions, so every variant showed the same 74 EXTRA info.json parameter keys and the README text
+  difference. Rule for the rest of the build: no change under tahoemap/ while a suite runs.
+- 07:22 inert suite started (W/inert, log W/logs/inert.log), 7 modes.
+
+## Rule-caused acceptance failure
+- `test_xref_genotype::planted_genotype` (spec 8.2): the KRAS codon-12 unit (6 alt lines, exactly the planted lines)
+  has the largest and second largest |T| of all 283 drug-doses in `selectivity/` at the two planted drug-doses, but
+  its p is at the permutation floor log10(1/(PERMS + 1)) = -2.303 (comparisons' PERMS = 200 over C(14, 6) = 3,003
+  arrangements), so the BH q over the definition family (224 units x 283 drug-doses) cannot reach Q_CUT = 0.1
+  (log10_q 0.0) and `log10_q_unit` is -0.414. The planted signal is found (rank 1 and 2 of 283); the spec's q
+  expectation is unreachable with the landed PERMS at fixture width. Reported as rule-caused, not fixed by tuning.
