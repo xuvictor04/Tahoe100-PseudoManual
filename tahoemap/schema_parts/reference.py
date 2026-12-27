@@ -348,6 +348,12 @@ MOLECULES = _fs(f"{RD}/chembl_molecules.parquet", "parquet",
                     _x("atc_codes", "string", "ATC codes, '|'-joined")],
                 keys=("chembl_id",))
 
+def _rec(name, dtype, definition):
+    """A record-content column of chembl_drug_targets.parquet: the record a key (drug_rank, record) holds is a record of
+    a candidate parent the drug-name rules found, so the column carries those rules (request xref--5)."""
+    return _x(name, dtype, definition, label_rule=_DRUG_NAME_RULES)
+
+
 TARGETS = _fs(f"{RD}/chembl_drug_targets.parquet", "parquet",
               "every ChEMBL action-and-target record of every candidate parent of a drug", [
                   _DRUG_RANK_REF,
@@ -355,22 +361,22 @@ TARGETS = _fs(f"{RD}/chembl_drug_targets.parquet", "parquet",
                      label_rule=_DRUG_NAME_RULES),
                   _x("parent_chembl_id", "string", "the candidate parent", label_rule=_DRUG_NAME_RULES),
                   _x("parent_chosen", "bool", "the parent is the drug's chembl_parent", label_rule=_DRUG_NAME_RULES),
-                  _x("mec_id", "int64", "ChEMBL record id (-1 when the snapshot holds none)"),
-                  _x("moa_text", "string", "the record's action text field as ChEMBL gives it"),
-                  _x("action_type", "string", "ChEMBL action_type"),
-                  _x("target_chembl_id", "string", "ChEMBL target id"),
-                  _x("target_pref_name", "string", "ChEMBL target pref_name"),
-                  _x("target_type", "string", "ChEMBL target_type"),
-                  _x("target_organism", "string", "ChEMBL target organism"),
-                  _x("human", "bool", "target_organism is 'Homo sapiens'"),
-                  _x("accessions", "string", "UniProt accessions of the target components, ';'-joined"),
+                  _rec("mec_id", "int64", "ChEMBL record id (-1 when the snapshot holds none)"),
+                  _rec("moa_text", "string", "the record's action text field as ChEMBL gives it"),
+                  _rec("action_type", "string", "ChEMBL action_type"),
+                  _rec("target_chembl_id", "string", "ChEMBL target id"),
+                  _rec("target_pref_name", "string", "ChEMBL target pref_name"),
+                  _rec("target_type", "string", "ChEMBL target_type"),
+                  _rec("target_organism", "string", "ChEMBL target organism"),
+                  _rec("human", "bool", "target_organism is 'Homo sapiens'"),
+                  _rec("accessions", "string", "UniProt accessions of the target components, ';'-joined"),
                   _sym("target_symbols", "HGNC approved symbols of those accessions (HGNC uniprot_ids), ';'-joined",
                        rule=R_HGNC, key_list=";"),
                   _cols("target_cols", "tokens reached by target_symbols (symbol_tokens)", rule=(R_SYMBOL, R_HGNC)),
-                  _x("direct_interaction", "string", "ChEMBL direct_interaction as text ('' none)"),
-                  _x("binding_site", "string", "ChEMBL binding site text, as given"),
-                  _x("refs", "string", "every reference of the record, 'type:id', '|'-joined"),
-                  _x("n_refs", "int16", "references of the record")],
+                  _rec("direct_interaction", "string", "ChEMBL direct_interaction as text ('' none)"),
+                  _rec("binding_site", "string", "ChEMBL binding site text, as given"),
+                  _rec("refs", "string", "every reference of the record, 'type:id', '|'-joined"),
+                  _rec("n_refs", "int16", "references of the record")],
               keys=("drug_rank", "record"), row_rule=R_CHEMBL)
 
 _SRC = "sources.*"

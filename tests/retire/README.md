@@ -1,6 +1,6 @@
 # tests/retire: retiring legacy test blocks
 
-The legacy test files (`tests/checks.py`, `test_fix_back.py`, `test_direction.py`, `test_surfaces.py`,
+The legacy test files (`tests/checks.py`, `test_fix_back.py`, `test_surfaces.py`,
 `test_explorer.py`, `test_explorer_browser.py`, `test_export.py`, `test_windows.py`) run as blocks. Every block id is
 listed in `blocks.tsv` (written by `python3 tests/run_tests.py --list-blocks --write`; `test_harness::blocks_inventory`
 keeps it equal to the code). A package that changes what a block asserts retires the block here and replaces it with a

@@ -504,6 +504,7 @@ class Ctx:
         self.options = {"base": _stamp_options(base), "var": _stamp_options(var)}
         self.flag_sources = _flag_sources(specs) if flag_sources is None else dict(flag_sources)
         self.xref_flag = ""                             # scope of the file being compared (_xref_flag_scope)
+        self.xref_flag_rule = ""                        # its RULE text in N and K (request xref--4)
         self.gene_labels = gene_labels                  # toy outputs: callable(out) -> [(col, label)]
         self._tie_maps = {}
         self._runs_rx = False
@@ -591,19 +592,32 @@ def _flag_file_id(rel):
     return None
 
 
+XREF_FLAG_SOURCES = {"R": ("xref:",), "X": ("xref:",), "N": ("xref:", "suite_list:"), "K": ("xref:", "suite_list:")}
+
+
 def _xref_flag_scope(ctx, spec, rel):
-    """Request reference--5 (contract 4.2, 5.6.3, 5.7): in variants R and X, 'file' for a flag file (mask, record
-    columns and rows) whose registry source starts with 'xref:' (flags computed from cross-reference matches, which
-    the unrelabelled reference cache answers differently); 'flag' for a file of a package (part) that has such flags:
-    its flag-role columns (the flag_ids written from those masks by the part's FLAG_UNIT_WRITERS, the tallies); ''
-    otherwise. Both give XREF_LABEL on difference (decide); N, K, P, D, S and chunks compare them as before."""
-    if ctx.mode != "invariance" or ctx.v0 not in ("R", "X") or not ctx.flag_sources:
+    """Flags computed from cross-reference matches (contract 4.2, 5.6.3, 5.7): 'file' for a flag file (mask, record
+    columns and rows) whose registry source starts with one of the prefixes of the variant (XREF_FLAG_SOURCES); 'flag'
+    for a file of a package (part) that has such flags: its flag-role columns (the flag_ids written from those masks
+    by the part's FLAG_UNIT_WRITERS, the tallies); '' otherwise. Request reference--5: in R and X (source 'xref:'; the
+    unrelabelled reference cache answers the matches differently) both give XREF_LABEL on difference. Request
+    xref--4: in N and K (sources 'xref:' and 'suite_list:'; the matches are made by label rules: published-list
+    members by symbol, the Tahoe target text split into symbols, the name look-ups) both give RULE, the rule named in
+    ctx.xref_flag_rule (the flag id; for a 'flag' scope the package's flags). P, D, S, chunks and the inert modes
+    compare them as before."""
+    ctx.xref_flag_rule = ""
+    pre = XREF_FLAG_SOURCES.get(ctx.v0) if ctx.mode == "invariance" else None
+    if not pre or not ctx.flag_sources:
         return ""
     fid = _flag_file_id(rel)
     if fid is not None and fid in ctx.flag_sources:
-        return "file" if ctx.flag_sources[fid][0].startswith("xref:") else ""
+        if ctx.flag_sources[fid][0].startswith(pre):
+            ctx.xref_flag_rule = fid
+            return "file"
+        return ""
     pkg = _g(spec, "package", "")
-    if pkg and any(src.startswith("xref:") and part == pkg for src, part in ctx.flag_sources.values()):
+    if pkg and any(src.startswith(pre) and part == pkg for src, part in ctx.flag_sources.values()):
+        ctx.xref_flag_rule = f"flags of package {pkg} from sources {', '.join(p + '*' for p in pre)}"
         return "flag"
     return ""
 
@@ -638,6 +652,8 @@ def decide(ctx, col, differs, flag_changed_note=False):
         if role == "xref" and ctx.v0 in ("R", "X"):
             return "XREF_LABEL", ""
         if ctx.xref_flag == "file" or (ctx.xref_flag == "flag" and role in FLAG_ROLES):
+            if ctx.v0 in ("N", "K"):                    # flags of label-rule matches in N and K (xref--4)
+                return "RULE", ctx.xref_flag_rule
             return "XREF_LABEL", ""                     # flags of an xref source in R and X (reference--5)
         if role == "option_record" and ctx.v0 == "D" and _g(col, "option", "") in ("vehicle", "*"):
             return "OPTION", ""
@@ -1272,6 +1288,8 @@ def compare_table(ctx, spec, rel, pb, pv, rep):
             st = "RULE"
         elif rr and ctx.mode == "invariance" and ctx.v0 == "R":
             st = "XREF_LABEL"
+        elif ctx.xref_flag == "file" and ctx.v0 in ("N", "K"):     # rows of such a flag's record (xref--4)
+            st, rr = "RULE", ctx.xref_flag_rule
         elif ctx.xref_flag == "file":                   # rows of an xref flag's record in R and X (reference--5)
             st = "XREF_LABEL"
         first = [key_of(kb, i) for i in only_b[:FIRST]] + [key_of(kv, i) for i in only_v[:FIRST]]
@@ -1279,6 +1297,9 @@ def compare_table(ctx, spec, rel, pb, pv, rep):
                 f" first keys: {first[:FIRST]}", rule=rr if st == "RULE" else "")
     elif nb == 0 and nv == 0:
         rep.add(rel, "rows", "key", "SAME", "no rows in either run")
+    tied = None
+    if ctx.mode == "invariance" and any(_g(cols[c], "role", "") == "xref" for c in present):
+        tied = _tied_key_rows(ctx, cols, keys, kb, kv, ib, iv)
     for c in present:
         col = cols[c]
         if composed_excluded(ctx, col) and c not in kb:
@@ -1306,15 +1327,62 @@ def compare_table(ctx, spec, rel, pb, pv, rep):
         bad, mr, nbit = values_compare(aa, bb, dt, s)
         differs = bool(np.any(bad)) or gdiff
         status, rule = decide(ctx, col, differs)
+        tie_note = ""
+        if status == "DIFF" and tied is not None and _g(col, "role", "") == "xref" and not gdiff and \
+                not np.any(np.asarray(bad, dtype=bool) & ~tied[0]):
+            status = "EXCLUDED_LABEL"                   # request xref--6: one tied member's identity
+            groups = sorted({g for i in np.nonzero(bad)[0] for g in tied[1](i)})[:FIRST]
+            tie_note = (f"; every differing row has a key that is the representative of a gene tie group of more "
+                        f"than one token (tie groups {', '.join(f'{g} ({tied[2][g]} tokens)' for g in groups)}): "
+                        f"the xref value of one member, tie-ambiguous ({TIE_AMBIGUOUS_NOTE})")
         if _g(col, "role", "") in FLAG_ROLES and differs:
             rep.flag_units_changed += 1
         detail = ""
         if differs:
             w = np.nonzero(bad)[0][:FIRST]
             detail = f"{int(np.sum(bad))} of {len(bad)} rows differ; first: " + "; ".join(
-                f"{_shortkey(key_of(kb, ib[i]))}: {_short(aa[i])} vs {_short(bb[i])}" for i in w) + group_note
+                f"{_shortkey(key_of(kb, ib[i]))}: {_short(aa[i])} vs {_short(bb[i])}" for i in w) + group_note + \
+                tie_note
         rep.add(rel, c, _g(col, "role", ""), status, detail, mr, nbit, rule)
         del aa, bb, bad
+
+
+TIE_AMBIGUOUS_NOTE = "request xref--6"
+
+
+def _tied_key_rows(ctx, cols, keys, kb, kv, ib, iv):
+    """Request xref--6 (contract 5.6.2 steps 4-6): the aligned rows (ib, iv) whose mapped gene key (a key column of
+    entity gene) is, in either run, the representative of a gene tie group of more than one token. Such a row holds
+    one member of the group (the member a pair set picked by col, or the order of a tied pair), so an xref-role column
+    that carries that member's identity (a genome position, a sided column) is tie-ambiguous there. -> (mask over the
+    aligned rows, i -> the tie representatives of row i, {representative: group size}), or None without such keys."""
+    gk = [k for k in keys if _g(cols[k], "entity", "") == "gene" and np.asarray(kb[k]).dtype.kind in "iu"]
+    if not gk:
+        return None
+    sizes, multi = {}, {}
+    for side in ("base", "var"):
+        try:
+            r = ctx.rep(side, "gene")
+        except LookupError:
+            return None
+        if r is None:
+            multi[side] = np.zeros(0, dtype=np.int64)
+            continue
+        u, n = np.unique(np.asarray(r).astype(np.int64), return_counts=True)
+        multi[side] = u[n > 1]
+        for g, k in zip(u[n > 1].tolist(), n[n > 1].tolist()):
+            sizes[int(g)] = max(sizes.get(int(g), 0), int(k))
+    if not sizes:
+        return None
+    mask = np.zeros(len(ib), dtype=bool)
+    for k in gk:
+        a, b = np.asarray(kb[k]).astype(np.int64)[ib], np.asarray(kv[k]).astype(np.int64)[iv]
+        mask |= np.isin(a, multi["base"]) | np.isin(b, multi["var"])
+
+    def groups_of(i):
+        return [int(np.asarray(kb[k])[ib[i]]) for k in gk if int(np.asarray(kb[k])[ib[i]]) in sizes] + \
+            [int(np.asarray(kv[k])[iv[i]]) for k in gk if int(np.asarray(kv[k])[iv[i]]) in sizes]
+    return mask, groups_of, sizes
 
 
 def _excluded_by_role(ctx, col):
@@ -1827,6 +1895,48 @@ def _map_json_path(ctx, col, path):
     return ".".join(inv.get(s, s) if p == "*" else s for p, s in zip(pat, segs))
 
 
+PLATE_OPTION_KEYS = ("exclude_plates", "unreliable_plates")    # options whose values are plate labels (xref--8)
+
+
+def _plate_option_value(ctx, path, val):
+    """The variant's value of a JSON key that holds an option naming plates (`--exclude-plates` or its legacy
+    alias: a comma-separated string or a list, in run_options.json, a stamp's options or the record a stage returned),
+    each plate label mapped variant -> base through the plate map (request xref--8: K:options gives the variant the
+    variant's label of the base's plate)."""
+    segs = [x for x in path.split(".") if not x.isdigit()]
+    inv = ctx.inv.get(("plate", "plate_label")) if ctx.mode == "invariance" else None
+    if not inv or not segs or segs[-1] not in PLATE_OPTION_KEYS:
+        return val
+    if isinstance(val, str):
+        return ",".join(p.replace(p.strip(), inv.get(p.strip(), p.strip())) if p.strip() else p
+                        for p in val.split(","))
+    if isinstance(val, list):
+        return [inv.get(x, x) if isinstance(x, str) else x for x in val]
+    return val
+
+
+def _rows_follow(ctx, rep, rel, keys):
+    """A stage stamp's differing keys that are all row counts `info.rows.<file>` of files of the stage whose `rows`
+    unit this report already gives RULE or XREF_LABEL: (status, rule) for the stamp unit (a count follows the rows
+    it counts; request xref--8); None when any differing key is another key or counts rows compared otherwise."""
+    if ctx.mode != "invariance" or not keys or not (rel.startswith("stages/") and rel.count("/") == 1):
+        return None
+    stage = os.path.splitext(rel.split("/", 1)[1])[0]
+    folder = STAGE_DIRS.get(stage, stage)
+    rows = {os.path.splitext(u.file)[0]: u for u in rep.units if u.unit == "rows"}
+    found = []
+    for k in keys:
+        if not k.startswith("info.rows.") or k.count(".") != 2:
+            return None
+        name = os.path.splitext(k.split(".", 2)[2])[0]
+        u = rows.get(f"{folder}/{name}")
+        if u is None or u.status not in ("RULE", "XREF_LABEL"):
+            return None
+        found.append(u)
+    st = "RULE" if any(u.status == "RULE" for u in found) else "XREF_LABEL"
+    return st, "; ".join(f"rows of {u.file}" + (f": {u.rule}" if u.rule else "") for u in found)
+
+
 def compare_json_obj(ctx, spec, rel, ob, ov, rep):
     cols = list(_g(spec, "columns", ()) or ())
     fb, fv = flatten_json(ob), flatten_json(ov)
@@ -1841,6 +1951,8 @@ def compare_json_obj(ctx, spec, rel, ob, ov, rep):
             mp = _map_json_path(ctx, c, path) if side == "var" else path
             if side == "var" and _g(c, "label_field", "") and ctx.mode == "invariance":
                 val = map_labels(ctx, "var", c, np.array([val], dtype=object))[0]
+            elif side == "var":
+                val = _plate_option_value(ctx, path, val)
             groups.setdefault(_g(c, "name"), (c, {}, {}))[1 if side == "base" else 2][mp] = val
     for side, path in extra[:FIRST]:
         rep.add(rel, path, "", "EXTRA", f"JSON key not declared (in the {side} run)")
@@ -1872,6 +1984,10 @@ def compare_json_obj(ctx, spec, rel, ob, ov, rep):
             else:
                 nbit += 1
         st, rule = decide(ctx, c, bool(bad))
+        if st == "DIFF":
+            follow = _rows_follow(ctx, rep, rel, [k for k, _x, _y in bad])
+            if follow:
+                st, rule = follow
         if _g(c, "role", "") in FLAG_ROLES and bad:
             rep.flag_units_changed += 1
         detail = (f"{len(bad)} of {len(keys)} keys differ; first: " +
@@ -2315,7 +2431,8 @@ def _compare_tree(ctx, rep, base, var, all_specs, stages, dirs, walk_all=False):
                 continue
             key = _map_rel(ctx, mm, rel) if side == "var" else rel
             out[key] = (rel, spec)
-    for key in sorted(set(matched_b) | set(matched_v)):
+    # the stage stamps last: their row counts follow the units of the files they count (_rows_follow, xref--8)
+    for key in sorted(set(matched_b) | set(matched_v), key=lambda k: (k.startswith("stages/"), k)):
         if key not in matched_v:
             rel, spec = matched_b[key]
             rep.add(rel, "*", "", "MISSING_VARIANT", "present only in the base run" + _req(spec))

@@ -155,6 +155,21 @@ SUITE_RULES = [
     {"name": "chembl_name_lookup", "kind": "word_list", "value": list(NAME_RULES),
      "e1e107c_source": "tahoemap/mechanisms.py:50; tahoemap/reference.py:958-972"},
 ]
+# rule pseudogene_name_stem (default on), applied by xref crossref to tokens of HGNC locus type 'pseudogene': the first
+# expression on the HGNC symbol (rule 1), the second on the HGNC name, case ignored (rule 3); its one definition is
+# crossref's registered parameter PSEUDOGENE_NAME_STEM, read by suite_rules() (request xref--9)
+PSEUDOGENE_RULE = {"name": "pseudogene_name_stem", "kind": "regex", "module": "tahoemap.xref_parts.crossref",
+                   "attr": "PSEUDOGENE_NAME_STEM", "e1e107c_source": "tahoemap/relations.py:374, 376, 428-439, 446-448"}
+def suite_rules():
+    """The records of reference/sources.json['suite_rules']: SUITE_RULES and the rule pseudogene_name_stem with the
+    value crossref applies (imported when the records are written: crossref imports this module)."""
+    import importlib
+    r = PSEUDOGENE_RULE
+    value = [str(x) for x in getattr(importlib.import_module(r["module"]), r["attr"])]
+    return SUITE_RULES + [{"name": r["name"], "kind": r["kind"], "value": value,
+                           "e1e107c_source": r["e1e107c_source"]}]
+
+
 EMPTY_RULES = {"classes": {}, "action_direction": {"up": [], "down": []}, "mechanism_rules": [], "atc_rules": [],
                "molecule_classes": {}, "not_members": {}, "tahoe_moa_classes": {}, "linked_targets": []}
 ANN_COLUMNS = ["col", "symbol", "ensembl_id", "hgnc_id", "hgnc_symbol", "name", "locus_group", "locus_type",
@@ -2652,7 +2667,7 @@ def run_stage(out, opts):
         recs[k].setdefault("skipped_reason", "")
     write_json({"written": _now(), "cache_dir": cache_dir, "sources": recs, "hgnc": hgnc_counts, "matched": matched,
                 "tahoe_annotation": tinfo, "chembl": {"release": str((snap or {}).get("chembl_release") or "")},
-                "suite_rules": SUITE_RULES, "summary": dict(rows), "flags": n_flags},
+                "suite_rules": suite_rules(), "summary": dict(rows), "flags": n_flags},
                os.path.join(rd, "sources.json"))
     info = {"rows": dict(rows)}
     info.update(common.stage_records(RD))

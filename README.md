@@ -174,12 +174,13 @@ Flag ids in the merged registry: 110, in 6 package parts:
 
 ## 7. Cross-references and suite lists
 
-Tahoe and ChEMBL drug annotations are xref tables written after the numbers (`xref/crossref/`); the comparison of
-the two annotations is shown as flag ids. `tahoemap/data/control_sets.json` and `tahoemap/data/drug_classes.json`
+Tahoe and ChEMBL drug annotations are xref tables joined after the numbers (`xref/crossref/drugs.parquet`,
+`xref/crossref/dds.parquet`); the comparison of the two annotations is shown as flag ids
+([docs/flags/xref.md](docs/flags/xref.md)). `tahoemap/data/control_sets.json` and `tahoemap/data/drug_classes.json`
 were compiled for this suite and are not published lists: they are suite lists, read only with `--with-suite-lists`,
 and every file and flag made from them is labelled with its source `suite_list:<list>`; without the option none
 exists (status below). This includes the drug classes, the control sets, the line controls and the
-translation-inhibitor list.
+translation-inhibitor list. Definitions: [docs/xref.md](docs/xref.md).
 Genotype records of the Tahoe cell-line metadata are joined to lines in `xref/genotype/`; a line without a record of
 a gene reads "no record". The vehicle-referenced fold change `lfc_vs_dmso` adds to the pooled lfc the mean offset of
 the plates' vehicle wells, found by the vehicle rule; the number of vehicle wells per plate is the column
@@ -237,9 +238,8 @@ Legacy scripts without a TEST dict, run by `tests/run_tests.py` as one block eac
 Legacy block files (block ids, owners and e1e107c lines: `tests/retire/blocks.tsv`; a retired block is replaced by the
 check its retire entry names):
 
-- `tests/checks.py`: 93 blocks (owners: comparisons, core, explorer-data, harness, lookups, map, space, tables,
-  validate-genotype, vault)
-- `tests/test_direction.py`: 27 blocks (owners: comparisons)
+- `tests/checks.py`: 77 blocks (owners: core, explorer-data, harness, lookups, map, space, tables, validate-genotype,
+  vault)
 - `tests/test_explorer.py`: 19 blocks (owners: explorer-data): `setup`, `t_exact_pooled`, `t_exact_lines`, `t_flags`,
   `t_drug_effects`, `t_nl_counts`, `t_records`, `t_drug_pages`, `t_drivers`, `t_new_tables`, `t_docs`, `t_complete`,
   `t_inventory`, `t_planted`, `t_determinism`, `t_sizes`, `t_memory`, `t_guard`, `t_options`
@@ -249,10 +249,9 @@ check its retire entry names):
 - `tests/test_export.py`: 14 blocks (owners: explorer-data): `basic`, `review_copy`, `too_large`, `refusals`, `force`,
   `with_effects`, `command_line`, `git_commit`, `explorer_export`, `results_readme_explorer`, `publish_end_to_end`,
   `publish_ps1_end_to_end`, `explorer_command_line`, `duplicate`
-- `tests/test_fix_back.py`: 19 blocks (owners: comparisons, map, reference, tables, validate-genotype, vault, xref):
-  `value_marks`, `per_line_rise`, `baseline_absent`, `coabsent_distance`, `changed_notes`, `dose_response_tier`,
-  `class_plural`, `selective_lines`, `unknown_mechanism`, `report_words`, `compara_progress`, `chembl_progress`,
-  `pubchem_failed`, `f2`, `f1`, `map_page`, `report`, `direction_notes`, `tahoe_fallback`
+- `tests/test_fix_back.py`: 15 blocks (owners: map, reference, tables, validate-genotype, vault, xref): `value_marks`,
+  `per_line_rise`, `dose_response_tier`, `class_plural`, `selective_lines`, `unknown_mechanism`, `report_words`,
+  `compara_progress`, `chembl_progress`, `pubchem_failed`, `f2`, `f1`, `map_page`, `report`, `tahoe_fallback`
 - `tests/test_surfaces.py`: 21 blocks (owners: explorer-data, lookups, map, validate-genotype, vault): `links_checks`,
   `map_stamp_checks`, `map_base_checks`, `map_snippet_checks`, `map_line_checks`, `map_values_checks`,
   `map_explorer_order_checks`, `validation_full_checks`, `map_direction_checks`, `map_panel_checks`,

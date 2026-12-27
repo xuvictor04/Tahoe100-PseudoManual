@@ -1,7 +1,7 @@
 FROM: xref
 TARGET FILE: tests/compare_outputs.py (row alignment and `PairRule` swaps of pair tables whose keys hold tied tokens)
 OWNER PACKAGE: harness
-STATUS: open
+STATUS: applied in amend-r5 (first alternative)
 ROUND: 5
 ITEM: contract 5.6 (keys mapped to their tie representative; rows of coinciding ids compared as whole-row multisets),
   5.7 (P: "reference, xref: all SAME"); 50-reference-xref 5.1 (gene_pairs: one row per pair of the pair sources, the
@@ -23,4 +23,12 @@ CHANGE: the fixture's gene tie group {1215..1221} (seven zero-read tokens: three
 TEST: `python3 tests/test_invariance.py --to xref --variants P`: `Report.ok()`; `test_harness` control: a toy pair
   table with a three-token tie group, one member with a sided label value, shuffled cols: no DIFF; the same with
   untied tokens: a changed sided value stays DIFF.
-ANSWER:
+ANSWER: amend-r5: tests/compare_outputs.py `_tied_key_rows` and `compare_table`: in invariance mode, an xref-role column
+  whose differing rows all have a mapped gene key (key column of entity gene) that is, in either run, the
+  representative of a gene tie group of more than one token is EXCLUDED_LABEL (counted, listed, not failing; the
+  detail names the tie groups and their sizes and 'request xref--6'); a difference in any other row keeps the unit
+  DIFF; non-xref columns as before; decide()'s XREF_LABEL / RULE come first. The status EXCLUDED_LABEL is the
+  non-failing status the request names (contract 5.6.3 defines it for composed labels; this is a second use,
+  stated in the unit's detail). tests/test_harness.py control 36 (`tied_pair_controls`, 6 cases: the tied pairs
+  give EXCLUDED_LABEL on the sided xref columns, the statistic SAME, the report ok; an untied row changed beside
+  them and the same change with untied tokens stay DIFF). Check: plan/deliveries/amendments.md, amend-r5.

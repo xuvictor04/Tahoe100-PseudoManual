@@ -107,7 +107,7 @@ generator writes 0.34 GB of data at fixture width (peak 0.96 GB, 30 s) and 0.52 
 | R | random labels for genes, drugs (vehicle kept), lines, plates and samples, in the data and the cell-line metadata only | - | all SAME after mapping | non-xref roles SAME; xref units SAME or XREF_LABEL | non-xref units SAME after mapping; xref-role units SAME or XREF_LABEL |
 | N | new names for the same entities, consistently in data, metadata, reference cache copy and truth | - | all SAME | SAME except RULE units | SAME except RULE |
 | K | existing names permuted among entities of one kind (vehicle kept), consistently everywhere | - | all SAME | SAME except RULE units | SAME except RULE |
-| K:options | as K | `--with-suite-lists --with-tahoe-de --exclude-plates <label of plate index 0>` on both sides | all SAME | SAME except RULE units | SAME except RULE |
+| K:options | as K | `--with-suite-lists --with-tahoe-de --exclude-plates <label of plate index 0>` on both sides (the variant names the same plate by its variant label) | all SAME | SAME except RULE units | SAME except RULE |
 | P | token ids permuted, rows inside files shuffled, file, sample and metadata row order permuted | - | all SAME (token_id mapped) | all SAME | all SAME |
 | D | the vehicle label renamed | `--vehicle <new>` | all SAME except option units of the vehicle (OPTION) | as numeric | as numeric |
 | S | the same rows in a different number of files and row groups | - | all SAME | all SAME | all SAME |
@@ -115,7 +115,19 @@ generator writes 0.34 GB of data at fixture width (peak 0.96 GB, 30 s) and 0.52 
 | chunks:min, chunks:7 | none | `TAHOEMAP_TEST_CHUNKS=min` / `7` | all SAME | all SAME | all SAME |
 
 In K and N a difference is allowed only in a unit with a label rule (status RULE), a row of a file with a row rule,
-or a span of a text with a text label rule; any other difference is a FAIL.
+or a span of a text with a text label rule; any other difference is a FAIL. Three further rules (amend-r5):
+
+- In N and K the files of a flag whose registry source starts with `xref:` or `suite_list:` (mask, record columns
+  and rows) and the flag-role columns of its package's files are RULE on difference, the rule naming the flag
+  (in R and X: XREF_LABEL; request xref--4; control 35).
+- In every invariance variant an xref-role column whose differing rows all have a gene key that is, in either run,
+  the representative of a gene tie group of more than one token is EXCLUDED_LABEL (counted and listed, not
+  failing; the detail names the tie groups): which member represents the group follows the labels (request
+  xref--6; control 36).
+- With a plate map (K) the plate labels of `--exclude-plates` (and its legacy alias) in `run_options.json`, a
+  stamp's options and the record a stage returned are compared mapped variant -> base; a stamp's row count
+  `info.rows.<file>` takes the status of the rows of that file when they are RULE or XREF_LABEL; the stamps are
+  compared after the stage's files (request xref--8; control 37).
 
 Inert modes (environment variables read by `tahoemap.flags` at each call) change only the flag layer; every unit
 that is not a flag must stay SAME, and the flag layer must change:

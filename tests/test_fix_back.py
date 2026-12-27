@@ -5,9 +5,7 @@ R11, PC-1, PC-2, PC-4, PC-5). Offline; the unit checks take a few seconds.
     python tests/test_fix_back.py [--out OUT]
 
 Unit checks (toy inputs): a named value carries its marks (vault.value_marks); per-line cells read the
-translation-inhibitor token from their own sign (tables.flag_strings with a per-line rise); a genotype baseline arrow
-whose target is absent from many lines is kept out of the top tier, and a co-absent target reads 'a shared deletion'
-only near the source (direction._baseline_rows); the notes of changed rules are a note tier (direction.reason_tier); the
+translation-inhibitor token from their own sign (tables.flag_strings with a per-line rise); the
 'dose response' neighbouring-well tier and the chance rate in the top-dose alert (tables.neighbour_wells); class
 names as plural noun phrases (validate.class_plural); the selective lines of a line card (html_map.selective_by_line);
 a ChEMBL MoA 'Unknown' is no MoA class (mechanisms.assign_classes); the report's read-sharing words
@@ -15,8 +13,9 @@ a ChEMBL MoA 'Unknown' is no MoA class (mechanisms.assign_classes); the report's
 fetch without PubChem is 'failed (...)' and fetched again (reference.fetch_chembl).
 
 With --out (a finished run; tests/checks.py passes it), the same rules on the run's own files (check_output): per-line
-flags, vault sentences, the map's line cards and help, the validation report's wording, the direction notes, and
-Tahoe's drug annotation when the drug metadata file is gone (reference.tahoe_drugs).
+flags, vault sentences, the map's line cards and help, the validation report's wording, and Tahoe's drug annotation
+when the drug metadata file is gone (reference.tahoe_drugs). The direction checks (F3, F4, F5) were deleted with request
+comparisons--4 (the direction stage is replaced by comparisons; 40-comparisons 8.4).
 
 Prints PASS / FAIL per check; the exit code is 1 when any check fails.
 """
@@ -30,7 +29,6 @@ import re
 import shutil
 import sys
 import tempfile
-import types
 
 import numpy as np
 import pandas as pd
@@ -80,63 +78,6 @@ def per_line_rise():
     own = TB.flag_strings(*args, np.array([True, False]))[0]          # the second cell falls in its line
     ok = list(pooled_rise) == [CM.TL_RISE, CM.TL_RISE] and list(own) == [CM.TL_RISE, ""]
     return ok, f"pooled sign {list(pooled_rise)}; each cell's own sign {list(own)}"
-
-
-# ----------------------------------------------------------------------------- F3 / F4: baseline arrows
-def _toy_direction(absent_alt, absent_inn, co, coords):
-    """A fake direction context and genotype group (TP53, 10 altered and 10 other lines) with one baseline target
-    (col 1) absent from absent_alt altered and absent_inn other lines; co: the co-absence call; coords: {col: (chrom,
-    start, end)}."""
-    from tahoemap import direction as Dm
-    L = 20
-    alt = np.zeros(L, bool)
-    alt[:10] = True
-    meas = np.ones((L, 3), bool)
-    meas[:absent_alt, 1] = False
-    meas[10:10 + absent_inn, 1] = False
-    c = types.SimpleNamespace(sym=np.array(["TP53", "EDA2R", "X"], dtype=object), measured=meas, gK=3,
-                              coord_col=[coords.get(i) for i in range(3)], coord_sym={}, n_geno_groups=1,
-                              pseudo_group_rate={})
-    g = {"kind": "genotype", "gene": "TP53", "col": 0, "mech": "LoF", "alt": alt, "inn": ~alt, "alerts": [],
-         "sign_factor": 1, "desc": "TP53 (LoF)", "tissue": False, "cooccur": False, "anti": False,
-         "heavy_alert": False, "stratified": True, "n_alt_mixed": 10, "n_inn_mixed": 10, "allele": ""}
-    r = {"t": np.array([1]), "D": np.array([1.5]), "q": np.array([0.001]), "q_group": np.array([0.001]),
-         "p": np.array([0.0001]), "T": np.array([3.0]), "na": np.array([10]), "ni": np.array([10]), "m": 100}
-    rows = Dm._baseline_rows(c, g, r, "genotype_baseline", 0, coabsent=lambda y: co)
-    return rows[0]
-
-
-def baseline_absent():
-    full = _toy_direction(0, 0, False, {})
-    part = _toy_direction(4, 0, False, {})                 # absent from 4 of 10 altered lines (40% >= 25%)
-    ok = (full["grade"] == "A" and part["grade"] == "B" and "is not expressed in 4 of the 10" in part["alerts"]
-          and "grade A blocked since direction version 6" in part["alerts"])
-    return ok, f"expressed everywhere: {full['grade']}; absent from 4 of 10 altered lines: {part['grade']} " \
-               f"({part['alerts'][:160]}...)"
-
-
-def coabsent_distance():
-    far = _toy_direction(8, 1, True, {0: ("17", 7_660_000, 7_690_000), 1: ("X", 66_600_000, 66_640_000)})
-    near = _toy_direction(8, 1, True, {0: ("9", 21_000_000, 21_010_000), 1: ("9", 21_018_000, 21_030_000)})
-    none = _toy_direction(8, 1, True, {})
-    ok = ("a shared deletion can explain it" not in far["alerts"] and far["grade"] == "B"
-          and "lineage, or the loss of TP53 itself" in far["alerts"] and "known target of TP53" in far["alerts"]
-          and "rule changed in direction version 6" in far["alerts"]
-          and near["grade"] == "C" and "a shared deletion can explain it" in near["alerts"]
-          and none["grade"] == "C" and "no coordinates" in none["alerts"])
-    return ok, f"far (17 vs X): {far['grade']}; near (8 kb): {near['grade']}; no coordinates: {none['grade']}"
-
-
-# ----------------------------------------------------------------------------- F5: notes of changed rules
-def changed_notes():
-    from tahoemap import direction as Dm
-    a = Dm._changed_note(5, "these compounds were read as inhibitors of TOP2A: 'TOP2A activity lowers TP53' (sign "
-                            "-1, grade B)", "the sign is not inferred (sign 0, grade C)", "TOP2 poisons act through "
-                            "the DNA damage they cause")
-    b = Dm._blocked_note(6, ["EDA2R is not expressed in 25% or more of a side's lines (BASE_ABSENT_A)"])
-    ok = (Dm.reason_tier(a) == "notes" and Dm.reason_tier(b) == "notes" and "; " not in a + b
-          and a.startswith("rule changed in direction version 5: before, ") and "Now the sign is not inferred" in a)
-    return ok, f"{a} | {b}"
 
 
 # ----------------------------------------------------------------------------- F6: neighbouring wells
@@ -298,9 +239,6 @@ def pubchem_failed():
 
 UNIT = [("F1 a named value carries its caveats (vault.value_marks)", value_marks),
         ("F2 a per-line cell reads the translation-inhibitor token from its own sign", per_line_rise),
-        ("F4 baseline grade A needs the target expressed in most lines of each side", baseline_absent),
-        ("F3 'a shared deletion' (grade C) only near the source; else lineage or the source's loss", coabsent_distance),
-        ("F5 the notes of changed rules are a note tier", changed_notes),
         ("F6 neighbouring wells: 'dose response' tier and the chance rate of the top-dose alert", dose_response_tier),
         ("F7 class names as plural noun phrases", class_plural),
         ("R1 a line card's selective drug-doses", selective_lines),
@@ -381,17 +319,6 @@ def output_checks(out):
         broken = [x for x in ("by acts on", "by alkylates", "by intercalates") if x in lab]
         return ok and not broken, f"wording slips left: {bad}; broken labels: {broken}"
 
-    def direction_notes():
-        e = pd.read_parquet(os.path.join(out, "direction", "edges.parquet"))
-        al = e["alerts_all"].fillna("").astype(str)
-        trap = e[(e["kind"] == "drug_target") & (e["mechanism"].astype(str).str.contains("poison|trapper|stabiliser"))]
-        n_t = int(al[trap.index].str.contains("rule changed in direction version 5").sum()) if len(trap) else 0
-        notes = e["notes"].fillna("").astype(str)
-        ok = (len(trap) == 0 or n_t == len(trap)) and not al.str.contains(
-            r"absent from most of the [^:]*: a shared deletion can explain it$", regex=True).any()
-        return ok, f"{n_t} of {len(trap)} trap-class arrows say what they read before; notes with a version: " \
-                   f"{int(notes.str.contains('direction version').sum())}"
-
     def tahoe_fallback():
         from tahoemap import reference as R
         d0 = R.tahoe_drugs(out)
@@ -417,7 +344,6 @@ def output_checks(out):
             ("F1 'At a glance' names the caveat of the strongest value", f1),
             ("R1 R5 R7 the map: selective lines, the per-line cut, the help, the caveats", map_page),
             ("R11 F7 the validation report's wording and the module labels", report),
-            ("F5 trap-class arrows say what they read before", direction_notes),
             ("PC-2 Tahoe's annotation from drugdose.csv when the metadata file is gone", tahoe_fallback)]
 
 

@@ -1,21 +1,20 @@
 """Per-stage checks of a finished synthetic run against the generator's planted truth (used by run_tests.py).
 
-run_all also calls the checks of the newer packages on the same output (design I5): tests/test_direction.py check(out)
-(the reasons in tiers and the edge rules), tests/test_surfaces.py check(out, data) (links, map, vault and look-ups
-that point into the explorer, and their second-wave texts) and tests/test_explorer.py check(out, data) (the explorer
-stage: exact values, flags, records, completeness, planted answers, determinism, sizes).
+run_all also calls the checks of the newer packages on the same output (design I5): tests/test_surfaces.py
+check(out, data) (links, map, vault and look-ups that point into the explorer, and their second-wave texts) and
+tests/test_explorer.py check(out, data) (the explorer stage: exact values, flags, records, completeness, planted
+answers, determinism, sizes).
 
 wave2_checks follows every rule the second wave added to its planted answer (ground_truth.json): only atlas_core.py,
 common.py and tests/test_port.py use atlas_core's flag list (a syntax-tree scan); `clean` = not `common.has_artifact` on
-every table; the neighbouring-well tiers and their per-gene reading (W2 (a)-(f)), with the validation section, the
-module drug lists and the direction drug-dose lists; the translation-inhibitor note (g), with the drug note's class
-line and the validation words; the DMSO sign check (h), drug_line_response and selectivity (i), TP53 'not recorded'
-(j), dose = plate (k), the annotations and classes (l), the tables README (m), the drug's annotation columns on
-drugdoses.parquet and the validation README's word for the top-dose tier (n); the direction VERSION 5 rules D1-D17
-(tests/test_direction.py v5_checks), the drug-target classes and the stage order; lineage pairs, counts in two units,
-drug-dose similarity, covariates, partner preservation; the module labels and the report's new sections. A planted
-effect the synthetic data make too small for its rule is a WARN that names it (a request to make the plant
-stronger), never a silent pass."""
+every table; the neighbouring-well tiers and their per-gene reading (W2 (a)-(f)), with the validation section and the
+module drug lists; the translation-inhibitor note (g), with the drug note's class line and the validation words; the
+DMSO sign check (h), drug_line_response and selectivity (i), TP53 'not recorded' (j), dose = plate (k), the
+annotations and classes (l), the tables README (m), the drug's annotation columns on drugdoses.parquet and the
+validation README's word for the top-dose tier (n); the stage order; lineage pairs, counts in two units, drug-dose
+similarity, covariates, partner preservation; the module labels and the report's new sections. A planted effect the
+synthetic data make too small for its rule is a WARN that names it (a request to make the plant stronger), never a
+silent pass. The direction stage's blocks were deleted with request comparisons--4 (40-comparisons 8.4)."""
 
 import json
 import os
@@ -348,9 +347,6 @@ def run_all(out, data, truth, check, planted=None):
             ok &= dn < 0.3 and mn >= 0.5 and ms <= 0.1
         return ok, f"centroid distance / map spread, and neighbourhood mixing: {res}"
     check("graph", "opposite genes: together on the nodal map, apart on the signed map", maps_differ)
-
-    # ---------------------------------------------------------------- direction
-    direction_checks(out, truth, check, col)
 
     # ---------------------------------------------------------------- validate
     vd = os.path.join(out, "validation")
@@ -712,15 +708,8 @@ def _report(check, stage, results, stem):
 
 
 def package_checks(out, data, check):
-    """tests/test_direction.py, tests/test_surfaces.py and tests/test_explorer.py on this output."""
+    """tests/test_surfaces.py and tests/test_explorer.py on this output."""
     sys.path.insert(0, os.path.join(REPO, "tests"))
-    if os.path.exists(os.path.join(out, "direction", "edges.parquet")):
-        try:
-            import test_direction as TD
-            _report(check, "direction", TD.check(out, data), "test_direction")
-        except Exception as e:  # noqa: BLE001
-            check("direction", "tests/test_direction.py check(out)", lambda e=e: (False, f"{type(e).__name__}: {e}"),
-                  block="test_direction::check")
     if os.path.exists(os.path.join(out, "map", "gene_map.html")):
         import test_surfaces as TS
         TS.check(out, data, report=check)
@@ -1104,291 +1093,6 @@ def map_direction(out, html):
                 f"{nf}; page without the stage (panel says so, toggle disabled, ok): {od}; script errors {errs[:3]}")
 
 
-# ---------------------------------------------------------------- direction (tahoemap/direction.py, direction_view.py)
-DNA_DAMAGE_5UM = ("Doxorubicin (hydrochloride) 5", "Topotecan (hydrochloride) 5", "5-Fluorouracil 5")
-
-
-def _table_wide(e):
-    """Edges significant over the whole table of their kind (q < 0.10 and, where present, q_group < 0.10)."""
-    return (e["q"] < 0.10) & (e["q_group"].isna() | (e["q_group"] < 0.10))
-
-
-def direction_checks(out, truth, check, col):
-    """The direction stage on the synthetic run: its stamp and outputs, the format of every edge, the planted answers
-    (TP53 -> p53 targets and -> cells under DNA-damaging drugs; NFE2L2's level -> the NRF2 targets; a planted loss
-    of the glucocorticoid coregulator -> its partners), the negative controls, direction_view's rows and wording, its
-    place among the stages, and its section of the validation report."""
-    from tahoemap import direction as Dm
-    from tahoemap import direction_view as DV
-    dr = os.path.join(out, "direction")
-    files = ("edges.parquet", "groups.parquet", "controls.json", "info.json", "README.md")
-
-    def outputs():
-        st = json.load(open(os.path.join(out, "stages", "direction.json"), encoding="utf-8"))
-        miss = [f for f in files if not os.path.exists(os.path.join(dr, f))]
-        e = pd.read_parquet(os.path.join(dr, "edges.parquet"))
-        g = pd.read_parquet(os.path.join(dr, "groups.parquet"))
-        txt = open(os.path.join(dr, "README.md"), encoding="utf-8").read()
-        undoc = [c for c in list(e.columns) + list(g.columns) if f"`{c}`" not in txt]
-        return (st["version"] == Dm.VERSION and not miss and st["info"]["edges"] == len(e) and not undoc
-                and {"compounds", "compounds_supporting", "drug_effect"} <= set(e.columns),
-                f"stamp version {st['version']}, {len(e):,} edges (stamp {st['info']['edges']:,}), {len(g)} groups; "
-                f"missing files {miss}; columns without a README description {undoc}")
-    check("direction", "stage stamp and outputs (edges, groups, controls, info, README with every column)", outputs)
-    if not os.path.exists(os.path.join(dr, "edges.parquet")):
-        return
-    e = pd.read_parquet(os.path.join(dr, "edges.parquet"))
-    ctl = json.load(open(os.path.join(dr, "controls.json"), encoding="utf-8"))
-    sets = truth.get("gene_sets") or {}
-    planted = truth.get("direction") or {}
-
-    def edge_format():
-        bad = []
-        p, q = e["p"].to_numpy(float), e["q"].to_numpy(float)
-        if not (np.isfinite(p).all() and (p > 0).all() and (p <= 1).all()):
-            bad.append("p")
-        if not (np.isfinite(q).all() and (q >= 0).all() and (q <= 1).all()):
-            bad.append("q")
-        grouped = e["kind"].str.startswith("genotype") | (e["kind"] == "level_sensitivity")
-        if not np.where(grouped, e["q_group"] < 0.10, e["q"] < 0.10).all():
-            bad.append("an edge without q (q_group for genotype and level_sensitivity) < 0.10")
-        for c_, ok in (("grade", e["grade"].isin(list("ABC"))), ("kind", e["kind"].isin(Dm.KINDS)),
-                       ("sign", e["sign"].isin([-1, 0, 1]))):
-            if not ok.all():
-                bad.append(c_)
-        al = e["alerts"].fillna("")
-        if not ((al == "") | al.str.startswith("⚠ ")).all():
-            bad.append("an alert text without '⚠ '")
-        if not (al.map(lambda s: s.count("; ") + 1 if s else 0) == e["n_alerts"]).all():
-            bad.append("n_alerts")
-        cells = e["target_type"] == "cells"
-        resp = e["target_type"] == "response"                   # the selectivity kinds (direction VERSION 5)
-        if not (((cells | resp) == (e["target_dd"] >= 0)) & (~cells | e["target"].str.startswith("cells under "))
-                & (~resp | e["target"].str.startswith("response to "))).all():
-            bad.append("cells / response targets and target_dd")
-        if not (cells == e["kind"].isin(list(DV.SENSITIVITY))).all():
-            bad.append("cells targets are not the sensitivity kinds")
-        if not (resp == e["kind"].isin(list(DV.SELECTIVITY))).all():
-            bad.append("response targets are not the selectivity kinds")
-        a = e[e["grade"] == "A"]
-        if not (a["kind"].str.startswith("genotype") & (a["q"] < 0.05) & (a["n_altered"] >= 5) & (a["n_intact"] >= 5)
-                & ~a["alerts"].str.contains("tissue-confounded|co-occurs with|compared across organs|exists only "
-                                            "relative|significant within this|sit on the other side")).all():
-            bad.append("a grade-A edge breaks the A rule")
-        if not (e.loc[e["kind"].str.startswith("genotype") & e["alerts"].str.contains("tissue-confounded"),
-                      "grade"] == "C").all():
-            bad.append("a tissue-confounded genotype edge is not grade C")
-        if not (e.loc[e["kind"].str.startswith("genotype") & ~_table_wide(e), "grade"] == "C").all():
-            bad.append("an edge significant only within its group is not grade C")
-        dt = e[e["kind"] == "drug_target"]
-        sup_ok = all(set(s_.split("; ")) <= set(c_.split("; ")) for s_, c_ in zip(dt["compounds_supporting"],
-                                                                                 dt["compounds"]))
-        if not (len(dt) == 0 or ((dt["compounds"] != "").all() and sup_ok
-                                 and dt["drug_effect"].isin(["raises", "lowers"]).all())):
-            bad.append("drug_target compounds / compounds_supporting / drug_effect")
-        if (e.loc[e["kind"] != "drug_target", ["compounds", "compounds_supporting", "drug_effect"]] != "").any().any():
-            bad.append("compounds columns filled for another kind")
-        return not bad, (f"{len(e):,} edges, by kind {e['kind'].value_counts().to_dict()}, by grade "
-                         f"{e['grade'].value_counts().to_dict()}; problems: {bad or 'none'}")
-    check("direction", "every edge has p, q, grade, kind, sign and alerts in the right format (and the grade rules)",
-          edge_format)
-
-    def rise_fall():
-        """rise_share on the response kinds only; the 'rises at some ... falls at others' alert exactly where each
-        direction carries >= MIXED of the evidence; a one-way target's reading leads with a drug-dose of its main
-        direction (pooled z of that drug-dose, atlas/effects), never with a minority one going the other way."""
-        bad = []
-        resp = e["kind"].isin(DV.RESPONSE)
-        rs = e["rise_share"].to_numpy(float)
-        if not (np.isfinite(rs[resp.to_numpy()]).all() and ((rs[resp.to_numpy()] >= 0) & (rs[resp.to_numpy()] <= 1))
-                .all() and np.isnan(rs[~resp.to_numpy()]).all()):
-            bad.append("rise_share not in [0, 1] on the response kinds, or set on another kind")
-        mixed = resp & (e["rise_share"] >= Dm.MIXED) & (e["rise_share"] <= 1 - Dm.MIXED)
-        has = e["alerts"].str.contains(" falls at others", regex=False)
-        if not (mixed == has).all():
-            bad.append(f"mixed alert on {int((has & ~mixed).sum())} edges that are not mixed, missing on "
-                       f"{int((mixed & ~has).sum())} that are")
-        dd = pd.read_csv(os.path.join(out, "atlas", "effects", "drugdose.csv"), dtype={"drug": str, "dose": str})
-        Z = np.load(os.path.join(out, "atlas", "effects", "DD_z.npy"), mmap_mode="r")
-        lab = {Dm._dd_label(a, b): i for i, (a, b) in enumerate(zip(dd["drug"].astype(str), dd["dose"].astype(str)))}
-        one = e[e["kind"].isin(["genotype_response", "null_response"]) & ~mixed & (e["top_drugdoses"] != "")]
-        wrong, n = [], 0
-        for r in one.itertuples(index=False):
-            first = str(r.top_drugdoses).split("; ")[0].rsplit(": ", 1)[0]
-            d = lab.get(first)
-            if d is None:
-                wrong.append(f"{r.source}->{r.target}: '{first}' not a drug-dose label")
-                continue
-            n += 1
-            up = float(Z[d, int(r.target_col)]) > 0
-            if up != (float(r.rise_share) > 0.5) or f"at {first}" not in str(r.reading):
-                wrong.append(f"{r.source}->{r.target} ({r.rise_share:.2f} from rises) leads with {first}")
-        if wrong:
-            bad.append("; ".join(wrong[:4]))
-        x = e[(e["source"] == "TP53") & (e["target"] == "RPS27L") & (e["kind"] == "genotype_response")]
-        rp = (f"TP53 -> RPS27L: {float(x['rise_share'].iloc[0]):.0%} from rises, reading "
-              f"'{str(x['reading'].iloc[0]).split(': ', 1)[-1][:70]}'") if len(x) else "no TP53 -> RPS27L edge"
-        return not bad, (f"{int(resp.sum())} response edges, {int(mixed.sum())} mixed (alerted), {n} one-way ones "
-                         f"checked for their headline drug-dose; {rp}; problems: {bad or 'none'}")
-    check("direction", "rise or fall: rise_share, the mixed alert, a one-way target's headline drug-dose in its main "
-                       "direction", rise_fall)
-
-    def tp53_targets():
-        p53 = set(sets.get("P53_ACTIVITY") or [])
-        r = e[(e["kind"] == "genotype_response") & (e["source"] == "TP53") & e["target"].isin(p53)]
-        ab = r[(r["sign"] == 1) & r["grade"].isin(["A", "B"])]
-        return (len(ab) >= 2 and "CDKN1A" in set(ab["target"]) and (r["sign"] == -1).sum() == 0,
-                f"TP53 -> {len(r)} of the {len(p53)} planted p53 targets; sign +1 at grade A / B: "
-                f"{ab[['target', 'grade']].values.tolist()}; with sign -1: {int((r['sign'] == -1).sum())}")
-    check("direction", "TP53 -> CDKN1A and other p53 targets (sign +1, grade A or B)", tp53_targets)
-
-    def tp53_cells():
-        s = e[(e["kind"] == "genotype_sensitivity") & (e["source"] == "TP53")]
-        st = s[_table_wide(s)]
-        got = [w for w in DNA_DAMAGE_5UM if ((st["target"] == f"cells under {w} µM") & (st["sign"] == -1)).any()]
-        return (len(got) >= 2 and (st["sign"] == 1).sum() == 0,
-                f"{len(got)} of the 3 DNA-damaging drugs at 5 µM over the whole table with sign -1 (TP53 activity "
-                f"makes the cells more sensitive): {got}; table-wide with sign +1: {int((st['sign'] == 1).sum())}")
-    check("direction", "TP53 -> cells under the DNA-damaging drugs (sign -1)", tp53_cells)
-
-    def nfe2l2_level():
-        p = planted.get("nfe2l2_level")
-        if not p:
-            return False, "ground_truth.json has no direction.nfe2l2_level (old synthetic data: run with --regen)"
-        tg = set(p["targets"])
-        lv = e[(e["kind"] == "level") & (e["source"] == p["source"]) & e["target"].isin(tg)]
-        right = lv[lv["sign"] == 1]
-        clr = e["direction_clear"].fillna(False).astype(bool)
-        clear = int(right["direction_clear"].fillna(False).astype(bool).sum())
-        rev = e[(e["kind"] == "level") & (e["target"] == p["source"]) & e["source"].isin(tg) & clr]
-        # an unplanted level edge (the shuffled-level control expects a few false ones) called 'direction clear':
-        # the direction test allows for an edge having been selected because it is strong, so none should be
-        other = e[(e["kind"] == "level") & ~((e["source"] == p["source"]) & e["target"].isin(tg)) & clr]
-        unclear_ok = bool(lv.loc[~lv["direction_clear"].fillna(False).astype(bool),
-                                 "alerts_all" if "alerts_all" in lv else "alerts"].fillna("").str.contains(
-            "allowed for that this arrow was written because it is strong|could not be tested").all())
-        # the precision reason is a kind caveat since direction VERSION 3 (caveats; alerts_all keeps every reason)
-        reasons = lv["alerts_all"] if "alerts_all" in lv else lv["alerts"]
-        alert_ok = bool(reasons.fillna("").str.contains("a stronger correlation one way").all()) and \
-            bool((lv["grade"] == "C").all()) and unclear_ok
-        return (len(right) >= NFE2L2_MIN and len(right) == len(lv) and len(rev) == 0 and len(other) == 0
-                and alert_ok,
-                f"level edges {p['source']} -> {len(right)} of the {len(tg)} NRF2 targets with sign +1 "
-                f"({len(lv) - len(right)} other sign), {clear} with the direction clear (with 18 lines, few pass "
-                f"once the selection is allowed for), r {right['r'].round(2).tolist()}, q max "
-                f"{right['q'].max() if len(right) else float('nan'):.3g}; reverse edges (a target's level -> "
-                f"{p['source']}) called clear: {len(rev)}; unplanted level edges called clear: {len(other)}; grade C "
-                f"with the precision alert and, where unclear, the selection reason: {alert_ok}")
-    check("direction", "a gene's natural level -> its partners' response (NFE2L2 -> NRF2 targets; no reverse or "
-          "unplanted edge called 'direction clear')", nfe2l2_level)
-
-    def null_partners():
-        p = planted.get("gluco_coactivator_null")
-        if not p:
-            return False, "ground_truth.json has no direction.gluco_coactivator_null (run with --regen)"
-        tg = set(p["partners"])
-        r = e[(e["kind"] == "null_response") & (e["source"] == p["source"]) & e["target"].isin(tg)]
-        right = r[(r["sign"] == 1) & (r["grade"] == "B")]
-        g = pd.read_parquet(os.path.join(dr, "groups.parquet"))
-        g = g[(g["kind"] == "null") & (g["gene"] == p["source"])]
-        lines_ok = len(g) == 1 and set(g["altered_lines"].iloc[0].split(", ")) == set(p["lines"]) and \
-            bool(g["stratified"].iloc[0]) and not bool(g["tissue_confounded"].iloc[0])
-        return (len(right) >= 0.6 * len(tg) and (r["sign"] == -1).sum() == 0 and lines_ok,
-                f"{p['source']} not expressed in {len(p['lines'])} lines -> {len(right)} of its {len(tg)} planted "
-                f"partners as null_response with sign +1 at grade B (q max "
-                f"{right['q'].max() if len(right) else float('nan'):.2g}); sign -1: {int((r['sign'] == -1).sum())}; "
-                f"its line set found and compared within organs, not tissue-confounded: {lines_ok}")
-    check("direction", "a natural knockout -> its partners respond less (null_response, sign +1, grade B)",
-          null_partners)
-
-    def controls():
-        s = ctl["negative"]["pseudo"]
-        ef = ctl["expected_false_edges"]
-        tw = {k: v["edges_mean_per_group"] for k, v in s.items()}
-        wg = {k: v["within_group_edges_mean_per_group"] for k, v in s.items()}
-        lv_ok = all((ef[k]["expected_false"] or 0) <= 0.1 * ef[k]["edges"] + 3 for k in ("level", "level_sensitivity"))
-        ok = (all((v or 0) <= 0.1 for v in tw.values()) and all((v or 0) <= 0.25 for v in wg.values()) and lv_ok
-              and s["response"]["groups"] >= 50)
-        return ok, (f"random pseudo-groups ({s['response']['groups']}): edges per group over the whole table {tw}, "
-                    f"within their group only {wg}; permuted levels: level {ef['level']['expected_false']} expected "
-                    f"false of {ef['level']['edges']}, level_sensitivity {ef['level_sensitivity']['expected_false']} "
-                    f"of {ef['level_sensitivity']['edges']}")
-    check("direction", "negative controls (random pseudo-groups, permuted levels) are not above what is expected",
-          controls)
-
-    def view():
-        dv = DV.load(out, cache=False)
-        rows = dv.rows
-        mem = sorted(i for m in rows["members"] for i in m)
-        part = mem == list(range(len(e)))
-        multi = rows[rows["n_sources"] > 1]
-        same_test = all(len(set(dv.edges.set_index("edge_id").loc[list(m), "p"])) == 1 for m in multi["members"])
-        gi = {"A": 0, "B": 1, "C": 2}
-        o = rows["grade"].map(gi).to_numpy()
-        ordered = bool((np.diff(o) >= 0).all()) and all(
-            (np.diff(rows.loc[rows["grade"] == g_, "q"].to_numpy(float)) >= -1e-15).all() for g_ in gi)
-        tp = dv.downstream("TP53")
-        up = dv.upstream(col["CDKN1A"]) if "CDKN1A" in col else dv.upstream("CDKN1A")
-        ce = dv.cells("TP53")
-        cons = (len(tp) == int(((e["source"] == "TP53") & (e["target_type"] == "gene")).sum())
-                and (up["target"] == "CDKN1A").all() and ce["target_type"].isin(DV.DRUGDOSE_TARGETS).all()
-                and "TP53" in set(up["source"]))
-        dt = dv.for_drug("Dexamethasone")["targets"]
-        shown, n_more, n_alert = DV.cap(rows, 5)
-        cap_ok = len(shown) >= min(5, len(rows)) and len(shown) + n_more == len(rows)
-        line = DV.edge_line(tp.iloc[0]) if len(tp) else ""
-        asc = DV.ascii_signs(line)
-        sw = DV.sign_word(tp["sign"].iloc[0], tp["kind"].iloc[0]) if len(tp) else "?"
-        txt_ok = ("TP53 → " in line and "TP53 -> " in asc and "→" not in asc and "⚠" not in asc
-                  and f"activity {sw} " in line and f"[{tp['grade'].iloc[0]}]" in line
-                  and (sw in ("strengthens", "weakens")) == (tp["kind"].iloc[0] in DV.RESPONSE))
-        return (part and same_test and ordered and cons and len(dt) > 0 and cap_ok and txt_ok,
-                f"{len(e):,} edges in {len(rows):,} display rows (every edge in exactly one: {part}; {len(multi)} rows "
-                f"name several sources, each one test: {same_test}); in ORDER {ordered}; TP53 downstream "
-                f"{len(tp)}, CDKN1A upstream {len(up)}, TP53 -> cells {len(ce)}: consistent {cons}; Dexamethasone's "
-                f"drug_target rows {len(dt)}; cap(5) shows {len(shown)}, {n_more} more ({n_alert} with an alert); "
-                f"'{DV.ascii_signs(line)[:90]}'")
-    check("direction", "direction_view: every edge in one display row, in order, look-ups, cap rule, wording", view)
-
-    def registered():
-        import shutil
-        import tempfile
-        tmp = tempfile.mkdtemp(prefix="tahoe_dir_status_")
-        try:
-            os.makedirs(os.path.join(tmp, "stages"))
-            for f in os.listdir(os.path.join(out, "stages")):
-                if f.endswith(".json") and f != "direction.json":
-                    shutil.copy2(os.path.join(out, "stages", f), os.path.join(tmp, "stages", f))
-            r = subprocess.run([sys.executable, "-m", "tahoemap", "status", "--out", tmp, "--offline"], cwd=REPO,
-                               capture_output=True, text=True, encoding="utf-8", errors="replace")
-        finally:
-            shutil.rmtree(tmp, ignore_errors=True)
-        nxt = [ln for ln in r.stdout.splitlines() if ln.startswith("next:")]
-        return (r.returncode == 0 and bool(nxt)
-                and nxt[0].startswith("next: direction -> validate -> vault -> map -> explorer "),
-                f"an output whose stages are all done but direction: {nxt[0] if nxt else r.stdout[-300:]}")
-    check("direction", "registered after graph: a finished older output runs direction, validate, vault, map, "
-          "explorer",
-          registered)
-
-    def report():
-        rp = os.path.join(out, "validation", "report.md")
-        txt = open(rp, encoding="utf-8").read() if os.path.exists(rp) else ""
-        m = json.load(open(os.path.join(out, "validation", "metrics.json"), encoding="utf-8")) \
-            if os.path.exists(os.path.join(out, "validation", "metrics.json")) else {}
-        d = m.get("direction") or {}
-        ok = ("## 10. Direction" in txt and "Positive controls" in txt and "expected false" in txt
-              and d.get("edges") == len(e) and bool(d.get("positive")) and bool(d.get("synthetic")))
-        return ok, (f"report section 10: {'## 10. Direction' in txt}; metrics.json direction: edges {d.get('edges')}, "
-                    f"positive controls {list((d.get('positive') or {}))[:2]}, planted answers "
-                    f"{d.get('synthetic')}")
-    check("direction", "validation report: the Direction section (controls, expected false edges, planted answers)",
-          report)
-
-
-NFE2L2_MIN = 6              # level edges NFE2L2 -> NRF2 targets the synthetic run must give (18 lines: a weak test)
-
-
 # ---------------------------------------------------------------- the vault's direction sections (tahoemap/vault.py)
 def vault_direction(out, col, gK, null_src):
     """The vault's direction sections on the synthetic run: the concept note (generated, linked from Home, with the
@@ -1573,13 +1277,12 @@ def _tokens(flags):
 def wave2_checks(out, data, truth, check, col, gK):
     """The rules the second wave added (packages W1-W7), on the planted answers of ground_truth.json: the shared
     `ARTIFACT_FLAGS` list; `clean` = not `common.has_artifact` on every table; the neighbouring-well rule (tiers,
-    tokens, the per-gene reading, the validation section, the module and direction drug lists); the
-    translation-inhibitor note; dose and plate; the rough DMSO-referenced fold change; drug_line_response (growth,
-    response strength, selectivity); TP53 'not recorded'; Tahoe and ChEMBL annotations and MoA classes; the tables
-    README; the direction VERSION 5 rules (test_direction.v5_checks, D1-D17), the drug-target classes and the stage
-    order; the relations, embed and graph rules (lineage pairs, read-sharing copies, counts in two units, drug-dose
-    similarity, covariates, partner preservation, modules.gmt); and the validation report's new sections and labels. A
-    planted effect that the synthetic data make too small to detect is a WARN with the reason (named in the detail)."""
+    tokens, the per-gene reading, the validation section, the module drug lists); the translation-inhibitor note; dose
+    and plate; the rough DMSO-referenced fold change; drug_line_response (growth, response strength, selectivity); TP53
+    'not recorded'; Tahoe and ChEMBL annotations and MoA classes; the tables README; the stage order; the relations,
+    embed and graph rules (lineage pairs, read-sharing copies, counts in two units, drug-dose similarity, covariates,
+    partner preservation, modules.gmt); and the validation report's new sections and labels. A planted effect that the
+    synthetic data make too small to detect is a WARN with the reason (named in the detail)."""
     from tahoemap import common as CM
     from tahoemap import tables as TB
     tb = os.path.join(out, "tables")
@@ -1609,7 +1312,6 @@ def wave2_checks(out, data, truth, check, col, gK):
     dlt = pd.read_parquet(os.path.join(tb, "drug_line_top.parquet"))
     le = pd.read_parquet(os.path.join(tb, "line_effects.parquet"))
     info = json.load(open(os.path.join(tb, "info.json"), encoding="utf-8"))
-    sets = _sets(truth)
 
     def ddrow(drug, dose):
         """The drugdoses.parquet row of a planted drug (its name with or without the salt in brackets) at a dose."""
@@ -1770,29 +1472,6 @@ def wave2_checks(out, data, truth, check, col, gK):
             return ok, f"{len(items)} module drug-list items name {labs[0]}, each with its alert: {items[:2]}"
         check("graph", "the module drug lists mark the neighbouring-well copy with '⚠ ... like a neighbouring well'",
               nb_modules)
-
-        def nb_direction():
-            from types import SimpleNamespace
-            from tahoemap import direction as Dm
-            ep = os.path.join(out, "direction", "edges.parquet")
-            if not os.path.exists(ep):
-                return False, "no direction/edges.parquet"
-            e = pd.read_parquet(ep, columns=["source", "target", "top_drugdoses", "drugdoses_all"])
-            r = ddrow(dst, nb["dose_dst"])
-            fl = TB.dd_flags_of_record(out)
-            ns = SimpleNamespace(dd_flags=np.asarray(fl, dtype=object),
-                                 dd_art=np.array([CM.has_artifact(f) for f in fl], dtype=bool))
-            txt = Dm._flags_text(ns, int(r["dd"]))
-            lab = Dm._dd_label(r["drug"], r["dose"])
-            segs = [m.group(0) for v in e["drugdoses_all"].fillna("")
-                    for m in re.finditer(re.escape(lab) + r":[^;]*", str(v))]
-            ok = (txt.startswith(" [artifact flags: ") and CM.NB_FLAG in txt
-                  and all("[artifact flags: " in s_ and CM.NB_FLAG in s_ for s_ in segs))
-            return ok, (f"the stage's drug-dose list item for {lab} ends '{txt}'; it appears in {len(segs)} edges' "
-                        f"drug-dose lists (seed 0: none of the planted genes is a direction target), each with the "
-                        f"token: {all(CM.NB_FLAG in s_ for s_ in segs)}")
-        check("direction", "the direction drug-dose lists name 'like a neighbouring well' (artifact flags) for the "
-                           "copy", nb_direction)
     else:
         check("tables", "neighbouring wells: planted answers", lambda: (
             False, "ground_truth.json has no neighbour_copy (older synthetic data: run with --regen)"))
@@ -2026,40 +1705,6 @@ def wave2_checks(out, data, truth, check, col, gK):
     check("tables", "(n) drugdoses carries the drug's chembl_mechanisms and annotation_alert (= tables/drugs by "
                     "drug), documented; the validation README's words for the top-dose tier", dd_annotations)
 
-    # ------------------------------------------------ direction VERSION 5 (D1-D17 of tests/test_direction.py)
-    dr = os.path.join(out, "direction")
-    if os.path.exists(os.path.join(dr, "edges.parquet")):
-        e = pd.read_parquet(os.path.join(dr, "edges.parquet"))
-        g = pd.read_parquet(os.path.join(dr, "groups.parquet"))
-        ctl = json.load(open(os.path.join(dr, "controls.json"), encoding="utf-8"))
-        dinfo = json.load(open(os.path.join(dr, "info.json"), encoding="utf-8"))
-        try:
-            sys.path.insert(0, os.path.join(REPO, "tests"))
-            import test_direction as TD
-            for name, fn in TD.v5_checks(out, data, e, g, ctl, dinfo, truth):
-                check("direction", name, fn, block=f"test_direction::{name}")
-        except Exception as ex:  # noqa: BLE001
-            check("direction", "the VERSION 5 rules (tests/test_direction.py v5_checks)",
-                  lambda ex=ex: (False, f"{type(ex).__name__}: {ex}"))
-
-        def dt_classes():
-            d = e[e["kind"] == "drug_target"]
-            res, ok = [], True
-            # MTOR -> RIBI: at least 7 (the 7 genes moved by 3 of the 6 MTOR inhibitors; W1's measure after the plants
-            # widened the drug-target test family); the other two classes at least 40% of their set
-            for s_, name, sign, need in (("NR3C1", "GLUCO", 1, 0.4), ("MTOR", "RIBI", 1, 7),
-                                         ("HMGCR", "CHOL", -1, 0.4)):
-                mem = set(sets.get(name, []))
-                x = d[(d["source"] == s_) & d["target"].isin(mem)]
-                wrong = int((x["sign"] != sign).sum())
-                k = need if need >= 1 else need * len(mem)
-                ok &= len(x) >= k - 1e-9 and wrong == 0
-                res.append(f"{s_} -> {name}: {len(x)} of {len(mem)} (needs {k:g}; wrong sign {wrong})")
-            no_inh = not d["reading"].str.contains("inhibiting ", regex=False).any()
-            return ok and no_inh, "; ".join(res) + f"; no reading says 'inhibiting': {no_inh}"
-        check("direction", "drug-target classes: NR3C1 -> GLUCO and HMGCR -> CHOL >= 40%, MTOR -> RIBI >= 7; readings "
-                           "say 'compounds annotated to ...'", dt_classes)
-
     def stage_order():
         import shutil
         import tempfile
@@ -2198,7 +1843,7 @@ def wave2_checks(out, data, truth, check, col, gK):
 
 def _validation_checks(out, vd, truth, check):
     """validate VERSION 7 on the planted modules: the label rule (gene sets, the drug class that drives a module,
-    lineage), the report's sections, section 8's line controls, section 10's p53 counting, novel_edges.csv."""
+    lineage), the report's sections, section 8's line controls, novel_edges.csv."""
     syn = _sets(truth)
     lab = pd.read_csv(os.path.join(vd, "module_labels.csv")).fillna("")
     nodes = pd.read_parquet(os.path.join(out, "graph", "nodes.parquet"))
@@ -2318,16 +1963,6 @@ def _validation_checks(out, vd, truth, check):
                     f"{tp['auroc'].round(2).tolist()}: the best {best:.2f}")
     check("validate", "section 8: line-selective positive controls (KRAS plant by sel_z, TP53 by response strength "
                       "or sel_z)", line_controls)
-
-    def p53_counting():
-        s10 = rep.split("## 10. ")[1] if "## 10. " in rep else ""
-        tg = (truth.get("direction") or {}).get("p53_fall_target", {}).get("gene", "TIGAR")
-        ok = ("Not counted" in s10 and f"{tg} (rank" in s10 and "evidence from falls" in s10
-              and "random-gene rate per test" in s10
-              and f"p53_fall_target: {tg} in the p53 control: not counted" in s10)
-        return ok, f"section 10 names the p53 targets not counted with why ({tg}: evidence from falls): {ok}"
-    check("validate", "section 10: the p53 control counts rises only (the planted falling target is not counted); "
-                      "the natural knockouts' random-gene rates", p53_counting)
 
     def novel_cols():
         ne = pd.read_csv(os.path.join(vd, "novel_edges.csv"))

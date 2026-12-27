@@ -1,7 +1,7 @@
 FROM: xref
 TARGET FILE: tests/fixtures/comparisons_seed0.tsv
 OWNER PACKAGE: comparisons
-STATUS: open
+STATUS: applied in amend-r5
 ROUND: 5 (amendment step after xref lands)
 ITEM: 40-comparisons 8.1 `fixture_rows` (TESTS-130: "rewritten only by `python3 tests/test_comparisons.py
   --write-fixture`, reviewed in the delivery"); land repair 1 of xref
@@ -28,7 +28,10 @@ CHANGE: rewrite the fixture on the seed-0 data with every plug-in, xref's includ
   package whose plants change counts (validate-genotype, reference) moves these rows again, so its land needs the
   same rewrite unless the check reads a run with the comparisons plants only.
 TEST: `python3 tests/run_tests.py --seed 0`: `test_comparisons::fixture_rows` PASS ("69 fixture rows equal").
-ANSWER:
+ANSWER: amend-r5: `python3 tests/test_comparisons.py --write-fixture` (TAHOEMAP_TEST_MEMORY_GB=6) on the seed-0 run of
+  run_tests.py (every plug-in, xref's included): the written table equals the expected table below line for line
+  (60 of 69 rows changed: 9 set_tests_response, 40 level_pairs, 11 family); `test_comparisons::fixture_rows` PASS
+  (69 fixture rows equal). Diff reviewed in plan/deliveries/comparisons.md section 14.
 
 Expected table (tab separated, as --write-fixture writes it):
 ```

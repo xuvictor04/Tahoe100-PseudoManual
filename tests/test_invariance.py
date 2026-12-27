@@ -11,7 +11,8 @@
    W/inv/base.key (data key, options, HEAD, sha1 of git diff) matches.
 2. Per variant, one at a time: relabel_synthetic.make_variant into W/inv/<v>/data, the run with the variant's
    options (D: --vehicle VEH_TF0; X: --with-suite-lists and the emptied cache; chunks:min / chunks:7: env
-   TAHOEMAP_TEST_CHUNKS, data linked; K:options: both sides with OPTION_BASE), then compare_outputs.compare(base,
+   TAHOEMAP_TEST_CHUNKS, data linked; K:options: both sides with OPTION_BASE, the variant's --exclude-plates label
+   mapped through its relabel map so both runs exclude the same plate), then compare_outputs.compare(base,
    var, "invariance", relabel_map, stages up to STAGE, variant). Report JSON: W/inv/<v>/report.json.
 3. Block test_invariance::<variant>: PASS when the run exits 0 and Report.ok(); FAIL when the run fails or the report
    is not ok; SKIP "no converted stage up to STAGE" when no stage up to STAGE is converted (round 1: no pipeline is
@@ -151,7 +152,7 @@ def run_variant(work, variant, data, base, stage, stages, cache, keep, opts=None
         relabel = RS.make_variant(data, vdata, rv, seed=0, cache=c)
         if c:
             vcache = c[1]
-    o = opts
+    o = variant_options(opts, relabel)
     if o is not None and vcache != cache:
         o = (([vcache if x == cache else x for x in o[0]]), o[1])
     info, _dropped = pipeline(vdata, vout, stage, vcache, os.path.join(vd, "run.log"), extra=extra, env=env, opts=o)
@@ -177,6 +178,21 @@ def run_variant(work, variant, data, base, stage, stages, cache, keep, opts=None
     ok = rep.ok() and "; schema_complete: FAIL" not in head_x
     return (ok, f"{head}{head_x} ({time.time() - t0:.0f} s; relabel, run {info.seconds / 60:.1f} min, compare)"), \
         counts, extra
+
+
+def variant_options(opts, relabel):
+    """The option list of a variant run: the value of every option that names entities by label (--exclude-plates:
+    comma-separated plate labels) mapped through the variant's relabel map, so the base and the variant name the same
+    plate (K:options: the base's plate-index-0 label names another plate in K; request xref--8). Labels the map does
+    not hold, and every other option, are unchanged; no map (chunks, S, D, P, X keep plate labels): opts as given."""
+    if opts is None or not relabel:
+        return opts
+    pm = ((relabel.get("maps") or {}).get("plate") or {}).get("plate_label") or {}
+    argv = list(opts[0])
+    for i in range(len(argv) - 1):
+        if argv[i] in ("--exclude-plates", "--unreliable-plates") and pm:
+            argv[i + 1] = ",".join(pm.get(x.strip(), x.strip()) for x in str(argv[i + 1]).split(","))
+    return argv, opts[1]
 
 
 SCHEMA_AFTER = ("reference", "xref", "validate", "vault", "map", "explorer")

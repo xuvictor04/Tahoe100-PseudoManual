@@ -430,3 +430,14 @@ Requests: no open request is addressed to comparisons; no new request (the other
 copy it, `tests/relabel_synthetic.py` only reads it). The stage code (`tahoemap/`) is unchanged since the fix step
 (ac4c0ebf), so the fix step's invariance (P, R, chunks:min, chunks:7), the build's inert and invariance runs and the
 tiled memory runs of section 8 stand. Land checks at the repair head: section 7, first table.
+
+## 14. Amendment amend-r5: fixture rewrite (request xref--10)
+
+`tests/fixtures/comparisons_seed0.tsv` rewritten by `python3 tests/test_comparisons.py --write-fixture` on the seed-0
+data of `run_tests.py --seed 0` (every plug-in, xref's included; `TAHOEMAP_TEST_MEMORY_GB=6`). No comparisons code
+changed. Diff reviewed: 60 of the 69 rows change, as request xref--10 measured: the 9 set_tests_response rows of the
+gluco partners (e.g. SYNTH0881|SYNTH0313 D 1.841 -> 1.861, T 14.45 -> 14.24, log10_q -6.366 -> -6.607), the 40
+level_pairs rows of NFE2L2 (e.g. NFE2L2|SYNTH0956 r 0.9 -> 0.9026, log10_p -5.272 -> -5.368) and 11 family rows (m,
+log10_p cut and n_q_lt; level_pairs|pairs m 145116 -> 144682); the 9 rows of level_dd, set_tests_baseline|random,
+set_tests_cells and set_tests_response|random(_uncorrected) are unchanged. The written table equals the expected table
+of the request line for line. `test_comparisons::fixture_rows`: PASS, 69 fixture rows equal.

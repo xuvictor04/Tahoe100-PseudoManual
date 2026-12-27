@@ -38,3 +38,7 @@ Not landed owners: comparisons--5, -6 (plan), core--4, tables--1 (explorer-data)
 - 04:01 main2_inv D S X chunks:min chunks:7 PASS (K:options running); main2_inert min_cells, blank:options,
   random:1:options PASS (extreme:options running); main2_rt at test_comparisons, 6 known FAILs so far,
   generator_unchanged PASS, compare_controls 140 controls 0 wrong.
+- 04:20 main runs done: run_tests 280 PASS 7 FAIL (known) 211 SKIP 15 LEGACY 3 RETIRED; invariance 10 of 10 PASS
+  (R N K P before the restart, D S X chunks:min chunks:7 K:options after); inert 7 of 7 PASS. Land section committed
+  in the worktree (12d7bcb6); land commit "Objectivity plan: amendments after round 5" on finalized, then push and
+  worktree removal.

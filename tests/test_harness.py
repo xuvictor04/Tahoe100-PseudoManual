@@ -448,7 +448,8 @@ def xref_flag_controls():
     """Control 29 (request reference--5): the files of a flag whose registry source starts with 'xref:' (mask, record
     columns and rows) and the flag-role columns of its package's files give XREF_LABEL on difference in R (and X,
     which compares numeric stages only); the same files of a flag with source 'numeric' (negative control) and the
-    xref flag in N stay DIFF; a value column of the same file stays DIFF."""
+    xref flag in P stays DIFF; a value column of the same file stays DIFF. (In N and K the xref flag gives RULE since
+    request xref--4: control 35.)"""
     out = []
     xs = {"zz_x": ("xref:toy", "toy")}
     ns = {"zz_x": ("numeric", "toy")}
@@ -465,8 +466,8 @@ def xref_flag_controls():
     out.append((29, "xref flag record field differs (R)", "XREF_LABEL", status_of(r, "n_candidates")))
     r = run_pair({rel_r: rb}, {rel_r: rv}, [XFLAG_REC], "invariance", "R", flag_sources=ns)
     out.append((29, "numeric flag record field differs (R)", "DIFF", status_of(r, "n_candidates")))
-    r = run_pair({rel_r: rb}, {rel_r: rv}, [XFLAG_REC], "invariance", "N", flag_sources=xs)
-    out.append((29, "xref flag record field differs (N)", "DIFF", status_of(r, "n_candidates")))
+    r = run_pair({rel_r: rb}, {rel_r: rv}, [XFLAG_REC], "invariance", "P", flag_sources=xs)
+    out.append((29, "xref flag record field differs (P)", "DIFF", status_of(r, "n_candidates")))
     r = run_pair({rel_r: rb}, {rel_r: rv2}, [XFLAG_REC], "invariance", "R", flag_sources=xs)
     out.append((29, "xref flag record rows differ (R)", "XREF_LABEL", status_of(r, "rows")))
     r = run_pair({rel_r: rb}, {rel_r: rv2}, [XFLAG_REC], "invariance", "R", flag_sources=ns)
@@ -481,6 +482,144 @@ def xref_flag_controls():
     out.append((29, "flag_ids of a package without an xref flag differ (R)", "DIFF", status_of(r, "flag_ids")))
     r = run_pair({rel_i: ib}, {rel_i: iv2}, [XFLAG_IDS], "invariance", "R", flag_sources=xs)
     out.append((29, "a value column beside xref flag_ids differs (R)", "DIFF", status_of(r, "v")))
+    out.extend(rule_flag_controls())
+    out.extend(tied_pair_controls())
+    out.extend(plate_option_controls())
+    return out
+
+
+STAMP_T = FileSpec("stages/*.json", "", kind="json", columns=(
+    Col("stage", "string", "text"), Col("options.*", "json", "option_record", option="*"),
+    Col("info.*", "json", "statistic"), Col("info.*.*", "json", "statistic")))
+RUN_OPTIONS_T = FileSpec("run_options.json", "", kind="json", columns=(
+    Col("*", "json", "option_record", option="*"),))
+
+
+def plate_option_controls():
+    """Control 37 (request xref--8): with a plate map (K) the plate labels of --exclude-plates in run_options.json,
+    a stamp's options and the record a stage returned are compared mapped variant -> base (the variant names the
+    base's plate by its variant label: SAME; another plate: DIFF; without a plate map: DIFF); a stamp's row count
+    `info.rows.<file>` follows the rows unit of that file (RULE when the rows are RULE, with the file in the rule;
+    DIFF when they are DIFF or SAME, or when another key of the unit differs too)."""
+    out = []
+    pm = _rmap(plate__plate_label={"p1": "p4", "p4": "p1", "p2": "p2"})
+    rb = _t(col=pa.array([0, 1, 2], pa.int32()), n_candidates=pa.array([4, 1, 2], pa.int16()))
+    rv2 = _t(col=pa.array([0, 1], pa.int32()), n_candidates=pa.array([4, 1], pa.int16()))
+    rel_r = "toy/flags/zz_x_record.parquet"
+    specs = [XFLAG_REC, STAMP_T, RUN_OPTIONS_T]
+
+    def stamp(opt, rec, rows=3, n=1):
+        return {"stage": "toy", "options": {"exclude_plates": opt},
+                "info": {"exclude_plates": rec, "rows": {"flags/zz_x_record": rows}, "n": {"x": n}}}
+
+    def files(opt, rec, table=rb, rows=3, n=1):
+        return {rel_r: table, "run_options.json": {"exclude_plates": opt}, "stages/toy.json": stamp(opt, rec, rows, n)}
+    for v, relabel, val, want in (("K", pm, "p4", "SAME"), ("K", pm, "p2", "DIFF"), ("N", _rmap(), "p4", "DIFF")):
+        r = run_pair(files("p1", ["p1"]), files(val, [val]), specs, "invariance", v, relabel=relabel)
+        out.append((37, f"run_options.json exclude_plates 'p1' vs '{val}' ({v})", want,
+                    status_of(r, "run_options.json:*")))
+        out.append((37, f"stamp options.exclude_plates 'p1' vs '{val}' ({v})", want,
+                    status_of(r, "stages/toy.json:options.*")))
+        out.append((37, f"stamp info.exclude_plates ['p1'] vs ['{val}'] ({v})", want,
+                    status_of(r, "stages/toy.json:info.*.*")))
+    fs = {"xref": {"zz_x": ("xref:toy", "toy")}, "numeric": {"zz_x": ("numeric", "toy")}}
+
+    def rule_of(rep, unit):
+        u = next((u for u in rep.units if f"{u.file}:{u.unit}" == unit), None)
+        return u.rule if u is not None else ""
+    r = run_pair(files("p1", ["p1"]), files("p1", ["p1"], rv2, rows=2), specs, "invariance", "N",
+                 flag_sources=fs["xref"])
+    out.append((37, "the counted rows: xref flag record rows differ (N)", "RULE", status_of(r, "rows")))
+    out.append((37, "stamp info.rows of that file 3 vs 2 (N)", "RULE", status_of(r, "stages/toy.json:info.*.*")))
+    out.append((37, "the stamp unit's rule names the counted file", "rows of " + rel_r,
+                rule_of(r, "stages/toy.json:info.*.*").split(":")[0]))
+    r = run_pair(files("p1", ["p1"]), files("p1", ["p1"], rv2, rows=2, n=2), specs, "invariance", "N",
+                 flag_sources=fs["xref"])
+    out.append((37, "stamp info.rows follows RULE rows but info.n.x differs too (N)", "DIFF",
+                status_of(r, "stages/toy.json:info.*.*")))
+    r = run_pair(files("p1", ["p1"]), files("p1", ["p1"], rv2, rows=2), specs, "invariance", "N",
+                 flag_sources=fs["numeric"])
+    out.append((37, "stamp info.rows 3 vs 2, the counted rows DIFF (N, numeric flag)", "DIFF",
+                status_of(r, "stages/toy.json:info.*.*")))
+    r = run_pair(files("p1", ["p1"]), files("p1", ["p1"], rb, rows=2), specs, "invariance", "N",
+                 flag_sources=fs["xref"])
+    out.append((37, "stamp info.rows 3 vs 2, the counted rows SAME (N)", "DIFF",
+                status_of(r, "stages/toy.json:info.*.*")))
+    return out
+
+
+def tied_pair_controls():
+    """Control 36 (request xref--6): a pair table (PairRule with sided xref columns) whose keys hold a token of a
+    three-token gene tie group {2, 3, 4} (one member with a sided value, as TRIM72 in the zero-read group): the pair
+    set picking another member, and a pair inside the group in the other lo/hi order (P), give no DIFF (the sided
+    xref units EXCLUDED_LABEL, the statistic SAME); the same change with untied tokens stays DIFF, and so does a
+    sided value changed in a row whose keys hold no tied token, beside tied rows."""
+    out = []
+    tie = _gene_ties([0, 1, 2, 2, 2])
+    ident = _gene_ties([0, 1, 2, 3, 4])
+    i32 = pa.int32()
+    eb = _t(a=pa.array([0, 2, 0], i32), b=pa.array([2, 3, 1], i32), ca=["c0", "chr16", "c0"], cb=["chr16", "", "c1"],
+            w=[0.5, 0.25, 0.75])
+    ev = _t(a=pa.array([0, 3, 0], i32), b=pa.array([3, 2, 1], i32), ca=["c0", "", "c0"], cb=["", "chr16", "c1"],
+            w=[0.5, 0.25, 0.75])
+    ev2 = _t(a=pa.array([0, 3, 0], i32), b=pa.array([3, 2, 1], i32), ca=["c0", "", "c0"], cb=["", "chr16", "c9"],
+             w=[0.5, 0.25, 0.75])
+    rel = "toy/edges.parquet"
+    r = run_pair({rel: eb}, {rel: ev}, [EDGES], "invariance", "P", tie_rep=tie)
+    for u in ("ca", "cb"):
+        out.append((36, f"sided xref column {u}, pairs of a three-token tie group's members (P)", "EXCLUDED_LABEL",
+                    status_of(r, u)))
+    out.append((36, "statistic beside them (P)", "SAME", status_of(r, "w")))
+    out.append((36, "the report (P)", "ok", "ok" if r.ok() else "not ok"))
+    r = run_pair({rel: eb}, {rel: ev2}, [EDGES], "invariance", "P", tie_rep=tie)
+    out.append((36, "a sided value changed in an untied row beside the tied rows (P)", "DIFF", status_of(r, "cb")))
+    eu = _t(a=pa.array([0, 2, 0], i32), b=pa.array([2, 3, 1], i32), ca=["c0", "chr16", "c0"], cb=["", "", "c1"],
+            w=[0.5, 0.25, 0.75])
+    r = run_pair({rel: eb}, {rel: eu}, [EDGES], "invariance", "P", tie_rep=ident)
+    out.append((36, "the same sided value changed with untied tokens (P)", "DIFF", status_of(r, "cb")))
+    return out
+
+
+def rule_flag_controls():
+    """Control 35 (request xref--4): in variants N and K the files of a flag whose registry source starts with 'xref:'
+    or 'suite_list:' (mask, record columns and rows) and the flag-role columns of its package's files give RULE (the
+    rule names the flag id) on difference; the same files of a flag with source 'numeric' (negative control) stay
+    DIFF in N; a value column beside the flag_ids stays DIFF; the xref flag in D stays DIFF."""
+    out = []
+    srcs = {"xref": {"zz_x": ("xref:toy", "toy")}, "suite_list": {"zz_x": ("suite_list:toy", "toy")},
+            "numeric": {"zz_x": ("numeric", "toy")}}
+    rb = _t(col=pa.array([0, 1, 2], pa.int32()), n_candidates=pa.array([4, 1, 2], pa.int16()))
+    rv = _t(col=pa.array([0, 1, 2], pa.int32()), n_candidates=pa.array([2, 1, 2], pa.int16()))
+    rv2 = _t(col=pa.array([0, 1], pa.int32()), n_candidates=pa.array([4, 1], pa.int16()))
+    mb, mv = np.array([True, False, True]), np.array([True, True, True])
+    ib = _t(col=pa.array([0, 1], pa.int32()), flag_ids=["zz_x", ""], v=[1.0, 2.0])
+    iv = _t(col=pa.array([0, 1], pa.int32()), flag_ids=["", ""], v=[1.0, 2.0])
+    iv2 = _t(col=pa.array([0, 1], pa.int32()), flag_ids=["", ""], v=[1.0, 2.5])
+    rel_r, rel_m, rel_i = "toy/flags/zz_x_record.parquet", "toy/flags/zz_x.npy", "toy/genes_ids.parquet"
+    ents = {"gene": "gene"}
+
+    def rule_of(rep, unit):
+        u = next((u for u in rep.units if u.unit == unit), None)
+        return u.rule if u is not None else ""
+    for v in ("N", "K"):
+        for src in ("xref", "suite_list", "numeric"):
+            want = "DIFF" if src == "numeric" else "RULE"
+            fs = srcs[src]
+            r = run_pair({rel_r: rb}, {rel_r: rv}, [XFLAG_REC], "invariance", v, flag_sources=fs)
+            out.append((35, f"{src} flag record field differs ({v})", want, status_of(r, "n_candidates")))
+            if want == "RULE":
+                out.append((35, f"{src} flag record field ({v}): the rule names the flag id", "zz_x",
+                            rule_of(r, "n_candidates")))
+            r = run_pair({rel_r: rb}, {rel_r: rv2}, [XFLAG_REC], "invariance", v, flag_sources=fs)
+            out.append((35, f"{src} flag record rows differ ({v})", want, status_of(r, "rows")))
+            r = run_pair({rel_m: mb}, {rel_m: mv}, [XFLAG_MASK], "invariance", v, entities=ents, flag_sources=fs)
+            out.append((35, f"{src} flag mask differs ({v})", want, status_of(r, "values")))
+            r = run_pair({rel_i: ib}, {rel_i: iv}, [XFLAG_IDS], "invariance", v, flag_sources=fs)
+            out.append((35, f"flag_ids of a package with a {src} flag differ ({v})", want, status_of(r, "flag_ids")))
+        r = run_pair({rel_i: ib}, {rel_i: iv2}, [XFLAG_IDS], "invariance", v, flag_sources=srcs["xref"])
+        out.append((35, f"a value column beside xref flag_ids differs ({v})", "DIFF", status_of(r, "v")))
+    r = run_pair({rel_m: mb}, {rel_m: mv}, [XFLAG_MASK], "invariance", "D", entities=ents, flag_sources=srcs["xref"])
+    out.append((35, "xref flag mask differs (D)", "DIFF", status_of(r, "values")))
     return out
 
 
@@ -1005,7 +1144,18 @@ def generator_sha1():
 # truth keys whose value the spec changes: checked against their new definition instead of the e1e107c value
 SPEC_CHANGED_KEYS = {"generator": "80 4.3 names its new section `generator`; its `file` must equal the e1e107c value",
                      "generator_sha1": "sha1 of the edited generator and snapshot (80 4.1, 4.2); must equal the sha1 "
-                                       "of the current files"}
+                                       "of the current files",
+                     "direction": "request comparisons--4: numbers and identities only; must equal the e1e107c "
+                                  "section with every `expected` text removed"}
+
+
+def _without_expected(x):
+    """x with every dict key 'expected' removed, at any depth (the truth's direction section, comparisons--4)."""
+    if isinstance(x, dict):
+        return {k: _without_expected(v) for k, v in x.items() if k != "expected"}
+    if isinstance(x, list):
+        return [_without_expected(v) for v in x]
+    return x
 
 
 def _no_plugin_defaults(truth):
@@ -1034,9 +1184,10 @@ def _no_plugin_defaults(truth):
 
 def generator_unchanged(ctx):
     """At defaults (seed 0, no plug-in, no new option) every file under data/ and metadata/ is byte-identical to the
-    e1e107c generator's, and every e1e107c key of ground_truth.json keeps its value, except the two keys the spec
-    redefines (SPEC_CHANGED_KEYS): `generator` must be the new section with `file` equal to the e1e107c string, and
-    `generator_sha1` must equal the sha1 of the current generator and snapshot files."""
+    e1e107c generator's, and every e1e107c key of ground_truth.json keeps its value, except the keys the spec
+    redefines (SPEC_CHANGED_KEYS): `generator` must be the new section with `file` equal to the e1e107c string,
+    `generator_sha1` must equal the sha1 of the current generator and snapshot files, and `direction` must equal the
+    e1e107c section without its `expected` texts (request comparisons--4)."""
     tree = H.e1e107c_tree(os.path.join(ctx.workdir, "e1e107c"), ("tests",))
     if tree is None:
         return "skip", "commit e1e107c not in this clone (git fetch origin e1e107c)"
@@ -1087,13 +1238,17 @@ def generator_unchanged(ctx):
                         f"{to.get('generator')!r}")
     if tn.get("generator_sha1") != sha_now:
         spec_bad.append(f"generator_sha1 {tn.get('generator_sha1')} != sha1 of the current files {sha_now}")
+    if "direction" in to and tn.get("direction") != _without_expected(to["direction"]):
+        spec_bad.append("direction != the e1e107c section without its `expected` texts")
     ok = not missing and not differ and not added and not keys_changed and not spec_bad
     return ok, (f"{len(rels)} files under data/ and metadata/: {len(differ)} differ, {len(missing)} missing, "
                 f"{len(added)} added; {len(kept)} of {len(to)} e1e107c truth keys compared by value, "
-                f"{len(keys_changed)} changed {keys_changed[:5]}; 2 keys checked against their new definition "
-                f"(generator.file == {to.get('generator')!r}: {'generator.file' not in ' '.join(spec_bad)}; "
-                f"generator_sha1 == sha1 of the current generator and snapshot {sha_now[:12]}: "
-                f"{'generator_sha1' not in ' '.join(spec_bad)}){'; ' + '; '.join(spec_bad) if spec_bad else ''}; "
+                f"{len(keys_changed)} changed {keys_changed[:5]}; {len(SPEC_CHANGED_KEYS)} keys checked against their "
+                f"new definition (generator.file == {to.get('generator')!r}: "
+                f"{'generator.file' not in ' '.join(spec_bad)}; generator_sha1 == sha1 of the current generator and "
+                f"snapshot {sha_now[:12]}: {'generator_sha1' not in ' '.join(spec_bad)}; direction == the e1e107c "
+                f"section without `expected`: {'direction' not in ' '.join(spec_bad)})"
+                f"{'; ' + '; '.join(spec_bad) if spec_bad else ''}; "
                 f"new keys {sorted(set(tn) - set(to))}")
 
 

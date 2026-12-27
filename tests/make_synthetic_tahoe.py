@@ -1635,7 +1635,8 @@ def method_v3_truth(ds, layout):
 
 
 def second_wave_truth(ds):
-    """The second-wave plants (PLANT_STREAM): (top-level records, records for the 'direction' section)."""
+    """The second-wave plants (PLANT_STREAM): (top-level records, records for the 'direction' section; the latter
+    numbers and identities only, request comparisons--4)."""
     G = {k: [ds.genes[c] for c in v] for k, v in ds.plant_genes.items()}
     names = ds.plate_names
     wells = [{"plate": names[p], "well": well_name(sl), "drug": ds.layout[p][sl][0], "dose": ds.plate_dose[p],
@@ -1674,37 +1675,20 @@ def second_wave_truth(ds):
     }
     prog = {"genes": G["PROGRAMME"], "line_pool": ds.prog_pool,
             "absent_lines": {g: ls for g, ls in zip(G["PROGRAMME"], ds.prog_absent)},
-            "drugs": list(ds.prog_drugs), "fold_top_dose": PROG_FOLD,
-            "expected": f"each gene is not expressed (ambient RNA only) in its own {PROG_ABSENT} lines of the "
-                        f"{PROG_POOL}-line pool and expressed elsewhere; any two of these line sets share >= 4 lines "
-                        "(Jaccard >= 0.5), so each overlaps the 11 others: a tissue programme, not a co-deletion. "
-                        "The genes rise together under the drugs where expressed, so they are each other's partners"}
+            "drugs": list(ds.prog_drugs), "fold_top_dose": PROG_FOLD}
     direction = {
         "top2_poisons": {"drugs": list(ds.top2_drugs), "dose": TOP2_DOSE, "genes": list(ds.sets["P53_ACTIVITY"]),
-                         "fold": TOP2_FOLD, "other_fold": TOP2_FOLD_ALT, "lines": ds.tp53_wt,
-                         "expected": f"the P53_ACTIVITY genes rise x{TOP2_FOLD:g} in the TP53-wild-type lines at 5 uM "
-                                     f"and x{TOP2_FOLD_ALT:g} in the others, so the median line moves too "
-                                     "(expression only; no growth effect)"},
+                         "fold": TOP2_FOLD, "other_fold": TOP2_FOLD_ALT, "lines": ds.tp53_wt},
         "promiscuous_gr_gene": {"gene": G["PROMISCUOUS_GR"][0], "gc_drugs": list(GLUCO),
                                 "weak_drugs": [{"drug": d, "dose": x} for d, x in ds.promisc_weak.items()],
-                                "gc_fold": PROMISC_GC_FOLD, "weak_fold": PROMISC_WEAK_FOLD,
-                                "expected": "raised strongly at every dose by the glucocorticoids and weakly (at one "
-                                            "dose each) by many other drugs"},
+                                "gc_fold": PROMISC_GC_FOLD, "weak_fold": PROMISC_WEAK_FOLD},
         "kras_g12_selectivity": {"drug": KRAS_DRUG, "doses": list(KRAS_DOSES), "lines": ds.kras_g12,
-                                 "genes": G["MAPK_OUT"], "fold": KRAS_FOLD, "other_fold": KRAS_OTHER,
-                                 "expected": "the MAPK_OUT genes fall strongly in the lines with a KRAS codon-12 "
-                                             "record (driver metadata) and a little elsewhere"},
+                                 "genes": G["MAPK_OUT"], "fold": KRAS_FOLD, "other_fold": KRAS_OTHER},
         "one_dose_selective": {"drug": ONE_DRUG, "dose": ONE_DOSE, "lines": ds.tp53_wt, "genes": G["ONE_DOSE"],
-                               "fold": ONE_FOLD,
-                               "expected": f"{ONE_DRUG} raises the genes at {ONE_DOSE:g} uM only, in the "
-                                           "TP53-wild-type lines only"},
+                               "fold": ONE_FOLD},
         "programme": prog,
         "p53_fall_target": {"gene": P53_FALL_GENE, "drugs": list(P53_FALL_DRUGS), "fold_tp53_wt": P53_FALL_WT,
-                            "fold_altered": P53_FALL_ALT, "lines": ds.tp53_wt,
-                            "expected": f"{P53_FALL_GENE} is a p53 target the direction stage's p53 control counts "
-                                        "(direction.P53_TARGETS); no drug induces it, and it falls under the HDAC "
-                                        "inhibitors more in the TP53-wild-type lines (x the dose scale): a fall, "
-                                        "not a recovered p53 target"},
+                            "fold_altered": P53_FALL_ALT, "lines": ds.tp53_wt},
     }
     return top, direction
 
@@ -1839,17 +1823,11 @@ def ground_truth(ds, results, n_cells, files, de_rows, outdir):
                 "targets": [ds.genes[c] for c in ds.nrf2_targets + ds.nrf2_ext], "drugs": list(NRF2_ACTIVATORS),
                 "level_by_line": {n: float(v) for n, v in zip(ds.lines, ds.nfe2l2_level)},
                 "response_x_by_line": {n: round(float(v), 4) for n, v in zip(ds.lines, ds.nrf2_m)},
-                "nfe2l2_self_fold": NFE2L2_SELF,
-                "expected": "level edges NFE2L2 -> the NRF2 targets (sign +1: lines with more NFE2L2 respond more to "
-                            "the NRF2 activators), direction clear (the reverse - a target's level and NFE2L2's own "
-                            "response, the same in every line - is flat)"},
+                "nfe2l2_self_fold": NFE2L2_SELF},
             "gluco_coactivator_null": {
                 "source": ds.genes[ds.gluco_x], "kind": "null_response", "sign": 1, "lines": ds.gluco_null,
                 "partners": [ds.genes[c] for c in ds.gluco_partners], "drugs": list(GLUCO),
-                "partner_response_x": GLUCO_NULL_X,
-                "expected": "null_response edges from it to the other GLUCO genes (sign +1: they respond less to the "
-                            "glucocorticoids where it is absent), compared within organs, grade B (6 lines lack it, "
-                            "12 express it)"},
+                "partner_response_x": GLUCO_NULL_X},
             **second_dir},
         **second,
         "layout": layout,

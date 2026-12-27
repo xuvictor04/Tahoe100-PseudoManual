@@ -193,10 +193,11 @@ the regression of each token's pooled lfc on them and `cc_share`, the predicted 
 the pooled lfc and the slopes beside it), `crossref` (gene pairs with coordinates, STRING, Compara and gene sets;
 drugs with the Tahoe and ChEMBL annotations side by side; the drug-target comparison of decision D2) and `genotype`
 (the Tahoe cell-line records joined to lines and the genotype comparisons of D2, in `xref/genotype/`; definitions in
-[validation.md](validation.md)). Tahoe and ChEMBL annotations are xref tables after the numbers;
-`tahoemap/data/control_sets.json` and `tahoemap/data/drug_classes.json` are suite lists read only with
-`--with-suite-lists`, and the comparison of the two annotations is shown as flag ids. The definitions are in
-[xref.md](xref.md) and [reference.md](reference.md).
+[validation.md](validation.md)). Tahoe and ChEMBL annotations are xref tables joined after the numbers
+(`xref/crossref/drugs.parquet`, `xref/crossref/dds.parquet`); `tahoemap/data/control_sets.json` and
+`tahoemap/data/drug_classes.json` are suite lists read only with `--with-suite-lists`, and the comparison of the two
+annotations is shown as flag ids ([flags/xref.md](flags/xref.md)). The definitions are in [xref.md](xref.md) and
+[reference.md](reference.md).
 
 <!-- gen:stages xref -->
 Status of `xref`: converted (package xref, contract 2.0.0).
