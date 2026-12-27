@@ -28,3 +28,6 @@ deferred to round 9. Not landed owners: comparisons--5, -6, validate-genotype--8
   next: run reference..vault on it, then validate-genotype--2, --3, --5.
 - 19:35 validate-genotype--2 applied (cb323da8): blocks.tsv 176 -> 159; retire entries 66, 0 problems. Dev rerun
   reference..vault in progress (rerun_dev.log).
+- 19:36 validate-genotype--5 (edc02598), --3 (quick-start example; the other texts already in place) committed.
+  All 12 requests have code; remaining: answers in plan/requests, docs regenerate, checks (static, run_tests,
+  invariance/inert to vault), amendments section, land.
