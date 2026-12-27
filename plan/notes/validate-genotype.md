@@ -310,3 +310,7 @@ Clean base worktree for comparisons: /tmp/claude-0/s/755430931814/scratchpad/wt/
   R,N,K,P,chunks:min,K:options (W/inv2, log W/logs/invariance6.log), 15:15. Review answers written in
   plan/reviews/validate-genotype.md (worktree); delivery sections 1, 2, 5, 7 updated; 6, 8, 9, 10b, review responses
   section still to do (numbers of the suites pending).
+- 15:22 test_contract --static: PASS 18, FAIL 1 (deprecated_unused, pre-existing), LEGACY 11 (as before). Inert
+  blank,random:1,extreme started (W/inert2, log W/logs/inert4.log); old W/inert, W/inv, W/rt, o1-o3 removed (disk).
+  Delivery sections 8, 9 (D7 corrected, D8-D10 new), 10b, 12 (review responses) written; section 6 waits for the
+  suites.
