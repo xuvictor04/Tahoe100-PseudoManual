@@ -322,3 +322,9 @@ Clean base worktree for comparisons: /tmp/claude-0/s/755430931814/scratchpad/wt/
 - 16:10 inert (fix-step head) blank / random:1 / extreme: 3 PASS (SAME 3046 / 3015 / 3037, DIFF 0, flag units
   changed 256 / 357 / 275). Invariance K PASS (SAME 3321, RULE 197).
 - 16:25 invariance P PASS (SAME 3508), chunks:min PASS (SAME 3520); K:options running; run_tests in test_comparisons.
+- 16:45 suites done on the fix-step code: run_tests 318 PASS, 10 FAIL (8 pre-existing; planted_genotype
+  rule-caused; test_xref::stage_memory: this package's need_part disk key named no file -> fixed eb42fce6, validate's
+  "other files" key likewise 2f58d3d2, check need_covers_outputs 02ad7d63, standalone rerun PASS); invariance R, N,
+  K, P, chunks:min, K:options 6 PASS; inert blank, random:1, extreme 3 PASS; final own tests on W/rt3/out_seed0:
+  test_validate_rules 36 PASS, test_xref_genotype 17 PASS + planted_genotype. Delivery sections 5, 6, 10, 10a
+  updated.
