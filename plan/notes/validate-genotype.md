@@ -141,3 +141,7 @@ Clean base worktree for comparisons: /tmp/claude-0/s/755430931814/scratchpad/wt/
 - `python3 tests/test_inert.py --to validate --modes blank,random:1,extreme,min_cells,blank:options,random:1:options,extreme:options`: 7 PASS.
 - `need()` at REAL_DIMS: validate 0.309 GB memory, 0.951 GB disk (1.181 with the bounds); genotype 2.419 GB memory,
   4.326 GB disk.
+
+## Independent review
+- 14:20 review started (head 29926ff6). Scratch: /tmp/claude-0/s/755430931814/scratchpad/review/validate-genotype/.
+  Fixture output reused: W/rt2/out_seed0 (code at 2e31df22 = head code). Findings so far: none yet.
