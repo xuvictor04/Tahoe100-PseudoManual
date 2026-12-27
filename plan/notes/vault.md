@@ -372,3 +372,10 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/vault
   100000 (vault): DIFF 0 (min_cells OPTION 3). Found inv/inv/{X, chunks_min, chunks_7, base_options} kept too: vault
   reruns started 14:58 (rerun_run2.log; chunks variants with their TAHOEMAP_TEST_CHUNKS), then compare chunks and
   K:options against inv/inv/base_options, X by schema_complete. Then fill @@ placeholders (review + delivery).
+- 15:10 fix step complete. Remaining reruns: chunks:min PASS, chunks:7 PASS, K:options against inv/inv/base_options
+  DIFF 20 + MISSING 1/1 (as delivered), X schema_complete LEGACY 1 (validate). Static on the head: PASS 20, FAIL 1
+  (pre-existing), LEGACY 9, no_model_names PASS. Review answers (plan/reviews/vault.md) and delivery (7.1 acceptance,
+  9 deviations, 10 limits, 11 review responses) filled. Open for others: vault--3 (comparisons: C Flags lines,
+  dossier_sections with a measured reference implementation, twins in C text), vault--6 / vault--7 (surfaces-base:
+  P6 + _g8 flags; twins of P4/P5/L4-L6/drug row). Contract 9 item 6 FAIL until vault--3 (b) and a machine with 35 GB
+  free disk. Run_tests not rerun in full (its vault parts rerun on W/fix/out).
