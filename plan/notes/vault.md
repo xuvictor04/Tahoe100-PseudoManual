@@ -79,3 +79,5 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/vault
 - 07:40 invariance R (61275146): DIFF 0, XREF_LABEL 1478, CERTIFIED 31, EXCLUDED_LABEL 17, MISSING_BASE 19 /
   MISSING_VARIANT 19 = the 18 line notes (title cell_name) + 1 gene note titled with a ';'-joined symbol run: all
   request-caused (vault--1 a). CV.dossier_section at G 6,128: 1.03 s per gene (0.15 at 1,222): vault--3 b essential.
+- 07:50 inert blank PASS (DIFF 0, EXCLUDED_FLAG 462 changed 227). Waiting: invariance N.. (25 min each), inert
+  random:1.., scale6k vault (2,462 of ~6,000 notes at 07:50), run_tests2 in test_contract output.
