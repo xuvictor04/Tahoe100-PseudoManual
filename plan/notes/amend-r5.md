@@ -14,3 +14,8 @@ Not landed owners: comparisons--5, -6 (plan), core--4, tables--1 (explorer-data)
 - 00:50 xref--8 (46606026), xref--4 (6b839019, control 35) applied; next xref--6, comparisons--4, xref--10, docs requests.
 - 00:56 xref--6 (3fe33416, control 36), comparisons--4 (a8e0dd00) applied. Next: xref--10 (fixture rewrite, needs a run), comparisons--2 and xref--3 (docs).
 - 00:58 xref--10 (f1c6d50b), comparisons--2 + xref--3 (0c17c18b) applied. All 9 requests applied; next: checks (test_contract --static, run_tests, invariance/inert to xref, docs).
+- 01:01 xref--9 reworked (b0ab67eb: reference.suite_rules() reads crossref's PSEUDOGENE_NAME_STEM; one_definition
+  PASS). test_contract --static: 30 checks PASS 18 FAIL 1 (deprecated_unused, standing finals) LEGACY 11.
+  Background (logs in scratchpad amend-r5-logs): run_tests rt1.log (default work dir), invariance inv1.log
+  (--workdir scratchpad/amend-r5-work/inv, --to xref, default variants + K:options), inert inert1.log
+  (--workdir scratchpad/amend-r5-work/inert). If the container restarts: rerun these three.
