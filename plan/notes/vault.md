@@ -116,3 +116,4 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/vault
 - 12:00 test_vault on the head output (W/inv2/inv/base): 22 PASS, 1 SKIP; new check frontmatter_values PASS on head, FAIL on 61275146 output (negative control).
 - 12:07 invariance R and N on the head: same counts as on 61275146 (R DIFF 0; N DIFF 1 M28.canvas). K running.
 - 12:18 invariance K on the head: same counts (DIFF 19 = 18 line notes + M28.canvas). Final static run next.
+- 12:20 static on the head: PASS 20, FAIL 1 (deprecated_unused, pre-existing), LEGACY 9. Delivery complete; head b89ce2ad.
