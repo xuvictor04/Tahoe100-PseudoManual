@@ -31,3 +31,7 @@ Not landed owners: comparisons--5, -6 (plan), core--4, tables--1 (explorer-data)
   bundle). Restarted from main: main2_rt.log (run_tests --seed 0 fresh), main2_inv.log (--reuse-base, variants D,S,X,
   chunks:min,chunks:7,K:options), main2_inert.log (--reuse-base, min_cells, blank/random:1/extreme:options).
   Next: test_docs --regenerate/generated_current, py_compile, fill Land, commit, push.
+- 03:43 main: py_compile 93 files 0 errors; test_contract --static PASS 18 FAIL 1 LEGACY 11 (same); test_docs
+  --regenerate 0 files changed, generated_current PASS (70 blocks); added lines 572: 0 long, 0 model names.
+  main2_inv D, S PASS; main2_inert min_cells PASS; main2_rt at test_harness. Commit message drafted in
+  scratchpad amend-r5-logs/commit_msg.txt.
