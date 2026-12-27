@@ -304,3 +304,9 @@ Clean base worktree for comparisons: /tmp/claude-0/s/755430931814/scratchpad/wt/
   to the plan written; --7's cost claim corrected. docs/validation.md generated sections regenerated.
 - 15:04 run_tests --seed 0 started (W/rt3, log W/logs/run_tests3.log, json W/rt3_results.json); 15:10 invariance
   R,N,K,P,chunks:min,K:options started (W/inv2, log W/logs/invariance6.log). No tahoemap/ change while they run.
+- 15:14 measured the arm phase by RSS with the final blocks (pyarrow imported first): real size +100 MB, 11 s
+  (group rows 262,144 dominate: Arrow and parquet buffers, not seen by tracemalloc) -> ARM_GROUP_BYTES 70 -> 300
+  (f06c8914). Suites stopped and restarted on that head: run_tests (W/rt3, log W/logs/run_tests3.log) and invariance
+  R,N,K,P,chunks:min,K:options (W/inv2, log W/logs/invariance6.log), 15:15. Review answers written in
+  plan/reviews/validate-genotype.md (worktree); delivery sections 1, 2, 5, 7 updated; 6, 8, 9, 10b, review responses
+  section still to do (numbers of the suites pending).
