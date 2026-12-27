@@ -17,3 +17,5 @@ deferred to round 9. Not landed owners: comparisons--5, -6, validate-genotype--8
   fixture: run_tests --only zz in amend-r6-work/dev, log dev_rt.log).
 - 19:35 vault--6 (surfaces._pair_flag_column; space part p6/g8) and vault--7 (surfaces.with_twins; tables part and
   legacy readers) committed; checks pair_flags, twins_all_kinds added to test_surfaces_rules (to run on dev OUT).
+- 19:16 validate-genotype--7 (9be71b8a; test_groups_rows PASS with ctx), vault--2 (numeric_clean xref_cut; static
+  numeric_clean:xref_marks PASS) committed. Dev OUT vault stage crashed (code edited mid-run): rerun vault later.
