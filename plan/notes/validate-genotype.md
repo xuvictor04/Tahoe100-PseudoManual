@@ -153,3 +153,11 @@ Clean base worktree for comparisons: /tmp/claude-0/s/755430931814/scratchpad/wt/
   - MAJOR genotype time: one Monte Carlo unit (both test_groups calls, 4 kinds) = 1.75-2.15 s at G 1,222, L 18;
     linear in targets; real G 62,713 -> ~100 s/unit x 460 units ~ 12 h (L 50 adds more) vs N06 bound 60 min;
     delivery section 7 extrapolates 4.0 min (ignores the G factor).
+- 14:40 more measurements (synthetic, real dims G 62,713, S 4,100, U_g 460): unit_list_tests +379 MB (need U phase
+  0.229 GB); enrichment +215 MB (need E 0.063 GB); genotype _q_families +1.14 GB (need Q 0.602 GB; below T 2.34,
+  so the part's total holds). Pseudo units: simulated L 50 metadata (about 270 testable units): 0 of 60 accepted,
+  min max_abs_phi 0.475 (a size-2 unit sharing one alt line gives phi 0.478 > PSEUDO_PHI 0.3): delivery D7 claim
+  "at real size draws below the cut exist" is not borne out. Recomputed from inputs (fixture): sets mean/median cos,
+  set_dd_mean_z (max diff 4.7e-7), dd_up, enrichment p and expected, unit_list_tests (scipy Mann-Whitney), records
+  verbatim, all 599 definitions and their order, units, organ_groups, organ_dd: all equal. Genotype rerun on a
+  copy: 102 files bit-identical; peak RSS 301 MB vs need_part 0.557 GB at fixture dims.
