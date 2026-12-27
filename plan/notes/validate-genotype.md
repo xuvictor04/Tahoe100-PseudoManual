@@ -321,3 +321,4 @@ Clean base worktree for comparisons: /tmp/claude-0/s/755430931814/scratchpad/wt/
   (SAME 3046, flag units changed 256), random:1 PASS (changed 357); run_tests in its test files phase.
 - 16:10 inert (fix-step head) blank / random:1 / extreme: 3 PASS (SAME 3046 / 3015 / 3037, DIFF 0, flag units
   changed 256 / 357 / 275). Invariance K PASS (SAME 3321, RULE 197).
+- 16:25 invariance P PASS (SAME 3508), chunks:min PASS (SAME 3520); K:options running; run_tests in test_comparisons.
