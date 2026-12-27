@@ -19,3 +19,4 @@ Not landed owners: comparisons--5, -6 (plan), core--4, tables--1 (explorer-data)
   Background (logs in scratchpad amend-r5-logs): run_tests rt1.log (default work dir), invariance inv1.log
   (--workdir scratchpad/amend-r5-work/inv, --to xref, default variants + K:options), inert inert1.log
   (--workdir scratchpad/amend-r5-work/inert). If the container restarts: rerun these three.
+- 01:14 runs in progress (run_tests at test_contract output checks; invariance and inert bases done 7.3 / 7.1 min). Amendments section drafted in scratchpad amend-r5-logs/amend_section_head.md.
