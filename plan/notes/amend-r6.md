@@ -48,3 +48,9 @@ deferred to round 9. Not landed owners: comparisons--5, -6, validate-genotype--8
   runs killed and restarted at 20:28 on 2f6dcc55: inv1 (R,P,N,K; work inv), inv2 (K:options,D,S,X,chunks:min,
   chunks:7; work inv2), inert1 (work inert), rt1 (run_tests). Old logs in amend-r6-logs/old.
 - 21:07 runs in progress (bases done ~20:53; first variants running). run_tests: pipeline, explorer_command_line FAIL (known).
+- 21:21 inert blank PASS on 2f6dcc55 (SAME 4524, DIFF 0); invariance R FAIL DIFF 134: an xref section (X4 lists of
+  the module) with 1 row in the base and 0 in R left '||' lines and its 'all N' line outside the cut. Fixed
+  (40a0f0c5): vault.xref_lines marks the count line 'Cross-reference: ', compare_outputs._md_columns removes a table
+  whose every column is cut; control 42. All runs killed and restarted 21:21 on 40a0f0c5: inv1 (P,R,N,K; work inv),
+  inert1, rt1; inv2 to start with --reuse-base in work inv (K:options,D,X,S,chunks:min,chunks:7) once the inv base
+  exists (do not commit in the worktree until then). Old logs amend-r6-logs/old2.
