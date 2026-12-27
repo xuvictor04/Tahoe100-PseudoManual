@@ -23,3 +23,6 @@ deferred to round 9. Not landed owners: comparisons--5, -6, validate-genotype--8
   module (scratch tools amend-r6-tools/cv_compare.py; tahoemap/_cv_old_tmp.py in the worktree is a scratch copy, never commit).
 - 19:28 vault--3: block text equals the old module's (row_text of the old module): 1222 genes, 283 dd, 18 lines,
   0 differ; blocks 26.2 s vs old 157.3 s. Checks view_blocks, view_flags_twins added (running).
+- 19:33 vault--3 checks PASS (view_rows, view_blocks 1222 genes, view_flags_twins); vault--1 applied (controls 38-41,
+  152 controls 0 wrong; 7 wrong with the old compare_outputs). Dev OUT was rebuilt by test_comparisons (to comparisons);
+  next: run reference..vault on it, then validate-genotype--2, --3, --5.
