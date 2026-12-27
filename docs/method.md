@@ -838,7 +838,7 @@ Parameters of stage `validate` (`schema.param`; 29 records):
 ### 2.12 Surfaces and look-ups: vault, map, explorer, look-ups, dossier
 
 <!-- gen:stages vault -->
-Status of `vault`: e1e107c behaviour until package vault lands.
+Status of `vault`: converted (package vault, contract 2.0.0).
 <!-- /gen:stages -->
 
 <!-- gen:stages map -->
@@ -890,7 +890,7 @@ applied to every entity the same way, from counts and the design only (A1), with
 The physics tabs of the gene map: [DESIGN-physics.md](DESIGN-physics.md). The surfaces: [surfaces.md](surfaces.md).
 
 <!-- gen:params vault -->
-Parameters of stage `vault`: no Param record yet (package vault has not landed).
+Parameters of stage `vault`: none registered.
 <!-- /gen:params -->
 
 <!-- gen:params map -->
@@ -904,10 +904,15 @@ Parameters of stage `explorer`: no Param record yet (package explorer-data has n
 #### Parameters of the surfaces
 
 <!-- gen:params display -->
-Parameters of the surfaces (display parameters) (`schema.param`; 40 records):
+Parameters of the surfaces (display parameters) (`schema.param`; 65 records):
 
 | name | value | unit | definition |
 |---|---|---|---|
+| `canvas_grid_x` | 200 | pixels | canvas grid cell width |
+| `canvas_grid_y` | 70 | pixels | canvas grid cell height |
+| `canvas_node_h` | 50 | pixels | canvas node height |
+| `canvas_node_w` | 180 | pixels | canvas node width |
+| `canvas_span` | 3000 | rows | members drawn per module canvas |
 | `dossier_n_arm_lists` | 15 | rows | rows of the arm_lists list shown by the dossier before its k-of-N line |
 | `dossier_n_baseline_hi` | 25 | rows | rows of the baseline_hi list shown by the dossier before its k-of-N line |
 | `dossier_n_baseline_lo` | 15 | rows | rows of the baseline_lo list shown by the dossier before its k-of-N line |
@@ -948,6 +953,26 @@ Parameters of the surfaces (display parameters) (`schema.param`; 40 records):
 | `summary_n_top_genes` | 10 | rows | rows of the top_genes list shown by the summary before its k-of-N line |
 | `summary_n_units` | 4 | rows | rows of the units list shown by the summary before its k-of-N line |
 | `summary_n_xref` | 6 | rows | rows of the xref list shown by the summary before its k-of-N line |
+| `vault_genes_per_folder` | 1000 | rows | gene notes per folder Genes/G<NN> (NN = col // this) |
+| `vault_home_modules` | 12 | rows | modules listed on Home |
+| `vault_max_text` | 500 | rows | characters of a registry text before '... (k of N characters)' |
+| `vault_n_comparisons` | 15 | rows | comparisons rows per list |
+| `vault_n_components` | 5 | rows | components per direction of a line note |
+| `vault_n_drugs` | 15 | rows | drug-doses per z list of a gene note |
+| `vault_n_genes_dose` | 12 | rows | gene tokens per z list of a dose |
+| `vault_n_glance` | 3 | rows | rows of each At a glance list |
+| `vault_n_line_list` | 12 | rows | rows of the line and drug-dose lists |
+| `vault_n_members` | 15 | rows | members per arm of a module list |
+| `vault_n_mod_drugs` | 10 | rows | drug-doses per direction of a module pooled z list |
+| `vault_n_near_drugs` | 8 | rows | drug-doses by cos_pooled per dose of a drug note |
+| `vault_n_organs` | 12 | rows | organ rows per drug-dose and line |
+| `vault_n_own_level` | 15 | rows | tokens per baseline specificity list of a line note |
+| `vault_n_partners` | 12 | rows | partners per sign of cos in a gene note |
+| `vault_n_pred` | 5 | rows | drug-doses of the predicted-z table per direction |
+| `vault_n_similar` | 10 | rows | similar drug-doses listed |
+| `vault_n_single` | 3 | rows | single cells in At a glance |
+| `vault_n_units` | 12 | rows | genotype records and units per line note |
+| `vault_names_per_index` | 5000 | rows | rows per gene index file |
 <!-- /gen:params -->
 ## 3. Analysis inventory
 
@@ -1025,7 +1050,7 @@ id, and `plan/deliveries/<package>.md` gives its tests and their counts. Sizes m
 | reference | `tahoemap/reference.py` | 4 | 2.0.0 |
 | xref | `tahoemap/xref.py` | 1 | 2.0.0 |
 | validate | `tahoemap/validate.py` | 10 | 2.0.0 |
-| vault | `tahoemap/vault.py` | 9 | e1e107c (legacy) |
+| vault | `tahoemap/vault.py` | 10 | 2.0.0 |
 | map | `tahoemap/html_map.py` | 11 | e1e107c (legacy) |
 | explorer | `tahoemap/explorer.py` | 4 | e1e107c (legacy) |
 <!-- /gen:versions -->

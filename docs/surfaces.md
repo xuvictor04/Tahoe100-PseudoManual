@@ -5,7 +5,7 @@ The surfaces are the vault (`vault/`), the gene map (`map/`), the explorer (`exp
 text below is 70-surfaces section 7 of the objectivity spec.
 
 <!-- gen:stages vault -->
-Status of `vault`: e1e107c behaviour until package vault lands.
+Status of `vault`: converted (package vault, contract 2.0.0).
 <!-- /gen:stages -->
 
 <!-- gen:stages map -->

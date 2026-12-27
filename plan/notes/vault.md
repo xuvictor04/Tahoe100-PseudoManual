@@ -379,3 +379,13 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/vault
   dossier_sections with a measured reference implementation, twins in C text), vault--6 / vault--7 (surfaces-base:
   P6 + _g8 flags; twins of P4/P5/L4-L6/drug row). Contract 9 item 6 FAIL until vault--3 (b) and a machine with 35 GB
   free disk. Run_tests not rerun in full (its vault parts rerun on W/fix/out).
+
+## Land step (2026-12-27)
+- 17:54 squash of obj/vault (778f40bd) staged on finalized be4fdca7; bundle removed; py_compile OK.
+- static: PASS 21, FAIL 1 (deprecated_unused, pre-existing 10), LEGACY 8; line length / model names OK on changed files.
+- test_docs --regenerate: 6 files; generated_current PASS.
+- run_tests --seed 0 running in W/land/rt (log rt.log).
+- 19:02 run_tests --seed 0: 350 PASS, 11 FAIL, 211 SKIP, 11 LEGACY, 3 RETIRED. FAILs request-caused / pre-existing as
+  delivered (pipeline + schema_complete + lists_off_on x2 + legacy_without_direction x2: explorer step D, tables--1;
+  explorer_command_line, deprecated_unused pre-existing; numeric_clean vault--2; review_remainder_imports vault--4;
+  twins_surfaces vault--7; planted_genotype rule-caused per validate-genotype delivery). test_vault 27 PASS / 1 FAIL.

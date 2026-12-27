@@ -22,15 +22,13 @@ user-facing form is [contract.md](contract.md).
 | D5 | Every gene token `0 .. G-1` of the gene metadata is a column of every per-token output; tokens with zero reads carry the flag `no_reads_in_source`. | `test_contract.schema_complete`, `tests/test_scale.py` at the real width (62,713 tokens with 200 zero-read and 200 low-read tokens) |
 
 <!-- gen:stages review-seed -->
-Status of the review layer's last files and the seed notes of the vault (decision D3): `tahoemap/review/` (3 files),
-`tahoemap/vault_seed/` (116 files) are in the repository until package vault lands and deletes them; until then the
-e1e107c vault imports the first and copies the notes into `vault/`.
+Status of the review layer's last files and the seed notes of the vault (decision D3): deleted (package vault).
 <!-- /gen:stages -->
 
 <!-- gen:stages suite-lists -->
-Status of the suite-list rule: in force in packages space, comparisons, xref, validate-genotype; the e1e107c modules of
-packages vault, map, lookups, explorer-data read `tahoemap/data/control_sets.json` or `tahoemap/data/drug_classes.json`
-with or without `--with-suite-lists` until their package lands.
+Status of the suite-list rule: in force in packages space, comparisons, xref, validate-genotype, vault; the e1e107c
+modules of packages map, lookups, explorer-data read `tahoemap/data/control_sets.json` or
+`tahoemap/data/drug_classes.json` with or without `--with-suite-lists` until their package lands.
 <!-- /gen:stages -->
 
 Numbers are compared with one tolerance (contract 1.1): integers, strings, keys, labels and flag ids exactly; float64
@@ -97,7 +95,7 @@ part marks the package as landed.
     validate-genotype, contract 2.0.0).
 12. `vault`: Obsidian notes built from the numbers and the schema. Writes `vault/`; reads `atlas/`, `atlas/effects/`,
     `tensor/`, `tables/`, `embed/`, `relations/`, `graph/`, `comparisons/`, `reference/`, `xref/`, `validation/`; reads
-    from the Tahoe source: none; status: e1e107c behaviour until package vault lands.
+    from the Tahoe source: none; status: converted (package vault, contract 2.0.0).
 13. `map`: the gene map page: nodal map, signed map, tour, physics tabs. Writes `map/`; reads `atlas/`,
     `atlas/effects/`, `tensor/`, `tables/`, `embed/`, `relations/`, `graph/`, `comparisons/`, `reference/`, `xref/`,
     `validation/`, `vault/`; reads from the Tahoe source: none; status: e1e107c behaviour until package map lands.
@@ -205,9 +203,9 @@ Status of `xref`: converted (package xref, contract 2.0.0).
 <!-- /gen:stages -->
 
 <!-- gen:stages suite-lists -->
-Status of the suite-list rule: in force in packages space, comparisons, xref, validate-genotype; the e1e107c modules of
-packages vault, map, lookups, explorer-data read `tahoemap/data/control_sets.json` or `tahoemap/data/drug_classes.json`
-with or without `--with-suite-lists` until their package lands.
+Status of the suite-list rule: in force in packages space, comparisons, xref, validate-genotype, vault; the e1e107c
+modules of packages map, lookups, explorer-data read `tahoemap/data/control_sets.json` or
+`tahoemap/data/drug_classes.json` with or without `--with-suite-lists` until their package lands.
 <!-- /gen:stages -->
 
 ## 8. Surfaces
@@ -217,7 +215,7 @@ few values they compute on display are defined in [surfaces.md](surfaces.md), wi
 vault is built from the numbers and the schema. The physics tabs of the map: [DESIGN-physics.md](DESIGN-physics.md).
 
 <!-- gen:stages vault -->
-Status of `vault`: e1e107c behaviour until package vault lands.
+Status of `vault`: converted (package vault, contract 2.0.0).
 <!-- /gen:stages -->
 
 The stages whose numbers the surfaces show, as definitions (the full text is in [method.md](method.md)):
@@ -283,9 +281,7 @@ repository until package explorer-data lands and deletes them; until then e1e107
 The status of each removal at this commit:
 
 <!-- gen:stages review-seed -->
-Status of the review layer's last files and the seed notes of the vault (decision D3): `tahoemap/review/` (3 files),
-`tahoemap/vault_seed/` (116 files) are in the repository until package vault lands and deletes them; until then the
-e1e107c vault imports the first and copies the notes into `vault/`.
+Status of the review layer's last files and the seed notes of the vault (decision D3): deleted (package vault).
 <!-- /gen:stages -->
 
 <!-- gen:stages comparisons -->
@@ -298,7 +294,7 @@ repository until package explorer-data lands and deletes them; until then e1e107
 <!-- /gen:stages -->
 
 <!-- gen:stages suite-lists -->
-Status of the suite-list rule: in force in packages space, comparisons, xref, validate-genotype; the e1e107c modules of
-packages vault, map, lookups, explorer-data read `tahoemap/data/control_sets.json` or `tahoemap/data/drug_classes.json`
-with or without `--with-suite-lists` until their package lands.
+Status of the suite-list rule: in force in packages space, comparisons, xref, validate-genotype, vault; the e1e107c
+modules of packages map, lookups, explorer-data read `tahoemap/data/control_sets.json` or
+`tahoemap/data/drug_classes.json` with or without `--with-suite-lists` until their package lands.
 <!-- /gen:stages -->

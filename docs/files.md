@@ -9208,9 +9208,166 @@ Axes: vlist, dd.
 | `vlist_dd_cc_share_rule` | safety | 2 | - |
 | `vlist_dd_cc_share_rule` | share_max | 0.5 | - |
 
-# vault
+# vault (version 10, contract 2.0.0)
 
-legacy (e1e107c files; no FileSpec yet): package vault has not landed.
+Folder `vault/`. Reads the outputs of: build, effects, tensor, tables, embed, relations, graph, comparisons, reference,
+xref, validate.
+
+## vault/.obsidian/app.json - Obsidian settings: no ignore filter
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `userIgnoreFilters` | empty list: no note is hidden from search | json | text |  |
+
+## vault/.obsidian/graph.json - Obsidian graph view settings: no search filter, orphans shown
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `collapse-filter` | filter panel collapsed | bool | text |  |
+| `search` | graph search filter (empty) | string | text |  |
+| `showTags` | tags drawn as nodes | bool | text |  |
+| `showAttachments` | attachments drawn as nodes | bool | text |  |
+| `hideUnresolved` | unresolved links hidden | bool | text |  |
+| `showOrphans` | notes without links drawn | bool | text |  |
+
+## vault/.tahoemap-manifest.json - every file the stage wrote with its bytes and sha256, and the run identity
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `generated_by` | the writing module | string | text |  |
+| `version` | vault.VERSION | int64 | statistic |  |
+| `run_id` | surfaces.run_id: sha256 of the stamps' stages, versions, contracts and options and of the data digests of genes and drug-doses (first 16 hex characters) | string | option_record |  |
+| `files` | every written file in path order: one record of path, bytes and sha256 per file | json | label |  |
+| `files.*.path` | path of a written file under vault/ (titles hold gene, drug and line labels; compared as the drug label rule of every relabel variant) | string | label |  |
+| `files.*.bytes` | digest of a file compared unit by unit elsewhere: its size | int64 | run_fact | bytes |
+| `files.*.sha256` | digest of a file compared unit by unit elsewhere: its sha256 | string | run_fact |  |
+
+## vault/.tahoemap-paths.json - the note path of every key: gene (every col: its note or tie-group note), drug, dd, line, plate, module (read by the explorer and the map)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `generated_by` | the writing module | string | text |  |
+| `version` | vault.VERSION | int64 | statistic |  |
+| `root` | the folder of the vault under OUT | string | text |  |
+| `site_url` | the explorer address the notes link to ('' none) | string | option_record |  |
+| `gene.*` | note path under vault/ built from the entity's title (labels; 3.4) and its folder, '#Dose dd <dd>' for a drug-dose | string | label |  |
+| `drug.*` | note path under vault/ built from the entity's title (labels; 3.4) and its folder, '#Dose dd <dd>' for a drug-dose | string | label |  |
+| `dd.*` | note path under vault/ built from the entity's title (labels; 3.4) and its folder, '#Dose dd <dd>' for a drug-dose | string | label |  |
+| `line.*` | note path under vault/ built from the entity's title (labels; 3.4) and its folder, '#Dose dd <dd>' for a drug-dose | string | label |  |
+| `plate.*` | note path of a plate (title Plate <plate + 1>) | string | text |  |
+| `module.*` | note path of a module (title M<id>) | string | text |  |
+
+## vault/Cell lines/{line}.md - one note per line: L1-L7, comparisons, X8-X10
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | generated Markdown text: numbers with their definitions, flag ids, cross-reference blocks after the numbers | string | text |  |
+
+## vault/Drugs/{drug}.md - one note per drug: D1, D2, per dose (heading 'Dose dd <dd>') P1-P7 and the comparisons, then X5-X7 and X10 per dose
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | generated Markdown text: numbers with their definitions, flag ids, cross-reference blocks after the numbers | string | text |  |
+
+## vault/Genes/G*/{gene}.md - one note per gene token with its own data (gene_key_tie_size 1): frontmatter, At a glance, token, pooled counts, drug-doses by z, lines, single cells, vector space, predicted z, partners, module, module pooled z, comparisons, then the cross-reference blocks X1-X4 and the flag legend (3.3)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | generated Markdown text: numbers with their definitions, flag ids, cross-reference blocks after the numbers | string | text |  |
+
+## vault/Genes/tie groups/*.md - one note per gene_key tie group of two or more tokens (title T<col>, col of the first member): every member, then the sections of the first member
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | generated Markdown text: numbers with their definitions, flag ids, cross-reference blocks after the numbers | string | text |  |
+
+## vault/Home.md - run facts (stage versions, options of the stamps), counts, flag tallies by stage, the largest modules by n_genes (k of N), links to the indexes
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | generated Markdown text: numbers with their definitions, flag ids, cross-reference blocks after the numbers | string | text |  |
+
+## vault/How to read this vault.md - generated: the sections of each note kind with the definitions of their columns from the FileSpecs, the list rules, the display parameters, the vehicle rule and the flag legend of every registry id
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | generated Markdown text: numbers with their definitions, flag ids, cross-reference blocks after the numbers | string | text |  |
+
+## vault/Indexes/Cell lines by organ.md - cross-reference index: the lines of each organ value of xref/genotype/lines.parquet, by line
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | generated Markdown text: numbers with their definitions, flag ids, cross-reference blocks after the numbers | string | text |  |
+
+## vault/Indexes/Cell lines.md - every line by cell_name, then line, with its note link (a look-up index, R7)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | generated Markdown text: numbers with their definitions, flag ids, cross-reference blocks after the numbers | string | text |  |
+
+## vault/Indexes/Drugs by annotation.md - cross-reference index: the drugs of each moa-fine value of xref/crossref/drugs.parquet, by drug_rank
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | generated Markdown text: numbers with their definitions, flag ids, cross-reference blocks after the numbers | string | text |  |
+
+## vault/Indexes/Drugs.md - every drug by label, then drug_rank, with its note link (a look-up index, R7)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | generated Markdown text: numbers with their definitions, flag ids, cross-reference blocks after the numbers | string | text |  |
+
+## vault/Indexes/Genes A-Z *.md - the rows of 'Genes by col' ordered by symbol, then col (a look-up index, R7)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | generated Markdown text: numbers with their definitions, flag ids, cross-reference blocks after the numbers | string | text |  |
+
+## vault/Indexes/Genes by col *.md - every gene token by col: col, symbol, token_id, note link, reads_total; vault_names_per_index rows per file
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | generated Markdown text: numbers with their definitions, flag ids, cross-reference blocks after the numbers | string | text |  |
+
+## vault/Indexes/Modules.md - every module by module with n_genes, n_plus, n_minus and its note link
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | generated Markdown text: numbers with their definitions, flag ids, cross-reference blocks after the numbers | string | text |  |
+
+## vault/Indexes/Plates.md - every plate by plate with its label and note link
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | generated Markdown text: numbers with their definitions, flag ids, cross-reference blocks after the numbers | string | text |  |
+
+## vault/Modules/*.canvas - JSON Canvas of a module: one text node per member (id col:<col>) at its graph position scaled to a grid, colour by side_code, members without coordinates listed in one node
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | canvas nodes (id, type, text, position, size, colour) and edges | json | text |  |
+
+## vault/Modules/*.md - one note per module of graph/modules.parquet: its row, members per arm by member_order, module pooled z both ways, lines by module_line_spread, X4 and X11
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | generated Markdown text: numbers with their definitions, flag ids, cross-reference blocks after the numbers | string | text |  |
+
+## vault/Plates/*.md - one note per plate: its tables/plates row, the 8 x 12 grid of slots (dd of the well), every well with reads_total, umi_total, the medians over genes of W2 and W1, flag ids, the plate-dose groups
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | generated Markdown text: numbers with their definitions, flag ids, cross-reference blocks after the numbers | string | text |  |
+
+## Parameters
+
+| parameter | value | unit | definition |
+|---|---|---|---|
+
+## Flag thresholds in effect
+
+| Flags: flag id | threshold | value | option |
+|---|---|---|---|
 
 # map
 

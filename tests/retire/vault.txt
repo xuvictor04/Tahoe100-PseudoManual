@@ -1,0 +1,12 @@
+# vault (round 6): legacy blocks that test the e1e107c vault (70-surfaces 10; contract 8.6). Format: tests/retire/README.md.
+checks::a note per gene and no unresolved links	test_vault::links	-	TESTS-135, -141: every token reachable (tie-group notes), links by key; replaced by test_vault::links and ::every_token
+checks::direction sections: gene, drug and line notes, the concept note, an output without the stage	-	-	TESTS-47, D2/D3: direction notes and the concept note are deleted features
+checks::the translation inhibitor's drug note shows its class line with the source, and both annotations	test_vault::suite_lists_off	-	TESTS-57: class lines only with --with-suite-lists in suite_list: blocks (R2)
+test_fix_back::value_marks	test_vault::flag_text	-	VAULT-15, -17: values print bare, flag ids in the Flags cell (vault.value_marks deleted)
+test_fix_back::f1	test_vault::glance	-	TESTS-118: At a glance holds the G2 counts and the first rows of G3, G4, G8, G6 with k of N
+test_surfaces::vault_paths_checks	test_vault::paths_json	-	VAULT-28: .tahoemap-paths.json has every key of every entity
+test_surfaces::vault_link_checks	test_vault::links	-	TESTS-135, -141: links by key; counts from the data
+test_surfaces::vault_nosite_checks	test_vault::explorer_links	-	VAULT-28: explorer links by key through links.py
+test_surfaces::vault_home_checks	test_vault::home	-	VAULT-168: Home's largest modules with k of N
+test_surfaces::vault_wave2_checks	test_vault::twins	-	TESTS-135, -138, -140, -142: no class line without the option, lfc_vs_dmso with its twin, no direction tables
+test_surfaces::vault_wave3_checks	test_vault::similarity_rows	-	VAULT-119, TESTS-140: P6 rows k of of_n; lfc_vs_dmso and its twin
