@@ -63,3 +63,7 @@ deferred to round 9. Not landed owners: comparisons--5, -6, validate-genotype--8
   PASS (changed 276). Remaining: K, X, S, chunks:min, chunks:7; inert min_cells and the :options modes; run_tests.
 - 22:50 run_tests showed test_harness::warn_list FAIL (NON_REQUIRED_WARN named the deleted RIBI block): emptied
   (8975d50c), status_mapping uses a toy entry; both PASS standalone.
+- 23:09 inv1 done: P, R, N, K PASS; X PASS (schema_complete 0 problems, 2126 files). Main checkout: squash of
+  obj/amend-r6 (8975d50c) staged on finalized 06b13c7f (59 files); py_compile 97 files 0 errors; main run_tests
+  started (main_rt.log, work /tmp/tahoemap_test_86dd6940). Worktree runs left: S, chunks:min, chunks:7, inert
+  min_cells and :options modes, rt1 tail.
