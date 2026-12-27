@@ -81,3 +81,6 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/vault
   request-caused (vault--1 a). CV.dossier_section at G 6,128: 1.03 s per gene (0.15 at 1,222): vault--3 b essential.
 - 07:50 inert blank PASS (DIFF 0, EXCLUDED_FLAG 462 changed 227). Waiting: invariance N.. (25 min each), inert
   random:1.., scale6k vault (2,462 of ~6,000 notes at 07:50), run_tests2 in test_contract output.
+- 08:10 invariance N: DIFF 1 (vault/Modules/M28.canvas: node of a ';'-joined symbol run mapped in another part
+  order; canvas compare lacks norm_runs: vault--1 (d) added), RULE 1415, MISSING 19 + 19 (vault--1 a). Inert random:1
+  PASS (DIFF 0, flag units changed 318).
