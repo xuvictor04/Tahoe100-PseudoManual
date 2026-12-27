@@ -120,3 +120,13 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/vault
 
 ## Independent review
 - 12:25 UTC: review started (head b89ce2ad). Scratch: /tmp/claude-0/s/755430931814/scratchpad/review/vault/
+- 12:30 findings so far (to be confirmed): (1) G6 single cells show pooled_lfc, pooled_z, n_cells_passing without
+  their twins pooled_lfc_W0, pooled_z_unscaled, n_cells_passing_unscaled; G5 shows response_sd without response_sd_W0
+  (R9/D1); (2) G6 has no Flags column although dd_gene / dl / line_gene flags are set at 3,652 shown-cell keys
+  (e.g. dd_gene_plate_scale_mean_gt 1,572 of 3,652 rows); (3) 409 gene notes print "0 of 0 rows: tables not run" for G6
+  when tables ran and the token has no stored cell; (4) scale: CV.dossier_section measured +0.229 GB / 0.18 s per call
+  at G 1,222 (151k level_pairs) and +0.586 GB / 0.65 s at G 6,128 (964k): ~445 B and 0.58 us per level_pairs row ->
+  real 18.4 M rows: ~8.3 GB and ~10.7 s per gene note (~7.8 days); test_scale at 62,713 not run (contract 9.6).
+  Verified OK: G3/G4 rows and k of N (40 genes, 1,440 values), predicted z top 5, n_dd_up/down, plate W2/W1 medians
+  (672 wells), frontmatter flag counts (59 notes), no banned words outside xref spans, every col in paths.
+  Running: vault stage on base copy and on the 6k copy (review/vault/logs), peaks by process-tree RSS.
