@@ -21,3 +21,4 @@ Not landed owners: comparisons--5, -6 (plan), core--4, tables--1 (explorer-data)
   (--workdir scratchpad/amend-r5-work/inert). If the container restarts: rerun these three.
 - 01:14 runs in progress (run_tests at test_contract output checks; invariance and inert bases done 7.3 / 7.1 min). Amendments section drafted in scratchpad amend-r5-logs/amend_section_head.md.
 - 01:33 generator_unchanged FAILed in rt1 (truth direction changed by comparisons--4): SPEC_CHANGED_KEYS adds direction (commit above); PASS standalone. rt1 still runs on the old test_harness text loaded? (it imports at run time; rerun test_harness after).
+- 01:45 invariance R,N,P PASS (P: 8 gene_pairs tie units EXCLUDED_LABEL, xref--6); inert blank, random:1, extreme PASS. rt1 at test_comparisons.
