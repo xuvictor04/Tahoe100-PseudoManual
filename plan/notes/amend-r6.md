@@ -40,3 +40,6 @@ deferred to round 9. Not landed owners: comparisons--5, -6, validate-genotype--8
   values; row_flags 152584 rows). genotype tests 2.969 min / 284 units x 460 = 4.8 min PASS (loaded machine); ctx
   bench: one load 0.009 s, 72 per run. inv2.log started 19:41 (D,S,X,chunks:min,chunks:7,K:options, workdir
   amend-r6-work/inv2, own base: HEAD changed by the answers commit). Section draft: amend-r6-logs/amend_section_head.md.
+- 20:04 dev checks: numeric_clean on the dev OUT LEGACY only (2102 files; vault--2 FAIL gone); test_surfaces_rules 6 PASS
+  (pair_flags, twins_all_kinds, review_remainder_imports, ...); test_validate_rules dossier_sections PASS (X10L). The 4
+  base pipelines of inv1/inv2/inert1/rt1 run in parallel (load ~15): bases at vault ~20:04.
