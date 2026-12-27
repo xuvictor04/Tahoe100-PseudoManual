@@ -43,3 +43,7 @@ deferred to round 9. Not landed owners: comparisons--5, -6, validate-genotype--8
 - 20:04 dev checks: numeric_clean on the dev OUT LEGACY only (2102 files; vault--2 FAIL gone); test_surfaces_rules 6 PASS
   (pair_flags, twins_all_kinds, review_remainder_imports, ...); test_validate_rules dossier_sections PASS (X10L). The 4
   base pipelines of inv1/inv2/inert1/rt1 run in parallel (load ~15): bases at vault ~20:04.
+- 20:28 first inert blank FAILed: DIFF 1310 vault notes, all the 'all N' count of the C section (N counted the new
+  Flags lines). Fixed (2f6dcc55: surfaces.comparisons_lines_count, used by surfaces._c and vault._comparisons). All
+  runs killed and restarted at 20:28 on 2f6dcc55: inv1 (R,P,N,K; work inv), inv2 (K:options,D,S,X,chunks:min,
+  chunks:7; work inv2), inert1 (work inert), rt1 (run_tests). Old logs in amend-r6-logs/old.
