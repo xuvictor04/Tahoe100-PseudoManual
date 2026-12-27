@@ -398,3 +398,9 @@ delivery, code (xref.py, xref_parts/effects.py, crossref.py). Candidate findings
 - Fixture cause confirmed: generator --plants core,tables,space,comparisons + run --to comparisons (W/rep1/noxref):
   fixture table "no difference"; with every plug-in 60 of 69 rows differ (49 planted, 11 family). Request xref--10
   (to comparisons: --write-fixture after xref lands; expected table in the request) written and committed.
+- 00:0x land checks from the worktree: static PASS 18 / FAIL 1 (deprecated_unused) / LEGACY 11; run_tests --seed 0
+  277 PASS, 10 FAIL (land's 9 incl. fixture_rows [now request xref--10] + test_docs::generated_current before the
+  land's regenerate), 257 SKIP, 15 LEGACY, 3 RETIRED; test_xref 37 PASS, --with-suite-lists 37 PASS; test_docs
+  --regenerate (5 files, reverted) then 18 PASS; line length / model names 0 hits on 30 changed files; py_compile OK.
+  Delivery section 6 "Land repair 1" + section 12 written, committed. Invariance --to xref P,chunks:min running
+  (W/rep1/logs/inv.log, workdir W/rep1/rt).
