@@ -150,3 +150,4 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/vault
   V-6 minor Home/How-to/index titles. G8 partner lists (80) and X2 rows (942) recomputed: 0 differences.
   Waiting for the 6k vault run (2,115 of 6,128 gene notes at 12:45).
 - 12:58 6k vault run at 3,558 of ~6,300 notes (peak so far ~0.95 GB RSS); no new finding.
+- 13:06 6k vault run at 4,329 notes; RSS ~0.95 GB.
