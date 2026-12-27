@@ -319,3 +319,6 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/vault
     - Fix: put the fixed notes (Home, How to read, every index title) in the name set as reserved titles that never take
       a suffix, and give every entity whose title clashes with one of them its key suffix (as for any clash); test: a drug
       labelled "Home" and a line named "Plates" get ` (drug r)` / ` (line l)` and the stage finishes.
+
+## Fix step (review V-1..V-6)
+- 13:30 UTC: fix step started on b89ce2ad; review copied to plan/reviews/vault.md (worktree).
