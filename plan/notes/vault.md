@@ -32,3 +32,8 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/vault
   html_map until map lands (round 7).
 - Requests planned: harness (placeholder mapping by every label field + key suffix; token_id in md; tie-group rows as
   multiset), contract (numeric_clean leaves out xref-marked spans of text files), comparisons (block API).
+- 05:20 code in place (commits 29cc84dc, cba0b9a4, 11a3246f): vault.py rewritten, schema part, test_vault (23
+  checks), retire file (11 entries), requests vault--1 (harness), --2 (contract numeric_clean xref spans), --3
+  (comparisons: Flags: lines, dossier_sections block API), --4 (surfaces-base review_remainder_imports), vault--final;
+  docs--2 applied. Dev fixture: vault 6 min (1,378 notes, 52 MB); test_vault 19 PASS 1 SKIP before the 2 fixes.
+- 05:21 run_tests --seed 0 started in background: W/rt, log W/logs/run_tests1.log (restart if the container is lost).
