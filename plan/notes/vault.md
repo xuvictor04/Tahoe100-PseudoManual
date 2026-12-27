@@ -103,3 +103,6 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/vault
   blocks: the land step's `test_docs.py --regenerate`, docs-owned). test_vault 22 PASS, 1 SKIP (genotype part).
   The 12 retired vault blocks are SKIP "pipeline failed" (explorer, tables--1); test_harness::retire_entries PASS
   (75 entries, 0 problems).
+- 09:30 invariance P (88755e1c): DIFF 1214 (1213 gene notes + Genes by col 1): every differing line checked: 1,211
+  frontmatter token_id lines and 2,424 table rows differ only by the token id (mapped back they are equal: vault--1
+  b); 12 rows of tie-group members (member table, index rows: vault--1 c, extended to index rows). No other DIFF.
