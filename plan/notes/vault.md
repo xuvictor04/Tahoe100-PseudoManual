@@ -76,3 +76,6 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/vault
 - 06:49 (61275146) fixes in; invariance (W/inv), inert (W/inert, --keep) and run_tests (W/rt, log run_tests2.log)
   restarted on 61275146. test_scale --genes 6122 (W/scale6k) still running its inputs (graph at 06:47); its vault stage
   will run on 61275146. Simulated compare_text on a new gene note: inert SAME, R SAME + XREF_LABEL.
+- 07:40 invariance R (61275146): DIFF 0, XREF_LABEL 1478, CERTIFIED 31, EXCLUDED_LABEL 17, MISSING_BASE 19 /
+  MISSING_VARIANT 19 = the 18 line notes (title cell_name) + 1 gene note titled with a ';'-joined symbol run: all
+  request-caused (vault--1 a). CV.dossier_section at G 6,128: 1.03 s per gene (0.15 at 1,222): vault--3 b essential.
