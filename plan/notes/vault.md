@@ -358,3 +358,9 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/vault
   counts identical to the delivered P report: 3,645 lines), D PASS (OPTION 14), S PASS, R DIFF 0 + MISSING 19/19
   (vault--1 a), K:options DIFF 20 (run_id vault--5, 18 line notes vault--1 a, M28.canvas vault--1 d) + MISSING 1/1:
   every count as delivered, no new DIFF. Waiting: N, K, inert modes.
+- 14:40 N: DIFF 1 (M28.canvas, vault--1 d) + MISSING 19/19; K: DIFF 19 + MISSING 1/1; inert blank (vault): DIFF 0
+  (EXCLUDED_FLAG 2, changed 1) - all as delivered. test_contract --out W/fix/out: PASS 26, FAIL 4, SKIP 1, LEGACY 13;
+  FAILs not vault-caused: deprecated_unused (pre-existing), numeric_clean 1 (ChEMBL 'activated' in an X5 Xref cell:
+  vault--2), lists_off_on and lists_off_on:with_suite_lists (map / explorer: tables--1). Note: its xref_writes check
+  reruns xref on the output and clears the later stamps (W/fix/out vault stamp cleared: rerun vault before reuse).
+  Remaining reruns: inert blank:options, random:1 (+options), extreme (+options), min_cells 1 / 100000.
