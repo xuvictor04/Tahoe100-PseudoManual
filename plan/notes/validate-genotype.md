@@ -82,3 +82,19 @@ Clean base worktree for comparisons: /tmp/claude-0/s/755430931814/scratchpad/wt/
   arrangements), so the BH q over the definition family (224 units x 283 drug-doses) cannot reach Q_CUT = 0.1
   (log10_q 0.0) and `log10_q_unit` is -0.414. The planted signal is found (rank 1 and 2 of 283); the spec's q
   expectation is unreachable with the landed PERMS at fixture width. Reported as rule-caused, not fixed by tuning.
+- 08:21-08:33 the first full invariance and inert runs found real schema problems (variant R: 23 DIFF, 74 EXTRA;
+  blank: 74 EXTRA). Fixed, with a self-comparison of the rerun output (compare_outputs mode same, 1,093 SAME,
+  0 DIFF, 0 EXTRA):
+  - every unit whose value follows a cross-reference match is role `xref` (RX-C5 for the key lists, CV1 for
+    variant R): sets `top_module`, `top_module_n_tied`, `dd_up`, `dd_down`, the two `n_tied_beyond`,
+    `rank_auroc_cos`, `rank_tie_group`, `rank_tie_size`; modules.csv `best_<c>_vlist` and `best_<c>_n_tied`;
+    classes `drugs`; and the `_parts.json` sidecars of enrichment, arm_gene_list_cos and module_classes (their row
+    counts and key ranges follow the row set);
+  - every JSON leaf of validation/info.json and metrics.json is declared (compare_outputs matches each leaf against
+    a declared key path; a json-typed parent does not cover its children, unlike test_contract.json_declared);
+  - the genotype part's info record fits the key shapes the xref stage's FileSpec declares (nan counts flattened
+    into `counts` as `nan_<unit>`, the metadata paths and the missing inputs as joined strings);
+  - the stamp's info holds label-free counts only (`classes` moved to validation/info.json counts);
+  - the report declares a second xref span: a whole Markdown table whose first column is an `Xref` column (its rows
+    follow the match, so in variant R whole tables appear or vanish).
+- 08:33 both suites restarted (logs W/logs/invariance3.log, W/logs/inert2.log) with fresh bases.
