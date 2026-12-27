@@ -26,3 +26,8 @@ Not landed owners: comparisons--5, -6 (plan), core--4, tables--1 (explorer-data)
 - 02:12 main checkout holds the staged squash of obj/amend-r5 (land in progress; main run_tests main_rt.log running). Worktree invariance R N K P D S X? chunks:min PASS; inert 6 PASS.
 - 02:45 K:options FAILed DIFF 4 after xref--8 as written (plate label in option records; stamp row count of drug_target_members). Added compare_outputs _plate_option_value + _rows_follow + control 37 (34aa4730 and next); main-checkout runs stopped (stale); K:options rerun: inv_kopt.log. Main squash staged must be redone.
 - 02:43 main: squash of obj/amend-r5 at f2bd1515 staged (29 files); test_contract --static 30 checks PASS 18 FAIL 1 LEGACY 11; running main_rt.log, main_inv.log (work main_inv), main_inert.log (work main_inert). Then: fill Land section (LAND_PLACEHOLDER in amendments.md) in worktree, checkout file into main, git rm plan/wip/amend-r5.bundle, commit, push.
+- 03:23 container restarted (runs of 02:43 killed: main_inv had R N K P PASS, main_inert blank random:1 extreme PASS,
+  main_rt stopped in test_comparisons). Staged squash in main verified equal to obj/amend-r5 f2bd1515 (plus notes,
+  bundle). Restarted from main: main2_rt.log (run_tests --seed 0 fresh), main2_inv.log (--reuse-base, variants D,S,X,
+  chunks:min,chunks:7,K:options), main2_inert.log (--reuse-base, min_cells, blank/random:1/extreme:options).
+  Next: test_docs --regenerate/generated_current, py_compile, fill Land, commit, push.
