@@ -15,3 +15,5 @@ deferred to round 9. Not landed owners: comparisons--5, -6, validate-genotype--8
 - 19:05 worktree created.
 - 19:20 vault--4 applied (abca8fa4, PASS). vault--5 + validate-genotype--6 code committed (tests pending on the dev
   fixture: run_tests --only zz in amend-r6-work/dev, log dev_rt.log).
+- 19:35 vault--6 (surfaces._pair_flag_column; space part p6/g8) and vault--7 (surfaces.with_twins; tables part and
+  legacy readers) committed; checks pair_flags, twins_all_kinds added to test_surfaces_rules (to run on dev OUT).
