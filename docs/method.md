@@ -663,7 +663,7 @@ Parameters of stage `reference` (`schema.param`; 37 records):
 ### 2.10 xref
 
 <!-- gen:stages xref -->
-Status of `xref`: e1e107c behaviour until package xref lands.
+Status of `xref`: converted (package xref, contract 2.0.0).
 <!-- /gen:stages -->
 
 **xref effects.** The S-phase and G2/M-phase lists of Tirosh et al. (2016), with later HGNC symbols recorded as
@@ -708,7 +708,23 @@ genes within 50 kb, cell-cycle share at most 0.5). They change no value.
 Full text: [xref.md](xref.md).
 
 <!-- gen:params xref -->
-Parameters of stage `xref`: no Param record yet (package xref has not landed).
+Parameters of stage `xref` (`schema.param`; 13 records):
+
+| name | value | unit | definition |
+|---|---|---|---|
+| `CC_COND_MAX` | 1000000000000.0 |  | largest condition number of X'WX (without ridge) for which slopes are written |
+| `CC_GENE_BLOCK` | 512 | tokens | tokens per block of the fit and the correlations (memory only: every column is computed on its own) |
+| `CC_HUBER` | 2.5 | robust SD | Huber cut in robust SDs of the OLS residuals (weights min(1, CC_HUBER sc / abs(R))) |
+| `CC_LISTS` | ["S_PHASE", "G2M_PHASE"] |  | names of the two lists of gene_set_lists.json whose modules enter the cell-cycle fit |
+| `CC_MIN_N` | 3 | drug-doses | drug-doses with a value needed for a fit (the 3 x 3 system) |
+| `CC_RIDGE` | 1e-09 |  | added to the diagonal of X'WX before solving |
+| `DT_GENE_BLOCK` | 2048 | tokens | tokens per block of the drug-target test |
+| `DT_MEMBER_TYPES` | ["SINGLE PROTEIN", "PROTEIN FAMILY", "CHIMERIC PROTEIN"] |  | ChEMBL target types whose genes form drug-target classes |
+| `DT_TESTS_PLAN` | 1000 | tests | tests assumed by need_part when reference/ is absent |
+| `PAIR_BLOCK` | 250000 | pairs | gene pairs per computation and write block (memory only) |
+| `PAIR_SOURCES` | [["relations", "relations/gene_relations.parquet", "col_a", "col_b"], ["comparisons", "comparisons/level_pairs.parquet", "col_x", "col_y"]] |  | pair tables whose rows give the gene pairs: (name, path, column a, column b) |
+| `PSEUDOGENE_NAME_STEM` | ["^(.+?)P[0-9]*$", "^(\\S+) pseudogene\\b"] |  | rule pseudogene_name_stem (default on; e1e107c tahoemap/relations.py:374, 376, 428-439, 446-448): the regular expressions of rule 1 (HGNC symbol <stem>P<digits>) and rule 3 (HGNC name '<symbol> pseudogene ...', case ignored), applied to tokens of HGNC locus type 'pseudogene' |
+| `TSE_PLAN_GB` | 0.3 | GB | memory of token_set_effects assumed by need_part when core gives no token_set_need |
 <!-- /gen:params -->
 
 ### 2.11 validate and the genotype part
@@ -966,7 +982,7 @@ id, and `plan/deliveries/<package>.md` gives its tests and their counts. Sizes m
 | graph | `tahoemap/graph.py` | 8 | 2.0.0 |
 | comparisons | `tahoemap/comparisons.py` | 1 | 2.0.0 |
 | reference | `tahoemap/reference.py` | 4 | 2.0.0 |
-| xref | `tahoemap/xref.py` not present | - | - |
+| xref | `tahoemap/xref.py` | 1 | 2.0.0 |
 | validate | `tahoemap/validate.py` | 9 | e1e107c (legacy) |
 | vault | `tahoemap/vault.py` | 9 | e1e107c (legacy) |
 | map | `tahoemap/html_map.py` | 11 | e1e107c (legacy) |

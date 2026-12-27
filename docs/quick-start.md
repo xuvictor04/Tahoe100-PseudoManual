@@ -59,7 +59,7 @@ once the rule is in force (status below). The times of each command are in
 [testing.md](testing.md#1-commands-and-times).
 
 <!-- gen:stages suite-lists -->
-Status of the suite-list rule: in force in packages space, comparisons; the e1e107c modules of packages xref,
+Status of the suite-list rule: in force in packages space, comparisons, xref; the e1e107c modules of packages
 validate-genotype, vault, map, lookups, explorer-data read `tahoemap/data/control_sets.json` or
 `tahoemap/data/drug_classes.json` with or without `--with-suite-lists` until their package lands.
 <!-- /gen:stages -->
@@ -77,9 +77,10 @@ validate-genotype, vault, map, lookups, explorer-data read `tahoemap/data/contro
 - `python3 tests/test_docs.py`: package docs, kind unit, required land
 - `python3 tests/test_relations_rules.py`: package space, kind unit, required land
 - `python3 tests/test_comparisons.py`: package comparisons, kind unit, required land
+- `python3 tests/test_xref.py`: package xref, kind unit, required land
 
-Legacy scripts without a TEST dict, run by `tests/run_tests.py` as one block each: `tests/test_mechanisms.py`,
-`tests/test_validate_rules.py`, `tests/test_export.py`, `tests/test_windows.py`.
+Legacy scripts without a TEST dict, run by `tests/run_tests.py` as one block each: `tests/test_validate_rules.py`,
+`tests/test_export.py`, `tests/test_windows.py`.
 
 Legacy block files (block ids, owners and e1e107c lines: `tests/retire/blocks.tsv`; a retired block is replaced by the
 check its retire entry names):
@@ -362,12 +363,12 @@ at once, and chunk sizes grow with `--memory-gb`; the notes of each estimate bel
 | graph | 1.74 | 0.59 (bound 7.26) | 0.00 | not measured | need() estimate |
 | comparisons | 2.24 | 9.29 (bound 18.97) | 1.40 | not measured | need() estimate |
 | reference | 1.27 | 0.21 (bound 0.57) | 0.08 | not measured | need() estimate; downloads cache 0.25 GB |
-| xref | - | - | - | - | not estimated (legacy module) |
+| xref | 0.83 | 2.10 (bound 5.97) | 0.50 | not measured | need() estimate |
 | validate | - | - | - | - | not estimated (legacy module) |
 | vault | - | - | - | - | not estimated (legacy module) |
 | map | - | - | - | - | not estimated (legacy module) |
 | explorer | - | - | - | - | not estimated (legacy module) |
-| 9 estimated stages | 2.24 (largest) | 146.41 (sum; bound 163.26) | - | - | sum of the rows above |
+| 10 estimated stages | 2.24 (largest) | 148.51 (sum; bound 169.24) | - | - | sum of the rows above |
 
 Notes of the estimates (each stage's `need()` notes; counts that depend on the machine are evaluated for 4 CPUs and 15
 GB of physical memory, `--memory-gb` default 12; "here" in a note means that machine):
@@ -405,4 +406,9 @@ GB of physical memory, `--memory-gb` default 12; "here" in a note means that mac
 - reference: counts: gtf 63,000 (plan), hallmark 10,000 (plan), hgnc 45,000 (plan), lines 13,720,000 (plan), links
   6,860,000 (plan), members 515,000 (sum), ncbi 45,000 (plan), pairs 1,500,000 (plan), proteins 19,622 (plan), reactome
   460,000 (plan), rows 3,000,000 (plan), uniprot 20,500 (plan)
+- xref: effects: peak hold E4 dense (dd, gene) flag pass
+- xref: 2 modules, 2090 graph modules
+- xref: crossref: peak hold F pair flags
+- xref: 6,271,300 gene pairs, 1,000 tests
+- xref: part genotype: module not present
 <!-- /gen:sizes -->

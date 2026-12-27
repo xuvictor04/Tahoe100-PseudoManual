@@ -1,4 +1,5 @@
 {
+ "_suite_list": {"label": "suite list", "definition": "compiled for this suite, not a published list; read only with --with-suite-lists by the xref layer"},
  "_about": "Curated control gene sets for the validation stage. Each is a well-established transcriptional programme from the literature (not derived from Tahoe-100M), so co-membership in the vector space is an independent test. 'opposite_pairs' list programmes expected to move in opposite directions under the same perturbation (anti-aligned in the signed vector space, adjacent on the nodal map). Membership is conservative: canonical, repeatedly reported targets only.",
  "sets": {
   "P53_TARGETS_UP": {"note": "direct p53 targets induced on p53 activation (Fischer 2017 high-confidence core)", "genes": ["CDKN1A","MDM2","BBC3","GDF15","FDXR","SESN1","SESN2","TP53I3","RRM2B","ZMAT3","AEN","PHLDA3","TNFRSF10B","DDB2","XPC","POLH","BAX","PMAIP1","TP53INP1","TRIAP1","CCNG1","GADD45A","BTG2","PLK3","SPATA18","EDA2R","ACER2","TIGAR","RPS27L","FAS","APAF1","DRAM1","SUSD6","ANKRA2","TNFRSF10D","PLK2","ABHD4","DCP1B","KITLG","ZNF79","SERTAD1","CMBL"]},
@@ -42,5 +43,6 @@
   {"name": "TP53 not recorded x TOP1 / TOP2 poisons", "lines": {"rule": "tp53", "status": "not recorded"}, "drugs": {"class": ["TOP1_POISON", "TOP2_POISON"]}, "expect": "higher",
    "note": "DNA damage makes intact p53 switch on its target genes (p21/WAF1 first among them); lines without a recorded TP53 change are mostly TP53 wild type",
    "source": "el-Deiry WS et al. 1993, Cell 75:817 (doi:10.1016/0092-8674(93)90500-p, PMID 8242752)"}
- ]
+ ],
+ "name_patterns": {"proteasome": {"regex": "^(PSMA[1-7]|PSMB[1-7]|PSMC[1-6]|PSMD[1-9]|PSMD1[0-4])$", "exclude": ["PSMD5", "PSMD9", "PSMD10"], "source": "e1e107c tahoemap/tlib.py PROTEASOME_RE, PROTEASOME_EXCLUDE"}, "noise_rna": {"regex": "^(7SK|RN7SK|RNU|SNOR|SCARNA|MT-|MTND|MTCO|MTATP|MTCY|RP[LS]\\d+[A-Z]*P\\d|H1-\\d|H[2-4]C\\d|H2[AB]C\\d|ENSG)", "source": "e1e107c tahoemap/atlas_core.py NOISE_RNA_RE"}}
 }
