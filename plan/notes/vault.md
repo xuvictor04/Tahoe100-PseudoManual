@@ -368,3 +368,7 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/vault
   differing in bytes from the base: blank 1,362 / random:1 1,369 of 1,378 (flag text only, cut by the marks).
   need(): new hold 'registry record keys the Flags lookups cache' (record positions x 16 B; 96 per token without an
   output): REAL 9.11 GB (fixture 0.567 unchanged). Remaining: extreme (+options), min_cells 1 / 100000.
+- 14:58 all 19 vault reruns exit 0 (peaks 0.481-0.546 GB, need 0.567); inert extreme, extreme:options, min_cells 1 /
+  100000 (vault): DIFF 0 (min_cells OPTION 3). Found inv/inv/{X, chunks_min, chunks_7, base_options} kept too: vault
+  reruns started 14:58 (rerun_run2.log; chunks variants with their TAHOEMAP_TEST_CHUNKS), then compare chunks and
+  K:options against inv/inv/base_options, X by schema_complete. Then fill @@ placeholders (review + delivery).
