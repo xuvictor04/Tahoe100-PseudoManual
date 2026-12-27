@@ -111,3 +111,4 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/vault
 - 10:26 invariance X PASS; inert blank:options PASS (DIFF 0, changed 247).
 - 10:46 invariance chunks:min PASS; inert random:1:options PASS (changed 340).
 - 11:06 invariance chunks:7 PASS; inert extreme:options PASS; test_inert rest: 4 PASS (with blank, random:1, extreme of 61275146: 7 of 7 PASS). Waiting: K:options.
+- 11:08 invariance R,N,K rerun on the head (W/inv2, log inv_rnk.log) beside K:options (W/inv).
