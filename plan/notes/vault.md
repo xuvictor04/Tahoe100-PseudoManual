@@ -51,3 +51,6 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/vault
   Started in background (restart from these lines if the container is lost):
   test_invariance --to vault all 10 variants: W/inv, log W/logs/inv_all.log (--keep);
   test_inert --to vault 7 modes: W/inert, log W/logs/inert_all.log; run_tests (W/rt) still in test_contract output.
+- 05:28 (e8609411) tie-group notes symmetric over members (frontmatter of the group; G1 left out, the member table
+  holds the token columns; X1-X3 rows of every member with gene_key_tie_group). Invariance and inert restarted at
+  05:28 on e8609411 (W/inv, W/inert; logs inv_all.log, inert_all.log).
