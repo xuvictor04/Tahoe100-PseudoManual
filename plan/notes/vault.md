@@ -364,3 +364,7 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/vault
   vault--2), lists_off_on and lists_off_on:with_suite_lists (map / explorer: tables--1). Note: its xref_writes check
   reruns xref on the output and clears the later stamps (W/fix/out vault stamp cleared: rerun vault before reuse).
   Remaining reruns: inert blank:options, random:1 (+options), extreme (+options), min_cells 1 / 100000.
+- 14:47 inert blank:options, random:1, random:1:options (vault): DIFF 0 each (EXCLUDED_FLAG 2, changed 1); notes
+  differing in bytes from the base: blank 1,362 / random:1 1,369 of 1,378 (flag text only, cut by the marks).
+  need(): new hold 'registry record keys the Flags lookups cache' (record positions x 16 B; 96 per token without an
+  output): REAL 9.11 GB (fixture 0.567 unchanged). Remaining: extreme (+options), min_cells 1 / 100000.
