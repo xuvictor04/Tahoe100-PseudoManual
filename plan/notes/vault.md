@@ -130,3 +130,9 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/vault
   Verified OK: G3/G4 rows and k of N (40 genes, 1,440 values), predicted z top 5, n_dd_up/down, plate W2/W1 medians
   (672 wells), frontmatter flag counts (59 notes), no banned words outside xref spans, every col in paths.
   Running: vault stage on base copy and on the 6k copy (review/vault/logs), peaks by process-tree RSS.
+- 12:35 more: prediction table (VAULT-60 "with flags in a column") has no Flags column: 9,847 of 12,220 shown
+  prediction rows carry a (dd, gene) registry id; G6 2,410 of 3,154 shown rows carry ids at (dd,col)/(dd,line)/
+  (line,col); P6 (surfaces) 2,264 shown rows, (dd,dd_b) ids incl. tables nb_touching_* not shown. Missing twins also
+  best_up/down_unscaled_z of line_effects. Vault stage alone on base copy: peak 0.469 GB (need 0.567), 6.2 min,
+  output identical to the builder's (1,414 sha256 equal). R10: vault's own reads skip check_inputs (missing columns
+  dropped silently). A title equal to Home / How to read stops the stage; index titles not in the clash check.
