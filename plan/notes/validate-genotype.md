@@ -98,3 +98,12 @@ Clean base worktree for comparisons: /tmp/claude-0/s/755430931814/scratchpad/wt/
   - the report declares a second xref span: a whole Markdown table whose first column is an `Xref` column (its rows
     follow the match, so in variant R whole tables appear or vanish).
 - 08:33 both suites restarted (logs W/logs/invariance3.log, W/logs/inert2.log) with fresh bases.
+- 09:15-09:19 the third invariance run showed variant R at SAME 3214, DIFF 1, XREF_LABEL 309, EXTRA 0: only the
+  report text was left. Two causes, both fixed: (a) a section whose source table was empty printed nothing, so the
+  cut placeholders shifted the lines (in R the arm x list table and the ChEMBL class source vanish); the report now
+  prints a fixed set of blocks, with `k of N` = "0 of 0" and a header-only table where there is nothing, and
+  section 1 and 3 iterate over the fixed source lists; (b) the line "Flags: drug-doses by dd-level flag id of
+  record" counts flags whose source is xref (the cell-cycle module flag), so it is now also an xref span of the
+  report's marks. Checked locally: the base-like and R-like reports now hold 251 xref spans each (before: a
+  different count), and a self-comparison of the whole output gives 1,093 SAME, 0 DIFF, 0 EXTRA.
+- 09:19 both suites restarted again (logs W/logs/invariance4.log, W/logs/inert3.log).
