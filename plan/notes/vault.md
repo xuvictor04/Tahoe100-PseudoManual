@@ -329,3 +329,16 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/vault
   (check_columns / read_checked / read_json_strict), V-6 (reserved_titles in assign_names). Fix work folder
   W/fix (out = hard-link copy of W/inv2/inv/base, vault_before = its old vault). Vault stage rerun started 13:36
   (log W/logs/fix_vault1.log). Next: tests (twins generic, row_flags, empty_rows, r10_columns, names).
+- 13:55 (3e9d3bc9) test_vault on W/fix/out (67ba7b68 output): 25 PASS, 1 FAIL (twins: xref tables unmapped in the
+  test, fixed in the test), 1 SKIP; new checks: row_flags PASS (152,584 rows, 132,706 ids), not_run_lines PASS (409
+  empty G6 'all 0'), r10_columns PASS, names PASS. Negative control on the old output W/inv2/inv/base: twins FAIL
+  (21,450), row_flags FAIL (8,957: tables without Flags + 3 G8 pair rows), not_run_lines FAIL (818 = 409 x 2 lines).
+  Requests: vault--3 extended (C row Flags: lines from the registry at row positions; dossier_sections spec; twins in
+  C text), vault--6 (surfaces-base: P6 flags (dd,dd_b); _g8 level col_b -> gene_b), vault--7 (surfaces-base: twins
+  of P4/P5/L4/L5/L6/drug row; test_vault::twins_surfaces FAIL until applied). V-3 reproduced with the review's
+  cvprobe: G 1,222 +0.247 GB, 0.19 s per dossier_section call. need(REAL) 9.015 GB (8.347 comparisons term).
+  B_GENE 44,000 (43,600 mean), B_MODULE 8,000, B_DRUG 50,000, Home 9,000.
+- 13:55 acceptance reruns started: W/fix/tools/rerun.py run --workers 3 (vault stage alone on fix/out, the kept
+  invariance base + R,N,K (inv/*_61275146), P,D,S,K_options (inv/inv) and inert base, base_options and the 7 mode
+  outputs; log W/fix/logs/rerun_run.log, per run W/fix/logs/vault_<name>.log); then rerun.py compare (reports
+  W/fix/reports). Upstream stages unchanged by the fix (only vault.py / tests), so the vault stage alone suffices.
