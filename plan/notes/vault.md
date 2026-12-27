@@ -45,3 +45,9 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/vault
 - run_tests (W/rt) pipeline FAIL = explorer stage (tables--1, pre-existing), test_export::explorer_command_line
   (pre-existing); test_contract output checks running.
 - 05:22 test_invariance --to vault --variants R started (W/inv, log W/logs/inv_R.log, --keep).
+- 05:25 (0c130e22) drug notes: active-dose rule line (VAULT-125), xref block of the published list scores per dose
+  (VAULT-126); Home: note kinds from the FileSpecs; How to read: value definitions from the schema, suite class names
+  with the option (VAULT-172); manifest path entity drug (label * excluded in every relabel variant).
+  Started in background (restart from these lines if the container is lost):
+  test_invariance --to vault all 10 variants: W/inv, log W/logs/inv_all.log (--keep);
+  test_inert --to vault 7 modes: W/inert, log W/logs/inert_all.log; run_tests (W/rt) still in test_contract output.
