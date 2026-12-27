@@ -114,3 +114,4 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/vault
 - 11:08 invariance R,N,K rerun on the head (W/inv2, log inv_rnk.log) beside K:options (W/inv).
 - 11:38 invariance K:options FAIL request-caused: DIFF 20 = run_id (vault--5) + 18 line notes (vault--1 a) + M28.canvas (vault--1 d); depmap_id frontmatter now a plain value. test_invariance rest: 5 PASS, 2 FAIL (P, K:options: request-caused).
 - 12:00 test_vault on the head output (W/inv2/inv/base): 22 PASS, 1 SKIP; new check frontmatter_values PASS on head, FAIL on 61275146 output (negative control).
+- 12:07 invariance R and N on the head: same counts as on 61275146 (R DIFF 0; N DIFF 1 M28.canvas). K running.
