@@ -54,3 +54,12 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/vault
 - 05:28 (e8609411) tie-group notes symmetric over members (frontmatter of the group; G1 left out, the member table
   holds the token columns; X1-X3 rows of every member with gene_key_tie_group). Invariance and inert restarted at
   05:28 on e8609411 (W/inv, W/inert; logs inv_all.log, inert_all.log).
+- 05:52 (f7aa0271) columns with a flag role in their FileSpec are headed 'Flags <name>' (n_sig_dd_flagged,
+  n_lines_expressing, expressed, lines_shared, lines_jaccard, lineage_p, in_growth_analysis, n_dd_*_flag ...), so inert
+  modes cut them like the Flags column. Manifest FileSpec declares `files` (schema_complete). Vault stage alone on the
+  dev fixture: peak RSS 0.464 GB (need 0.366 GB at fixture dims; rule 1.10 x need + 0.10 = 0.50 GB), 8.3 min loaded.
+  Invariance + inert restarted 05:52 on f7aa0271 (frozen: no vault.py change while they run). LESSON: a code change
+  while a base runs invalidates the comparison (vault is imported when its stage starts).
+- run_tests (W/rt, started 05:03 on 11a3246f): test_contract output FAILs: xref_uses + imports_resolve (fixed since),
+  numeric_clean 1 (X5 moa_texts 'activated' in an Xref cell: vault--2), schema_complete (manifest files: fixed; the
+  rest explorer.tmp: tables--1), lists_off_on x2 (explorer: tables--1).
