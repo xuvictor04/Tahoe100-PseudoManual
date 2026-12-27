@@ -90,3 +90,9 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/vault
   fixed (88755e1c). Runs restarted 08:41 on 88755e1c: invariance P,D,S,X,chunks:min,chunks:7,K:options (log
   inv_rest.log; R, N, K reports of 61275146 kept in W/inv/*_61275146), inert min_cells + 3 option modes (log
   inert_rest.log). Request vault--5 (surfaces.run_id hashes exclude_plates labels: K:options run_id).
+- 08:50 test_scale --stages vault --genes 6122 (on 61275146): generator PASS; vault FAIL memory: peak 1.044 GB vs
+  need 0.389 (rule 0.528); disk 0.230 GB vs 0.235 PASS; 95.1 min; d5 LEGACY (validate legacy). Cause: one
+  CV.dossier_section call holds 0.21 GB (G 1,222) / 0.57 GB (G 6,128) above the import (whole-table reads of
+  level_pairs and the test tables). need() now models it from the comparisons row counts (f..: 0.15 GB + 300 B per
+  level_pairs row + 150 B per test row; 0.02 GB once comparisons_view has dossier_sections): fixture 0.567 GB (peak
+  0.464), G 6,128 0.949 GB (peak 1.044 <= 1.144), REAL 9.0 GB (honest until vault--3 b).
