@@ -125,3 +125,19 @@ Clean base worktree for comparisons: /tmp/claude-0/s/755430931814/scratchpad/wt/
 - 12:59 N PASS (SAME 3311, RULE 207), K PASS (SAME 3319, RULE 197), K:options PASS (SAME 3348, RULE 446). The whole
   invariance acceptance passes.
 - 12:59 a final `run_tests.py --seed 0` started in W/rt2 with the current code.
+- 14:08 final `run_tests.py --seed 0` (61 min, HEAD 2e31df22, clean tree): 310 PASS, 10 FAIL, 211 SKIP, 15 LEGACY,
+  3 RETIRED, 0 RETIRED_PENDING. test_validate_rules 30 PASS, test_xref_genotype 14 PASS + the rule-caused
+  planted_genotype. The other 9 FAILs are the pre-existing ones of finalized (explorer step D / tables--1,
+  core--final and contract--final deprecated names, test_docs regenerate, test_xref::stage_memory).
+- 14:15 delivery written (plan/deliveries/validate-genotype.md, 11 sections).
+
+## Commands that pass (final)
+- `python3 tests/test_contract.py --static`: 30 checks, PASS 18, FAIL 1 (deprecated_unused: core--final /
+  contract--final, the same on finalized), LEGACY 11 (legacy modules of other packages only).
+- `python3 tests/run_tests.py --seed 0`: 310 PASS, 10 FAIL (9 pre-existing, 1 rule-caused), 0 RETIRED_PENDING.
+- `python3 tests/test_validate_rules.py`: 30 PASS.
+- `python3 tests/test_xref_genotype.py`: 14 PASS, 1 FAIL (planted_genotype, rule-caused).
+- `python3 tests/test_invariance.py --to validate --variants R,N,K,P,D,S,X,chunks:min,chunks:7,K:options`: 10 PASS.
+- `python3 tests/test_inert.py --to validate --modes blank,random:1,extreme,min_cells,blank:options,random:1:options,extreme:options`: 7 PASS.
+- `need()` at REAL_DIMS: validate 0.309 GB memory, 0.951 GB disk (1.181 with the bounds); genotype 2.419 GB memory,
+  4.326 GB disk.
