@@ -328,3 +328,9 @@ Clean base worktree for comparisons: /tmp/claude-0/s/755430931814/scratchpad/wt/
   K, P, chunks:min, K:options 6 PASS; inert blank, random:1, extreme 3 PASS; final own tests on W/rt3/out_seed0:
   test_validate_rules 36 PASS, test_xref_genotype 17 PASS + planted_genotype. Delivery sections 5, 6, 10, 10a
   updated.
+- 16:57 fix step done. Head obj/validate-genotype ce6d9245 (clean tree). Final: test_contract --static PASS 18,
+  FAIL 1 (deprecated_unused, pre-existing), LEGACY 11; own tests 36 PASS / 17 PASS + planted_genotype (rule-caused);
+  run_tests 318 PASS / 10 FAIL (stage_memory fixed after, rerun PASS); invariance 6 PASS; inert 3 PASS. Every
+  review finding answered in plan/reviews/validate-genotype.md (worktree) and delivery section 12. Requests --8, --9
+  to the plan. Not done: parallel genotype unit blocks (spec decision, --8); scale run DEFERRED; invariance D, S, X,
+  chunks:7 and inert min_cells / options modes not rerun in the fix step. W/fx removed (disk).
