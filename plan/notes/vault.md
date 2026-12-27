@@ -96,3 +96,10 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/vault
   level_pairs and the test tables). need() now models it from the comparisons row counts (f..: 0.15 GB + 300 B per
   level_pairs row + 150 B per test row; 0.02 GB once comparisons_view has dossier_sections): fixture 0.567 GB (peak
   0.464), G 6,128 0.949 GB (peak 1.044 <= 1.144), REAL 9.0 GB (honest until vault--3 b).
+- 09:03 run_tests --seed 0 (W/rt, 61275146): 302 PASS, 10 FAIL, 212 SKIP, 12 LEGACY, 3 RETIRED. FAILs: pipeline,
+  schema_complete, lists_off_on x2, test_comparisons::legacy_without_direction x2 (explorer stage: tables--1, open);
+  test_export::explorer_command_line (pre-existing); deprecated_unused (pre-existing: cli/core names);
+  numeric_clean (vault--2); review_remainder_imports (vault--4); test_docs::generated_current (generated README
+  blocks: the land step's `test_docs.py --regenerate`, docs-owned). test_vault 22 PASS, 1 SKIP (genotype part).
+  The 12 retired vault blocks are SKIP "pipeline failed" (explorer, tables--1); test_harness::retire_entries PASS
+  (75 entries, 0 problems).
