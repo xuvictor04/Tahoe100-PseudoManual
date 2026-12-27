@@ -37,3 +37,11 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/vault
   (comparisons: Flags: lines, dossier_sections block API), --4 (surfaces-base review_remainder_imports), vault--final;
   docs--2 applied. Dev fixture: vault 6 min (1,378 notes, 52 MB); test_vault 19 PASS 1 SKIP before the 2 fixes.
 - 05:21 run_tests --seed 0 started in background: W/rt, log W/logs/run_tests1.log (restart if the container is lost).
+- 05:22 numpy row-set rewrite of the gene notes (6d323049; text identical to the pandas version on 703 notes, only
+  the empty partner table now has its b_symbol header): 0.06 s per note without C; C (CV.dossier_section) 0.15 s.
+  need() with measured sizes (28afa217): fixture need 52.17 MB vs 52.01 MB written; REAL 0.69 GB, 2.43 GB disk.
+  Static: imports_resolve needed neutral DEPRECATED names for the retired legacy blocks (f46421fe); xref_uses PASS.
+  deprecated_unused FAIL 10 = pre-existing (cli EFFECTS_VERSION etc., core).
+- run_tests (W/rt) pipeline FAIL = explorer stage (tables--1, pre-existing), test_export::explorer_command_line
+  (pre-existing); test_contract output checks running.
+- 05:22 test_invariance --to vault --variants R started (W/inv, log W/logs/inv_R.log, --keep).
