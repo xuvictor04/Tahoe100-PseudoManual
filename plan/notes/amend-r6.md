@@ -19,3 +19,5 @@ deferred to round 9. Not landed owners: comparisons--5, -6, validate-genotype--8
   legacy readers) committed; checks pair_flags, twins_all_kinds added to test_surfaces_rules (to run on dev OUT).
 - 19:16 validate-genotype--7 (9be71b8a; test_groups_rows PASS with ctx), vault--2 (numeric_clean xref_cut; static
   numeric_clean:xref_marks PASS) committed. Dev OUT vault stage crashed (code edited mid-run): rerun vault later.
+- 19:24 vault--3 WIP committed (comparisons_view dossier_sections, Flags lines, twins); verifying against the old
+  module (scratch tools amend-r6-tools/cv_compare.py; tahoemap/_cv_old_tmp.py in the worktree is a scratch copy, never commit).
