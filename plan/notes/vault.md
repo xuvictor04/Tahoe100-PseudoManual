@@ -66,3 +66,10 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/vault
 - 06:14 test_vault on the dev fixture (f7aa0271): 20 PASS, 2 FAIL (test-side, fixed in d375dfa5: suite count included
   How to read; XrefUse lacked xref/info.json), 1 SKIP (genotype part). Started test_scale --stages vault --genes 6122
   (mid width; W/scale6k, log W/logs/scale6k.log, --keep): the 62,713 run is bounded by C (vault--3) and the shared lock.
+- 06:50 first results (f7aa0271): invariance R FAIL (DIFF 1309: vault Genes 1214, Drugs 94 - xref flags (stage xref,
+  e.g. dd_gene_cc_share_le_lfc_left_ge from published lists matched by symbol) in Flags columns differ in R; line
+  notes MISSING (vault--1 a); 1 gene note MISSING (title of a ';'-joined symbol run, see below)). Inert blank FAIL
+  (DIFF 1330): compare_outputs splits md cells at every '|' (link aliases '\|' misalign the Flags column, so the cut
+  fails); stage info bytes_total follows the flag text. Runs stopped; fixes: no '|' in cells ('&#124;'; links as
+  'key [[target]]'), cross-reference flags on 'Cross-reference flags' lines (flag and xref marks), frontmatter
+  xref_flags, bytes_total left out of the stage info.
