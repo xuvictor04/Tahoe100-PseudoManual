@@ -13,3 +13,22 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/vault
 ## Left
 
 ## Commands that pass (with counts)
+- 05:40: spec read (brief, reading file, contract 1-9, surfaces.py, parts, compare_outputs text/canvas/json rules).
+  Dev fixture: copy of amend-r5 invariance base (to xref) in W/dev/out (G 1222, D 283, L 18, P 7, 33 modules).
+  Measured: surfaces.gene_sections 0.68 s/gene, CV.dossier_section 0.14 s/gene (reads whole files per call).
+
+## Design decisions (so far)
+- Rewrite tahoemap/vault.py from scratch (converted stage, VERSION 10). Gene notes built per row-group block of
+  tables/gene_dd_parts.json (256 cols) with own block readers (gene_dd, line_effects, drug_line_top, relations by
+  key_range; xref gene_pairs once for the shown partner pairs; flags by an index of dense masks / record keys), the
+  same columns as the surface parts. Drug and line notes through surfaces.drug_sections / line_sections.
+- Comparisons C per gene through CV.dossier_section (R18); slow at scale -> request to comparisons for a block API.
+- Titles: gene = symbol else 'col <col>' (tables label 'token <id>' is built from token_id, which variant P permutes);
+  uniqueness over the whole vault (links resolve by title); clash keys only in stage info (label-free).
+- Alphabetical indexes (Genes A-Z, Drugs, Cell lines) declared with certified_by (the by-col index / paths json):
+  same rows in label order; test_vault checks the row multisets.
+- Plate grid cells show 'dd <dd>' (label-free) instead of names cut to 10 characters (cut labels cannot be mapped).
+- review_fingerprint / review_connections / verdict_label kept as DEPRECATED (neutral: None / [] ) for legacy
+  html_map until map lands (round 7).
+- Requests planned: harness (placeholder mapping by every label field + key suffix; token_id in md; tie-group rows as
+  multiset), contract (numeric_clean leaves out xref-marked spans of text files), comparisons (block API).
