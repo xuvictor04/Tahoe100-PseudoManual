@@ -31,3 +31,8 @@ deferred to round 9. Not landed owners: comparisons--5, -6, validate-genotype--8
 - 19:36 validate-genotype--5 (edc02598), --3 (quick-start example; the other texts already in place) committed.
   All 12 requests have code; remaining: answers in plan/requests, docs regenerate, checks (static, run_tests,
   invariance/inert to vault), amendments section, land.
+- 19:39 checks started on 2b789b4e (code final unless a check fails): inv1.log (test_invariance --to vault R,N,K,P,
+  --workdir amend-r6-work/inv --keep), inert1.log (test_inert --to vault, amend-r6-work/inert --keep), rt1.log
+  (run_tests --seed 0, default work dir /tmp/tahoemap_test_447b9a90). After the inv base: inv2 with --reuse-base
+  D,S,X,chunks:min,chunks:7,K:options. static: 31 checks (numeric_clean:xref_marks new) PASS 21 FAIL 1 (deprecated
+  10, the standing finals) LEGACY 9 after fixes. If the container restarts: rerun these.
