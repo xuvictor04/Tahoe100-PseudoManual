@@ -319,3 +319,5 @@ Clean base worktree for comparisons: /tmp/claude-0/s/755430931814/scratchpad/wt/
   done (12.1 min each, peak 1.14-1.15 GB).
 - 16:01 suites so far: invariance R PASS (SAME 3217, XREF_LABEL 309), N PASS (SAME 3313, RULE 207); inert blank PASS
   (SAME 3046, flag units changed 256), random:1 PASS (changed 357); run_tests in its test files phase.
+- 16:10 inert (fix-step head) blank / random:1 / extreme: 3 PASS (SAME 3046 / 3015 / 3037, DIFF 0, flag units
+  changed 256 / 357 / 275). Invariance K PASS (SAME 3321, RULE 197).
