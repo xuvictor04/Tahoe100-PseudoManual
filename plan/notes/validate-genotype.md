@@ -285,3 +285,15 @@ Clean base worktree for comparisons: /tmp/claude-0/s/755430931814/scratchpad/wt/
   Plan: VG-R7 (narrow except), VG-R1 (arm temporaries + need X_rows), VG-R3 (holds recount, modules hold, U one
   suffix at a time), VG-R5 (report section 9 leaves table, comparisons/info counts), VG-R2 (parallel unit blocks,
   wider-tile timing, delivery 7 correction, spec request), VG-R4 / VG-R6 delivery corrections.
+- 15:00 code fixes committed (VG-R1 arm_gene_list_cos through validation/_tmp column temporaries, per-token
+  contiguous rows, row groups gathered by col, report top rows kept while computing; VG-R3 need() rewritten with a
+  base (modules imported, space, lists, set_dd pair) + phase holds, X_rows / E_rows / A / n_arm counted
+  (_count_rows), tmp entry; unit_list_tests holds float32/int32 values (outputs bit-identical); enrichment overlap
+  int32; set_dd arrays dropped after sets_table except cc_share / mean_lfc; genotype _q_families Q float32, family
+  slice; need_part Q = Ug G 12 + U_d G Q_BH_BYTES + modules; VG-R7 broad excepts removed; VG-R5 report section 9 =
+  every leaf of controls.json and comparisons/info.json sets/families/level/level_dd, metrics comparisons_info).
+  Measured (W/fix/scripts): arm real size 20,796,312 rows, +141 MB (was +2,661), 29 s (was 87); quarter +100 MB.
+  unit_list_tests real +230 MB (was +379); enrichment +207 (was +215; frames dominate, counted ENR_ROW_BYTES);
+  _q_families +837 MB (was +1,142). Fixture outputs bit-identical except arm mean_cos (1 ulp) and arm _parts.json
+  (one row group). Genotype time: G 12,220 tile (W/tile10) 5.8 s/unit (0.475 ms per target), L x3 tile 1.17x;
+  4 spawned processes with single-thread BLAS 2.1x. Real estimate ~35 s/unit x 460 = 4.5 h one CPU: N06 not met.
