@@ -1,0 +1,13 @@
+# amend-r5 notes (amendment step after round 5)
+
+Worktree /tmp/claude-0/s/755430931814/scratchpad/wt/amend-r5, branch obj/amend-r5 from finalized 4d997744.
+Logs: /tmp/claude-0/s/755430931814/scratchpad/amend-r5-logs (not committed).
+
+Open requests with landed owners: comparisons--2 (docs), comparisons--4 (harness), xref--10 (comparisons),
+xref--3 (docs), xref--4 (harness), xref--5 (reference), xref--6 (harness), xref--8 (harness), xref--9 (reference);
+standing finals (contract, core, harness, reference, space, surfaces-base, tables, xref) deferred to round 9.
+Not landed owners: comparisons--5, -6 (plan), core--4, tables--1 (explorer-data), docs--1 (map), docs--2 (vault).
+
+## Progress
+- 00:50 worktree created.
+- 00:55 xref--9, xref--5 applied (commit 7f9ee63f); baseline run_tests running (log rt_base.log).
