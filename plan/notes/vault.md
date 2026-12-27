@@ -322,3 +322,10 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/vault
 
 ## Fix step (review V-1..V-6)
 - 13:30 UTC: fix step started on b89ce2ad; review copied to plan/reviews/vault.md (worktree).
+- 13:37 (67ba7b68) code fixes in for V-1 (G5/G6 twins; G3/G4 n_lines twin next; glance and predicted z show
+  z_unscaled / lfc_W0), V-2 (Flags on G6 at (dd,col),(dd,line),(line,col),(col,dd,line); G8 at (col,gene_b) both
+  orientations (was looked up as (col,col_b): no unit matched); predicted z (dd,col); member lists (col)+nodes ids;
+  pooled z (dd); glance partners / single cells), V-4 (_Block: empty Rows when the file exists -> 'all 0'), V-5
+  (check_columns / read_checked / read_json_strict), V-6 (reserved_titles in assign_names). Fix work folder
+  W/fix (out = hard-link copy of W/inv2/inv/base, vault_before = its old vault). Vault stage rerun started 13:36
+  (log W/logs/fix_vault1.log). Next: tests (twins generic, row_flags, empty_rows, r10_columns, names).
