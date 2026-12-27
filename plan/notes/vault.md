@@ -136,3 +136,8 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/vault
   best_up/down_unscaled_z of line_effects. Vault stage alone on base copy: peak 0.469 GB (need 0.567), 6.2 min,
   output identical to the builder's (1,414 sha256 equal). R10: vault's own reads skip check_inputs (missing columns
   dropped silently). A title equal to Home / How to read stops the stage; index titles not in the clash check.
+- 12:40 inert check of the vault layer (random dense masks, vault rerun): 1,318 files changed in flag text,
+  compare_outputs inert vault SAME 1,479 DIFF 0 (no finding). C rows show no flag ids (comparisons test tables have
+  no `flags` column; registry cmp_* ids set: resp_test_flagged_dd_share_ge 77,697 ...): added to V-3.
+  Draft review: /tmp/claude-0/s/755430931814/scratchpad/review/vault/review.md (V-1..V-6). Waiting: 6k vault run
+  (peak), test_vault on the base copy.
