@@ -161,3 +161,121 @@ Clean base worktree for comparisons: /tmp/claude-0/s/755430931814/scratchpad/wt/
   set_dd_mean_z (max diff 4.7e-7), dd_up, enrichment p and expected, unit_list_tests (scipy Mann-Whitney), records
   verbatim, all 599 definitions and their order, units, organ_groups, organ_dd: all equal. Genotype rerun on a
   copy: 102 files bit-identical; peak RSS 301 MB vs need_part 0.557 GB at fixture dims.
+- 14:40 review written: /tmp/claude-0/s/755430931814/scratchpad/review/validate-genotype/review.md (copied below).
+
+#### Findings
+
+##### VG-R1 (major): `arm_gene_list_cos` holds every row in memory; need() and disk_need are far below the real size
+- File and line: `tahoemap/validate.py:953-1007` (`arm_gene_list_cos`), `tahoemap/validate.py:2277` (phase "R arm
+  tokens"), `:2286-2291` (`X_b = 50 * G * 24`, disk entry `X_b // 4`, X_rows never counted).
+- Rule: contract 3.1.5 / brief section 4 (mem_need counted from the arrays held at once; disk_need honest), spec 2.9
+  ("Rows of all arms are sorted by (col, vlist) through column temporaries `validation/_tmp/arm_gene_list_cos/` ...
+  counted in tmp_bytes") and 4 (X_rows counted from the inputs). Not implemented and not listed as a deviation (the
+  delivery's section 7 says "temporaries: none").
+- Problem: one pandas DataFrame is built per (arm unit, overlapping list), all of them are kept in `frames`, then
+  concatenated and sorted (two more copies). The row count is sum over arm units of n_u x (lists overlapping the unit),
+  which at real size is tens of millions.
+- Check: `scripts/arm_scale.py` calls `validate.arm_gene_list_cos` on synthetic inputs (unit vectors, modules with
+  lognormal sizes, 2/3 with opposite arms; lists with lognormal sizes, mean about 37 tokens, drawn from 20,000
+  annotated tokens: 149,052 memberships, the spec's nnz ~1.6e5):
+  - quarter size (G 15,678, S 1,025, M 59, n_v 10,000): 2,827,033 rows, +415 MB RSS, 16 s;
+  - real size (G 62,713, S 4,100, M 235, n_v 40,000): 20,796,312 rows, +2,661 MB RSS, 87 s, parquet 319 MB.
+  need() at REAL_DIMS: validate memory 0.309 GB in total (phase R 0.065-0.081 GB); disk entry of the file 0.019 GB,
+  bound 0.075 GB. Memory is under-reported about 9x, the file's disk about 17x (4x against the bound).
+- Fix: implement 2.9 as specified: per arm unit compute the rows with array operations (no DataFrame per list),
+  append them to column temporaries under `validation/_tmp/arm_gene_list_cos/` (`common.open_array` / block writer,
+  closed after each unit, deleted in `finally`, `temporaries_left` on failure); sort with an int64 key
+  `col * S + vlist` (argsort, 16 B per row; or a k-way merge of per-unit sorted runs) and write row groups from the
+  memory-mapped columns. In need(): count X_rows from the inputs (Mu^T Mt non-zeros per unit times n_u, the same
+  sparse product as enrichment), hold = sort key + order + one unit's block, disk = X_rows x 16 (measured 15.3 B per
+  row compressed; or the raw 27 B), `tmp:validation/_tmp/arm_gene_list_cos` = X_rows x 27. Rerun the two sizes above
+  and record peak <= 1.10 x mem_need + 0.10 GB.
+
+##### VG-R2 (major): the genotype part needs hours, not minutes, at real size; the delivery's extrapolation drops the gene factor
+- File and line: `tahoemap/xref_parts/genotype.py:629-680` (`_run_tests`: two `comparisons.test_groups` calls per
+  block over every gene); `plan/deliveries/validate-genotype.md` section 7 ("2.459 min / 284 units = 0.0087 min;
+  extrapolated to U_g = 460 at REAL_DIMS that is 4.0 min of arrangement work").
+- Rule: spec 4.3 and 8.3 step 7 (VALIDATE-GENOTYPE-N06: per-unit minutes x U_g(REAL) <= 60 minutes on the test
+  machine); delivery numbers must be honest.
+- Problem: a unit's cost is proportional to the targets tested (every gene for response and baseline) times the
+  arrangements (PERMS + 1 = 201 when C(n, k) > 201, which holds for nearly every unit with 50 lines). The fixture
+  has G = 1,222; real G is 62,713 (51x). The per-unit figure of the delivery also averages over 124 untestable and
+  80 exact-enumeration units.
+- Check (`scripts/time_tg.py`, `scripts/time_unit.py` on the fixture output, shared machine, load 5-6):
+  - one `test_groups` call, response + baseline, unit 9 vs 9 lines (Monte Carlo): targets 100 / 305 / 611 / 900 /
+    1,222 -> 0.145 / 0.473 / 0.579 / 0.726 / 1.421 s (linear in targets beside a fixed load cost);
+  - one Monte Carlo unit, both calls (plain, organ-stratified), four kinds: 2.15 s (3 vs 10 lines), 1.75 s (5 vs 13),
+    1.87 s (3 vs 15); 80 of the 160 testable units are Monte Carlo at L 18.
+  - Extrapolation: about 2 s x 51.3 (G) = about 100 s per unit, x 460 units = about 13 h on this machine (half that
+    unloaded), before the L factor (50 vs 18 lines per arrangement) and the per-call reload of the comparisons
+    arrays (2 x 58 calls, 0.946 GB each at REAL_DIMS). The N06 bound (60 min) is missed by an order of magnitude.
+- Fix: (1) correct delivery section 7 with the per-(unit, target, arrangement) cost and the real-size estimate, and
+  record N06 as not met (or met only with the measures below); (2) run the unit blocks in parallel processes
+  (`--workers`; the seeds depend only on the call kind and side sizes, so the values do not depend on the block
+  composition) and apply request `validate-genotype--7` (comparisons context loaded once per run); (3) measure the
+  per-unit time on a wider tile (for example G 12,220, as the comparisons review did) and extrapolate from there;
+  (4) if the bound still cannot be met, file a spec request (the cost is set by testing every unit on every gene
+  with PERMS arrangements twice) instead of reporting PASS.
+
+##### VG-R3 (major): the other phase holds of validate and genotype are under-counted; mem_need fails the scale rule even after VG-R1
+- File and line: `tahoemap/validate.py:2276` (E), `:2279` (U), `:2266-2280` (no imported-modules hold);
+  `tahoemap/xref_parts/genotype.py:1260` (Q families).
+- Rule: contract 3.1.5 (holds at once, BH copies included); 8.3 step 7 (peak <= 1.10 x mem_need + 0.10 GB).
+- Check (synthetic inputs at REAL_DIMS, the stage functions called directly; `scripts/ult_scale.py`,
+  `enr_scale.py`, `q_scale.py`):
+  - `unit_list_tests` (U_g 460, S 4,100, G 62,713): +379 MB RSS against phase U 0.229 GB (it holds 3 suffixes x 7
+    arrays of U_g x S in float64 / int64: 317 MB, plus the BH copies);
+  - `enrichment` (A 549, S 4,100): +215 MB against phase E 0.063 GB;
+  - genotype `_q_families` (U_g 460, G 62,713): +1,142 MB against phase Q 0.602 GB (P float32 load, P float64, Q,
+    Qu and the family copy are held together); below phase T (2.34 GB), so the part's total stands today, but not
+    once request `validate-genotype--7` lowers T.
+  - Whole stage on the fixture: `validate` peak RSS 258 MB against mem_need 0.082 GB (INTERPRETER_GB 0.08 + 0.002):
+    the imported modules (pandas, pyarrow, scipy) are not counted; comparisons added a `modules imported` hold for
+    the same reason (comparisons deviation 8).
+  With VG-R1 fixed, validate's peak at real size would be about 0.17 GB (imports) + 0.38 GB (phase U) = 0.55 GB
+  against mem_need 0.31 GB: bound 1.10 x 0.31 + 0.10 = 0.44 GB, FAIL.
+- Fix: recount the holds from the arrays the code keeps: U = 3 x U_g x S x (4 x 8 + 3 x 8) + BH copies (or compute,
+  write and free one suffix at a time with int32 counts, which also lowers the peak); E = A x S x (8 + 8 + 8 + 16)
+  plus the row frames; genotype Q = U_g x G x (4 + 8 + 8 + 8) + U_d x G x (8 + 16); add a `modules imported` hold as
+  comparisons did. Then run `test_scale.py --stages validate,xref --xref-parts genotype` (item 6, DEFERRED in the
+  delivery) or the synthetic calls above at two sizes and record measured vs mem_need per phase.
+
+##### VG-R4 (minor): pseudo units can never be `accepted`; the delivery's claim that they can at real size is not borne out
+- File and line: `tahoemap/xref_parts/genotype.py:513-576` (`pseudo_units`); delivery section 9 D7 ("at real size
+  (50 lines) draws below the cut exist") and 10b.
+- Rule: honest delivery; spec 3.5 (PSEUDO_PHI 0.3 against every testable definition unit).
+- Check (`scripts/pseudo_sim.py`: 50 lines, 47 recorded, 300 genes with Zipf-distributed line counts plus value
+  sub-definitions; `genotype.pseudo_units` called directly): 270 and 280 testable units, 0 of 60 pseudo units
+  accepted, smallest max_abs_phi 0.476 / 0.475. A draw whose alt side shares one line with any definition unit of 2
+  alt lines has phi = (1 x 44 - 1 x 1) / sqrt(2 x 45 x 2 x 45) = 0.478 > 0.3, and with many 2-line units every draw
+  does.
+- Fix: correct D7 and 10b (accepted is False for every pseudo unit whenever a 2-line definition unit exists, at
+  fixture and real size); report the distribution of max_abs_phi in the delivery; file a spec question to the plan
+  owner if a usable acceptance rule is wanted (for example phi only against units with both sides >= PSEUDO_CSET_SIDE).
+  No number changes.
+
+##### VG-R5 (minor): report section 9 truncates the comparisons record with an ellipsis and leaves out comparisons/info.json
+- File and line: `tahoemap/validate.py:2207-2212`, `_short_json` `:2236-2239`.
+- Rule: A4 (a cut shows "k of N" and the full list elsewhere); spec 2.15 item 9 (numbers of
+  `comparisons/controls.json` and `comparisons/info.json`).
+- Check: `validation/report.md` lines "- control_targets: {...}…" and "- random_sets: {...}…" end at 399 characters
+  with U+2026, without a k-of-N line; the `comparisons/info.json` counts are absent (the delivery lists this as a
+  known limit, 10b).
+- Fix: print the numbers as a table (key path, value) of every leaf of the two records (they are small), or the first
+  rows with `common.k_of_n(k, n, "comparisons/controls.json")`; add the `sets`, `families`, `level`, `level_dd`
+  counts of `comparisons/info.json` to the report and to `metrics.json["comparisons"]`.
+
+##### VG-R6 (minor): delivery numbers that do not match the outputs
+- File and line: `plan/deliveries/validate-genotype.md` section 5 ("224 definition units (160 testable)"), section 7
+  (see VG-R2).
+- Check: `xref/genotype/units.parquet` of the fixture: 224 definition units of which 100 testable, plus 60 pseudo
+  units (all testable): 160 testable units in all (the report says "definition units: 224, testable 100").
+- Fix: "224 definition units (100 testable) + 60 pseudo units (60 testable)".
+
+##### VG-R7 (minor): need() hides errors behind `except Exception`
+- File and line: `tahoemap/xref_parts/genotype.py:1219-1222` (`_test_groups_gb`: any exception of
+  `comparisons.need` returns 0.55 GB), `:1249` (S0 read), `tahoemap/validate.py:2267` (inputs not counted).
+- Rule: VALIDATE-REFERENCE-107 ("no try/except Exception ... any other error is raised").
+- Problem: a broken `comparisons.need` makes the preflight report 0.55 GB for phase T instead of 2.1 GB, silently.
+- Fix: catch only the absence of an input (FileNotFoundError, KeyError for a missing info key) and let other errors
+  raise; note the estimate used in `notes`.
