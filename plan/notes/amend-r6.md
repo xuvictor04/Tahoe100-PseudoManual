@@ -1,0 +1,15 @@
+# amend-r6 notes (amendment step after round 6)
+
+Worktree /tmp/claude-0/s/755430931814/scratchpad/wt/amend-r6, branch obj/amend-r6 from finalized 9902acf9.
+Logs: /tmp/claude-0/s/755430931814/scratchpad/amend-r6-logs (not committed).
+Restore: git fetch plan/wip/amend-r6.bundle obj/amend-r6:obj/amend-r6
+
+Open requests with landed owners: validate-genotype--2 (harness), validate-genotype--3 (docs), validate-genotype--5
+(harness), validate-genotype--6 (surfaces-base), validate-genotype--7 (comparisons), vault--1 (harness), vault--2
+(contract), vault--3 (comparisons), vault--4, -5, -6, -7 (surfaces-base).
+Standing finals (contract, core, harness, reference, space, surfaces-base, tables, xref, validate-genotype, vault):
+deferred to round 9. Not landed owners: comparisons--5, -6, validate-genotype--8, -9 (plan), core--4, tables--1
+(explorer-data), docs--1 (map).
+
+## Progress
+- 19:05 worktree created.
