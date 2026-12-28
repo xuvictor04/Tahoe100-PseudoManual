@@ -119,3 +119,15 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/map
   write peak 193 MB traced for a 16 MB inline page (~7.5 x page bytes in transient copies).
 - 08:36 cli peak at G 5,322 0.574 GB (fixture 0.302): 66 KB/token, ~4.4 GB at real width vs need 1.49 GB (MAP-R5
   major). verify.py and test_map on g5k: 0 differences, 15 PASS. review.md has MAP-R1..R5.
+- 08:38 review done. Final findings (review.md at /tmp/claude-0/s/755430931814/scratchpad/review/map/review.md, to be
+  copied as plan/reviews/map.md by the fix step):
+  MAP-R1 blocker: twins missing (lines table response_sd_W0; line card sel_z_unscaled, n_genes_unscaled,
+    abundance_z_uncorrected, log2_rel_abundance_uncorrected); test_map::twins checks only map's own INNER_SPECS.
+  MAP-R2 minor: NaN coded -1 in int columns and printed ('n_responsive_contexts = -1').
+  MAP-R3 minor: line rank / lines_tied_beyond from tot*1e6+sd float key (false ties below 4.8e-7).
+  MAP-R4 minor: no NaN count in the line card and gene Lines k of N lines (R4).
+  MAP-R5 major: need() not honest: peak 0.302 / 0.574 GB at G 1,222 / 5,322 (cli), 66 KB/token, ~4.4 GB at G 62,713
+    vs need(REAL) 1.49 GB (bound 1.74); fix: per-block flag codes, numpy record arrays, streamed part writes,
+    need() recalibrated at two sizes, test_scale (or a G >= 15,000 run).
+  No finding: recomputation of 62 tokens at two sizes 0 differences; banned words 0; flags inert by code reading;
+  NaN-coordinate copy works. Run folders deleted (g5k/run.sh recreates the G 5,322 data and pipeline).
