@@ -149,3 +149,9 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/map
   TWIN_SOURCES; caps checks line ranks / tied beyond / NaN counts). The new twins / tie_keys / absent_values / caps
   fail on the reviewed code (W/headsrc = e1dea62d with the new test, W/dev_headout): 12 twin problems, etc.
   Dev page 4,109,829 B (was 3,940,684). Peak 0.314 GB.
+- 09:05 R5 part 1 committed: Csr code arrays (FlagCodes.note -> Csr; note_rows keeps xref rows as arrays), records as
+  arrays (_records via np.unique), xpairs int64 arrays, xref.js Col columns encoded in chunks (json_pieces), parts /
+  page / xref.js written piece by piece (sha256 per piece). Byte-identical to the R1-R4 code on W/dev/out, inline and
+  forced parts (tools/gen2.py; W/dev/base_r14 vs W/dev/new_r5). Fixture: traced after D 13.2 MB (was 20.8), write
+  peak 15.5 MB (was 51.2); RSS peak 0.294 GB (cli). Phase B RSS +140 MB is allocator retention of read_rows
+  (tools/rss_read.py: reads alone grow RSS), to measure at G 15k. Next: measure g15k / g5k, recalibrate need().
