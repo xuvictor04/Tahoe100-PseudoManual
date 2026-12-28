@@ -146,3 +146,4 @@ Restore: git fetch plan/wip/lookups.bundle obj/lookups:obj/lookups
   blank:options random:1 random:1:options, fix_inert_a.log), 32683 (inert extreme extreme:options min_cells,
   fix_inert_b.log). Restart the same commands from WT with SURF_SAMPLE=13 if the container is lost.
   Classify R/N/K/P/X differences with W/tools/classify.py (reads ref/inv/inv/<v>/lookups.log).
+- 08:04 static PASS 21 FAIL 1 (deprecated_unused 10, known) LEGACY 9 (log W/logs/fix_static.log); test_lookups 19 PASS on rt2 fixture with --inert random:1 (W/logs/fix_tl.log, 212 s; peak 200+200 --lines 0.490 GB 6.1 s). Next: delivery + review answers + lookups--final (F7) while the comparisons run.
