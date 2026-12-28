@@ -28,3 +28,8 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
   Self-compare of the explorer output (compare_outputs same): SAME 288,925, EXTRA only from meta 'parts' (fixed:
   parts.** pattern). Explorer export and results export (--max-file-mb 1: 18 parts of gene_dd) run on W/x1.
   NEXT: tests/test_explorer_rules.py, tests/retire/explorer-data.txt, docs/explorer-data.md, requests, acceptance.
+- 19:22: HEAD a4ee9081 (rules test: all 37 checks PASS on W/x1 when run per group; retire file 31 entries; requests
+  core--4, tables--1, map--1 answered "applied in obj/explorer-data"). Launched run_tests --seed 0 (log
+  W/logs/run_tests.log; workdir /tmp/tahoemap_test_f2231055). Plan: invariance A (R,N,K) once the data cache exists,
+  then B (P,D,S,X), C (chunks:min,chunks:7,K:options), inert (7 modes) with --reuse-base; NO commit in WT until
+  their bases are built (base key holds HEAD).
