@@ -53,3 +53,7 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/map
 - 03:40 (81b57a56): memory work without output change (byte-identical page and xref.js on W/dev/out): columns joined
   per block in phase B, dense flag masks read by memory map (record files kept), parts encoded and written one at a
   time; need() calibrated: fixture 0.37 GB (peak 0.297 GB), REAL_DIMS 1.49 GB, disk 0.198 + 0.066 GB.
+- 03:55 invariance base and run_tests pipeline reached map. Started test_inert --to map --modes
+  blank,random:1,extreme,min_cells --reuse-base (log W/logs/inert_main.log); the option modes run after test_invariance
+  finished K:options (it builds W/inv/base_options; avoid a race on it).
+- test_contract --out W/dev/out --only schema_complete,numeric_clean,identifiers,twins: PASS 3, LEGACY 4 (no map hit).
