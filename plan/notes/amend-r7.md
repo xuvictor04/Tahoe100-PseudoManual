@@ -79,3 +79,7 @@ map, lookups): deferred to round 9 (contract 8.3). Not landed owners: comparison
   retire 92 entries 0 problems); surfaces_rules 18, docs 18, lookups 19, vault 28, map 17 PASS. chunks:min PASS,
   inert blank:options PASS. Land static (main): PASS 22 FAIL 1 LEGACY 8 (= finalized); test_docs --regenerate 0
   files; added lines 387 (non-plan): 0 Python lines > 120, 0 model-name hits. land_rt started (log land_rt.log).
+- 15:54 worktree: chunks:7 PASS (SAME 5358), inv3 done; inert random:1:options PASS (changed 409). land bases done
+  (27-29 min at load ~19). land_inv3 started (K:options, chunks:min, chunks:7; log land_inv3.log). +13 SAME in every
+  variant vs the map delivery's numbers are map units (S: map 340 vs 327 there); the finalized-code map stage gives
+  the same output (regression check), so not caused by this step.
