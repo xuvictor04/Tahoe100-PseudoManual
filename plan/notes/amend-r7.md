@@ -50,3 +50,6 @@ map, lookups): deferred to round 9 (contract 8.3). Not landed owners: comparison
   in the base key and re-ran the shared base under inv1's R: both killed, logs in amend-r7-logs/old). DO NOT COMMIT
   IN THE WORKTREE until inv2 (P,X --lookups) and inv3 (D,S,K:options,chunks:min,chunks:7) have started with
   --reuse-base after the base of inv1 is done. inert1 (dd38714d; own workdir) and rt1 unaffected.
+- 13:01 regression (stage outputs unchanged by the surfaces changes): the inert base (dd38714d) copied, vault and map
+  re-run there with finalized code (main checkout): compare 'same' vault+map: SAME 1839, CERTIFIED 3,
+  EXCLUDED_RUN_FACT 20, DIFF 0 (amend-r7-work/regress/fin; logs regress_vault.log, regress_map.log).
