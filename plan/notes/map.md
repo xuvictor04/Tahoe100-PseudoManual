@@ -64,3 +64,7 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/map
   HEAD) while test_invariance used it: invariance R compared against a half-built base (MISSING_BASE 1420: no vault,
   no map yet; DIFF 0). R must run again after the main run (--variants R --reuse-base). NO COMMIT IN WT until the
   runs end (HEAD is part of base.key); notes are saved through wip_save only.
+- 04:41 run_tests test_contract output: FAIL line_length (tests/test_map.py:24, 127 characters: a docstring line I
+  lengthened at 03:2x; fix after the base-dependent runs, since any WT edit changes base.key's diff hash);
+  deprecated_unused 10 (pre-existing baseline); schema_complete (explorer.tmp files: the explorer stage fails,
+  pre-existing tables--1); lists_off_on, lists_off_on:with_suite_lists (explorer stage, pre-existing).
