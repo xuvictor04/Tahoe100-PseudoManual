@@ -68,3 +68,9 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/map
   lengthened at 03:2x; fix after the base-dependent runs, since any WT edit changes base.key's diff hash);
   deprecated_unused 10 (pre-existing baseline); schema_complete (explorer.tmp files: the explorer stage fails,
   pre-existing tables--1); lists_off_on, lists_off_on:with_suite_lists (explorer stage, pre-existing).
+- 04:50 LESSON 2: the first invariance process (started 03:33) imported the schema part before X_CC (cc_share) was
+  added at 03:36; Python keeps the imported part, so its compares listed xref.js#cc_share.json as EXTRA (N: DIFF 0,
+  RULE 1576, EXTRA 2 = cc_share.json base and variant). Stopped it by pid (3149 and children) during K, kept its log
+  as W/logs/inv_all_stale_schema.log, restarted all 10 variants with --reuse-base --keep (log W/logs/inv_all2.log,
+  pid 17049; base reused: HEAD 5969528c, clean tree). test_inert (pid 13555, started 03:55) has the current schema.
+- inert blank PASS (flag units changed 276; DIFF 0).
