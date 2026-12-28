@@ -71,6 +71,8 @@ Restore: git fetch plan/wip/lookups.bundle obj/lookups:obj/lookups
 - 07:26 random:1 and random:1:options PASS on the sample (146, 0 differ). All acceptance runs done; delivery
   section 7 filled. Left: final review of the delivery, last commit, wip_save.
 
+- 07:33 BUILD DONE: obj/lookups HEAD 3241bf08 (delivery final). Next steps (not this build): review, fix, land.
+
 ## Design (done)
 - query.py: sections from surfaces builders (gene/drug/dd/line_sections, _run P6, X4 part) + own pair, module,
   signature, similar; output = surfaces.to_markdown (pipe tables; the text rules of contract 5.6.4 read them);
