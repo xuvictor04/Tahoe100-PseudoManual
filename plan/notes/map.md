@@ -181,7 +181,11 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/map
   G 15,422 148 MB with 49.9 MB: the allocator's share ramps with the number of blocks, then levels). M_BASE_GB 0.115 ->
   0.15 (commit): need 0.262 / 0.309 / 0.423 GB at G 1,222 / 5,322 / 15,422 (measured max 0.224 / 0.307 / 0.378),
   REAL_DIMS 1.06 GB. g5k page 17,269,102 B (need 17,825,376), xref.js 6,041,181 (need 5,661,870, -6.3 %).
-- 10:08 test_map at G 5,322 (W/scale/g5k/out): 17 PASS (53 s). Disk 5.9 GB free: removed W/scale/*/data (generator
+- 10:04 test_map at G 5,322 (W/scale/g5k/out): 17 PASS (53 s). Disk 5.9 GB free: removed W/scale/*/data (generator
   outputs), W/scale/src and the measurement folders; kept W/scale/g15k/out (8.2 GB) and g5k/out (2.6 GB) with their
   maps for a re-review (delete them if disk is needed; W/scale/run_pipe.sh needs a fresh git-archive copy in
   W/scale/src to recreate them).
+- 10:06 final checks at HEAD: map stage on W/seed0 (cli peak 0.219 GB, need 0.26), test_map 17 PASS; test_contract
+  --static schema, ft_scan, xref_uses, line_length, no_model_names PASS, deprecated_unused the 10 baseline problems.
+  Fix step done: all five findings fixed (review file plan/reviews/map.md answered; delivery sections 7.1, 8, 9, 12).
+  Remaining for the land step: run_tests --seed 0 (not rerun in the fix step), test_docs --regenerate.
