@@ -56,3 +56,6 @@ map, lookups): deferred to round 9 (contract 8.3). Not landed owners: comparison
 - 13:10 inv1 base done (12.6 min, 25361f56); inv2 (P,X --lookups) and inv3 (D,S,K:options,chunks:min,chunks:7)
   started with --reuse-base: 'base: reused'. Commits in the worktree are safe again (plan files only; no code edits
   until the runs end).
+- 13:46 so far: inert blank PASS (changed 276, SAME 4834), random:1 PASS (changed 386, SAME 4803); invariance D PASS
+  (SAME 5315, OPTION 42, EXCLUDED_LABEL 11). inv1 and inv2 computing the base look-up texts (745 commands each,
+  ~2 s each at load 12-16). rt1 in test_contract output checks.
