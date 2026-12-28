@@ -176,3 +176,8 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/map
   2,106 files; twins 0), LEGACY as before.
 - 09:48 delivery and review responses written (G 5,322 row pending: G5K_* placeholders in delivery section 8).
 - 09:55 qcheck at 222e2dd1 (final code so far): inv R N K P D S chunks_min chunks_7 K_options ok (same counts as before), X map ran + schema_complete PASS on its output; inert 7 modes (8 outs) ok, DIFF 0. g5k pipeline at xref genotype.
+- 10:04 g5k done (G 5,322, 183 modules, 60,823 edges): cli reviewed 0.583 GB (need printed 0.43), fixed 0.293 GB
+  (need printed 0.27: under the peak); measure.py 0.307 (phase B - A: 124 MB with 17.3 MB of page text; fixture 75 MB,
+  G 15,422 148 MB with 49.9 MB: the allocator's share ramps with the number of blocks, then levels). M_BASE_GB 0.115 ->
+  0.15 (commit): need 0.262 / 0.309 / 0.423 GB at G 1,222 / 5,322 / 15,422 (measured max 0.224 / 0.307 / 0.378),
+  REAL_DIMS 1.06 GB. g5k page 17,269,102 B (need 17,825,376), xref.js 6,041,181 (need 5,661,870, -6.3 %).
