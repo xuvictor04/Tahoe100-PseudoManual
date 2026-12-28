@@ -67,3 +67,4 @@ map, lookups): deferred to round 9 (contract 8.3). Not landed owners: comparison
   rt1 in test_comparisons.
 - 14:55 K:options PASS (SAME 5180, RULE 1833). Waiting: N, K (+ look-ups), X (+ look-ups), chunks:min, chunks:7,
   inert options modes, rt1.
+- 15:04 N PASS (SAME 5146, RULE 1578, EXCLUDED_LABEL 22) and lookups:N PASS (745, 0 differ).
