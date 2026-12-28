@@ -42,3 +42,7 @@ map, lookups): deferred to round 9 (contract 8.3). Not landed owners: comparison
   (log amend-r7-logs/inv1.log); inert1 = test_inert --to map --seed 0 --keep --workdir amend-r7-work/inert
   (inert1.log). To start once inv/base exists: inv2 = --reuse-base --variants P,X --lookups --keep (same workdir);
   inv3 = --reuse-base --variants D,S,K:options,chunks:min,chunks:7 --keep; then run_tests --seed 0 (rt1.log).
+- 12:43 rt1 started (run_tests --seed 0, worktree, log rt1.log, work /tmp/tahoemap_test_934353d5). static
+  (worktree): 31 checks PASS 21 FAIL 2 LEGACY 8 -> line_length fixed (b26ac48e, a comment); finalized static PASS 22
+  FAIL 1 (deprecated_unused 10) LEGACY 8: same set after the fix. Answers of lookups--2..7 committed (25361f56).
+  Scratch surf_cmp on amend-r6 main_inv: P 25 + 40 + 18 lines 0 differ; N 25: old 22 differ, new 0.
