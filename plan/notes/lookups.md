@@ -132,3 +132,4 @@ Restore: git fetch plan/wip/lookups.bundle obj/lookups:obj/lookups
 - 07:42 UTC fix step started. Review copied to WT plan/reviews/lookups.md. Order: F5, F6, F2, F4, F3, F1, F7
   (each: reproduce, fix, check, commit, wip_save). Review tools: /tmp/claude-0/s/755430931814/scratchpad/review/lookups/tools
   (mkwide.py G D -> synthetic legacy OUT, peak.py args -> child peak RSS). Fixture: /tmp/tahoemap_test_5c588e41/out_seed0.
+- 07:55 F5 fixed (null_scores: set with a -1 member NaN; p_values NaN when nf 0); signature_null extended (FAIL on old code, PASS new).
