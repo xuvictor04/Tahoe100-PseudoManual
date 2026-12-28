@@ -83,3 +83,5 @@ map, lookups): deferred to round 9 (contract 8.3). Not landed owners: comparison
   (27-29 min at load ~19). land_inv3 started (K:options, chunks:min, chunks:7; log land_inv3.log). +13 SAME in every
   variant vs the map delivery's numbers are map units (S: map 340 vs 327 there); the finalized-code map stage gives
   the same output (regression check), so not caused by this step.
+- 16:04 worktree invariance complete: 15 PASS (R, N, K, P, X, D, S, K:options, chunks:min, chunks:7; lookups:R, N, K,
+  P, X: 745 commands each, 0 differ). K: SAME 5148, RULE 1574, EXCLUDED_LABEL 22. Inert: extreme:options left.
