@@ -132,4 +132,8 @@ Restore: git fetch plan/wip/lookups.bundle obj/lookups:obj/lookups
 - 07:42 UTC fix step started. Review copied to WT plan/reviews/lookups.md. Order: F5, F6, F2, F4, F3, F1, F7
   (each: reproduce, fix, check, commit, wip_save). Review tools: /tmp/claude-0/s/755430931814/scratchpad/review/lookups/tools
   (mkwide.py G D -> synthetic legacy OUT, peak.py args -> child peak RSS). Fixture: /tmp/tahoemap_test_5c588e41/out_seed0.
-- 07:55 F5 fixed (null_scores: set with a -1 member NaN; p_values NaN when nf 0); signature_null extended (FAIL on old code, PASS new).
+- 07:43 F5 fixed (null_scores: set with a -1 member NaN; p_values NaN when nf 0); signature_null extended (FAIL on old code, PASS new).
+- 07:56 F1 + F3 fixed (one commit). Synthetic legacy OUT W/wide/g62713 (review mkwide.py, G 62,713 D 1,132);
+  measured with review peak.py: 3+1 0.249 GB 1.2 s, 200+200 0.479 GB 7.2 s (was 0.980), 500 up 0.484 GB 8.3 s
+  (was 1.191). Signature values (s, p, counts) equal the old code exactly on the fixture (2 lists, 283 rows).
+  peak_real_width: 200+200 --lines 0.489 GB 6.1 s PASS (old code 1.006 GB FAIL); signature_null twins PASS (old FAIL).
