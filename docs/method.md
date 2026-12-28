@@ -850,8 +850,8 @@ Status of `explorer`: e1e107c behaviour until package explorer-data lands.
 <!-- /gen:stages -->
 
 <!-- gen:stages lookups -->
-Status of the look-ups (`gene`, `drug`, `line`, `pair`, `module`, `similar`, `signature`): e1e107c behaviour until
-package lookups lands.
+Status of the look-ups (`gene`, `drug`, `line`, `pair`, `module`, `similar`, `signature`): converted (package lookups,
+contract 2.0.0).
 <!-- /gen:stages -->
 
 The surfaces compute almost nothing; they select, order and show the numbers the stages wrote. Every rule below is
@@ -904,7 +904,7 @@ Parameters of stage `explorer`: no Param record yet (package explorer-data has n
 #### Parameters of the surfaces
 
 <!-- gen:params display -->
-Parameters of the surfaces (display parameters) (`schema.param`; 95 records):
+Parameters of the surfaces (display parameters) (`schema.param`; 104 records):
 
 | name | value | unit | definition |
 |---|---|---|---|
@@ -913,6 +913,7 @@ Parameters of the surfaces (display parameters) (`schema.param`; 95 records):
 | `canvas_node_h` | 50 | pixels | canvas node height |
 | `canvas_node_w` | 180 | pixels | canvas node width |
 | `canvas_span` | 3000 | rows | members drawn per module canvas |
+| `cell_max` | 40 | characters | terminal without --wide: characters of a text cell shown before the cut |
 | `dossier_n_arm_lists` | 15 | rows | rows of the arm_lists list shown by the dossier before its k-of-N line |
 | `dossier_n_baseline_hi` | 25 | rows | rows of the baseline_hi list shown by the dossier before its k-of-N line |
 | `dossier_n_baseline_lo` | 15 | rows | rows of the baseline_lo list shown by the dossier before its k-of-N line |
@@ -963,6 +964,12 @@ Parameters of the surfaces (display parameters) (`schema.param`; 95 records):
 | `map_seed_tour` | 20261109 |  | seed of the tour planes |
 | `map_tour_ends_dd` | 2 | rows | drug-doses at each end of a tour axis |
 | `map_tour_ends_genes` | 3 | rows | tokens at each end of a tour axis |
+| `module0_shown` | 60 | rows | module 0: members shown before the k-of-N line unless --top is given |
+| `n_similar` | 10 | rows | similar: rows of the P6 list before its k-of-N line unless --top is given |
+| `sig_lines_top` | 5 | rows | signature --lines: drug-doses shown per line and sign unless --top is given |
+| `sig_p` | 0.01 | p | signature: the rows with p at or below this value are counted under each list |
+| `sig_show` | 25 | rows | signature: rows of each list before its k-of-N line unless --top is given |
+| `specific_min_cpm` | 10.0 | CPM | line: tokens with pooled_cpm below this value are counted under the L2 list (a count, not a cut) |
 | `summary_n_arm_lists` | 6 | rows | rows of the arm_lists list shown by the summary before its k-of-N line |
 | `summary_n_baseline_hi` | 10 | rows | rows of the baseline_hi list shown by the summary before its k-of-N line |
 | `summary_n_baseline_lo` | 5 | rows | rows of the baseline_lo list shown by the summary before its k-of-N line |
@@ -983,6 +990,8 @@ Parameters of the surfaces (display parameters) (`schema.param`; 95 records):
 | `summary_n_top_genes` | 10 | rows | rows of the top_genes list shown by the summary before its k-of-N line |
 | `summary_n_units` | 4 | rows | rows of the units list shown by the summary before its k-of-N line |
 | `summary_n_xref` | 6 | rows | rows of the xref list shown by the summary before its k-of-N line |
+| `top_default` | 15 | rows | rows of every look-up list before its k-of-N line unless --top is given |
+| `unknown_shown` | 20 | rows | a name that gives no line: lines listed before the k-of-N line unless --top is given |
 | `vault_genes_per_folder` | 1000 | rows | gene notes per folder Genes/G<NN> (NN = col // this) |
 | `vault_home_modules` | 12 | rows | modules listed on Home |
 | `vault_max_text` | 500 | rows | characters of a registry text before '... (k of N characters)' |

@@ -1,0 +1,9 @@
+# lookups (round 7): legacy blocks that test the e1e107c look-ups (70-surfaces 10; contract 8.6). Format: tests/retire/README.md.
+# block id <TAB> replacement <TAB> until <TAB> reasons
+checks::tahoe gene HMOX1 answers the question	test_lookups::every_command	-	TESTS-43: the block names HMOX1, Dimethyl fumarate and Auranofin and parses the e1e107c MOVES WITH text; every_command takes the planted entities by key from the truth file
+checks::probable direction in gene / drug / line / pair: direction_view's rows, order, cap rule and words; a cp1252 console; an output without the stage	test_lookups::caps	-	TESTS-228, LOOKUPS-EXPLORER-25, -40, -53, -61, D2: the direction layer of the look-ups is replaced by comparisons_view rows (R18) and the cap rule by flags by caps by value (R3)
+test_surfaces::query_checks	test_lookups::top_all	-	TESTS-136: no novelty lines; --top all is a PASS / FAIL check of every list printing all N rows
+test_surfaces::lookup_wave2_checks	test_lookups::signature_null	-	TESTS-143, TESTS-144: similar by planted keys (no suite class); the signature null by decile pools without replacement, seed from the query keys
+test_surfaces::lookup_wave3_checks	test_lookups::similar	-	TESTS-147, TESTS-148: P6 rows of embed/drug_similarity by stored rank with k of of_n; lfc_vs_dmso beside its W0 twin in G3 / G4
+test_fix_back::selective_lines	test_lookups::line_sel_z	-	TESTS-116: the selective rows are read from tables/drug_line_response.parquet sel_z, not parsed from a display string
+test_windows::query	test_lookups::pipe_closed	-	WIN-QUERY-1, -3, LOOKUPS-EXPLORER-74: the block calls the e1e107c query._emit (a list of lines printed through print) and query._where (the FULL TABLES rows); the look-ups print through sys.stdout.write and name each file by its OUT-relative FileSpec path

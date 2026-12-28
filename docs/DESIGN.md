@@ -26,9 +26,9 @@ Status of the review layer's last files and the seed notes of the vault (decisio
 <!-- /gen:stages -->
 
 <!-- gen:stages suite-lists -->
-Status of the suite-list rule: in force in packages space, comparisons, xref, validate-genotype, vault, map; the e1e107c
-modules of packages lookups, explorer-data read `tahoemap/data/control_sets.json` or `tahoemap/data/drug_classes.json`
-with or without `--with-suite-lists` until their package lands.
+Status of the suite-list rule: in force in packages space, comparisons, xref, validate-genotype, vault, map, lookups;
+the e1e107c modules of packages explorer-data read `tahoemap/data/control_sets.json` or
+`tahoemap/data/drug_classes.json` with or without `--with-suite-lists` until their package lands.
 <!-- /gen:stages -->
 
 Numbers are compared with one tolerance (contract 1.1): integers, strings, keys, labels and flag ids exactly; float64
@@ -203,9 +203,9 @@ Status of `xref`: converted (package xref, contract 2.0.0).
 <!-- /gen:stages -->
 
 <!-- gen:stages suite-lists -->
-Status of the suite-list rule: in force in packages space, comparisons, xref, validate-genotype, vault, map; the e1e107c
-modules of packages lookups, explorer-data read `tahoemap/data/control_sets.json` or `tahoemap/data/drug_classes.json`
-with or without `--with-suite-lists` until their package lands.
+Status of the suite-list rule: in force in packages space, comparisons, xref, validate-genotype, vault, map, lookups;
+the e1e107c modules of packages explorer-data read `tahoemap/data/control_sets.json` or
+`tahoemap/data/drug_classes.json` with or without `--with-suite-lists` until their package lands.
 <!-- /gen:stages -->
 
 ## 8. Surfaces
@@ -294,7 +294,7 @@ repository until package explorer-data lands and deletes them; until then e1e107
 <!-- /gen:stages -->
 
 <!-- gen:stages suite-lists -->
-Status of the suite-list rule: in force in packages space, comparisons, xref, validate-genotype, vault, map; the e1e107c
-modules of packages lookups, explorer-data read `tahoemap/data/control_sets.json` or `tahoemap/data/drug_classes.json`
-with or without `--with-suite-lists` until their package lands.
+Status of the suite-list rule: in force in packages space, comparisons, xref, validate-genotype, vault, map, lookups;
+the e1e107c modules of packages explorer-data read `tahoemap/data/control_sets.json` or
+`tahoemap/data/drug_classes.json` with or without `--with-suite-lists` until their package lands.
 <!-- /gen:stages -->

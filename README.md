@@ -119,8 +119,8 @@ tahoe status
 The look-ups print stored numbers and write nothing.
 
 <!-- gen:stages lookups -->
-Status of the look-ups (`gene`, `drug`, `line`, `pair`, `module`, `similar`, `signature`): e1e107c behaviour until
-package lookups lands.
+Status of the look-ups (`gene`, `drug`, `line`, `pair`, `module`, `similar`, `signature`): converted (package lookups,
+contract 2.0.0).
 <!-- /gen:stages -->
 
 ```bash
@@ -197,9 +197,9 @@ Status of the validate stage and the genotype part: converted (package validate-
 <!-- /gen:stages -->
 
 <!-- gen:stages suite-lists -->
-Status of the suite-list rule: in force in packages space, comparisons, xref, validate-genotype, vault, map; the e1e107c
-modules of packages lookups, explorer-data read `tahoemap/data/control_sets.json` or `tahoemap/data/drug_classes.json`
-with or without `--with-suite-lists` until their package lands.
+Status of the suite-list rule: in force in packages space, comparisons, xref, validate-genotype, vault, map, lookups;
+the e1e107c modules of packages explorer-data read `tahoemap/data/control_sets.json` or
+`tahoemap/data/drug_classes.json` with or without `--with-suite-lists` until their package lands.
 <!-- /gen:stages -->
 
 ## 8. Tests
@@ -213,9 +213,9 @@ variants, inert modes, times and the shared-machine rules: [docs/testing.md](doc
 their classes appear in a run's outputs only when the run is given `--with-suite-lists`, once the rule is in force:
 
 <!-- gen:stages suite-lists -->
-Status of the suite-list rule: in force in packages space, comparisons, xref, validate-genotype, vault, map; the e1e107c
-modules of packages lookups, explorer-data read `tahoemap/data/control_sets.json` or `tahoemap/data/drug_classes.json`
-with or without `--with-suite-lists` until their package lands.
+Status of the suite-list rule: in force in packages space, comparisons, xref, validate-genotype, vault, map, lookups;
+the e1e107c modules of packages explorer-data read `tahoemap/data/control_sets.json` or
+`tahoemap/data/drug_classes.json` with or without `--with-suite-lists` until their package lands.
 <!-- /gen:stages -->
 
 <!-- gen:test-commands -->
@@ -235,6 +235,7 @@ with or without `--with-suite-lists` until their package lands.
 - `python3 tests/test_validate_rules.py`: package validate-genotype, kind unit, required land
 - `python3 tests/test_vault.py`: package vault, kind unit, required land
 - `python3 tests/test_xref_genotype.py`: package validate-genotype, kind unit, required land
+- `python3 tests/test_lookups.py`: package lookups, kind unit, required land
 - `python3 tests/test_map.py`: package map, kind unit, required land
 
 Legacy scripts without a TEST dict, run by `tests/run_tests.py` as one block each: `tests/test_export.py`,
@@ -398,7 +399,7 @@ Gene Function and Cellular Modeling. bioRxiv 2025. doi:10.1101/2025.02.20.639398
 | `tahoemap/links.py` | links between the surfaces (e1e107c module until package explorer-data lands) |
 | `tahoemap/mechanisms.py` | drug name keys; the suite lists, read only with `--with-suite-lists` |
 | `tahoemap/mechanisms_legacy.py` | a file of the repository |
-| `tahoemap/query.py` | the look-ups: gene, drug, line, pair, module, similar, signature (e1e107c module until package lookups lands) |
+| `tahoemap/query.py` | the look-ups: gene, drug, line, pair, module, similar, signature |
 | `tahoemap/reference.py` | stage reference: source records matched to tokens and drugs |
 | `tahoemap/relations.py` | stage relations: gene relations by cosine |
 | `tahoemap/schema.py` | FileSpecs, roles, axes, entities, options, parameters; generated READMEs (contract 3.4) |

@@ -59,9 +59,9 @@ appear only with `--with-suite-lists`, once the rule is in force (status below).
 [testing.md](testing.md#1-commands-and-times).
 
 <!-- gen:stages suite-lists -->
-Status of the suite-list rule: in force in packages space, comparisons, xref, validate-genotype, vault, map; the e1e107c
-modules of packages lookups, explorer-data read `tahoemap/data/control_sets.json` or `tahoemap/data/drug_classes.json`
-with or without `--with-suite-lists` until their package lands.
+Status of the suite-list rule: in force in packages space, comparisons, xref, validate-genotype, vault, map, lookups;
+the e1e107c modules of packages explorer-data read `tahoemap/data/control_sets.json` or
+`tahoemap/data/drug_classes.json` with or without `--with-suite-lists` until their package lands.
 <!-- /gen:stages -->
 
 <!-- gen:test-commands -->
@@ -81,6 +81,7 @@ with or without `--with-suite-lists` until their package lands.
 - `python3 tests/test_validate_rules.py`: package validate-genotype, kind unit, required land
 - `python3 tests/test_vault.py`: package vault, kind unit, required land
 - `python3 tests/test_xref_genotype.py`: package validate-genotype, kind unit, required land
+- `python3 tests/test_lookups.py`: package lookups, kind unit, required land
 - `python3 tests/test_map.py`: package map, kind unit, required land
 
 Legacy scripts without a TEST dict, run by `tests/run_tests.py` as one block each: `tests/test_export.py`,
@@ -237,6 +238,8 @@ changes and every stage after it.
 | `--response-drugdoses` | 10 | comparisons | comparisons | comparisons: drug-doses selected per gene for its responses (a number 1..D, or 'all' = D) |
 | `--plate-factor-min-cpm` | 0.0 | effects | - | effects: tokens whose pooled CPM is below X are left out of the median ratio that gives each plate-dose group's factor (default 0: every token; the e1e107c method used 2) |
 | `--allow-token-overflow` | off | build | - | build: drop list entries whose token id is outside the gene metadata's range and record their count (default: stop) |
+| `--wide` | off | - | - | look-ups: every column and every character (no column left out for the terminal width, no text cut); the default when the output is not a terminal (commands: gene, drug, line, pair, module, similar, signature) |
+| `--single-lines` | off | - | - | gene: also the single (drug-dose, line) cells of tables/drug_line_top.parquet by stored rank, first --top rows (commands: gene) |
 | `--list` | off | - | - | sources: print only the include patterns of the Tahoe files to download, one per line (commands: sources) |
 | `--dims` | 64 | embed | embed | embed: embedding dimensions requested (k in force = min(dims, fit tokens - 1, fit contexts - 1)) |
 | `--min-active` | 10 | embed | embed | embed: fit-set rule of the drug-doses: called tokens >= N, or >= 2 lines with N tokens at abs per-line z >= 5 |

@@ -17,8 +17,8 @@ Status of `explorer`: e1e107c behaviour until package explorer-data lands.
 <!-- /gen:stages -->
 
 <!-- gen:stages lookups -->
-Status of the look-ups (`gene`, `drug`, `line`, `pair`, `module`, `similar`, `signature`): e1e107c behaviour until
-package lookups lands.
+Status of the look-ups (`gene`, `drug`, `line`, `pair`, `module`, `similar`, `signature`): converted (package lookups,
+contract 2.0.0).
 <!-- /gen:stages -->
 
 The surfaces compute almost nothing; they select, order and show the numbers the stages wrote. Every rule below is
