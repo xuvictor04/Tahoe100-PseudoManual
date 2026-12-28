@@ -41,6 +41,13 @@ Restore: git fetch plan/wip/lookups.bundle obj/lookups:obj/lookups
 
 - 05:58 inert blank:options PASS (745, 0 differ). Waiting for D, N, chunks:min, random:1, random:1:options.
 
+- 06:08 rt2 stopped by the 2 h background limit inside test_comparisons (pipeline 26 min under load). Covered:
+  test_contract (output) PASS except the known deprecated_unused 10, schema_complete + lists_off_on x2 (explorer.tmp,
+  tables--1); lookups_write_nothing PASS (13 look-ups); test_harness PASS (retire_entries 73 entries 0 problems,
+  blocks_inventory); surfaces_rules, reference, tables, relations, core rules as before; test_docs::generated_current
+  FAIL 14 = the generated blocks the land step regenerates (look-ups status, params, test commands, layout).
+  Known FAILs: pipeline (explorer, tables--1), explorer_command_line. Now: test_lookups on its fixture (tl_rt2.log).
+
 ## Design (done)
 - query.py: sections from surfaces builders (gene/drug/dd/line_sections, _run P6, X4 part) + own pair, module,
   signature, similar; output = surfaces.to_markdown (pipe tables; the text rules of contract 5.6.4 read them);
