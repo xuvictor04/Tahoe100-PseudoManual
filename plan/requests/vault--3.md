@@ -1,7 +1,7 @@
 FROM: vault
 TARGET FILE: tahoemap/comparisons_view.py
 OWNER PACKAGE: comparisons
-STATUS: open
+STATUS: applied in amend-r6
 ROUND: 6
 ITEM: R5 (flag texts as ids or `Flags:` lines, inside the flag text marks; brief 1 "rather alert"), contract 5.6.4
   (inert modes cut flag text), 70-surfaces 3.3 (C in every gene note), 3.5 (Phase B by blocks; peak 0.41 GB at
@@ -138,4 +138,27 @@ def dossier_sections(out, entity, keys, n=20):
         res[key] = lines
     return res
 ```
-ANSWER:
+ANSWER: applied in amend-r6, with these choices. tahoemap/comparisons_view.py: (a) `row_text` holds numbers only;
+  `_block` prints under a shown row 'Flags: <id>; <id>' (no indent, only with an id) from `_row_flag_ids`: the
+  comparisons registry flags set at the row's key (response: cmp_resp_test, baseline: cmp_base_test, level_pairs:
+  cmp_level_pair = the row's position `_pos` in its file; cells / selectivity: (cset, dd) and dd; level_dd: (col, dd)
+  and dd), read from the dense masks by plain reads (`_NpyBlockReader`, no memory map) or the records, once per call;
+  only flags of stage comparisons (the dd-level flags of effects and xref are shown by the dd's own sections).
+  (b) `dossier_sections(out, entity, keys, n) -> {key: lines}`; `dossier_section` of a gene is the block of one key.
+  Reads: a per-run index of each test table (`_test_index`: int32 targets sorted with int32 row positions, 8 B per
+  row; the contiguous row run of each cset), the rows of a block read at their positions (`_read_at`: only the row
+  groups holding them, one column chunk at a time, only the columns the text uses), level_pairs by the col_x row
+  groups of the block and one pass over col_y; labels, genes.parquet, line_sets.parquet and the indexes cached per run
+  (`_cached`, keyed by out and the files' path, mtime and size). tahoemap/comparisons.py ROW_GROUP_ROWS 1,048,576 ->
+  250,000 (whole sets per group; plan/spec/40-comparisons.md parameter table). tahoemap/vault.py `_comparisons_hold`:
+  CV_BLOCK_GB 0.02 plus the index (8 B per test row, 16 B per row of the larger table while built): 0.31 GB at
+  REAL_DIMS (was 8.35). (c) twins in parentheses after their value (TWIN_TEXT from the FileSpecs' twin_of): D
+  (uncorrected, unclipped), T (unscaled, uncorrected), p = log10_p (unscaled, pooled, empirical, uncorrected,
+  uncalibrated, unadjusted, resp_uncorrected), q (uncorrected), r (unadjusted, resp_uncorrected); p is now shown in
+  every row kind; the cells / selectivity / level_dd rows read their twin arrays too. Checks: with the row text of
+  the old module, the new sections equal the old ones for 1,222 genes, 283 drug-doses and 18 lines (0 differ); blocks
+  of 256 genes 26 s against 157 s of single calls. tests/test_comparisons.py `view_blocks` (every gene in blocks equal
+  to its single-key text, every dd and line, the index lists every row once) and `view_flags_twins` (no flag id in a
+  row line, twins present, sampled test rows' ids equal the masks read with flags.read_set, cells / selectivity /
+  level_dd ids of 40 drug-doses), `view_rows` skips the Flags lines: PASS. The test_scale part of the TEST (vault at
+  62,713 tokens) was not run in this step (hours; contract 9 item 6 in integration).

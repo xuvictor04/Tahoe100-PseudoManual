@@ -485,6 +485,7 @@ def xref_flag_controls():
     out.extend(rule_flag_controls())
     out.extend(tied_pair_controls())
     out.extend(plate_option_controls())
+    out.extend(vault_text_controls())
     return out
 
 
@@ -493,6 +494,84 @@ STAMP_T = FileSpec("stages/*.json", "", kind="json", columns=(
     Col("info.*", "json", "statistic"), Col("info.*.*", "json", "statistic")))
 RUN_OPTIONS_T = FileSpec("run_options.json", "", kind="json", columns=(
     Col("*", "json", "option_record", option="*"),))
+
+
+LINE_NOTE = FileSpec("toy/Cell lines/{line}.md", "toy", kind="md", text_rule="labels_mapped")
+GENE_NOTE = FileSpec("toy/Genes/{gene}.md", "toy", kind="md", text_rule="labels_mapped")
+NOTE_CANVAS = FileSpec("toy/Modules/*.canvas", "toy", kind="canvas", text_rule="labels_mapped")
+
+
+def vault_text_controls():
+    """Controls 38-41 (request vault--1, the Markdown notes of stage vault): (38) a note named by a placeholder is
+    paired through every label field of its entity (a line note titled by cell_name), a key suffix ' (line <n>)' and
+    a ';' run of symbols in another order; a name no map holds stays MISSING. (39) token ids in a `token_id` table
+    column and a 'token_id: <n>' line mapped through the token_id map (P); another id stays DIFF. (40) rows of one
+    gene_key tie group (a gene_key_tie_group column, or a tie-group note [[T<col>]] in a note column) compared as a
+    multiset with their col cells replaced by the group (P); the same swap between untied rows stays DIFF. (41) a
+    canvas node text holding a token's ';' run in another order after relabelling (N) SAME; another symbol DIFF.
+    (42, found by the amend-r6 invariance run R) a Markdown table all of whose columns are Xref columns is cut whole,
+    so a cross-reference table with rows in one run and none in the other leaves no '||' lines; its count line is
+    marked 'Cross-reference: ' by the vault."""
+    out = []
+    lm = _rmap(line__cell_line_id={"CVCL_A": "CVCL_X"}, line__cell_name={"LineA": "LineX", "LineB": "LineY"})
+    note = "# LineA\nline: 0\n"
+    vnote = "# LineX\nline: 0\n"
+    for name, bn, vn, want in (("cell_name title", "LineA.md", "LineX.md", "SAME"),
+                               ("title with a key suffix", "LineA (line 3).md", "LineX (line 3).md", "SAME"),
+                               ("a title no map holds", "LineA.md", "LineZ.md", "MISSING")):
+        r = run_pair({f"toy/Cell lines/{bn}": note}, {f"toy/Cell lines/{vn}": vnote}, [LINE_NOTE], "invariance", "R",
+                     relabel=lm)
+        got = status_of(r, "text") if want == "SAME" else ("MISSING" if any(
+            u.status.startswith("MISSING") for u in r.units) else "absent")
+        out.append((38, f"line note file: {name} (R)", want, got))
+    gm = _rmap(gene__symbol={"S9": "V1", "S9B": "V2"})
+    r = run_pair({"toy/Genes/S9;S9B.md": "# S9;S9B\n"}, {"toy/Genes/V2;V1.md": "# V2;V1\n"}, [GENE_NOTE],
+                 "invariance", "R", relabel=gm)
+    out.append((38, "gene note named by a ';' run of symbols in another order (R)", "SAME", status_of(r, "text")))
+    tm = _rmap(gene__token_id={"10": "57", "57": "10", "90": "90"})
+    tb = "---\ncol: 0\ntoken_id: 10\n---\n| col | token_id | reads_total |\n|---|---|---|\n| 0 | 10 | 5 |\n"
+    for name, v, want in (("mapped token ids", "---\ncol: 0\ntoken_id: 57\n---\n| col | token_id | reads_total |\n"
+                                               "|---|---|---|\n| 0 | 57 | 5 |\n", "SAME"),
+                          ("another token id", "---\ncol: 0\ntoken_id: 90\n---\n| col | token_id | reads_total |\n"
+                                               "|---|---|---|\n| 0 | 90 | 5 |\n", "DIFF")):
+        r = CO.compare_text(tb, v, relabel=tm, variant="P", mode="invariance", is_path=False, kind="md")
+        out.append((39, f"{name} in frontmatter and a token_id column (P)", want, status_of(r, "text")))
+    tie = "| col | token_id | gene_key_tie_group |\n|---|---|---|\n| 4 | 7 | 4 |\n| 5 | 28 | 4 |\n| 6 | 9 | -1 |\n"
+    for name, v, want in (
+            ("tie group rows with their cols swapped", "| col | token_id | gene_key_tie_group |\n|---|---|---|\n"
+             "| 4 | 28 | 4 |\n| 5 | 7 | 4 |\n| 6 | 9 | -1 |\n", "SAME"),
+            ("an untied row changed", "| col | token_id | gene_key_tie_group |\n|---|---|---|\n"
+             "| 4 | 7 | 4 |\n| 5 | 28 | 4 |\n| 6 | 19 | -1 |\n", "DIFF")):
+        r = CO.compare_text(tie, v, variant="P", mode="invariance", is_path=False, kind="md")
+        out.append((40, f"{name} (gene_key_tie_group column, P)", want, status_of(r, "text")))
+    idx = "| col | symbol | token_id | note | reads_total |\n|---|---|---|---|---|\n| 4 | a | 7 | [[T4]] | 9 |\n" \
+          "| 5 | b | 8 | [[T4]] | 9 |\n| 6 | c | 9 | [[G6]] | 3 |\n| 7 | d | 11 | [[G7]] | 2 |\n"
+    for name, v, want in (
+            ("tie-group note rows with their cols swapped", idx.replace("| 4 | a | 7 |", "| 4 | b | 8 |", 1)
+             .replace("| 5 | b | 8 |", "| 5 | a | 7 |", 1), "SAME"),
+            ("two untied rows swapped", idx.replace("| 6 | c | 9 | [[G6]] | 3 |", "| 6 | d | 11 | [[G6]] | 3 |")
+             .replace("| 7 | d | 11 | [[G7]] | 2 |", "| 7 | c | 9 | [[G7]] | 2 |"), "DIFF")):
+        r = CO.compare_text(idx, v, variant="P", mode="invariance", is_path=False, kind="md")
+        out.append((40, f"{name} (gene index, P)", want, status_of(r, "text")))
+    cm = _rmap(gene__symbol={"S9": "V1", "S9B": "V2", "S7": "V3"})
+    cb = {"nodes": [{"id": "n0", "type": "text", "text": "col 5 S9;S9B"}], "edges": []}
+    for name, txt, want in (("a ';' run of symbols in another order", "col 5 V2;V1", "SAME"),
+                            ("another symbol in the run", "col 5 V2;V3", "DIFF")):
+        cv = {"nodes": [{"id": "n0", "type": "text", "text": txt}], "edges": []}
+        r = run_pair({"toy/Modules/M1.canvas": cb}, {"toy/Modules/M1.canvas": cv}, [NOTE_CANVAS], "invariance", "N",
+                     relabel=cm)
+        out.append((41, f"canvas node text: {name} (N)", want, status_of(r, "nodes")))
+    xb = ("## Lists\nCross-reference: v/m.csv (2 fields)\n| Xref a | Xref b |\n|---|---|\n| 1 | S9 |\n"
+          "Cross-reference: all 1\n\n## Next\nall 3\n")
+    for name, v, want in (("an xref table with rows in one run only, its count line marked",
+                           "## Lists\nCross-reference: v/m.csv (2 fields)\nCross-reference: all 0\n\n## Next\nall 3\n",
+                           "SAME"),
+                          ("the same with a numeric line changed after it",
+                           "## Lists\nCross-reference: v/m.csv (2 fields)\nCross-reference: all 0\n\n## Next\nall 9\n",
+                           "DIFF")):
+        r = CO.compare_text(xb, v, relabel=cm, variant="R", mode="invariance", is_path=False, kind="md")
+        out.append((42, f"{name} (R)", want, status_of(r, "text")))
+    return out
 
 
 def plate_option_controls():
@@ -1023,7 +1102,8 @@ def _entry0(d):
 # ------------------------------------------------------------------------------------------------ statuses
 def status_mapping(ctx):
     """The table of 80-harness-docs 1.1 on every listed return form."""
-    warn_ok = next(iter(H.NON_REQUIRED_WARN))
+    warn_ok = "toy::a block listed in NON_REQUIRED_WARN"      # the list may be empty (validate-genotype--2)
+    H.NON_REQUIRED_WARN[warn_ok] = "toy entry of status_mapping"
     cases = [("b", True, "PASS"), ("b", (True, "d"), "PASS"), ("b", (True, "d", 3), "PASS"), ("b", False, "FAIL"),
              ("b", (False, "d"), "FAIL"), ("b", None, "FAIL"), ("b", ("skip", "no tool"), "SKIP"),
              ("b", ("skip", ""), "FAIL"), ("b", H.Skip("no tool"), "SKIP"), ("b", H.Skip(""), "FAIL"),
@@ -1031,10 +1111,13 @@ def status_mapping(ctx):
              (warn_ok, "warn", "WARN"), ("b", ValueError("x"), "FAIL"), ("b", 3.5, "FAIL"), ("b", "text", "FAIL"),
              ("b", (np.bool_(True), "d"), "PASS"), ("b", (np.bool_(False), "d"), "FAIL")]
     bad = []
-    for block, value, want in cases:
-        got = H.to_status(block, value)[0]
-        if got != want:
-            bad.append((block[:20], repr(value)[:30], want, got))
+    try:
+        for block, value, want in cases:
+            got = H.to_status(block, value)[0]
+            if got != want:
+                bad.append((block[:20], repr(value)[:30], want, got))
+    finally:
+        H.NON_REQUIRED_WARN.pop(warn_ok, None)
     r = H.run_block("x::p", lambda: True, platform="windows" if H.this_platform() == "posix" else "posix")
     plat_ok = r.status == "SKIP" and r.required == "none" and r.detail.startswith("platform:")
     r2 = H.run_block("x::e", lambda: 1 / 0)

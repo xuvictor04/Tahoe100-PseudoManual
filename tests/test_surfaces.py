@@ -303,30 +303,6 @@ def map_explorer_order_checks(out):
             + (f"; wrong: {bad[:3]}" if bad else "") + (f"; script errors {errs[:2]}" if errs else ""))
 
 
-def validation_full_checks(out):
-    """validation/module_enrichment.csv names every overlapping gene ('genes' holds 'overlap' names, also past 25:
-    checked on a built table of 30); report.md marks every cut name with '…' (validate._clip)."""
-    from types import SimpleNamespace
-    from tahoemap import validate as VA
-    p = os.path.join(out, "validation", "module_enrichment.csv")
-    me = pd.read_csv(p) if os.path.exists(p) else pd.DataFrame(columns=["overlap", "genes"])
-    short = [(int(r.module), r.set, int(r.overlap), len(str(r.genes).split(", "))) for r in me.itertuples()
-             if len([x for x in str(r.genes).split(", ") if x]) != int(r.overlap)]
-    g = 40
-    sp = SimpleNamespace(pos=np.arange(g), axis_proj=np.linspace(1.0, 0.0, g),
-                         sym=np.array([f"G{i}" for i in range(g)], dtype=object), inc=np.arange(g), n=g)
-    sets = [{"cols": np.arange(g), "source": "hallmark", "set": "S", "label": "a set"}]
-    t = VA._enrichment_table(sp, sets, [(1, "+", np.arange(30))], [0], np.array([[30]]), np.array([[1e-6]]),
-                             np.array([[1e-5]]))
-    built = len(t) == 1 and t["genes"].iloc[0].split(", ") == [f"G{i}" for i in range(30)]
-    cut = VA._clip("x" * 50, 40)
-    clip_ok = cut.endswith("…") and len(cut) == 40 and VA._clip("short name", 40) == "short name"
-    return (not short and built and clip_ok,
-            f"{len(me)} enrichment rows, each naming all its overlapping genes ({len(short)} short: {short[:3]}); a "
-            f"built row with 30 overlapping genes names all 30: {built}; a 50-character name cut at 40 ends in "
-            f"'…': {clip_ok}")
-
-
 def map_line_checks(out):
     """Each line row of the side panel: the strongest drug-dose up AND down (the *_all columns when the tables stage
     has them), each dd -1 below the per-line cut, and when one carries an alert the strongest without one that way
@@ -1462,7 +1438,6 @@ def check(out, data=None, report=None):
              ("map: module labels whole; folds rounded from the stored value", lambda: map_values_checks(out)),
              ("map: the explorer links of the drug lists open those drug-doses first (browser)",
               lambda: map_explorer_order_checks(out)),
-             ("validation: every overlapping gene; cut names marked", lambda: validation_full_checks(out)),
              ("map: every direction row with its edge line; capped rows with their reading",
               lambda: map_direction_checks(out)),
              ("map: 'k of N shown · all N in the explorer' on every preview list (browser)",

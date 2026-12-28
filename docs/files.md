@@ -5645,7 +5645,7 @@ Axes: gene, kslot.
 | `REF_OWN_SHARE` | 0.5 | share | own reference used when finite in more than this share of lines |
 | `RESP_BLOCK` | 256 | targets | targets per compute block of a set test |
 | `RESP_Z_CLIP` | 10.0 | z | per-line z clipped at +-RESP_Z_CLIP in resp_z (unclipped twin kept) |
-| `ROW_GROUP_ROWS` | 1048576 | rows | most rows per row group of the set-test tables (whole sets per row group) |
+| `ROW_GROUP_ROWS` | 250000 | rows | most rows per row group of the set-test tables (whole sets per row group) |
 | `R_CLIP` | 0.999999 | r | r clipped at +-R_CLIP before t = r sqrt(dof / (1 - r^2)) |
 | `SET_BLOCK` | 2000 | sets | sets per block of the overlap products |
 | `TAIL_MIN_COUNT` | 10 | values | the tail is used where fewer than this many null values reach the statistic |
@@ -9257,7 +9257,7 @@ xref, validate.
 | `plate.*` | note path of a plate (title Plate <plate + 1>) | string | text |  |
 | `module.*` | note path of a module (title M<id>) | string | text |  |
 
-## vault/Cell lines/{line}.md - one note per line: L1-L7, comparisons, X8-X10
+## vault/Cell lines/{line}.md - one note per line: L1-L7, comparisons, X8, X9, X10L
 
 | column | definition | dtype | role | unit |
 |---|---|---|---|---|

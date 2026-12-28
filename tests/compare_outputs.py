@@ -62,6 +62,14 @@ STAGE_DIRS = {"build": "atlas", "effects": "atlas/effects", "tensor": "tensor", 
               "xref": "xref", "validate": "validation", "vault": "vault", "map": "map", "explorer": "explorer"}
 PLACEHOLDER_FIELD = {"gene": "symbol", "drug": "drug", "dd": "drug", "line": "cell_line_id", "plate": "plate_label",
                      "well": "sample"}
+# every label field of an entity a file-name placeholder may hold (request vault--1 (a)), PLACEHOLDER_FIELD first
+LABEL_FIELDS = {"gene": ("symbol", "ensembl_id"), "line": ("cell_line_id", "cell_name", "depmap_id", "cellosaurus_id"),
+                "drug": ("drug",), "dd": ("drug",), "plate": ("plate_label",), "well": ("sample",)}
+KEY_SUFFIX = re.compile(r"^(?P<lab>.+?)(?P<suf> \((?:col|drug|line|dd|plate|module) \d+\))$")
+TOKEN_ID_HEADS = ("token_id", "Xref token_id")
+TIE_GROUP_HEADS = ("gene_key_tie_group", "Xref gene_key_tie_group")
+TIE_COL_HEADS = ("col", "Xref col")
+TIE_NOTE = re.compile(r"^\[\[(T\d+)(?:[#|][^\]]*)?\]\]$")
 NUMBER = re.compile(r"[-+]?(?:\d+(?:[.,]\d+)*(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?")
 README_FLAG_MARK = r"(?ms)^## Flag thresholds in effect$.*?(?=^## |\Z)"
 
@@ -716,17 +724,47 @@ def _walk(root, folder):
     return out
 
 
-def _map_rel(ctx, mm, rel):
-    """A variant file name with its label placeholders ({gene}, {drug}, ...) mapped to the base labels."""
+def _placeholder_value(ctx, ent, val, side):
+    """The key form of a file-name placeholder value (request vault--1 (a)): on the variant side each label mapped
+    to its base label through every label-field map of its entity (PLACEHOLDER_FIELD first); a value ending in a key
+    suffix ' (col <n>)', ' (drug <n>)', ' (line <n>)' (common.unique_names: a title clash) mapped by the part before
+    it; a value of labels joined by ';' (a token's several symbols) mapped part by part. On both sides the parts of a
+    ';' run sorted (as norm_runs does for text: their order is not label-free)."""
+    m = KEY_SUFFIX.match(val)
+    lab, suf = (m.group("lab"), m.group("suf")) if m else (val, "")
+    if side == "var":
+        f0 = PLACEHOLDER_FIELD.get(ent)
+        fields = ([f0] if f0 else []) + [f for f in LABEL_FIELDS.get(ent, ()) if f != f0]
+
+        def one(x):
+            for f in fields:
+                inv = ctx.inv.get((ent, f)) or {}
+                if x in inv:
+                    return str(inv[x])
+            return None
+        whole = one(lab)
+        if whole is not None:
+            lab = whole
+        elif ";" in lab:
+            lab = ";".join(one(p) or p for p in lab.split(";"))
+    if ";" in lab:
+        lab = ";".join(sorted(lab.split(";")))
+    return lab + suf
+
+
+def _map_rel(ctx, mm, rel, side="var"):
+    """A file name with its label placeholders ({gene}, {drug}, ...) in their key form: the variant's mapped to the
+    base labels; ';' runs sorted on both sides (_placeholder_value)."""
     if mm is None or not mm.groupdict():
         return rel
     spans = []
     for g, val in mm.groupdict().items():
         ent = re.sub(r"_\d+_\d+$", "", g)
-        f = PLACEHOLDER_FIELD.get(ent)
-        inv = ctx.inv.get((ent, f), {}) if f else {}
-        if val is not None and val in inv:
-            spans.append((mm.start(g), mm.end(g), inv[val]))
+        if val is None or ent not in LABEL_FIELDS:
+            continue
+        new = _placeholder_value(ctx, ent, val, side)
+        if new != val:
+            spans.append((mm.start(g), mm.end(g), new))
     for a, b, new in sorted(spans, reverse=True):
         rel = rel[:a] + new + rel[b:]
     return rel
@@ -2009,10 +2047,13 @@ _TM_ELEM = r"<(?P<tag>[a-zA-Z0-9]+)\b[^>]*\bclass=\"[^\"]*\b{cls}\b[^\"]*\"[^>]*
 
 
 def _md_columns(text, prefix, action):
-    """Markdown table columns whose header starts with prefix: removed (action 'drop') or cut out and returned."""
+    """Markdown table columns whose header starts with prefix: removed (action 'drop') or cut out and returned. A
+    table all of whose columns are cut is removed whole (no empty '||' lines: a cross-reference table with rows in
+    one run and none in the other leaves no trace; amend-r6)."""
     lines = text.split("\n")
     out, spans = [], []
     drop = None
+    whole = False
     for i, ln in enumerate(lines):
         if ln.lstrip().startswith("|"):
             cells = ln.strip().strip("|").split("|")
@@ -2020,12 +2061,16 @@ def _md_columns(text, prefix, action):
             if drop is None and re.match(r"^\s*\|?\s*:?-{2,}", nxt or ""):
                 idx = [j for j, c in enumerate(cells) if c.strip().startswith(prefix)]
                 drop = idx if idx else []
+                whole = bool(idx) and len(idx) == len(cells)
             if drop:
                 spans.extend(cells[j] for j in drop if j < len(cells))
+                if whole:
+                    continue
                 cells = [c for j, c in enumerate(cells) if j not in drop]
                 ln = "|" + "|".join(cells) + "|"
         else:
             drop = None
+            whole = False
         out.append(ln)
     return "\n".join(out), spans
 
@@ -2095,6 +2140,110 @@ def text_lines_compare(ta, tb, rule):
     return bad
 
 
+def _md_tables(lines):
+    """[(header index, header cells, [row indexes])] of the Markdown tables of a text's lines (a '|' line followed by
+    a separator line, then its '|' rows)."""
+    res, i = [], 0
+    while i < len(lines):
+        ln = lines[i]
+        nxt = lines[i + 1] if i + 1 < len(lines) else ""
+        if ln.lstrip().startswith("|") and re.match(r"^\s*\|?\s*:?-{2,}", nxt or ""):
+            head = [c.strip() for c in ln.strip().strip("|").split("|")]
+            rows, j = [], i + 2
+            while j < len(lines) and lines[j].lstrip().startswith("|"):
+                rows.append(j)
+                j += 1
+            res.append((i, head, rows))
+            i = j
+        else:
+            i += 1
+    return res
+
+
+def _cells(line):
+    return line.strip().strip("|").split("|")
+
+
+def _join_cells(cells):
+    return "|" + "|".join(cells) + "|"
+
+
+def _map_token_ids(text, inv):
+    """Token ids are labels of the gene entity (variant P permutes them; request vault--1 (b)): the values of the
+    Markdown table columns headed token_id and of the lines 'token_id: <n>' mapped variant -> base."""
+    if not inv or "token_id" not in text:
+        return text
+
+    def tok(v):
+        s = v.strip()
+        if not re.fullmatch(r"\d+", s):
+            return v
+        return v.replace(s, str(inv.get(int(s), s)))
+    text = re.sub(r"(?m)^(token_id: *)(\d+)(\s*)$", lambda m: m.group(1) + tok(m.group(2)) + m.group(3), text)
+    lines = text.split("\n")
+    for _h, head, rows in _md_tables(lines):
+        idx = [k for k, c in enumerate(head) if c in TOKEN_ID_HEADS]
+        if not idx:
+            continue
+        for j in rows:
+            cells = _cells(lines[j])
+            for k in idx:
+                if k < len(cells):
+                    cells[k] = tok(cells[k])
+            lines[j] = _join_cells(cells)
+    return "\n".join(lines)
+
+
+def _tie_rows(text):
+    """Request vault--1 (c), the text form of 5.6.2 step 6: in a Markdown table with a column headed
+    gene_key_tie_group, consecutive rows sharing one non-negative value of it (and in a table with a `note` column,
+    consecutive rows whose note is one tie-group note [[T<col>]]) are compared as a multiset: their col cells
+    replaced by the group and the rows sorted (inside a gene_key tie group the col of each token follows token_id)."""
+    if "|" not in text:
+        return text
+    lines = text.split("\n")
+    for _h, head, rows in _md_tables(lines):
+        gi = next((k for k, c in enumerate(head) if c in TIE_GROUP_HEADS), None)
+        ni = next((k for k, c in enumerate(head) if c == "note"), None) if gi is None else None
+        cis = [k for k, c in enumerate(head) if c in TIE_COL_HEADS]
+        if gi is None and ni is None:
+            continue
+
+        def key_of(cells):
+            k = gi if gi is not None else ni
+            if k >= len(cells):
+                return None
+            v = cells[k].strip()
+            if gi is not None:
+                return f"tie group {v}" if re.fullmatch(r"\d+", v) else None
+            m = TIE_NOTE.match(v)
+            return m.group(1) if m else None
+        run, run_key = [], None
+
+        def flush():
+            if len(run) > 1 or (run and run_key is not None):
+                new = []
+                for j in run:
+                    cells = _cells(lines[j])
+                    for k in cis:
+                        if k < len(cells):
+                            cells[k] = f" <{run_key}> "
+                    new.append(_join_cells(cells))
+                for j, t in zip(run, sorted(new)):
+                    lines[j] = t
+        for j in rows:
+            k = key_of(_cells(lines[j]))
+            if k is not None and k == run_key:
+                run.append(j)
+                continue
+            if run:
+                flush()
+            run, run_key = ([j], k) if k is not None else ([], None)
+        if run:
+            flush()
+    return "\n".join(lines)
+
+
 def _tie_text(text, m):
     """Whole-token labels of tied tokens replaced by their group marker (request tables--4)."""
     if not m:
@@ -2132,12 +2281,15 @@ def _text_units(ctx, rep, rel, ta, tb, rule, flag_marks, xref_marks, option_mark
     if rule not in ("exact", "labels_mapped"):
         rep.add(rel, "text", "text", "NOT_COMPARED", f"text rule {rule or 'none'!r} has no comparison")
         return
+    md = kind in ("md", "txt", "console")
     if ctx.mode == "invariance":
         tb = ctx.text_map(tb)
         if rule == "labels_mapped":                     # requests tables--2, tables--4
             ta, tb = ctx.norm_runs(ta), ctx.norm_runs(tb)
             ta, tb = _tie_text(ta, ctx.tie_labels("base", "text")), _tie_text(tb, ctx.tie_labels("var", "text"))
-    md = kind in ("md", "txt", "console")
+            if md:                                      # request vault--1 (b), (c)
+                tb = _map_token_ids(tb, ctx.inv.get(("gene", "token_id")))
+                ta, tb = _tie_rows(ta), _tie_rows(tb)
     if ctx.mode == "inert":
         fm = list(flag_marks) + ([README_FLAG_MARK] if md else [])
         ta, _ = _cut(ta, fm, "Flags:" if md else "", "tm-flag" if kind == "html" else "", "Flags" if md else "")
@@ -2174,15 +2326,27 @@ def _text_units(ctx, rep, rel, ta, tb, rule, flag_marks, xref_marks, option_mark
 
 def _compare_canvas(ctx, spec, rel, pb, pv, rep):
     ob, ov = _read_json(pb), _read_json(pv)
-    tm = ctx.text_map if ctx.mode == "invariance" else (lambda s: s)
+    lm = ctx.mode == "invariance" and _g(spec, "text_rule", "labels_mapped") == "labels_mapped"
+
+    def norm(side, s):
+        """Node and edge texts as labels_mapped text (request vault--1 (d)): the variant's labels mapped, ';' runs
+        of symbols sorted (norm_runs), the labels of tied tokens replaced by their group (tie labels)."""
+        if ctx.mode != "invariance":
+            return s
+        if side == "var":
+            s = ctx.text_map(s)
+        if lm:
+            s = _tie_text(ctx.norm_runs(s), ctx.tie_labels(side, "text"))
+        return s
 
     def nodes(o, mapped):
-        f = tm if mapped else (lambda s: s)
-        return sorted(_sort_key((n.get("id"), f(str(n.get("text", ""))), n.get("type"))) for n in o.get("nodes") or [])
+        side = "var" if mapped else "base"
+        return sorted(_sort_key((n.get("id"), norm(side, str(n.get("text", ""))), n.get("type")))
+                      for n in o.get("nodes") or [])
 
     def edges(o, mapped):
-        f = tm if mapped else (lambda s: s)
-        return sorted(_sort_key((e.get("fromNode"), e.get("toNode"), f(str(e.get("label", ""))))) for e in
+        side = "var" if mapped else "base"
+        return sorted(_sort_key((e.get("fromNode"), e.get("toNode"), norm(side, str(e.get("label", ""))))) for e in
                       o.get("edges") or [])
     col = Col("canvas", "json", "text")
     for what, fn in (("nodes", nodes), ("edges", edges)):
@@ -2429,7 +2593,7 @@ def _compare_tree(ctx, rep, base, var, all_specs, stages, dirs, walk_all=False):
                     continue
             elif _g(spec, "stage") not in stages:
                 continue
-            key = _map_rel(ctx, mm, rel) if side == "var" else rel
+            key = _map_rel(ctx, mm, rel, side)
             out[key] = (rel, spec)
     # the stage stamps last: their row counts follow the units of the files they count (_rows_follow, xref--8)
     for key in sorted(set(matched_b) | set(matched_v), key=lambda k: (k.startswith("stages/"), k)):

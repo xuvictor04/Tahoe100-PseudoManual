@@ -317,3 +317,89 @@ schema_complete of reference and xref PASS; chunks:min and chunks:7 2783; K:opti
 blank:options 246, random:1:options 339, extreme:options 248). `test_docs --regenerate`: 0 files changed;
 `generated_current` PASS (70 blocks). Added lines (572, this section excluded): 0 Python lines over 120 characters,
 0 model-name hits.
+
+## amend-r6 (after round 6; landed packages: contract, harness, core, surfaces-base, tables, reference, space, docs, comparisons, xref, validate-genotype, vault)
+
+Branch `obj/amend-r6` from `finalized` 9902acf9; worktree checks on synthetic data seed 0 with
+`TAHOEMAP_TEST_MEMORY_GB=6` and `--memory-gb 6` (logs and work folders in the session scratchpad, not committed).
+
+### Requests
+
+| Request | Owner | Status | Change |
+|---|---|---|---|
+| `vault--4` | surfaces-base | applied in amend-r6 | `tests/test_surfaces_rules.py` `review_remainder_imports`: with vault landed, PASS when `tahoemap/review/` is absent (`_review_absent`: only `__pycache__` counts as absent) and `imports_resolve` lists no hit under it. PASS; with `tahoemap/review/tools.py` present FAIL; with only a `__pycache__` file PASS. |
+| `vault--5` | surfaces-base | applied in amend-r6 | `tahoemap/surfaces.py` `run_id`: the plate labels of the stamp options `exclude_plates` / `unreliable_plates` replaced by `plate:<index>` of the plate key table before hashing (`_plate_keys_value`, `_label_free_options`). |
+| `vault--6` | surfaces-base | applied in amend-r6 | `tahoemap/surfaces.py` `_level_ids`, `_pair_flag_column` (stored ids + registry ids at (a, b) and (b, a)); legacy `_p6` at (dd, dd_b), `_g8` at (col, gene_b); the converted readers `tahoemap/surface_parts/space.py` `p6`, `g8` call the same helper. New check `test_surfaces_rules::pair_flags`. |
+| `vault--7` | surfaces-base | applied in amend-r6 (one helper, same effect) | `tahoemap/surfaces.py` `with_twins(columns, rel, out)`: each column followed by its FileSpec twins; legacy `_d1`, `_p4`, `_p5`, `_l45`, `_l6`; converted `tahoemap/surface_parts/tables.py` `_dlr_rows` (P4, P5), `_l45` (L4, L5), `l6`, `d1`, `g5`, `g6`, `_g34`. New check `test_surfaces_rules::twins_all_kinds`. |
+| `validate-genotype--6` | surfaces-base | applied in amend-r6 (first alternative) | Section id `X10L` for the line (SECTION_STAGE, `surface_parts` SERVED, `line_sections`); `tahoemap/surface_parts/validate_genotype.py` `section_x10l`, `section_x10` for a drug-dose only, the `inspect.stack` test deleted; `tahoemap/vault.py` line notes use X10L (with X10 they got the drug-dose reading of the line key); the vault FileSpec description; spec 70-surfaces 2.4 / 3.2 and `plan/spec/read/*.md`. `test_validate_rules::dossier_sections` checks X10L. |
+| `vault--2` | contract | applied in amend-r6 (cut written in test_contract, equal to compare_outputs._cut) | `tests/test_contract.py` `xref_cut` before the BANNED_WORDS match of a text-kind output in `c_numeric_clean`; new static check `numeric_clean:xref_marks` (toy md and html). |
+| `validate-genotype--7` | comparisons | applied in amend-r6 | `tahoemap/comparisons.py` `test_context(out)`, `test_groups(..., ctx=None)`; `tahoemap/xref_parts/genotype.py` `_run_tests` reads the context once per run. `test_xref_genotype::test_groups_rows` compares the rows with and without ctx. |
+| `vault--3` | comparisons | applied in amend-r6 (choices stated in the answer) | `tahoemap/comparisons_view.py`: (a) `row_text` numbers only, `Flags: <ids>` lines under the rows from the comparisons flags at the row's key (test-row positions, (cset, dd), (col, dd), dd); (b) `dossier_sections` with per-run target index and cset runs, positional reads of only the row groups and columns needed, level_pairs by col_x groups and one col_y pass, per-run caches; `dossier_section` of a gene = the block of one key; (c) twins in parentheses (D, T, p, q, r), p shown in every row kind. `tahoemap/comparisons.py` ROW_GROUP_ROWS 250,000. `tahoemap/vault.py` `_comparisons_hold` with the index (REAL 0.31 GB). New checks `test_comparisons::view_blocks`, `::view_flags_twins`. |
+| `vault--1` | harness | applied in amend-r6 | `tests/compare_outputs.py`: (a) `_placeholder_value` / `_map_rel(..., side)` (every label field, key suffix, ';' runs sorted on both sides); (b) `_map_token_ids`; (c) `_tie_rows`; (d) `_compare_canvas` normalised texts. `tests/test_harness.py` controls 38-41 (12 cases). `docs/testing.md` states the rules. |
+| `validate-genotype--2` | harness | applied in amend-r6 | The 17 legacy blocks of `tests/retire/validate-genotype.txt` deleted (`tests/checks.py`, `tests/test_fix_back.py`, `tests/test_surfaces.py`, `tests/test_explorer.py`) with their entries; 7 entries of core, reference and tables that named only those blocks deleted too; `tests/retire/blocks.tsv` 176 -> 159 rows. |
+| `validate-genotype--5` | harness | applied in amend-r6 | `tests/test_scale.py` block `xref_genotype_minutes` (phase minutes under inputs_used, tests minutes per unit x U_g 460, PASS at most 60 min); `xref_minutes` reads the phase minutes there too. |
+| `validate-genotype--3` | docs | applied in amend-r6 | The texts were already in place (docs package, later regenerations); `docs/quick-start.md` example class text ('Glucocorticoid receptor agonist'); `test_docs --regenerate` removed the deleted block names. |
+| `contract--final`, `core--final`, `harness--final`, `reference--final`, `space--final`, `surfaces-base--final`, `tables--final`, `xref--final`, `validate-genotype--final`, `vault--final` | their packages | open (deferred) | Standing final requests (contract 8.3: STATUS open until round 9). Not applied, not rejected. |
+| `core--4`, `tables--1` | explorer-data | open (owner not landed) | Not in this step. |
+| `docs--1` | map | open (owner not landed) | Not in this step. |
+| `comparisons--5`, `comparisons--6`, `validate-genotype--8`, `validate-genotype--9` | plan (the spec owner) | open (owner not a landed package) | Not in this step. |
+
+No request was rejected. No request was filed by this step.
+
+Found by this step's own checks and fixed in it (owners vault, surfaces-base, harness):
+- `test_inert --to vault` blank, first run: DIFF 1,310 vault notes, every one the `all N` line of the comparisons
+  section (N counted the new `Flags:` lines, so a flag changed a count). `tahoemap/surfaces.py`
+  `comparisons_lines_count` (the section's lines without its `Flags:` lines), used by `surfaces._c` and
+  `vault.GeneNotes._comparisons`. Rerun: PASS, DIFF 0.
+- `test_invariance --to vault` R, first run: DIFF 134 (132 gene notes, 2 module notes): the X4 section (lists
+  overlapping the module, from validation/modules.csv, landed with validate-genotype) holds 1 row in the base and 0
+  in R; the cut of its Xref columns left `||` table lines and its `all N` line outside the marks. `tahoemap/vault.py`
+  `xref_lines` prints the count line as `Cross-reference: <k of N>`; `tests/compare_outputs.py` `_md_columns` removes
+  a table whose every column is cut; control 42 (2 cases; with `_md_columns` as on finalized 1 wrong). Rerun: PASS.
+- `run_tests` worktree run: `test_harness::warn_list` FAIL: `tests/_helpers.py` NON_REQUIRED_WARN named the deleted
+  block `checks::(c) the ribosome-biogenesis module ...` (validate-genotype--2). The list is empty now; the
+  `status_mapping` check uses a toy entry. `test_harness` rerun: 19 PASS, 0 FAIL, 2 SKIP.
+
+### Checks (worktree, code at 8975d50c; invariance, inert and run_tests on 40a0f0c5, the harness fix after)
+
+Landed packages whose files changed: surfaces-base (`tahoemap/surfaces.py`, `tahoemap/surface_parts/__init__.py`,
+`tests/test_surfaces_rules.py`), space (`tahoemap/surface_parts/space.py`), tables (`tahoemap/surface_parts/tables.py`),
+validate-genotype (`tahoemap/surface_parts/validate_genotype.py`, `tahoemap/xref_parts/genotype.py`,
+`tests/test_validate_rules.py`, `tests/test_xref_genotype.py`), vault (`tahoemap/vault.py`,
+`tahoemap/schema_parts/vault.py`), comparisons (`tahoemap/comparisons.py`, `tahoemap/comparisons_view.py`,
+`tests/test_comparisons.py`), contract (`tests/test_contract.py`), harness (`tests/compare_outputs.py`,
+`tests/test_harness.py`, `tests/_helpers.py`, `tests/test_scale.py`, `tests/checks.py`, `tests/test_fix_back.py`,
+`tests/test_surfaces.py`, `tests/test_explorer.py`, `tests/retire/`), docs (`README.md`, `docs/quick-start.md`,
+`docs/method.md`, `docs/files.md`, `docs/testing.md`), core, reference, tables (`tests/retire/<package>.txt` entries
+only). The latest landed stage is vault.
+
+| Command | Result |
+|---|---|
+| `python3 tests/test_contract.py --static` | 31 checks (new: `numeric_clean:xref_marks`, PASS): PASS 21, FAIL 1, LEGACY 9 (vault land: 30 checks, PASS 21, FAIL 1, LEGACY 8). `imports_resolve` is LEGACY here (vault land: PASS): `tests/test_windows.py:495` (legacy case `signals`) imports `tahoemap.review`, which the vault land deleted; the land's checkout still held a `tahoemap/review/__pycache__` folder through which the import resolved. FAIL `deprecated_unused`: the 10 uses of the standing finals, as on `finalized` (a first run showed 13: the cache helper of comparisons_view named its builder `build`, a deprecated name; renamed). `line_length` LEGACY only (tahoemap/html_map.py); `no_model_names` PASS. |
+| `python3 tests/run_tests.py --seed 0` | 355 PASS, 9 FAIL, 194 SKIP, 0 WARN, 13 LEGACY, 3 RETIRED, 0 RETIRED_PENDING (vault land: 350 PASS, 11 FAIL, 211 SKIP, 11 LEGACY). Gone: `test_contract::numeric_clean` (vault--2), `test_surfaces_rules::review_remainder_imports` (vault--4), `test_vault::twins_surfaces` (vault--7); 17 legacy blocks deleted (validate-genotype--2: SKIP 211 -> 194; WARN 1 -> 0). Left, known: `run_tests::pipeline`, `test_export::explorer_command_line`, `test_contract::schema_complete` (1,520 problems, all under the leftover `explorer.tmp/`), `::lists_off_on`, `::lists_off_on:with_suite_lists`, `test_comparisons::legacy_without_direction` (the explorer stage stops at step D: tables--1, core--4), `test_contract::deprecated_unused` (the standing finals), `test_xref_genotype::planted_genotype` (rule-caused, as delivered by validate-genotype; validate-genotype--8); and `test_harness::warn_list` (fixed after, above). Per file: test_comparisons 35 PASS 1 FAIL (`view_blocks`: 1,222 genes in 5 blocks equal to the single-key texts; `view_flags_twins`: 145,698 row lines, 60,073 Flags lines, sampled ids equal to the masks); test_contract 27 PASS 4 FAIL 1 SKIP 13 LEGACY; test_harness 18 PASS 1 FAIL 2 SKIP (rerun after the fix: 19 PASS, 2 SKIP; `compare_controls` 154 controls, numbers 0-42, 0 wrong; `blocks_inventory` 159 rows; `retire_entries` 66 entries, 0 problems); test_surfaces_rules 18 PASS (`pair_flags`, `twins_all_kinds` new); test_vault 28 PASS; test_validate_rules 36 PASS; test_xref_genotype 17 PASS 1 FAIL; test_xref 37; test_reference 26; test_relations_rules 46; test_tables_rules 29; test_docs 18; test_core_rules 56 SKIP (the fixture pipeline exits 1 at explorer); checks.py 65 SKIP, test_fix_back 12 SKIP, test_surfaces 20 SKIP, test_explorer 18 SKIP, test_explorer_browser 17 SKIP (legacy). |
+| `python3 tests/test_invariance.py --to vault --seed 0` | 10 of 10 PASS, DIFF 0 (two processes on one base: R, N, K, P and K:options, D, X, S, chunks:min, chunks:7; the base and each variant run to vault, 17-34 min each on the shared machine). P: SAME 4987, EXCLUDED_LABEL 13 (vault--1 (b), (c): no token_id line or tie-group row DIFF; vault land: DIFF 1,214); R: SAME 4710, XREF_LABEL 1663, EXCLUDED_LABEL 17, no MISSING (vault--1 (a): the 18 line notes and the ';' gene note paired; vault land: MISSING 19/19); N: SAME 4806, RULE 1561 (vault land: DIFF 1, M28.canvas: vault--1 (d)); K: SAME 4809, RULE 1556; K:options: SAME 4836, RULE 1807, EXCLUDED_LABEL 17, `vault/.tahoemap-manifest.json` run_id SAME (vault--5) and the 18 line notes SAME (vault land: DIFF 20 + MISSING 1/1); D: SAME 4964, OPTION 37, EXCLUDED_LABEL 9; X: SAME 2066, OPTION 1, schema_complete of reference, xref, validate, vault PASS (0 problems, 2126 files); S, chunks:min, chunks:7: SAME 5000. CERTIFIED 31 and EXCLUDED_RUN_FACT 166 (K:options 167, X 105) everywhere. |
+| `python3 tests/test_inert.py --to vault --seed 0` | 7 of 7 PASS, DIFF 0: blank changed 257 (SAME 4524, EXCLUDED_FLAG 520), random:1 changed 358 (SAME 4493), extreme changed 276 (SAME 4515), min_cells changed 11 (SAME 4530, OPTION 4; 1 and 100000), blank:options changed 279 (SAME 4760), random:1:options changed 381 (SAME 4727), extreme:options changed 287 (SAME 4751); CERTIFIED 31, EXCLUDED_RUN_FACT 166 (167 with options). The `Flags:` lines of the comparisons sections and the new Flags of P6 and G8 rows are cut as flag text (contract 5.6.4). |
+| Dev fixture (a seed-0 run to vault on the final surfaces and comparisons code; scratchpad) | `test_vault` 28 PASS (`twins_surfaces` PASS: 3,814 drug and line note tables, 9,369 values with declared twins followed by them; `row_flags` 152,584 rows; vault land: twins_surfaces FAIL). `test_contract --out <dev OUT> --only numeric_clean`: LEGACY only, 2,102 output files scanned (vault land: FAIL, 'activated' in an X5 Xref cell). `test_surfaces_rules`: `pair_flags` PASS (P6 2,830 rows, G8 1,375 rows, 1,036 ids), `twins_all_kinds` PASS (81 dossiers, 667 sections, 2,523 values), `review_remainder_imports` PASS. `test_validate_rules --only dossier_sections` PASS (X10L: line 0, organ 0, 310 rows; line_sections gives X10L). `test_xref_genotype --only test_groups_rows` PASS (rows with ctx equal). Vault stage 3.2 min (vault land: 8.7 min; dossier_sections). `test_scale.genotype_minutes_block` on it: tests 2.969 min / 284 units x 460 = 4.8 min, PASS (machine loaded). Comparisons view against the module of `finalized` (its row text): 1,222 genes, 283 drug-doses, 18 lines, 0 differ; blocks of 256 genes 26.2 s against 157.3 s of single calls. |
+| `python3 tests/test_docs.py --regenerate`, `generated_current` | the regeneration changed README.md, docs/quick-start.md (gen:test-commands: the deleted legacy blocks; checks.py 77 -> 65 blocks, test_fix_back.py 15 -> 12, test_surfaces.py 21 -> 20, test_explorer.py 19 -> 18), docs/method.md and docs/files.md (ROW_GROUP_ROWS 250000; the vault line note's description); afterwards 0 files changed; test_docs 18 PASS. |
+| line length and model names | the added lines (1,565 in 59 files before this section): 0 Python lines over 120 characters, 0 model-name hits; `py_compile` of the 97 tracked Python files outside plan/: 0 errors. |
+| not run | `test_scale` at 62,713 tokens (the real-width parts of the TESTs of vault--3 and validate-genotype--5): hours per run on this shared machine; contract 9 item 6 runs it in integration. |
+
+### Land
+
+`git merge --squash obj/amend-r6` into a clean `finalized` (06b13c7f, notes and work-in-progress commits after it;
+with `plan/wip/amend-r6.bundle` deleted in the land commit); the checks ran from `/home/user/Tahoe100-PseudoManual`
+on the staged tree of the branch's code (8975d50c; after it only plan/ files changed, staged again for the commit).
+`py_compile` of the 97 tracked Python files outside plan/: 0 errors. `test_contract --static`: 31 checks, PASS 21,
+FAIL 1 (`deprecated_unused`, the standing finals), LEGACY 9 (as in the worktree). `run_tests --seed 0`: 356 PASS,
+8 FAIL, 194 SKIP, 0 WARN, 13 LEGACY, 3 RETIRED, 0 RETIRED_PENDING (the 8 known FAILs of the worktree run:
+`run_tests::pipeline`, `test_export::explorer_command_line`, `test_contract::deprecated_unused`, `::schema_complete`,
+`::lists_off_on`, `::lists_off_on:with_suite_lists`, `test_comparisons::legacy_without_direction`,
+`test_xref_genotype::planted_genotype`; test_harness 19 PASS 2 SKIP, `compare_controls` 154 controls 0 wrong,
+`blocks_inventory` 159 rows; test_vault 28 PASS; test_surfaces_rules 18 PASS; test_comparisons 35 PASS 1 FAIL).
+`test_invariance --to vault --seed 0`: 10 of 10 PASS, DIFF 0 (R SAME 4710 XREF_LABEL 1663 EXCLUDED_LABEL 17; N 4806
+RULE 1561; K 4809 RULE 1556; P 4987 EXCLUDED_LABEL 13; K:options 4836 RULE 1807; D 4964 OPTION 37 EXCLUDED_LABEL 9;
+X 2066 OPTION 1, schema_complete of reference, xref, validate, vault PASS; S, chunks:min, chunks:7 5000).
+`test_inert --to vault --seed 0`: 7 of 7 PASS, DIFF 0 (changed blank 257, random:1 358, extreme 276, min_cells 11,
+blank:options 279, random:1:options 381, extreme:options 287). `test_docs --regenerate`: 0 files changed;
+`generated_current` PASS (test_docs 18 PASS in run_tests). Added lines (1,565 in 59 files, the plan/ files of this
+step excluded): 0 Python lines over 120 characters, 0 model-name hits.

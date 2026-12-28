@@ -13,7 +13,10 @@ the landed part of its package exactly when source() gives "converted", else fro
 a frame with converted columns; a landed part with an e1e107c stamp keeps the legacy reader),
 twins_beside (each corrected array column with its twin beside it), line_lists (L3 counts, L7 component tokens),
 notes (G7, G8, G9, D1 notes; the per-KIND docstring), peak_real_width (every kind below 0.4 GB and 10 s at G =
-62,713), comparisons, writes_nothing, review_remainder_imports, cellosaurus_link, cache_invalidation.
+62,713), comparisons, writes_nothing, review_remainder_imports, cellosaurus_link, cache_invalidation, pair_flags (the
+Flags of P6 and G8 rows: stored ids and the registry ids of the pair level in both orientations; request vault--6),
+twins_all_kinds (in every section of the planted gene, drug, dd and line dossiers each shown value is followed by the
+twins its FileSpec declares; request vault--7).
 """
 import argparse
 import ast
@@ -966,7 +969,25 @@ def writes_nothing(ctx):
                 f"{'unchanged' if h0 == h1 else 'CHANGED'}")
 
 
+def _review_absent() -> bool:
+    """tahoemap/review/ absent; a folder holding only __pycache__ counts as absent (contract 1.10)."""
+    root = os.path.join(REPO, "tahoemap", "review")
+    if not os.path.isdir(root):
+        return True
+    return not any(fs for dp, _d, fs in os.walk(root) if "__pycache__" not in dp.replace("\\", "/").split("/"))
+
+
 def review_remainder_imports(ctx):
+    from tahoemap import schema
+    if "vault" in schema.landed_packages():
+        # vault deleted the remainder in round 6 (REVIEW-DATA-DOCS-01, -10, -15, VAULT-03; request vault--4)
+        import test_contract as TC
+        st, det = TC.c_imports_resolve()
+        hits = [x for x in re.split(r"; ", det) if "tahoemap/review/" in x.replace("\\", "/")]
+        absent = _review_absent()
+        return absent and not hits, (f"vault landed: tahoemap/review/ {'absent' if absent else 'PRESENT'}; "
+                                     f"imports_resolve {st}, {len(hits)} hits under tahoemap/review/"
+                                     + (f": {hits[:5]}" if hits else ""))
     mods = []
     for m in ("tahoemap.review", "tahoemap.review.tools", "tahoemap.review.verify"):
         importlib.import_module(m)
@@ -1055,9 +1076,154 @@ def cache_invalidation(ctx):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def _pair_sets(out, level):
+    """{(k0, k1): set(ids)} of every registry flag whose key columns are `level` (flags.read_set)."""
+    from tahoemap import flags
+    reg = flags.registry()
+    res = {}
+    for fid in sorted(reg):
+        try:
+            kc = tuple(flags.key_columns(reg[fid].level))
+        except Exception:  # noqa: BLE001 - a flag of a part without a folder
+            continue
+        if kc != tuple(level):
+            continue
+        try:
+            df = flags.read_set(out, fid)
+        except (FileNotFoundError, KeyError, OSError):
+            continue
+        for a, b in zip(df[kc[0]].astype(np.int64).tolist(), df[kc[1]].astype(np.int64).tolist()):
+            res.setdefault((a, b), set()).add(fid)
+    return res
+
+
+def _stored_pair_ids(out, rel, a, b):
+    import pyarrow.parquet as pq
+    p = os.path.join(out, *rel.split("/"))
+    if not os.path.exists(p) or "flag_ids" not in pq.read_schema(p).names:
+        return {}
+    t = pd.read_parquet(p, columns=[a, b, "flag_ids"])
+    t = t[t["flag_ids"].astype(str).str.len() > 0]
+    return {(int(x), int(y)): {i.strip() for i in re.split(r"[;,]", str(v)) if i.strip()}
+            for x, y, v in zip(t[a], t[b], t["flag_ids"])}
+
+
+def pair_flags(ctx):
+    """Request vault--6 (R5; brief 1 'rather alert'): every shown P6 row of every drug-dose and every shown G8 row of
+    the tokens with a gene-pair flag set (and of the first 40 tokens) shows in Flags exactly its stored flag_ids
+    joined with the registry ids at (dd, dd_b) / (col, gene_b) in both orientations."""
+    out = _need_out(ctx)
+    S = _S()
+    n = S.N_DOSSIER
+    bad, per, n_ids = [], {"P6": 0, "G8": 0}, 0
+    for sid, fn, level, rel, sa, sb, keys_ in (
+            ("P6", S._p6, ("dd", "dd_b"), "embed/drug_similarity.parquet", "dd", "other_dd", None),
+            ("G8", S._g8, ("col", "gene_b"), "relations/gene_relations.parquet", "col_a", "col_b", None)):
+        if not os.path.exists(os.path.join(out, *rel.split("/"))):
+            continue
+        reg = _pair_sets(out, level)
+        stored = _stored_pair_ids(out, rel, sa, sb)
+        ks = pd.read_parquet(os.path.join(out, *rel.split("/")), columns=[sa])[sa].astype(np.int64)
+        all_keys = sorted(set(ks.tolist()))
+        if sid == "P6":
+            keys_ = all_keys
+        else:
+            flagged = sorted({k for pair in reg for k in pair} & set(all_keys))
+            keys_ = sorted(set(flagged[:200]) | set(all_keys[:40]))
+        other = "other_dd" if sid == "P6" else "col_b"
+        for key in keys_:
+            for sec in S._run(sid, fn, out, key, n):
+                if sec.rows is None or not len(sec.rows) or other not in sec.rows.columns:
+                    continue
+                if "Flags" not in sec.rows.columns:
+                    bad.append(f"{sid} of {key}: no Flags column")
+                    continue
+                for o, cell in zip(sec.rows[other].astype(np.int64).tolist(), sec.rows["Flags"].tolist()):
+                    want = stored.get((key, o), set()) | reg.get((key, o), set()) | reg.get((o, key), set())
+                    got = {x.strip() for x in str(cell).split(";") if x.strip()}
+                    per[sid] += 1
+                    n_ids += len(got)
+                    if got != want:
+                        bad.append(f"{sid} of {key}, row {o}: shown {sorted(got)[:3]}, at its keys {sorted(want)[:3]}")
+    detail = f"P6 {per['P6']} rows, G8 {per['G8']} rows, {n_ids} ids shown"
+    if not per["P6"] and not per["G8"]:
+        raise H.Skip("no P6 or G8 rows in this output")
+    return not bad, (detail if not bad else f"{len(bad)} problem(s): " + "; ".join(bad[:5]) + f" ({detail})")
+
+
+TWINS_PER_KIND = 30
+
+
+def twins_all_kinds(ctx):
+    """Request vault--7 (D1, R9; V-1 of plan/reviews/vault.md): in every non-xref section of the dossiers of the
+    planted entities (the first TWINS_PER_KIND keys of every kind), each shown column whose FileSpec (the section's
+    path) declares twins the file holds is followed by those twins, in FileSpec order."""
+    out = _need_out(ctx)
+    S = _S()
+    from tahoemap import schema
+    planted, _miss = _planted(ctx)
+    if not planted:
+        raise H.Skip("no planted entity resolved on this output")
+    per = {}
+    for kind, key in planted:                   # the first TWINS_PER_KIND planted keys of each kind (time)
+        per.setdefault(kind, []).append((kind, key))
+    planted = [x for kind in sorted(per) for x in sorted(per[kind])[:TWINS_PER_KIND]]
+    # twins every FileSpec holding a column declares for it (a column merged from another file, as embed's
+    # n_sig_genes in D2, needs only the twins all its files declare; as test_vault._union_twins)
+    every = {}
+    for sp in schema._merged_parts().specs:
+        tws = {}
+        for c in sp.columns:
+            if c.twin_of:
+                tws.setdefault(c.twin_of, set()).add(c.name)
+        for c in sp.columns:
+            every[c.name] = every.get(c.name, tws.get(c.name, set())) & tws.get(c.name, set())
+    specs, bad, n_sec, n_val = {}, {}, 0, 0
+    for kind, key in planted:
+        for sec in _secs(out, kind, key):
+            rel = sec.path
+            if sec.xref or not rel or sec.rows is None or not len(sec.rows.columns):
+                continue
+            if rel not in specs:
+                try:
+                    cols_spec = schema.spec(rel).columns
+                except Exception:  # noqa: BLE001 - a path without a FileSpec (a folder, an array)
+                    specs[rel] = {}
+                    continue
+                p = os.path.join(out, *rel.split("/"))
+                have = set(S._columns_of(p)) if os.path.isfile(p) and p.endswith((".parquet", ".csv")) else set()
+                tw = {}
+                for c in cols_spec:
+                    if c.twin_of and c.name in have:
+                        tw.setdefault(c.twin_of, []).append(c.name)
+                specs[rel] = tw
+            tw = specs[rel]
+            if not tw:
+                continue
+            n_sec += 1
+            cols = list(sec.rows.columns)
+            for i, c in enumerate(cols):
+                need = [t for t in tw.get(c, ()) if t in every.get(c, set())]
+                if not need:
+                    continue
+                n_val += 1
+                run, j = [], i + 1
+                while j < len(cols) and cols[j] in tw[c]:     # the value's twins right after it
+                    run.append(cols[j])
+                    j += 1
+                if any(t not in run for t in need):
+                    k = (kind, sec.sid, c)
+                    bad[k] = bad.get(k, 0) + 1
+    detail = f"{len(planted)} dossiers, {n_sec} sections with declared twins, {n_val} shown values"
+    if not bad:
+        return True, detail + ", each followed by its twins"
+    return False, (f"{len(bad)} (kind, section, value) without their twins after them: "
+                   + "; ".join(f"{k[0]} {k[1]} {k[2]} x{v}" for k, v in sorted(bad.items())[:8]) + f" ({detail})")
+
+
 CHECKS = [kinds, values_exact, planted_responder, orders, caps, no_banned_words, legacy_and_converted, twins_beside,
           line_lists, notes, peak_real_width, comparisons, writes_nothing, review_remainder_imports, cellosaurus_link,
-          cache_invalidation]
+          cache_invalidation, pair_flags, twins_all_kinds]
 
 
 def run(ctx, only=None):

@@ -87,3 +87,5 @@ deferred to round 9. Not landed owners: comparisons--5, -6, validate-genotype--8
   known FAILs. Remaining main: K:options, chunks:7, inert min_cells + 3 :options, run_tests tail.
 - 02:05 main run_tests: 356 PASS, 8 FAIL (known), 194 SKIP, 0 WARN, 13 LEGACY, 3 RETIRED; main inv2 5/5 PASS; main inv1
   waits for K:options; main inert 4 of 7 done (PASS).
+- 02:39 main checks complete: run_tests 356 PASS 8 FAIL (known) 194 SKIP 0 WARN 13 LEGACY 3 RETIRED; invariance 10/10;
+  inert 7/7; static, docs, py_compile as in the worktree. Land commit next.

@@ -638,6 +638,7 @@ def _run_tests(out, U, strata, G, D, info) -> None:
     t_phase = time.time()
     writers = {}
     stack = []
+    cctx = None             # the comparisons arrays, read once per run (comparisons.test_context; 4.3)
     try:
         for k in KINDS:
             for nm in names[k]:
@@ -655,8 +656,12 @@ def _run_tests(out, U, strata, G, D, info) -> None:
             if idx:
                 groups = [(np.asarray(alt[u], np.int64), np.asarray(cmp_[u], np.int64)) for u in idx]
                 tg = {"response": np.arange(G), "baseline": np.arange(G)}
-                r0 = comparisons.test_groups(out, groups, kinds=KINDS, targets=tg, strata=None, seed_parts=(1,))
-                r1 = comparisons.test_groups(out, groups, kinds=KINDS, targets=tg, strata=strata, seed_parts=(2,))
+                if cctx is None:
+                    cctx = comparisons.test_context(out)
+                r0 = comparisons.test_groups(out, groups, kinds=KINDS, targets=tg, strata=None, seed_parts=(1,),
+                                             ctx=cctx)
+                r1 = comparisons.test_groups(out, groups, kinds=KINDS, targets=tg, strata=strata, seed_parts=(2,),
+                                             ctx=cctx)
                 for k in KINDS:
                     tcol = "target" if k in GENE_KINDS else "dd"
                     _scatter(blocks, k, names[k], r0[k], r1[k], idx, b0, tcol)

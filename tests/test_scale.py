@@ -17,6 +17,9 @@
    every key of at least 100 MB within 10 % + 1 MB; keys with a bound: measured <= bound); temporaries (largest
    within 10 % + 1 MB of its entry, contract 9 item 6); files of the stage not covered by any disk_bytes key;
    minutes against --timeout-min.
+   After an xref run with the part genotype (`--xref-parts`, default every part), block
+   `test_scale::xref_genotype_minutes`: the part's phase minutes and its 'tests' minutes per unit x U_g(REAL) 460,
+   PASS at most 60 minutes (request validate-genotype--5).
 4. Block `test_scale::d5_tokens`: `test_contract.schema_complete` on the OUT, every added token present, and the
    zero-read tokens carry `no_reads_in_source` once core has landed.
 5. W/scale/need_real.json: need(REAL_DIMS) per stage (memory GB, disk GB, largest temporary GB); W/scale/report.json.
@@ -349,6 +352,21 @@ def _subcommands():
     return got
 
 
+GENO_UNITS_REAL = 460            # U_g at REAL_DIMS (60-validate-genotype 4.3, 8.3 step 7)
+GENO_MINUTES_MAX = 60.0          # the bound of the genotype part's set tests at REAL_DIMS
+
+
+def _part_phase_minutes(rec):
+    """A part record's phase minutes: its own key, else under inputs_used (the xref stage file declares no
+    part-specific key; the delivery of validate-genotype)."""
+    if not isinstance(rec, dict):
+        return None
+    pm = rec.get("phase_minutes")
+    if pm is None and isinstance(rec.get("inputs_used"), dict):
+        pm = rec["inputs_used"].get("phase_minutes")
+    return pm if isinstance(pm, dict) else None
+
+
 def xref_minutes(out):
     p = os.path.join(out, "xref", "info.json")
     if not os.path.exists(p):
@@ -358,9 +376,37 @@ def xref_minutes(out):
     parts = info.get("parts", info)
     txt = []
     for name, rec in (parts.items() if isinstance(parts, dict) else []):
-        if isinstance(rec, dict) and "phase_minutes" in rec:
-            txt.append(f"{name}: {rec['phase_minutes']}")
+        pm = _part_phase_minutes(rec)
+        if pm is not None:
+            txt.append(f"{name}: {pm}")
     return "; xref phase minutes " + ", ".join(txt) if txt else ""
+
+
+def genotype_minutes_block(out, integration=False):
+    """Request validate-genotype--5 (VALIDATE-GENOTYPE-N06): after an xref run with the part genotype, its phase
+    minutes (xref/info.json parts.genotype.inputs_used.phase_minutes) and the extrapolation per_unit_minutes x
+    U_g(REAL) = GENO_UNITS_REAL, per_unit_minutes = the 'tests' minutes / the units of xref/genotype/units.parquet;
+    PASS at most GENO_MINUTES_MAX minutes. None when the run has no genotype part."""
+    p = os.path.join(out, "xref", "info.json")
+    up = os.path.join(out, "xref", "genotype", "units.parquet")
+    if not (os.path.exists(p) and os.path.exists(up)):
+        return None
+    with open(p, encoding="utf-8") as fh:
+        info = json.load(fh)
+    pm = _part_phase_minutes((info.get("parts") or {}).get("genotype"))
+    if not pm or "tests" not in pm:
+        return H.Result("test_scale", "test_scale::xref_genotype_minutes", "FAIL",
+                        "xref/info.json parts.genotype holds no phase_minutes.tests", 0.0, "integration")
+    import pyarrow.parquet as pq
+    n_units = int(pq.ParquetFile(up).metadata.num_rows)
+    tests = float(pm["tests"])
+    per = tests / n_units if n_units else float("nan")
+    ext = per * GENO_UNITS_REAL
+    ok = n_units > 0 and ext <= GENO_MINUTES_MAX
+    return H.Result("test_scale", "test_scale::xref_genotype_minutes", "PASS" if ok else "FAIL",
+                    f"genotype phase minutes {pm}; tests {tests:.3f} min / {n_units} units = {per:.5f} min per unit; "
+                    f"x U_g(REAL) {GENO_UNITS_REAL} = {ext:.1f} min (bound {GENO_MINUTES_MAX:g} min)", 0.0,
+                    "integration")
 
 
 # ------------------------------------------------------------------------------------------------ the run
@@ -465,6 +511,11 @@ def run_all(work, a, integration=False):
                     ran_converted = True
                 res.append(r)
                 H.print_result(r)
+                if s == "xref" and info.code == 0:
+                    gm = genotype_minutes_block(out, integration)
+                    if gm is not None:
+                        res.append(gm)
+                        H.print_result(gm)
                 if r.status == "FAIL" and "exit" in r.detail:
                     break
         d5 = d5_block(out, data, ran_converted, integration)
@@ -490,7 +541,8 @@ def parse_args(argv=None):
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--workdir", default=None)
     ap.add_argument("--memory-gb", type=float, default=None)
-    ap.add_argument("--xref-parts", default="")
+    ap.add_argument("--xref-parts", default="", help="passed to the measured xref run (default: every part); with "
+                                                      "genotype the block xref_genotype_minutes")
     ap.add_argument("--line-dd", action="store_true")
     ap.add_argument("--dossier", action="store_true")
     ap.add_argument("--lookups", action="store_true")

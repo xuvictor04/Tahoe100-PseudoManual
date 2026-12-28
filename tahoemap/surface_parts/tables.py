@@ -6,7 +6,8 @@ tables files only: tables/gene_dd.parquet, line_effects.parquet and drug_line_to
 with `common.read_rows`), drug_line_response.parquet, drugs.parquet, drugdoses.parquet, lines.parquet, wells.parquet,
 and the embed/drugs.parquet and embed/drugdoses.parquet columns D1 and D2 name when that file exists. Rows keep the
 declared order of 70-surfaces 2.2-2.4 (one value, NaN last, then the entity key); a shown list is capped by
-`common.cap_rows` with its k of N (R3); flags are shown by id (R5); labels come from the key tables (R7)."""
+`common.cap_rows` with its k of N (R3); flags are shown by id (R5); labels come from the key tables (R7); each shown
+value is followed by the twins its FileSpec declares (`surfaces.with_twins`; D1, R9, request vault--7)."""
 import numpy as np
 import pandas as pd
 
@@ -53,7 +54,7 @@ _G34_COLS = ("lfc", "lfc_W0", "fold", "fold_W0", "z", "z_unscaled", "{q}", "{q}_
 
 def _g34(out, col, n, sign):
     side = "up" if sign > 0 else "down"
-    want = [c.format(q=f"log10_q_{side}", s=side) for c in _G34_COLS]
+    want = list(S.with_twins([c.format(q=f"log10_q_{side}", s=side) for c in _G34_COLS], GENE_DD, out))
     t = _gene_rows(out, GENE_DD, col, ("col", "dd") + tuple(want))
     z = t["z"].to_numpy(dtype=np.float64)
     sub = t[(z > 0) if sign > 0 else (z < 0)].reset_index(drop=True)
@@ -86,7 +87,7 @@ _G5_COLS = ("baseline_cpm", "expressed", "n_dd_with_value", "n_dd_up", "n_dd_dow
 
 
 def g5(out, col, n):
-    t = _gene_rows(out, LINE_EFFECTS, col, ("col", "line") + _G5_COLS)
+    t = _gene_rows(out, LINE_EFFECTS, col, ("col", "line") + S.with_twins(_G5_COLS, LINE_EFFECTS, out))
     t = S._add_labels(t, "line", "line", out)
     v = t["n_dd_up"].to_numpy(dtype=np.float64) + t["n_dd_down"].to_numpy(dtype=np.float64)
     sec = S._ordered_section("Lines, by n_dd_up + n_dd_down descending, then line", t, None, "line", True,
@@ -100,7 +101,7 @@ _G6_COLS = ("col", "direction", "rank", "rank_n_tied", "dd", "line", "lfc", "lfc
 
 
 def g6(out, col, n):
-    t = _gene_rows(out, DRUG_LINE_TOP, col, _G6_COLS).drop(columns=["col"])
+    t = _gene_rows(out, DRUG_LINE_TOP, col, S.with_twins(_G6_COLS, DRUG_LINE_TOP, out)).drop(columns=["col"])
     t["_d"] = (t["direction"].astype(str) != "up").astype(np.int64)
     t = t.sort_values(["_d", "rank", "dd", "line"], kind="stable").drop(columns=["_d"]).reset_index(drop=True)
     t = S._add_labels(t, "dd", "dd", out)
@@ -124,7 +125,7 @@ def _drug_row(out, rel, drug_rank, columns):
 
 
 def d1(out, drug_rank, n):
-    t = _drug_row(out, DRUGS, drug_rank, ("drug", "is_vehicle") + _D1_COLS)
+    t = _drug_row(out, DRUGS, drug_rank, ("drug", "is_vehicle") + S.with_twins(_D1_COLS, DRUGS, out))
     srcs = [DRUGS]
     erel = "embed/drugs.parquet"
     if S._exists(out, erel) and "drug_rank" in S._columns_of(S._abs(out, erel)):
@@ -174,8 +175,9 @@ _DLR_COLS = ("measured", "n_genes_with_value", "n_up", "n_down", "n_genes", "rms
 
 
 def _dlr_rows(out, key, value):
-    S.check_inputs(out, DLR, ("dd", "line") + _DLR_COLS)
-    t = pd.read_parquet(S._abs(out, DLR), columns=["dd", "line"] + list(_DLR_COLS))
+    cols = S.with_twins(_DLR_COLS, DLR, out)
+    S.check_inputs(out, DLR, ("dd", "line") + cols)
+    t = pd.read_parquet(S._abs(out, DLR), columns=["dd", "line"] + list(cols))
     return t[t[key].astype(np.int64) == int(value)].reset_index(drop=True)
 
 
@@ -233,8 +235,8 @@ def l3(out, line, n):
 
 
 def _l45(out, line, n, by, desc, lst, title):
-    t = _dlr_rows(out, "line", line)[["dd", "line", "abundance_z", "log2_rel_abundance", "sel_z", "n_genes",
-                                      "response_strength"]]
+    vals = S.with_twins(("abundance_z", "log2_rel_abundance", "sel_z", "n_genes", "response_strength"), DLR, out)
+    t = _dlr_rows(out, "line", line)[["dd", "line"] + list(vals)]
     t = S._add_labels(t, "dd", "dd", out)
     sec = S._ordered_section(title, t, by, "dd", desc, S._nd(n, lst), DLR, level=("dd", "line"), out=out)
     sec.rows = sec.rows.drop(columns=["line"])
@@ -250,7 +252,7 @@ def l5(out, line, n):
 
 
 def l6(out, line, n):
-    cols = ["col", "line", "dd", "direction", "rank", "lfc", "z", "z_unscaled", "pooled_z"]
+    cols = ["col", "line", "dd", "direction", "rank"] + list(S.with_twins(("lfc", "z", "pooled_z"), DRUG_LINE_TOP, out))
     S.check_inputs(out, DRUG_LINE_TOP, cols)
     t = common.read_rows(out, DRUG_LINE_TOP, cols)
     t = t[t["line"].astype(np.int64) == int(line)].drop(columns=["line"]).reset_index(drop=True)

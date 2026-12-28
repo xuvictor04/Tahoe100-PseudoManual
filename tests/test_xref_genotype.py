@@ -388,9 +388,18 @@ def test_groups_rows(ctx):
     org = _pq(out, f"{GT}/organs.parquet")
     first = [int(np.min(x)) for x in org["lines"]]
     order_ok = first == sorted(first)
-    return np.array_equal(a, T, equal_nan=True) and np.array_equal(b, Ts, equal_nan=True) and order_ok, \
-        f"unit {g}: T equal {np.array_equal(a, T, equal_nan=True)}, T_strat equal " \
-        f"{np.array_equal(b, Ts, equal_nan=True)}; organ codes by smallest line key {order_ok}"
+    # with the arrays of comparisons.test_context passed as ctx (request validate-genotype--7): the same rows, also
+    # when the context is reused by a second call
+    cc = comparisons.test_context(out)
+    grp = [(np.asarray(t["alt_lines"]), np.asarray(t["cmp_lines"]))]
+    rc = comparisons.test_groups(out, grp, kinds=("response",), seed_parts=(1,), ctx=cc)["response"]
+    rsc = comparisons.test_groups(out, grp, kinds=("response",), strata=strata, seed_parts=(2,), ctx=cc)["response"]
+    rc2 = comparisons.test_groups(out, grp, kinds=("response",), seed_parts=(1,), ctx=cc)["response"]
+    ctx_ok = all(x.reset_index(drop=True).equals(y.reset_index(drop=True)) for x, y in ((rc, r), (rsc, rs), (rc2, r)))
+    ok = np.array_equal(a, T, equal_nan=True) and np.array_equal(b, Ts, equal_nan=True) and order_ok and ctx_ok
+    return ok, (f"unit {g}: T equal {np.array_equal(a, T, equal_nan=True)}, T_strat equal "
+                f"{np.array_equal(b, Ts, equal_nan=True)}; organ codes by smallest line key {order_ok}; rows with ctx "
+                f"(and reused) equal to the rows without {ctx_ok}")
 
 
 def unit_time_model(ctx):

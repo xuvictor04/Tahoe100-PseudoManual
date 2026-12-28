@@ -6,16 +6,16 @@ R11, PC-1, PC-2, PC-4, PC-5). Offline; the unit checks take a few seconds.
 
 Unit checks (toy inputs): a named value carries its marks (vault.value_marks); per-line cells read the
 translation-inhibitor token from their own sign (tables.flag_strings with a per-line rise); the
-'dose response' neighbouring-well tier and the chance rate in the top-dose alert (tables.neighbour_wells); class
-names as plural noun phrases (validate.class_plural); the selective lines of a line card (html_map.selective_by_line);
-a ChEMBL MoA 'Unknown' is no MoA class (mechanisms.assign_classes); the report's read-sharing words
-(validate._read_sharing_words); Compara and ChEMBL progress lines (reference._compara_stream, reference._Req); a ChEMBL
+'dose response' neighbouring-well tier and the chance rate in the top-dose alert (tables.neighbour_wells); the
+selective lines of a line card (html_map.selective_by_line); a ChEMBL MoA 'Unknown' is no MoA class
+(mechanisms.assign_classes); Compara and ChEMBL progress lines (reference._compara_stream, reference._Req); a ChEMBL
 fetch without PubChem is 'failed (...)' and fetched again (reference.fetch_chembl).
 
 With --out (a finished run; tests/checks.py passes it), the same rules on the run's own files (check_output): per-line
-flags, vault sentences, the map's line cards and help, the validation report's wording, and Tahoe's drug annotation
-when the drug metadata file is gone (reference.tahoe_drugs). The direction checks (F3, F4, F5) were deleted with request
-comparisons--4 (the direction stage is replaced by comparisons; 40-comparisons 8.4).
+flags, vault sentences, the map's line cards and help, and Tahoe's drug annotation when the drug metadata file is gone
+(reference.tahoe_drugs). The direction checks (F3, F4, F5) were deleted with request comparisons--4 (the direction
+stage is replaced by comparisons; 40-comparisons 8.4); the validation report and class-name checks (F7, R11) with
+request validate-genotype--2 (60-validate-genotype 8.5).
 
 Prints PASS / FAIL per check; the exit code is 1 when any check fails.
 """
@@ -99,17 +99,6 @@ def dose_response_tier():
                f"{nb1['alert'][d5][:200]}"
 
 
-# ----------------------------------------------------------------------------- F7: plural class names
-def class_plural():
-    from tahoemap import validate as VA
-    got = {n: VA.class_plural(n) for n in ("acts on DNA directly (ChEMBL target: DNA)",
-                                           "glucocorticoid receptor agonist", "K inhibitor", "Cytotoxic")}
-    ok = got == {"acts on DNA directly (ChEMBL target: DNA)": "drugs that act on DNA directly (ChEMBL target: DNA)",
-                 "glucocorticoid receptor agonist": "glucocorticoid receptor agonists", "K inhibitor": "K inhibitors",
-                 "Cytotoxic": "drugs with the mechanism 'Cytotoxic'"}
-    return ok, str(got)
-
-
 # ----------------------------------------------------------------------------- R1: selective lines of a line card
 def selective_lines():
     from tahoemap import html_map as HM
@@ -145,17 +134,6 @@ def unknown_mechanism():
     ok = (s == MC.NO_MECH_UNKNOWN and "only ChEMBL gives a mechanism" not in s and st["chembl_with_mechanism"] == 0
           and len(M) == 1 and not MC.known_mechanism("Unknown") and MC.known_mechanism("Unknown; DNA inhibitor"))
     return ok, f"status {s!r}; with a ChEMBL mechanism {st['chembl_with_mechanism']}; mechanism rows kept {len(M)}"
-
-
-# ----------------------------------------------------------------------------- R11: report words
-def report_words():
-    from tahoemap import validate as VA
-    a = VA._read_sharing_words("not assessed (HGNC and the Compara paralogues not loaded)")
-    b = VA._read_sharing_words("Compara 112 + HGNC")
-    c = VA._um("Bortezomib 0.5 uM (+5.4); Auranofin 5 uM (+5.1)")
-    ok = (a == "read sharing not assessed: HGNC and the Compara paralogues did not load"
-          and b == "read sharing; pairs from Compara 112 + HGNC" and " uM" not in c and c.count("µM") == 2)
-    return ok, f"{a!r}; {b!r}; {c!r}"
 
 
 # ----------------------------------------------------------------------------- PC-1, PC-4, PC-5: reference fetches
@@ -240,10 +218,8 @@ def pubchem_failed():
 UNIT = [("F1 a named value carries its caveats (vault.value_marks)", value_marks),
         ("F2 a per-line cell reads the translation-inhibitor token from its own sign", per_line_rise),
         ("F6 neighbouring wells: 'dose response' tier and the chance rate of the top-dose alert", dose_response_tier),
-        ("F7 class names as plural noun phrases", class_plural),
         ("R1 a line card's selective drug-doses", selective_lines),
         ("R9 a ChEMBL mechanism 'Unknown' is no mechanism", unknown_mechanism),
-        ("R11 the validation report's words", report_words),
         ("PC-1 the Compara stream logs its progress", compara_progress),
         ("PC-4 the ChEMBL fetch logs each request", chembl_progress),
         ("PC-5 a ChEMBL fetch without PubChem is 'failed' and fetched again", pubchem_failed)]
@@ -309,16 +285,6 @@ def output_checks(out):
               and '"afl":' in html and "Search finds genes" in html and "without an artifact flag:" in html)
         return ok, f"selective drug-doses per line on the map {got} vs drug_line_response {want}"
 
-    def report():
-        t = open(os.path.join(out, "validation", "report.md"), encoding="utf-8").read()
-        n_l = len(pd.read_parquet(os.path.join(tb, "lines.parquet"), columns=["line"]))
-        bad = [w for w in ("nan CPM", "pairs from not assessed", "(50 lines)", " uM (") if w in t]
-        ok = not bad and f"({n_l} lines in this run)" in t
-        labels = pd.read_csv(os.path.join(out, "validation", "module_labels.csv"))
-        lab = " | ".join(labels["label"].fillna("").astype(str))
-        broken = [x for x in ("by acts on", "by alkylates", "by intercalates") if x in lab]
-        return ok and not broken, f"wording slips left: {bad}; broken labels: {broken}"
-
     def tahoe_fallback():
         from tahoemap import reference as R
         d0 = R.tahoe_drugs(out)
@@ -343,7 +309,6 @@ def output_checks(out):
     return [("F2 per-line cells read their own sign (drug_line_top, line_effects)", f2),
             ("F1 'At a glance' names the caveat of the strongest value", f1),
             ("R1 R5 R7 the map: selective lines, the per-line cut, the help, the caveats", map_page),
-            ("R11 F7 the validation report's wording and the module labels", report),
             ("PC-2 Tahoe's annotation from drugdose.csv when the metadata file is gone", tahoe_fallback)]
 
 

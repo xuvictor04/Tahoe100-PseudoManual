@@ -1166,8 +1166,8 @@ def report_order(ctx):
 
 
 def dossier_sections(ctx):
-    """Each of X4, X8, X9, X10, X11 built from the fixture OUT through surface_parts/validate_genotype.py equals the
-    rows of its source file in the declared order and cap (FEASIBILITY-3, COMPLETENESS-3, -9)."""
+    """Each of X4, X8, X9, X10, X10L, X11 built from the fixture OUT through surface_parts/validate_genotype.py equals
+    the rows of its source file in the declared order and cap (FEASIBILITY-3, COMPLETENESS-3, -9)."""
     out = _need_out(ctx)
     X = importlib.import_module("tahoemap.surface_parts.validate_genotype")
     nd = _pq(out, "graph/nodes.parquet", ["col", "module"])
@@ -1197,9 +1197,20 @@ def dossier_sections(ctx):
     od = _pq(out, "xref/genotype/organ_dd.parquet")
     dd = int(od["dd"].iloc[0]) if len(od) else 0
     x10 = X.section_x10(out, dd, {"organs": 12})
-    ok10 = x10.n_total == int((od["dd"] == dd).sum())
-    return ok4 and ok11 and ok8 and ok9 and ok10, (f"X4 {ok4} ({len(x4.rows)} sources), X11 {ok11} ({x11.k} of "
-                                                   f"{x11.n_total}), X8 {ok8}, X9 {ok9} ({n_u} units), X10 {ok10}")
+    ok10 = x10.n_total == int((od["dd"] == dd).sum()) and x10.sid == "X10"
+    # X10L: the organ groups of the line's organ, through the dispatch of a line (request validate-genotype--6)
+    S = importlib.import_module("tahoemap.surfaces")
+    og = _pq(out, "xref/genotype/organ_groups.parquet")
+    oc = lines.loc[lines["line"] == ln, "organ_code"]
+    o = int(oc.iloc[0]) if len(oc) else -1
+    x10l = X.section_x10l(out, ln, {"organs": 12})
+    via = [s for s in S.line_sections(out, ln) if s.sid in ("X10", "X10L")]
+    ok10l = x10l.n_total == (int((og["organ"] == o).sum()) if o >= 0 else 0) and x10l.sid == "X10L" and \
+        [s.sid for s in via] == ["X10L"] and via[0].title == x10l.title and via[0].n_total == x10l.n_total
+    return ok4 and ok11 and ok8 and ok9 and ok10 and ok10l, (
+        f"X4 {ok4} ({len(x4.rows)} sources), X11 {ok11} ({x11.k} of {x11.n_total}), X8 {ok8}, X9 {ok9} ({n_u} "
+        f"units), X10 {ok10}, X10L {ok10l} (line {ln}, organ {o}, {x10l.n_total} rows; line_sections ids "
+        f"{[s.sid for s in via]})")
 
 
 CHECKS = [auroc_ties, list_collection, vlist_order_label_free, background_seeds, nan_vectors_left_out,

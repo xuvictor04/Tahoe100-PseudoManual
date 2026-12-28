@@ -1440,28 +1440,6 @@ def wave2_checks(out, data, truth, check, col, gK):
         check("tables", "(f) tables VERSION 5: info.json neighbour_rule names the same tiers, partners and wells as "
                         "drugdoses.parquet", nb_f)
 
-        def nb_validation():
-            rp = os.path.join(out, "validation", "report.md")
-            rep = open(rp, encoding="utf-8").read() if os.path.exists(rp) else ""
-            if "## 4. " not in rep:
-                return False, "validation/report.md has no section 4"
-            s4 = rep.split("## 4. ", 1)[1].split("\n## 5. ", 1)[0]
-            r, rt = ddrow(dst, nb["dose_dst"]), ddrow(top, nb["dose_top"])
-            nbinfo = info["neighbour_rule"]
-            t3 = [ln for ln in s4.split("\n") if ln.startswith("| ") and "explorer" in ln and "](" in ln]
-            okr = (any(f"{r['drug']} {r['dose']} µM" in x and "| artifact |" in x for x in t3)
-                   and any(f"{rt['drug']} {rt['dose']} µM" in x and "| top dose |" in x for x in t3)
-                   and len(t3) == int((dd["nb_tier"] != "").sum()))
-            okc = (all(f"| {o['orientation']} | {o['judged']:,} | {o['resembling']:,} |" in s4
-                       for o in nbinfo["orientation"])
-                   and all(f"| {t} | {nbinfo['pairs_passing'][t]} |" in s4 for t in nbinfo["pairs_passing"]))
-            return okr and okc, (f"section 4 table: {len(t3)} rows = drug-doses with a tier "
-                                 f"{int((dd['nb_tier'] != '').sum())}; {dst} {r['dose']} 'artifact' and {top} "
-                                 f"{rt['dose']} 'top dose' listed: {okr}; orientation and passing counts = "
-                                 f"tables/info.json neighbour_rule {nbinfo['pairs_passing']}: {okc}")
-        check("validate", "section 4 (neighbouring wells): the planted artifact and top-dose tiers, one row per "
-                          "drug-dose with a tier, the counts of tables/info.json", nb_validation)
-
         def nb_modules():
             mods = pd.read_parquet(os.path.join(out, "graph", "modules.parquet"))
             r = ddrow(dst, nb["dose_dst"])
@@ -1515,21 +1493,6 @@ def wave2_checks(out, data, truth, check, col, gK):
             check("vault", "the translation inhibitor's drug note shows its class line with the source, and both "
                            "annotations", tl_vault)
 
-        def tl_validation():
-            rp = os.path.join(out, "validation", "report.md")
-            rep = open(rp, encoding="utf-8").read() if os.path.exists(rp) else ""
-            if "## 1. " not in rep or "## 9. " not in rep:
-                return False, "validation/report.md lacks section 1 or 9"
-            s1 = rep.split("## 1. ")[1].split("## 2. ")[0] + rep.split("## 9. ")[1].split("## 10. ")[0]
-            rows = [ln for ln in s1.split("\n") if ln.startswith("| ") and tl in ln]
-            judged = [x for x in rows if len(x.split("|")) > 8 and any(
-                tl in y for y in x.split("|")[8].split("<br>")[0].split("; ")[:5])]
-            from tahoemap import validate as VA
-            ok = bool(rows) and all(VA.TL_WORDS in x and "without translation inhibitors:" in x for x in judged)
-            return ok, (f"{len(rows)} rows of sections 1 and 9 name {tl}; {len(judged)} with it among the 5 strongest "
-                        f"raisers, each with '{VA.TL_WORDS}' and the 'without translation inhibitors' list")
-        check("validate", "sections 1 and 9: the translation-inhibitor caveat words and the raisers without "
-                          "translation inhibitors", tl_validation)
 
     # ------------------------------------------------ dose = plate, DMSO sign check, growth, selectivity, TP53, ...
     def dmso():
@@ -1617,17 +1580,6 @@ def wave2_checks(out, data, truth, check, col, gK):
                 "make_synthetic_tahoe.py KRAS_N, KRAS_FOLD, KRAS_DOSES)")
         check("tables", "(i) KRAS codon-12 selectivity: the planted MEK inhibitor is selective in the KRAS codon-12 "
                         "lines", kras)
-
-    def tp53():
-        wtl = {x["cell_name"] for x in truth["lines"] if str(x.get("tp53", "")).lower() in ("wt", "wild type")}
-        vals = set(lines_t["tp53_status"])
-        ok = vals <= {"altered", "not recorded", "unknown"} and \
-            bool((lines_t[lines_t["cell_name"].isin(wtl)]["tp53_status"] == "not recorded").all())
-        return ok, (f"tp53_status values {sorted(vals)} (never 'wild type': not recorded is not confirmed); the "
-                    f"{len(wtl)} planted TP53-wild-type lines read 'not recorded': "
-                    f"{bool((lines_t[lines_t['cell_name'].isin(wtl)]['tp53_status'] == 'not recorded').all())}; "
-                    f"info.json tp53_counts {info.get('tp53_counts')}")
-    check("tables", "(j) TP53 'not recorded' (never 'wild type')", tp53)
 
     def dose_plates():
         bad = []
@@ -1835,146 +1787,6 @@ def wave2_checks(out, data, truth, check, col, gK):
                         f"{gi['version']}")
         check("graph", "module covariates, partner preservation of the four layouts, modules.gmt", graph_new)
 
-    # ------------------------------------------------ validation (validate VERSION 7)
-    vd = os.path.join(out, "validation")
-    if os.path.exists(os.path.join(vd, "module_labels.csv")):
-        _validation_checks(out, vd, truth, check)
-
-
-def _validation_checks(out, vd, truth, check):
-    """validate VERSION 7 on the planted modules: the label rule (gene sets, the drug class that drives a module,
-    lineage), the report's sections, section 8's line controls, novel_edges.csv."""
-    syn = _sets(truth)
-    lab = pd.read_csv(os.path.join(vd, "module_labels.csv")).fillna("")
-    nodes = pd.read_parquet(os.path.join(out, "graph", "nodes.parquet"))
-    rep = open(os.path.join(vd, "report.md"), encoding="utf-8").read()
-    met = json.load(open(os.path.join(vd, "metrics.json"), encoding="utf-8"))
-    L = lab.set_index("module")
-    s2m = dict(zip(nodes["symbol"], nodes["module"]))
-
-    def module_of(setname, k):
-        ms = pd.Series([s2m.get(x, -1) for x in syn.get(setname, [])]).value_counts()
-        if not len(ms):
-            return None
-        m = int(ms.index[0])
-        return m if ms.iloc[0] >= k and m > 0 and m in L.index else None
-
-    def lab_hdac():
-        m = module_of("HDAC_UP", 5)
-        r = L.loc[m]
-        ok = (r["label_source"] == "drug class" and "histone deacetylase inhibitor" in r["label"]
-              and all(x in r["drivers_up_drugs"] for x in ("Belinostat", "Panobinostat", "Tucidinostat"))
-              and "Carbamazepine" not in r["drivers_up_drugs"])
-        return ok, f"module {m}: '{r['label']}' ({r['label_source']}); driven by {r['drivers_up_drugs']}"
-    check("validate", "(a) the HDAC module is named by its driving class (HDAC inhibitors), not by Carbamazepine "
-                      "(Tahoe calls it an HDAC inhibitor; ChEMBL does not)", lab_hdac)
-
-    def lab_gluco():
-        m = module_of("GLUCO", 5)
-        r = L.loc[m]
-        gcs = ["Dexamethasone", "Budesonide", "Triamcinolone", "Betamethasone dipropionate"]
-        ok = (r["label"].startswith("raised by") and "glucocorticoid receptor agonist" in r["label"].lower()
-              and sum(x in r["drivers_up_drugs"] for x in gcs) >= 3)
-        return ok, f"module {m}: '{r['label']}'; {r['drivers_up_drugs']}"
-    check("validate", "(b) the glucocorticoid module: 'raised by glucocorticoid receptor agonist' (>= 3 of the 4)",
-          lab_gluco)
-
-    def lab_ribi():
-        m = module_of("RIBI", 5)
-        r = L.loc[m]
-        mt = ["Everolimus", "Temsirolimus", "Rapamycin", "Sapanisertib", "AZD-8055"]
-        ok = (r["label"].startswith("lowered by") and "mtor" in (r["label"] + r["drivers_down_class"]).lower()
-              and sum(x in r["drivers_down_drugs"] for x in mt) >= 3)
-        if ok:
-            return True, f"module {m}: '{r['label']}'; {r['drivers_down_drugs']}"
-        z = np.load(os.path.join(out, "graph", "module_pooled_z.npy"))
-        mods = pd.read_parquet(os.path.join(out, "graph", "modules.parquet"))
-        row = int(np.flatnonzero(mods["module"].to_numpy() == m)[0]) if m in set(mods["module"]) else -1
-        dd = pd.read_csv(os.path.join(out, "atlas", "effects", "drugdose.csv"), dtype={"dose": str})
-        idx = [i for i, (dr_, ds) in enumerate(zip(dd["drug"].astype(str), dd["dose"])) if ds == "5"
-               and any(dr_.startswith(x) for x in mt)]
-        zz = sorted(round(float(z[row, i]), 2) for i in idx) if row >= 0 else []
-        from tahoemap import validate as VA
-        return "warn", (f"module {m}: '{r['label']}'; the mTOR inhibitors at 5 µM give module pooled z {zz}, below "
-                        f"DRIVER_MIN_Z {VA.DRIVER_MIN_Z:g}: the planted fall (ln -0.5) is too small for the label "
-                        "rule. A stronger fall does not help on this design: with a further ln -0.2 or -0.3 (tried) "
-                        "the RIBI genes join the proteasome genes' module (the mTOR inhibitors lower both), and the "
-                        "curated proteasome set then names that module, as the label rule intends")
-    check("validate", "(c) the ribosome-biogenesis module: 'lowered by' an mTOR class (>= 3 of the 5)", lab_ribi)
-
-    def lab_controls():
-        m = module_of("NRF2_EXT", 5)
-        ctl = lab[lab["label_source"] == "control"]["label"].tolist()
-        ok = (L.loc[m, "label"] == "NRF2" and L.loc[m, "label_source"] == "control"
-              and all(any(x in c_ for c_ in ctl) for x in ("DREAM", "E2F", "proteasome")))
-        return ok, f"NRF2 module {m}: '{L.loc[m, 'label']}'; control labels {ctl}"
-    check("validate", "(d) curated control sets keep their labels (NRF2, DREAM, E2F, proteasome)", lab_controls)
-
-    def lab_cols():
-        cols = {"label_weak", "label_drugs", "label_display", "label_alert"}
-        bad = lab[(lab["label"].str.startswith("genes:")) & (lab["label_drugs"] != "")]
-        src = lab["label_source"].value_counts().to_dict()
-        return cols <= set(lab.columns) and not len(bad), (f"label sources {src}; 'genes:' labels with label_drugs: "
-                                                           f"{bad['module'].tolist()}")
-    check("validate", "(e) every label row has label_weak, label_drugs, label_display, label_alert", lab_cols)
-
-    def lab_lineage():
-        """The module of the planted lineage genes (expressed in 3 lines) is lineage-restricted: its median member is
-        expressed in fewer than LINEAGE_MAX_SHARE of the lines. Its broad twin (the same drugs, every line) can join
-        the module: on seed 0 the median is 3, on seed 1 (6 + 6 genes) 10.5 of 18, still under 0.6 x 18."""
-        from tahoemap import validate as VA
-        m = module_of("LINEAGE", 4)
-        r = L.loc[m]
-        others = [module_of(x, 5) for x in ("HDAC_UP", "GLUCO", "NRF2_EXT")]
-        n_lines = len(truth.get("lines", [])) or 18
-        cut = VA.LINEAGE_MAX_SHARE * n_lines
-        ok = (float(r["median_lines_expressing"]) < cut and "lineage-restricted" in r["label_alert"]
-              and "⚠ lineage-restricted" in r["label_display"]
-              and not any("lineage-restricted" in L.loc[o, "label_alert"] for o in others if o is not None)
-              and (lab["chrY_genes"] == "").all())
-        return ok, (f"module {m} ({int(r['n_genes'])} genes): '{r['label_display']}', median lines expressing "
-                    f"{r['median_lines_expressing']} (< {cut:g}: {VA.LINEAGE_MAX_SHARE:g} x {n_lines} lines); the "
-                    "HDAC, glucocorticoid and NRF2 modules carry no lineage alert")
-    check("validate", "(f) the lineage-restricted module carries its alert and tag; the others do not", lab_lineage)
-
-    def report_order():
-        heads = re.findall(r"^## (\d+)\. ", rep, flags=re.M)
-        order = re.findall(r"^## (.+)$", rep, flags=re.M)
-        s3 = rep.split("## 3. ")[1].split("## 4. ")[0] if "## 3. " in rep else ""
-        ok3 = ("Tahoe / ChEMBL" in s3 and "| Tahoe class |" in s3 and "Annotation agreement" in s3
-               and "| drug | Tahoe | ChEMBL | alert |" in s3 and "Carbamazepine" in s3)
-        return heads == [str(i) for i in range(1, 11)] and order[-2:] == ["Caveats", "Files"] and ok3, (
-            f"sections {heads}, ending {order[-2:]}; section 3 checks drugs by Tahoe's and ChEMBL's classes with the "
-            f"annotation agreement table: {ok3}")
-    check("validate", "report: sections 1-10 then Caveats and Files; section 3 by Tahoe and by ChEMBL classes",
-          report_order)
-
-    def line_controls():
-        """The planted KRAS lines rank first by sel_z; the planted response of the TP53-not-altered lines ranks first
-        by one of the two measures: response strength (NaN with fewer than 20 significant genes: Topotecan 5 µM on seed
-        0, both drugs on seed 1) or sel_z (the lines move 0-2 genes past the per-line cut: 0.52 / 0.71 on seed 0)."""
-        lc = pd.read_csv(os.path.join(vd, "line_controls.csv"))
-        tr = lc[lc["control"].str.contains("Trametinib")]
-        tp = lc[lc["control"].str.contains("tp53_wt")]
-        best = np.nanmax(np.r_[tp["auroc"].to_numpy(float), tp["auroc_response_strength"].to_numpy(float), -1.0])
-        ok = (tr["auroc"] >= 0.9).any() and best >= 0.8
-        return ok, (f"planted Trametinib rows (AUROC of sel_z) {tr[['dose', 'auroc']].values.tolist()}; TP53 rows: "
-                    f"AUROC of response strength {tp[['drug', 'auroc_response_strength']].values.tolist()}, of sel_z "
-                    f"{tp['auroc'].round(2).tolist()}: the best {best:.2f}")
-    check("validate", "section 8: line-selective positive controls (KRAS plant by sel_z, TP53 by response strength "
-                      "or sel_z)", line_controls)
-
-    def novel_cols():
-        ne = pd.read_csv(os.path.join(vd, "novel_edges.csv"))
-        need = ["n_lines_a", "n_lines_b", "lines_shared", "lines_jaccard", "lineage_pair", "lineage_p",
-                "read_sharing"]
-        ok = all(c_ in ne.columns for c_ in need) and all(k in met.get("novel", {}) for k in (
-            "edges_lineage", "edges_lineage_p_ge_0.01", "edges_read_sharing")) and "drug_class" in met["module_labels"]
-        return ok, (f"novel_edges.csv columns {[c_ for c_ in need if c_ in ne.columns]}; metrics novel "
-                    f"{ {k: met.get('novel', {}).get(k) for k in ('edges_lineage', 'edges_read_sharing')} }; module "
-                    f"label sources {met['module_labels'].get('drug_class')} by drug class")
-    check("validate", "novel_edges.csv has the lineage and read-sharing columns; metrics.json counts them",
-          novel_cols)
 
 
 def explorer_pipeline(out):

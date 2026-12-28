@@ -8,7 +8,7 @@ round, defining `SECTIONS: dict[str, Callable[[str, int, dict], surfaces.Section
     space              G7 G8 G9 G10 P3 P6 L7
     reference          X1
     xref               X2 X3 X5 X6 X7
-    validate-genotype  X4 X8 X9 X10 X11
+    validate-genotype  X4 X8 X9 X10 X10L X11      (X10: of a drug-dose; X10L: of a line)
 
 `section(sid)` returns the part's function when the part module of the section's package exists and the package has
 landed (`schema.landed_packages()`), else None; `tahoemap.surfaces` then uses its legacy reader of that section. The
@@ -23,7 +23,7 @@ SERVED = {
     "space": ("G7", "G8", "G9", "G10", "P3", "P6", "L7"),
     "reference": ("X1",),
     "xref": ("X2", "X3", "X5", "X6", "X7"),
-    "validate-genotype": ("X4", "X8", "X9", "X10", "X11"),
+    "validate-genotype": ("X4", "X8", "X9", "X10", "X10L", "X11"),
 }
 SECTION_PACKAGE = {sid: pkg for pkg, sids in SERVED.items() for sid in sids}
 

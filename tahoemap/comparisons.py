@@ -130,7 +130,7 @@ SET_BLOCK = 2000
 LEVEL_PAIR_BLOCK = 50_000
 LEVEL_GENE_BLOCK = 256
 PAIR_ROW_GROUP_GENES = 256
-ROW_GROUP_ROWS = 1_048_576
+ROW_GROUP_ROWS = 250_000      # whole sets per row group; a block of targets decodes only its groups (vault--3)
 THREADS = 4
 
 # need() only: parquet bytes per row (calibrated on the scale fixture, 40-comparisons 3.2)
@@ -3159,7 +3159,15 @@ def _ctx_from_outputs(out):
     return c
 
 
-def test_groups(out: str, groups, kinds=KINDS, targets=None, strata=None, seed_parts=(), perms=PERMS) -> dict:
+def test_context(out: str):
+    """The arrays of the set test read once from a finished comparisons output (what `test_groups` loads), for a
+    caller that calls `test_groups(..., ctx=...)` several times (request validate-genotype--7; 60-validate-genotype
+    4.3: the comparisons arrays are opened once per part run). The context is read only by test_groups."""
+    return _ctx_from_outputs(out)
+
+
+def test_groups(out: str, groups, kinds=KINDS, targets=None, strata=None, seed_parts=(), perms=PERMS,
+                ctx=None) -> dict:
     """The set test of 2.6 on the finished comparisons arrays for line groups given by a caller: each group (low-side
     line keys, other-side line keys). targets: {kind: target keys} (default every gene / every drug-dose); strata:
     one stratum code per line (arrangements within strata). Seeds: label_free_seed("comparisons.test_groups",
@@ -3167,8 +3175,9 @@ def test_groups(out: str, groups, kinds=KINDS, targets=None, strata=None, seed_p
     *seed_parts, n_low, n_other, kind code) for the pooled-null subsample: no seed reads the group's position in
     `groups`, so a group's rows do not depend on the order of the list (callers pass key-derived seed_parts).
     Returns {kind: DataFrame} with `group` in place of `cset`; log10_q over every row of the call, log10_q_set over
-    the group's rows."""
-    c = _ctx_from_outputs(out)
+    the group's rows. ctx: the arrays of `test_context(out)` (read again from `out` when None); the values do not
+    depend on it."""
+    c = ctx if ctx is not None else _ctx_from_outputs(out)
     targets = dict(targets or {})
     res = {k: [] for k in kinds}
     for gi, (A, B) in enumerate(groups):

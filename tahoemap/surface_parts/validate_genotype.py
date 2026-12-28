@@ -1,14 +1,13 @@
 """Surface part of package validate-genotype (60-validate-genotype 9.3; contract 6.2): dossier sections X4, X8, X9,
-X10 and X11 of 70-surfaces 2.2-2.4, built from the validation and xref/genotype files each section names, values as
-stored (xref files through xref_registry).
+X10, X10L and X11 of 70-surfaces 2.2-2.4, built from the validation and xref/genotype files each section names, values
+as stored (xref files through xref_registry).
 
 X4: the validation/modules.csv row of the token's module: per source the list with the smallest p over the module's
 units. X11: validation/arm_gene_list_cos rows of the module's tokens, first n by mean_cos descending, then col, vlist.
 X8: the line's xref/genotype/lines row and its records as recorded ('no record' for a line without one). X9: the
 genotype units with the line on a side, and per unit its response rows by log10_q ascending, then col. X10: for a
-drug-dose its xref/genotype/organ_dd rows by log10_p ascending, then organ; for a line the organ_groups rows of its
-organ. Flags are shown by id."""
-import inspect
+drug-dose its xref/genotype/organ_dd rows by log10_p ascending, then organ. X10L: for a line the organ_groups rows of
+its organ (its own section id, request validate-genotype--6). Flags are shown by id."""
 import os
 
 import numpy as np
@@ -169,30 +168,22 @@ def section_x9(out: str, key: int, n: dict | None = None) -> list:
     return secs
 
 
-def _called_for_line() -> bool:
-    """X10 serves a drug-dose (surfaces._xref_drug) and a line (surfaces.line_sections) with one section id: the
-    caller decides which (the keys are of different entities)."""
-    for fr in inspect.stack()[1:12]:
-        if fr.function == "line_sections":
-            return True
-        if fr.function in ("_xref_drug", "dd_sections", "drug_sections"):
-            return False
-    return False
+def section_x10l(out: str, key: int, n: dict | None = None) -> S.Section:
+    """X10L: organ_groups rows of line `key`'s organ ('no record' for a line without an organ code)."""
+    lines = _xread(out, f"{GT}/lines.parquet", ["line", "organ_code"])
+    oc = lines.loc[lines["line"].astype(np.int64) == int(key), "organ_code"]
+    o = int(oc.iloc[0]) if len(oc) else -1
+    rel = f"{GT}/organ_groups.parquet"
+    t = _xread(out, rel)
+    sub = t[t["organ"].astype(np.int64) == o].reset_index(drop=True) if o >= 0 else t.iloc[0:0]
+    shown, k, total = S.cap(np.arange(len(sub)), _n(n, "organs"))
+    return S.Section(title="Cross-reference: organ groups of the line", rows=sub.iloc[shown].reset_index(
+        drop=True), k=int(k), n_total=int(total), path=rel, xref=True, sid="X10L", source="converted",
+        note="" if o >= 0 else "no record")
 
 
 def section_x10(out: str, key: int, n: dict | None = None) -> S.Section:
-    """X10: organ_dd rows of drug-dose `key` (by log10_p, organ), or organ_groups rows of line `key`'s organ."""
-    if _called_for_line():
-        lines = _xread(out, f"{GT}/lines.parquet", ["line", "organ_code"])
-        oc = lines.loc[lines["line"].astype(np.int64) == int(key), "organ_code"]
-        o = int(oc.iloc[0]) if len(oc) else -1
-        rel = f"{GT}/organ_groups.parquet"
-        t = _xread(out, rel)
-        sub = t[t["organ"].astype(np.int64) == o].reset_index(drop=True) if o >= 0 else t.iloc[0:0]
-        shown, k, total = S.cap(np.arange(len(sub)), _n(n, "organs"))
-        return S.Section(title="Cross-reference: organ groups of the line", rows=sub.iloc[shown].reset_index(
-            drop=True), k=int(k), n_total=int(total), path=rel, xref=True, sid="X10", source="converted",
-            note="" if o >= 0 else "no record")
+    """X10: organ_dd rows of drug-dose `key` (by log10_p, organ)."""
     rel = f"{GT}/organ_dd.parquet"
     t = _xread(out, rel)
     sub = t[t["dd"].astype(np.int64) == int(key)].reset_index(drop=True)
@@ -202,4 +193,5 @@ def section_x10(out: str, key: int, n: dict | None = None) -> S.Section:
                      source="converted")
 
 
-SECTIONS = {"X4": section_x4, "X8": section_x8, "X9": section_x9, "X10": section_x10, "X11": section_x11}
+SECTIONS = {"X4": section_x4, "X8": section_x8, "X9": section_x9, "X10": section_x10, "X10L": section_x10l,
+            "X11": section_x11}

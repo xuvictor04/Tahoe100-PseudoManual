@@ -763,7 +763,7 @@ def view_rows(ctx):
     genes = [F.sym[x] for x in (gc, "NFE2L2") if x in F.sym]
     for col in genes:
         lines = V.dossier_section(F.out, "gene", col, 20)
-        heads = [ln for ln in lines if not ln.startswith("  ")]
+        heads = [ln for ln in lines if not ln.startswith(("  ", "Flags: "))]
         for h in heads:
             if not re.search(r"(all [\d,]+|[\d,]+ of [\d,]+)", h):
                 msgs.append(f"gene {col}: heading without k of N: {h[:80]}")
@@ -813,6 +813,108 @@ def _capped_name_file(V, F):
     if not len(big):
         msgs.append("no set with more than 5 genes in this run (capped gene list not exercised)")
     return msgs[:3]
+
+
+def view_blocks(ctx):
+    """Request vault--3 (b): comparisons_view.dossier_sections of blocks of 256 genes (one read of each file per
+    block) equals dossier_section of each key, for every gene of the fixture; for every drug-dose and every line the
+    same; the per-run index of the test tables lists every row once."""
+    import pyarrow.parquet as pq
+    F = _fix(ctx)
+    from tahoemap import comparisons_view as V
+    msgs = []
+    cols = sorted(F.genes["col"].astype(int).tolist())
+    t0 = time.time()
+    blk = {}
+    for i in range(0, len(cols), 256):
+        blk.update(V.dossier_sections(F.out, "gene", cols[i:i + 256], 20))
+    t1 = time.time()
+    n_bad = sum(1 for c in cols if V.dossier_section(F.out, "gene", c, 20) != blk.get(c))
+    t2 = time.time()
+    if n_bad:
+        msgs.append(f"{n_bad} of {len(cols)} genes: block text differs from the single-key text")
+    D, L = F.info["dims"]["D"], F.info["dims"]["L"]
+    for ent, ks in (("dd", list(range(D))), ("line", list(range(L)))):
+        b = V.dossier_sections(F.out, ent, ks, 20)
+        nb = sum(1 for k in ks if V.dossier_section(F.out, ent, k, 20) != b.get(k))
+        if nb:
+            msgs.append(f"{ent}: {nb} of {len(ks)} keys differ")
+    for kind in ("response", "baseline"):
+        idx = V._test_index(F.out, kind)
+        n = int(pq.ParquetFile(_p(F.out, f"{CM}/set_tests_{kind}.parquet")).metadata.num_rows)
+        if sorted(idx.tgt_pos.tolist()) != list(range(n)):
+            msgs.append(f"{kind}: the target index does not list every row once")
+    return not msgs, "; ".join(msgs[:4]) or (f"{len(cols)} genes in {-(-len(cols) // 256)} blocks equal to the "
+                                              f"single-key texts ({t1 - t0:.1f} s blocks, {t2 - t1:.1f} s single), "
+                                              f"{D} drug-doses, {L} lines")
+
+
+def view_flags_twins(ctx):
+    """Request vault--3 (a), (c): each shown C row whose test key (row position, or (cset, dd), (col, dd), dd) has
+    comparisons registry flags set is followed by the line 'Flags: <ids>' with exactly those ids (read here from the
+    masks with flags.read_set), the row line holds no flag text, and each corrected value of a row is followed by its
+    stored twins in parentheses."""
+    import pyarrow.parquet as pq
+    F = _fix(ctx)
+    M = _mods()
+    from tahoemap import comparisons_view as V
+    reg = M.flags.registry()
+    at = {}
+    for fid in sorted(reg):
+        e = reg[fid]
+        if e.stage != CM:
+            continue
+        kc = tuple(M.flags.key_columns(e.level))
+        df = M.flags.read_set(F.out, fid)
+        for t in zip(*[df[c].astype(np.int64).tolist() for c in kc]):
+            at.setdefault((kc, t), set()).add(fid)
+    msgs, n_rows, n_flag_lines = [], 0, 0
+    cols = sorted(F.genes["col"].astype(int).tolist())
+    blocks = {}
+    for i in range(0, len(cols), 256):
+        blocks.update(V.dossier_sections(F.out, "gene", cols[i:i + 256], 20))
+    ids_all = set(reg)
+    for c, lines in blocks.items():
+        for j, ln in enumerate(lines):
+            if not ln.startswith("  "):
+                continue
+            n_rows += 1
+            if any(fid in ln for fid in ids_all):
+                msgs.append(f"gene {c}: a flag id in a row line: {ln[:80]}")
+            if ln.startswith("  set ") and " | D " in ln and " | T " in ln:
+                if "T " in ln and "(unscaled " not in ln.split(" | T ")[1].split(" | ")[0]:
+                    msgs.append(f"gene {c}: T without its twins: {ln[:120]}")
+            if ln.startswith("  level of ") and "with response of" in ln and "(unadjusted " not in ln:
+                msgs.append(f"gene {c}: level-pair r without its twins: {ln[:120]}")
+    # the ids of the shown test rows against the masks: the rows read with their positions
+    for kind, ax in (("response", "cmp_resp_test"), ("baseline", "cmp_base_test"), ("level_pairs", "cmp_level_pair")):
+        rel = V.ROW_FILES[kind]
+        n = int(pq.ParquetFile(_p(F.out, rel)).metadata.num_rows)
+        pos = np.arange(0, n, max(1, n // 400))
+        df = V._read_at(F.out, rel, pos, V.ROW_COLS[kind])
+        got = V._row_flag_ids(F.out, kind, df)
+        for p_, g in zip(df["_pos"].tolist(), got):
+            want = at.get(((ax,), (int(p_),)), set())
+            if g != want:
+                msgs.append(f"{kind} row {p_}: ids {sorted(g)}, the masks {sorted(want)}")
+        n_flag_lines += sum(1 for g in got if g)
+    shown = sum(1 for lines in blocks.values() for ln in lines if ln.startswith("Flags: "))
+    D = F.info["dims"]["D"]
+    for dd in range(min(D, 40)):
+        for kind in ("cells", "selectivity", "level_dd"):
+            df, _N = V.dd_rows(F.out, dd, kind, 20)
+            got = V._row_flag_ids(F.out, kind, df)
+            for r, g in zip(df.to_dict("records"), got):
+                want = set()
+                for lv in V.ROW_LEVELS[kind]:
+                    want |= at.get((lv, tuple(int(r[c]) for c in lv)), set())
+                if g != want:
+                    msgs.append(f"{kind} dd {dd}: ids {sorted(g)}, the masks {sorted(want)}")
+    if not shown:
+        msgs.append("no Flags: line in any gene section of the fixture")
+    return not msgs, "; ".join(msgs[:5]) or (f"{n_rows} row lines without flag text, twins in parentheses; "
+                                              f"{shown} Flags: lines in the gene sections; sampled test rows with "
+                                              f"ids {n_flag_lines}, every id equal to the masks")
 
 
 def M_banned(text):
@@ -1404,7 +1506,7 @@ CHECKS = {
     "output_relations": output_relations, "correction_kinds": correction_kinds, "slot_shares": slot_shares,
     "n_arr_rows": n_arr_rows, "ref_ratio_used_lines": ref_ratio_used_lines,
     "test_groups_api": test_groups_api, "phase_memory": phase_memory, "no_large_memmap": no_large_memmap,
-    "row_groups_fixed": row_groups_fixed,
+    "row_groups_fixed": row_groups_fixed, "view_blocks": view_blocks, "view_flags_twins": view_flags_twins,
     "flags_inert_toy": flags_inert_toy, "legacy_without_direction": legacy_without_direction,
     "fixture_rows": fixture_rows,
 }

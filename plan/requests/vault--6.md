@@ -1,7 +1,7 @@
 FROM: vault
 TARGET FILE: tahoemap/surfaces.py
 OWNER PACKAGE: surfaces-base
-STATUS: open
+STATUS: applied in amend-r6
 ROUND: 6
 ITEM: R5 (ids of a row in its Flags column), brief 1 ("DO NOT HIDE INFO"; "rather alert"), review finding V-2 of
   plan/reviews/vault.md (P6 rows of the drug notes; G8 of the dossier and explorer)
@@ -24,4 +24,11 @@ TEST: test_surfaces_rules: for every shown P6 row and G8 row of the fixture, the
   cross-reference ids) equals the stored ids plus the registry ids at (dd, dd_b) / (col, gene_b) in both
   orientations (as test_vault::row_flags does for the vault's own tables); the vault drug notes then show them
   (test_vault::row_flags can add P6 once this is applied).
-ANSWER:
+ANSWER: applied in amend-r6 (the helper in surfaces, used by both readers of each section). tahoemap/surfaces.py:
+  `_level_ids` (the registry lookup of `_flag_column`, by key arrays) and `_pair_flag_column(sec, out, a, b, level)`:
+  Flags = the stored flag_ids joined with the registry ids at (a, b) and at (b, a) of the pair level; `_p6` (legacy:
+  also reads a stored flag_ids) at ("dd", "dd_b") with the note's dd and other_dd, `_g8` at ("col", "gene_b") with
+  the note's col and col_b. The converted readers of the fixture are in tahoemap/surface_parts/space.py: `p6` and `g8`
+  call the same helper. tests/test_surfaces_rules.py `pair_flags`: every shown P6 row of every drug-dose and the G8
+  rows of the tokens with a pair flag set (and the first 40 tokens): Flags = stored + registry ids in both
+  orientations (flags.read_set): PASS (P6 2,830 rows, G8 1,375 rows, 1,036 ids on the dev fixture).

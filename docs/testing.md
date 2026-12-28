@@ -129,6 +129,18 @@ or a span of a text with a text label rule; any other difference is a FAIL. Thre
   `info.rows.<file>` takes the status of the rows of that file when they are RULE or XREF_LABEL; the stamps are
   compared after the stage's files (request xref--8; control 37).
 
+Rules for the Markdown notes and canvases of stage vault (amend-r6, request vault--1; controls 38-41):
+
+- A file named by a label placeholder (`{gene}`, `{line}`, `{drug}`) is paired through every label field of its
+  entity (a line note is titled by cell_name), the part before a key suffix ` (col <n>)`, ` (drug <n>)`,
+  ` (line <n>)`, and each part of a `;` run of symbols (the parts sorted on both sides).
+- In a labels_mapped Markdown text, token ids (a column headed `token_id`, a line `token_id: <n>`) are mapped
+  through the token_id map (variant P permutes them); consecutive table rows of one gene_key tie group (a
+  `gene_key_tie_group` column, or a tie-group note `[[T<col>]]` in a `note` column) are compared as a multiset with
+  their col cells replaced by the group.
+- Canvas node and edge texts are normalised as labels_mapped text (`;` runs of symbols sorted, labels of tied tokens
+  replaced by their group) before the multiset compare.
+
 Inert modes (environment variables read by `tahoemap.flags` at each call) change only the flag layer; every unit
 that is not a flag must stay SAME, and the flag layer must change:
 

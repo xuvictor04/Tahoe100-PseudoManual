@@ -50,7 +50,7 @@ FILESPECS = [
         "first member): every member, then the sections of the first member"),
     _md("Drugs/{drug}.md", "one note per drug: D1, D2, per dose (heading 'Dose dd <dd>') P1-P7 and the comparisons, "
         "then X5-X7 and X10 per dose"),
-    _md("Cell lines/{line}.md", "one note per line: L1-L7, comparisons, X8-X10"),
+    _md("Cell lines/{line}.md", "one note per line: L1-L7, comparisons, X8, X9, X10L"),
     _md("Plates/*.md", "one note per plate: its tables/plates row, the 8 x 12 grid of slots (dd of the well), every "
         "well with reads_total, umi_total, the medians over genes of W2 and W1, flag ids, the plate-dose groups"),
     _md("Modules/*.md", "one note per module of graph/modules.parquet: its row, members per arm by member_order, "

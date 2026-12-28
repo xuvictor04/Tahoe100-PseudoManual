@@ -54,8 +54,8 @@ WARN, LEGACY, RETIRED, RETIRED_PENDING); the exit code is 1 when any check is FA
 example the browser checks without Playwright); LEGACY counts strict checks applied to code that is not converted
 yet. The synthetic data reuse the metadata rows of 94 drugs and 18 lines of Tahoe-100M
 (`tests/tahoe_meta_snapshot.py`), so the drug classes of the test outputs are `moa-broad` and `moa-fine` texts of
-that metadata (for example `inhibitor/antagonist`); classes of the suite lists appear only with `--with-suite-lists`,
-once the rule is in force (status below). The times of each command are in
+that metadata (for example `Glucocorticoid receptor agonist`, `inhibitor/antagonist`); classes of the suite lists
+appear only with `--with-suite-lists`, once the rule is in force (status below). The times of each command are in
 [testing.md](testing.md#1-commands-and-times).
 
 <!-- gen:stages suite-lists -->
@@ -88,26 +88,25 @@ Legacy scripts without a TEST dict, run by `tests/run_tests.py` as one block eac
 Legacy block files (block ids, owners and e1e107c lines: `tests/retire/blocks.tsv`; a retired block is replaced by the
 check its retire entry names):
 
-- `tests/checks.py`: 77 blocks (owners: core, explorer-data, harness, lookups, map, space, tables, validate-genotype,
+- `tests/checks.py`: 65 blocks (owners: core, explorer-data, harness, lookups, map, space, tables, validate-genotype,
   vault)
-- `tests/test_explorer.py`: 19 blocks (owners: explorer-data): `setup`, `t_exact_pooled`, `t_exact_lines`, `t_flags`,
-  `t_drug_effects`, `t_nl_counts`, `t_records`, `t_drug_pages`, `t_drivers`, `t_new_tables`, `t_docs`, `t_complete`,
-  `t_inventory`, `t_planted`, `t_determinism`, `t_sizes`, `t_memory`, `t_guard`, `t_options`
+- `tests/test_explorer.py`: 18 blocks (owners: explorer-data): `setup`, `t_exact_pooled`, `t_exact_lines`, `t_flags`,
+  `t_drug_effects`, `t_nl_counts`, `t_records`, `t_drug_pages`, `t_new_tables`, `t_docs`, `t_complete`, `t_inventory`,
+  `t_planted`, `t_determinism`, `t_sizes`, `t_memory`, `t_guard`, `t_options`
 - `tests/test_explorer_browser.py`: 17 blocks (owners: explorer-app): `t_modes`, `t_search`, `t_alias`, `t_routes`,
   `t_complete`, `t_downloads`, `t_filters`, `t_corr`, `t_mg53`, `t_moved`, `t_map`, `t_perline`, `t_pages`, `t_wave2`,
   `t_review`, `t_layout`, `t_timings`
 - `tests/test_export.py`: 14 blocks (owners: explorer-data): `basic`, `review_copy`, `too_large`, `refusals`, `force`,
   `with_effects`, `command_line`, `git_commit`, `explorer_export`, `results_readme_explorer`, `publish_end_to_end`,
   `publish_ps1_end_to_end`, `explorer_command_line`, `duplicate`
-- `tests/test_fix_back.py`: 15 blocks (owners: map, reference, tables, validate-genotype, vault, xref): `value_marks`,
-  `per_line_rise`, `dose_response_tier`, `class_plural`, `selective_lines`, `unknown_mechanism`, `report_words`,
-  `compara_progress`, `chembl_progress`, `pubchem_failed`, `f2`, `f1`, `map_page`, `report`, `tahoe_fallback`
-- `tests/test_surfaces.py`: 21 blocks (owners: explorer-data, lookups, map, validate-genotype, vault): `links_checks`,
-  `map_stamp_checks`, `map_base_checks`, `map_snippet_checks`, `map_line_checks`, `map_values_checks`,
-  `map_explorer_order_checks`, `validation_full_checks`, `map_direction_checks`, `map_panel_checks`,
-  `vault_paths_checks`, `vault_link_checks`, `vault_nosite_checks`, `vault_home_checks`, `query_checks`,
-  `vault_wave2_checks`, `lookup_wave2_checks`, `map_wave2_checks`, `lookup_wave3_checks`, `vault_wave3_checks`,
-  `map_wave3_checks`
+- `tests/test_fix_back.py`: 12 blocks (owners: map, reference, tables, vault, xref): `value_marks`, `per_line_rise`,
+  `dose_response_tier`, `selective_lines`, `unknown_mechanism`, `compara_progress`, `chembl_progress`, `pubchem_failed`,
+  `f2`, `f1`, `map_page`, `tahoe_fallback`
+- `tests/test_surfaces.py`: 20 blocks (owners: explorer-data, lookups, map, vault): `links_checks`, `map_stamp_checks`,
+  `map_base_checks`, `map_snippet_checks`, `map_line_checks`, `map_values_checks`, `map_explorer_order_checks`,
+  `map_direction_checks`, `map_panel_checks`, `vault_paths_checks`, `vault_link_checks`, `vault_nosite_checks`,
+  `vault_home_checks`, `query_checks`, `vault_wave2_checks`, `lookup_wave2_checks`, `map_wave2_checks`,
+  `lookup_wave3_checks`, `vault_wave3_checks`, `map_wave3_checks`
 - `tests/test_windows.py`: 13 blocks (owners: harness): `files`, `stream_build`, `pipeline_lock`, `git`, `links`,
   `signals`, `query`, `second_wave`, `https`, `explorer`, `docs`, `launcher_stop`, `real_os`
 <!-- /gen:test-commands -->
@@ -366,10 +365,10 @@ at once, and chunk sizes grow with `--memory-gb`; the notes of each estimate bel
 | reference | 1.27 | 0.21 (bound 0.57) | 0.08 | not measured | need() estimate; downloads cache 0.25 GB |
 | xref | 2.42 | 6.43 (bound 18.90) | 0.50 | not measured | need() estimate |
 | validate | 1.05 | 1.36 (bound 5.48) | 0.68 | not measured | need() estimate |
-| vault | 9.02 | 2.81 | 0.00 | not measured | need() estimate |
+| vault | 0.97 | 2.81 | 0.00 | not measured | need() estimate |
 | map | - | - | - | - | not estimated (legacy module) |
 | explorer | - | - | - | - | not estimated (legacy module) |
-| 12 estimated stages | 9.02 (largest) | 157.01 (sum; bound 190.46) | - | - | sum of the rows above |
+| 12 estimated stages | 2.42 (largest) | 157.01 (sum; bound 190.46) | - | - | sum of the rows above |
 
 Notes of the estimates (each stage's `need()` notes; counts that depend on the machine are evaluated for 4 CPUs and 15
 GB of physical memory, `--memory-gb` default 12; "here" in a note means that machine):

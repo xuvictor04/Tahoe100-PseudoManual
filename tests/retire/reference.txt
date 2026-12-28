@@ -7,7 +7,4 @@ test_fix_back::tahoe_fallback	test_reference::metadata_absent	-	TESTS-117, VALID
 # reference/drug_classes.parquet holds no row by default from round 3 (classes from xref with the option)
 checks::(g) translation inhibitor: the drug-dose token, 'rise under a translation inhibitor' on its rising rows only, caveats never change clean	test_xref::suite_classes_fixture	xref	REFERENCE-XREF-N05, VALIDATE-REFERENCE-110
 checks::the translation inhibitor's drug note shows its class line with the source, and both annotations	test_xref::suite_classes_fixture	xref	REFERENCE-XREF-N05, VALIDATE-REFERENCE-110
-checks::sections 1 and 9: the translation-inhibitor caveat words and the raisers without translation inhibitors	test_xref::suite_classes_fixture	validate-genotype	REFERENCE-XREF-N05, VALIDATE-REFERENCE-110
-checks::(a) the HDAC module is named by its driving class (HDAC inhibitors), not by Carbamazepine (Tahoe calls it an HDAC inhibitor; ChEMBL does not)	test_xref::suite_classes_fixture	validate-genotype	REFERENCE-XREF-N05, VALIDATE-REFERENCE-110
-checks::report: sections 1-10 then Caveats and Files; section 3 by Tahoe and by ChEMBL classes	test_xref::suite_classes_fixture	validate-genotype	REFERENCE-XREF-N05, VALIDATE-REFERENCE-110
 test_fix_back::f1	test_xref::translation_flags	xref	REFERENCE-XREF-N05, VALIDATE-REFERENCE-110

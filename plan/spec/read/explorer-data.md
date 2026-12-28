@@ -2306,7 +2306,7 @@ REVIEW-DATA-DOCS-99, -108); the dd kind renders D1 (its drug), the D2 row of the
 | L7 | Components, by line_response_vectors[line, j] | j, value, component_line_rank[line, j]: first n descending and ascending of K | value, j | K; `embed/line_response_vectors.npy` |
 | X8 | Cross-reference: genotype records | xref/genotype/lines row (recorded, n_records, n_genes_recorded, organ, n_organ_texts) and records.parquet rows of the line as stored; a line without a record prints `no record` | as stored | n_records |
 | X9 | Cross-reference: genotype definitions and units of the line | xref/genotype/definitions rows and units rows with the line in `alt_lines` or `cmp_lines` (geno_unit, unit_class, n_alt, n_cmp, testable, side of the line, `n_q_lt_<kind>`, `n_q_lt_<kind>_strat`); per unit the first n["units"] `response/` rows by log10_q ascending, then col (col, D, D_uncorrected, T, T_unscaled, log10_p, log10_q), k of N (COMPLETENESS-3; LOOKUPS-EXPLORER-202) | geno_unit; rows log10_q asc, col | units of the line; G per unit; `xref/genotype/units.parquet`, `xref/genotype/response/` |
-| X10 | Cross-reference: organ groups of the line | xref/genotype/organ_groups rows of the line's organ (group_kind, group, organ, counts, chi2, log10_p_chi2 as stored) | as stored | rows; `xref/genotype/organ_groups.parquet` |
+| X10L | Cross-reference: organ groups of the line | xref/genotype/organ_groups rows of the line's organ (group_kind, group, organ, counts, chi2, log10_p_chi2 as stored) | as stored | rows; `xref/genotype/organ_groups.parquet` |
 | C | Comparisons | `CV.dossier_section(out, "line", line, n)` | CV | CV |
 
 ### 2.5 Memory, time, Windows

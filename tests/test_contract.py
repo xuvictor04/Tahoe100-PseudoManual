@@ -2498,6 +2498,71 @@ def _launcher_text_hits():
     return [f"tahoe: {sorted(set(hits))}"] if hits else []
 
 
+_XREF_ELEM = r"<(?P<tag>[a-zA-Z0-9]+)\b[^>]*\bclass=\"[^\"]*\btm-xref\b[^\"]*\"[^>]*>.*?</(?P=tag)>"
+
+
+def xref_cut(text, kind, marks=()):
+    """The text of a text-kind output without its cross-reference spans, as tests/compare_outputs._cut cuts them
+    (1.6 part (a): xref values are quoted as stored; 5.6.4; request vault--2): the FileSpec's xref_text_marks
+    (regexes), for html the elements of class `tm-xref`, for md / txt the lines starting `Cross-reference:` and the
+    table columns whose header starts `Xref`. Every other line stays."""
+    for rx in marks or ():
+        text = re.sub(rx, "\x00", text)
+    if kind == "html":
+        text = re.sub(_XREF_ELEM, "\x00", text, flags=re.S)
+    if kind in ("md", "txt", "console"):
+        text = re.sub(r"(?m)^Cross-reference:.*$", "\x00", text)
+        lines = text.split("\n")
+        keep, drop = [], None
+        for i, ln in enumerate(lines):
+            if ln.lstrip().startswith("|"):
+                cells = ln.strip().strip("|").split("|")
+                nxt = lines[i + 1] if i + 1 < len(lines) else ""
+                if drop is None and re.match(r"^\s*\|?\s*:?-{2,}", nxt or ""):
+                    drop = [j for j, c in enumerate(cells) if c.strip().startswith("Xref")]
+                if drop:
+                    ln = "|" + "|".join(c for j, c in enumerate(cells) if j not in drop) + "|"
+            else:
+                drop = None
+            keep.append(ln)
+        text = "\n".join(keep)
+    return text
+
+
+def c_numeric_clean_xref_marks():
+    """Request vault--2: the cut numeric_clean makes in text outputs (xref_cut) on toy texts: a banned word in an
+    `Xref` column, a `Cross-reference:` line, a tm-xref element or a FileSpec mark is not scanned; the same word in
+    any other line or column is; the cut equals tests/compare_outputs._cut with the xref marks where that exists."""
+    word = "activated" if a5_hits("activated") else sorted(common.BANNED_WORDS)[0]
+    md = (f"# Note\n\n| dd | z | Xref moa | Xref target |\n|---|---|---|---|\n| 1 | 0.5 | {word} text | X |\n\n"
+          f"Cross-reference: annotation {word}\n\nQUOTE<<{word}>>\n")
+    html = f"<p>z 0.5</p><span class=\"tm-xref\">{word}</span>"
+    marks = (r"QUOTE<<[^>]*>>",)
+    probs = []
+    for kind, text in (("md", md), ("html", html)):
+        if a5_hits(xref_cut(text, kind, marks)):
+            probs.append(f"{kind}: hit inside the marks {a5_hits(xref_cut(text, kind, marks))}")
+    for kind, text in (("md", md + f"\nline {word}\n"), ("md", md.replace("| 0.5 |", f"| {word} |")),
+                       ("html", html + f"<p>{word}</p>")):
+        if not a5_hits(xref_cut(text, kind, marks)):
+            probs.append(f"{kind}: no hit outside the marks")
+    co = _compare_outputs()
+    n_eq = 0
+    if co is not None and hasattr(co, "_cut"):
+        for kind, text in (("md", md), ("html", html)):
+            ref, _ = co._cut(text, marks, "Cross-reference:" if kind == "md" else "",
+                             "tm-xref" if kind == "html" else "", "Xref" if kind == "md" else "")
+            mine = xref_cut(text, kind, marks)
+            if a5_hits(ref) != a5_hits(mine) or ref.replace("\x00", "").split() != mine.replace("\x00", "").split():
+                probs.append(f"{kind}: the cut differs from compare_outputs._cut")
+            else:
+                n_eq += 1
+    if probs:
+        return "FAIL", "; ".join(probs)
+    return "PASS", (f"toy md and html: '{word}' not scanned inside Xref columns, Cross-reference: lines, tm-xref "
+                    f"elements and FileSpec marks, scanned outside (3 texts); {n_eq} cuts equal to compare_outputs")
+
+
 def c_numeric_clean(out=None):
     idents = source_identifiers()
     sch = schema.load()
@@ -2549,7 +2614,9 @@ def c_numeric_clean(out=None):
                             (legacy if legacy_stamp else probs).append(where)
             elif spec.kind in schema.TEXT_KINDS and spec.columns and spec.columns[0].role not in SCAN_SKIP_ROLES:
                 with open(p, encoding="utf-8", errors="replace") as fh:
-                    hits = a5_hits(fh.read(), idents)
+                    # xref spans (the FileSpec's marks, the fixed marks of its kind) are quoted source text, like
+                    # the xref-role columns they come from (1.6 (a); request vault--2)
+                    hits = a5_hits(xref_cut(fh.read(), spec.kind, getattr(spec, "xref_text_marks", ())), idents)
                 if hits:
                     probs.append(f"{rel}: {hits}")
             elif spec.kind in ("parquet", "csv"):
@@ -3524,7 +3591,7 @@ STATIC_CHECKS = (
     ("flags_random_blocks", c_flags_random_blocks), ("in_use_text", c_in_use_text),
     ("numeric_clean:code", c_numeric_clean), ("preflight_peak", c_preflight_peak), ("bh_memory", c_bh_memory),
     ("lists_off_on:code", c_lists_code), ("runner_items", c_runner_items), ("retire_entries", c_retire_entries),
-    ("parquet_batches", c_parquet_batches),
+    ("parquet_batches", c_parquet_batches), ("numeric_clean:xref_marks", c_numeric_clean_xref_marks),
 )
 OUTPUT_CHECKS = (
     ("schema_complete", c_schema_complete), ("twins", c_twins), ("keys:output", c_keys_output),

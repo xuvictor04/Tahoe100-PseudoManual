@@ -730,15 +730,17 @@ def section_lines(ctx, sec, level=2, link=True) -> list[str]:
 
 
 def xref_lines(sec, level=2) -> list[str]:
-    """A cross-reference block (R1): heading, 'Cross-reference: <source> (<n> fields)', a table headed Xref."""
+    """A cross-reference block (R1): heading, 'Cross-reference: <source> (<n> fields)', a table headed Xref, and its
+    k of N line marked 'Cross-reference: ' too (the count of cross-reference rows is part of the cross-reference;
+    contract 5.6.4)."""
     head = "#" * level
     lines = [f"{head} {sec.suite or sec.title}"]
     if sec.absent:
-        lines.append(S._kn_line(sec))
+        lines.append("Cross-reference: " + S._kn_line(sec))
     else:
         lines.append(f"Cross-reference: {sec.path or '-'} ({len(sec.rows.columns)} fields)")
         lines += _md_table(sec.rows, xref=True)
-        lines.append(S._kn_line(sec))
+        lines.append("Cross-reference: " + S._kn_line(sec))
     if sec.note:
         lines.append(f"Cross-reference: {sec.note}")
     lines.append("")
@@ -953,7 +955,7 @@ class Vault:
             xr += S._run("X8", S._xref_absent("X8", "Cross-reference: genotype records", "validate"), self.out, ln, n)
             xr += S._run("X9", S._xref_absent("X9", "Cross-reference: genotype definitions and units of the line",
                                               "validate"), self.out, ln, n)
-            xr += S._run("X10", S._xref_absent("X10", "Cross-reference: organ groups of the line", "validate"),
+            xr += S._run("X10L", S._xref_absent("X10L", "Cross-reference: organ groups of the line", "validate"),
                          self.out, ln, n)
             uniq = ctx.lines.loc[:, ~ctx.lines.columns.duplicated()]      # surfaces._lines can repeat a label column
             row = uniq.iloc[i]
@@ -1714,8 +1716,9 @@ class GeneNotes:
         res = {}
         for c, lines in fn(self.out, "gene", list(cols), self.v.n["comparisons"]).items():
             lines = [str(x) for x in lines]
-            sec = S.Section(title="Comparisons", rows=pd.DataFrame({"line": lines}), k=len(lines),
-                            n_total=len(lines), path=None, sid="C")
+            k = S.comparisons_lines_count(lines)
+            sec = S.Section(title="Comparisons", rows=pd.DataFrame({"line": lines}), k=k, n_total=k, path=None,
+                            sid="C")
             sec.source = S.source(self.out, "C")
             res[int(c)] = sec
         return res
@@ -2533,16 +2536,33 @@ LEVEL_PAIRS_REAL = 18.4e6        # rows of level_pairs at REAL_DIMS (40-comparis
 TEST_ROWS_PER_PAIR = 0.97        # response + baseline test rows per level_pairs row (the fixture and G 6,128)
 
 
+CV_BLOCK_GB = 0.02               # comparisons_view.dossier_sections per block of genes, above its index (vault--3)
+CV_INDEX_ROW_B = 8               # its per-run index: int32 target and int32 position per test row
+CV_INDEX_BUILD_ROW_B = 16        # while one table's index is built: its cset and target columns and the argsort
+
+
 def _comparisons_hold(out, G) -> float:
-    """GB held by one comparisons section of a gene note: comparisons_view.dossier_section reads the target columns
-    of the response and baseline test tables and scans level_pairs whole per call (request vault--3), measured
-    0.21 GB at G 1,222 and 0.57 GB at G 6,128; 0.02 GB once comparisons_view offers dossier_sections (keyed reads)."""
+    """GB held by the comparisons sections of the gene notes. With comparisons_view.dossier_sections (request
+    vault--3): CV_BLOCK_GB per block plus the per-run index of the response and baseline test tables (8 B per row
+    kept, 16 B per row of the larger table while it is built). Without it: dossier_section reads the target columns
+    of the test tables and scans level_pairs whole per call, measured 0.21 GB at G 1,222 and 0.57 GB at G 6,128."""
     try:
         import importlib
-        if hasattr(importlib.import_module("tahoemap.comparisons_view"), "dossier_sections"):
-            return 0.02
+        block = hasattr(importlib.import_module("tahoemap.comparisons_view"), "dossier_sections")
     except ImportError:
         return 0.0
+    if block:
+        rows = []
+        if out:
+            try:
+                rows = [pq.ParquetFile(os.path.join(out, "comparisons", f)).metadata.num_rows
+                        for f in ("set_tests_response.parquet", "set_tests_baseline.parquet")]
+            except (OSError, ValueError):
+                rows = []
+        if not rows:
+            per = TEST_ROWS_PER_PAIR * LEVEL_PAIRS_REAL * G / 62713 / 2
+            rows = [per, per]
+        return CV_BLOCK_GB + (CV_INDEX_ROW_B * sum(rows) + CV_INDEX_BUILD_ROW_B * max(rows)) / 1e9
     lp = tests = None
     if out:
         try:

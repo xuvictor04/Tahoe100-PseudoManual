@@ -201,7 +201,7 @@ Numeric parameters (module constants of `tahoemap/comparisons.py`, registered as
 | `LEVEL_PAIR_BLOCK` | 50,000 | pairs | directed pairs per compute block |
 | `LEVEL_GENE_BLOCK` | 256 | genes | genes per compute block of level_dd |
 | `ROW_GROUP_GENES` | 256 | genes | genes per row group of `level_pairs.parquet` |
-| `ROW_GROUP_ROWS` | 1,048,576 | rows | most rows per row group of the set-test tables (whole sets per row group) |
+| `ROW_GROUP_ROWS` | 250,000 | rows | most rows per row group of the set-test tables (whole sets per row group; 1,048,576 before request vault--3) |
 | `THREADS` | 4 | threads | workers over compute units |
 
 `Q_CUT` (0.10) is core's parameter, read as `atlas_core.Q_CUT`; comparisons uses it only to count tests and to define

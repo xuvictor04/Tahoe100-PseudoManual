@@ -426,36 +426,6 @@ def t_drug_pages(c):
             f"{unit}" + (f"; {bad_dir[:4]} {bad_ctl[:4]}" if bad_dir or bad_ctl else ""))
 
 
-def t_drivers(c):
-    """core.js `drivers`: one row per (line, recorded-variant gene) with every variant type of the gene ('; '-joined)
-    and every protein change of the gene, so no change is shown under a type the source does not tie it to."""
-    import re
-    t = c.core[2]["drivers"]
-    ln = c.S.df("tables/lines.parquet")
-    bad, n = [], 0
-    for li, (drv, chg) in enumerate(zip(ln["drivers"].fillna("").astype(str), ln["driver_changes"].fillna("")
-                                        .astype(str))):
-        types, changes = {}, {}
-        for it in (x for x in drv.split("; ") if x):
-            m = re.match(r"^(.+?)\((.*)\)$", it)
-            g, ty = (m.group(1), m.group(2)) if m else (it, "")
-            types.setdefault(g, [])
-            if ty and ty not in types[g]:
-                types[g].append(ty)
-        for it in (x for x in chg.split("; ") if x):
-            g, _, ch = it.partition(" ")
-            types.setdefault(g, [])
-            changes.setdefault(g, []).append(ch)
-        sub = t[t["line"] == li]
-        n += len(sub)
-        got = {g: (ty, ch) for g, ty, ch in zip(sub["gene"], sub["type"], sub["change"])}
-        want = {g: ("; ".join(types[g]), "; ".join(changes.get(g, []))) for g in types}
-        if len(sub) != len(set(sub["gene"])) or got != want:
-            bad.append((li, sorted(set(got.items()) ^ set(want.items()))[:2]))
-    return not bad, (f"{n} driver rows, one per (line, gene), each with all its types and changes"
-                     + (f"; wrong: {bad[:3]}" if bad else ""))
-
-
 NEW_TABLES = {"tables/drug_line_response.parquet": [("drug", "dlr"), ("line", "dlr")],
               "embed/drug_similarity.parquet": [("drug", "sim")],
               "direction/selectivity.parquet": [("drug", "sel")],
@@ -897,7 +867,6 @@ CHECKS = [("1 exact: pooled values in g/ and p/", t_exact_pooled), ("1 exact: pe
           ("2 flags: every (drug-dose, gene) string", t_flags), ("2 flags: every drug_effects row", t_drug_effects),
           ("2 flags: nl and line_effects counts", t_nl_counts), ("3 records equal their sources", t_records),
           ("3 drug pages: arrows by salt base, control sets by whole name", t_drug_pages),
-          ("3 drivers: one row per line and gene", t_drivers),
           ("3 new tables counted row for row", t_new_tables), ("3 every shown column documented", t_docs),
           ("4 completeness: stamp row counts", t_complete), ("4 completeness: INVENTORY covers OUT", t_inventory),
           ("5 planted answers", t_planted), ("6 determinism", t_determinism), ("7 sizes and limits", t_sizes),

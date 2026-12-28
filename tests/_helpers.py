@@ -34,10 +34,7 @@ if REPO not in sys.path:
 
 STATUSES = ("PASS", "FAIL", "SKIP", "WARN", "LEGACY", "RETIRED", "RETIRED_PENDING")
 # block id -> reason: the only blocks whose "warn" becomes WARN (80-harness-docs 1.1; every other warn is a FAIL)
-NON_REQUIRED_WARN = {
-    "checks::(c) the ribosome-biogenesis module: 'lowered by' an mTOR class (>= 3 of the 5)":
-        "planted effect below the bound at seed 0; e1e107c baseline",
-}
+NON_REQUIRED_WARN = {}       # the last entry (checks::(c) ...) deleted with its block (request validate-genotype--2)
 REQUIRED = ("land", "integration", "none")
 PLATFORMS = ("any", "windows", "posix")
 

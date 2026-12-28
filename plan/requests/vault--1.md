@@ -1,7 +1,7 @@
 FROM: vault
 TARGET FILE: tests/compare_outputs.py
 OWNER PACKAGE: harness
-STATUS: open
+STATUS: applied in amend-r6
 ROUND: 6
 ITEM: contract 5.6.2 steps 1, 3 and 6 for text kinds; 5.7 variants R, N, K, P; 70-surfaces 3.2, 3.4 (note titles
   from labels), R17 (tie-group notes)
@@ -29,4 +29,17 @@ CHANGE: three changes for the Markdown notes of stage vault (and the later surfa
       node of a token whose symbol is a ';'-joined run, mapped in another part order).
 TEST: `python3 tests/test_invariance.py --to vault --variants R,N,K,P`: no MISSING_* unit for `vault/Cell lines/*.md`
   and no DIFF in `vault/Genes/**` lines holding token ids; test_harness negative controls for (a)-(c) on toy texts.
-ANSWER:
+ANSWER: applied in amend-r6. tests/compare_outputs.py: (a) `_placeholder_value` / `_map_rel(ctx, mm, rel,
+  side)`: a placeholder value is looked up in every label-field map of its entity (LABEL_FIELDS, PLACEHOLDER_FIELD
+  first), a value ending in a key suffix ' (col|drug|line|dd|plate|module <n>)' by the part before it, a ';' run part
+  by part; the parts of a ';' run are sorted on both sides (the key of the base file too). (b) `_map_token_ids`: in
+  invariance mode, labels_mapped md text: the cells of table columns headed token_id (or 'Xref token_id') and the
+  lines 'token_id: <n>' mapped through the token_id inverse map. (c) `_tie_rows`: consecutive table rows sharing one
+  non-negative gene_key_tie_group value (or, in a table with a `note` column, one tie-group note [[T<col>]]) compared
+  as a multiset, their col / 'Xref col' cells replaced by the group (both sides). (d) `_compare_canvas`: node and edge
+  texts normalised as labels_mapped text (text_map, norm_runs, tie labels). tests/test_harness.py controls 38-41
+  (`vault_text_controls`, 12 cases); with the compare_outputs of finalized 7 of them are wrong. docs/testing.md states
+  the rules. Found by this step's invariance run R and fixed with it (owners vault and harness): an xref section with
+  rows in one run and none in the other left empty '||' table lines and its count line outside the marks;
+  `tahoemap/vault.py` `xref_lines` prints the count line as 'Cross-reference: <k of N>' and `_md_columns` removes a
+  table whose every column is cut (control 42). Invariance to vault: plan/deliveries/amendments.md (amend-r6).

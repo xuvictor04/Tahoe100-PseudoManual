@@ -72,7 +72,8 @@ line (line_sections; key line):
                                                                                        components: 5; N = K
        Tokens of component j  embed/gene_vectors column j (+ component_gene_rank;      value desc and asc, col;
        (each j shown)         legacy: the tokens of embed/included_cols)               components: 5; N = tokens
-  X8-X10                      xref/genotype (validate)                                 records: 12; units: 12
+  X8-X10L                     xref/genotype (validate); X10L: the organ groups of the   records: 12; units: 12;
+                              line (X10 is the drug-dose's section)                    organs: 12
   C    Comparisons            comparisons_view.dossier_section                         CV order; comparisons: 20
 """
 from __future__ import annotations
@@ -123,7 +124,7 @@ SECTION_STAGE = {"G1": "effects", "G2": "tables", "G3": "tables", "G4": "tables"
                  "P7": "tables", "L1": "tables", "L2": "tables", "L3": "tables", "L4": "tables", "L5": "tables",
                  "L6": "tables", "L7": "embed", "X1": "reference", "X2": "xref", "X3": "xref", "X4": "validate",
                  "X5": "xref", "X6": "xref", "X7": "xref", "X8": "validate", "X9": "validate", "X10": "validate",
-                 "X11": "validate", "C": "comparisons"}
+                 "X10L": "validate", "X11": "validate", "C": "comparisons"}
 
 
 def __getattr__(name):
@@ -227,6 +228,37 @@ def check_inputs(out, rel, columns) -> None:
         st = stage_of(rel) or "?"
         stamp = common.read_stamp(out, st) or {}
         raise InputError(f"{rel} has no column {miss[0]}: {st} version {stamp.get('version', '?')}; rerun {st}")
+
+
+def with_twins(columns, rel, out=None) -> tuple:
+    """`columns` with each column's declared twins (the columns of the FileSpec of `rel` whose twin_of names it, in
+    FileSpec order) right after it (D1, R9: the twin in the next column; request vault--7). A twin listed in `columns`
+    is moved after its value; with `out`, a twin the file does not hold is left out (an older output)."""
+    try:
+        spec_cols = schema.spec(rel).columns
+    except Exception:  # noqa: BLE001 - a file without a FileSpec: no declared twins
+        return tuple(columns)
+    have = None
+    if out is not None and _exists(out, rel):
+        try:
+            have = set(_columns_of(_abs(out, rel)))
+        except Exception:  # noqa: BLE001 - an unreadable file: check_inputs / _table report it
+            have = None
+    tw = {}
+    for c in spec_cols:
+        if c.twin_of and (have is None or c.name in have):
+            tw.setdefault(c.twin_of, []).append(c.name)
+    listed = set(columns)
+    placed = {t for v in columns for t in tw.get(v, ())}
+    res = []
+    for c in columns:
+        if c in res or (c in placed and c not in tw):
+            continue
+        res.append(c)
+        for t in tw.get(c, ()):
+            if t not in res:
+                res.append(t)
+    return tuple(res + [c for c in columns if c in listed and c not in res])
 
 
 def _table(out, rel, need=(), want=(), key=None, key_vals=None):
@@ -406,16 +438,57 @@ def source(out, unit) -> str:
     return "legacy"
 
 
+PLATE_OPTIONS = ("exclude_plates", "unreliable_plates")   # option keys whose values name plates by label
+
+
+def _plate_keys_value(val, plate_of):
+    """An option value naming plates (comma-separated labels or a list), each label replaced by 'plate:<index>' of the
+    plate key table (exact label, else case-insensitive, as the effects stage resolves it), sorted; a label no plate
+    has stays as written; '', 'none', 'no' give []. Other values unchanged."""
+    if isinstance(val, str):
+        names = [x.strip() for x in val.split(",") if x.strip()]
+    elif isinstance(val, (list, tuple)):
+        names = [str(x).strip() for x in val if str(x).strip()]
+    else:
+        return val
+    if [n.lower() for n in names] in (["none"], ["no"]):
+        return []
+    low = {k.lower(): v for k, v in plate_of.items()}
+    res = []
+    for n in names:
+        i = plate_of.get(n, low.get(n.lower()))
+        res.append(f"plate:{i}" if i is not None else n)
+    return sorted(set(res))
+
+
+def _label_free_options(options, plate_of):
+    """The stamp's options with the plate labels of PLATE_OPTIONS replaced by plate keys (request vault--5)."""
+    if not isinstance(options, dict) or not any(k in options for k in PLATE_OPTIONS):
+        return options
+    return {k: (_plate_keys_value(v, plate_of) if k in PLATE_OPTIONS else v) for k, v in options.items()}
+
+
 def run_id(out) -> str:
     """sha256 of the sorted (stage, version, contract, options) of the stamps and the data_digest columns of the
-    gene and drug-dose key tables, first 16 hex characters (R13)."""
+    gene and drug-dose key tables, first 16 hex characters (R13). The plate labels an option names (--exclude-plates
+    and its legacy alias) are replaced by plate keys first, so the id is label-free (A1, A6; request vault--5)."""
     recs = []
+    plate_of = None
     d = os.path.join(out, "stages")
     if os.path.isdir(d):
         for f in sorted(os.listdir(d)):
             if f.endswith(".json"):
                 st = read_json_strict(os.path.join(d, f))
-                recs.append([st.get("stage"), st.get("version"), st.get("contract"), st.get("options")])
+                opts = st.get("options")
+                if isinstance(opts, dict) and any(k in opts for k in PLATE_OPTIONS):
+                    if plate_of is None:
+                        try:
+                            pl = keys.read(out, "plate", ["plate", "plate_label"])
+                            plate_of = dict(zip(pl["plate_label"].astype(str), pl["plate"].astype(int)))
+                        except keys.KeysMissing:
+                            plate_of = {}
+                    opts = _label_free_options(opts, plate_of)
+                recs.append([st.get("stage"), st.get("version"), st.get("contract"), opts])
     recs.sort(key=lambda r: json.dumps(r, sort_keys=True, default=str))
     h = hashlib.sha256(json.dumps(recs, sort_keys=True, default=str).encode("utf-8"))
     for ent in ("gene", "dd"):
@@ -839,52 +912,88 @@ def _flag_unit(out, fid):
     return (rec if _exists(out, rec) else None), (dense if _exists(out, dense) else None)
 
 
-def _flag_column(sec: Section, out, level):
-    """Column `Flags` (last): per row the ids of every registry flag whose level's key columns are the row's keys
-    `level` and whose file exists, joined with the row's stored `flag_ids` when the table has them."""
-    df = sec.rows
-    level = tuple(level)
+def _stored_ids(df) -> list[set]:
+    """Per row the ids of a stored `flag_ids` column (empty sets without one)."""
     ids = [set() for _ in range(len(df))]
     if "flag_ids" in df.columns:
         for i, v in enumerate(df["flag_ids"].astype(object).to_numpy()):
             if isinstance(v, str) and v:
                 ids[i] |= {x.strip() for x in re.split(r"[;,]", v) if x.strip()}
-        df = df.drop(columns=["flag_ids"])
-    if len(df) and all(c in df.columns for c in level):
+    return ids
+
+
+def _level_ids(out, level, kv_of: dict, n: int, ids: list) -> None:
+    """Adds to ids[i] the id of every registry flag whose level's key columns are the names `level` (any order) and
+    whose file exists in `out`, set at row i's keys kv_of[<key column>][i] (int arrays; -1 or NaN: no key)."""
+    level = tuple(level)
+    if not n:
+        return
+    try:
+        reg = flags.registry()
+    except Exception:  # noqa: BLE001 - an unreadable registry shows no ids; test_contract reports it
+        reg = {}
+    for fid in sorted(reg):
+        e = reg[fid]
         try:
-            reg = flags.registry()
-        except Exception:  # noqa: BLE001 - an unreadable registry shows no ids; test_contract reports it
-            reg = {}
-        for fid in sorted(reg):
-            e = reg[fid]
-            try:
-                kc = tuple(flags.key_columns(e.level))
-            except Exception:  # noqa: BLE001
-                continue
-            if set(kc) != set(level) or len(kc) != len(level):
-                continue
-            try:
-                rec, dense = _flag_unit(out, fid)
-            except Exception:  # noqa: BLE001 - a flag of a stage without a folder in this output
-                continue
-            kv = [pd.to_numeric(df[c], errors="coerce").fillna(-1).astype(np.int64).to_numpy() for c in kc]
-            if rec is not None:
-                s = pd.read_parquet(_abs(out, rec), columns=list(kc))
-                have = set(map(tuple, s[list(kc)].astype(np.int64).to_numpy().tolist()))
-                hit = np.array([tuple(int(x[i]) for x in kv) in have for i in range(len(df))], dtype=bool)
-            elif dense is not None:
-                ok = np.all([x >= 0 for x in kv], axis=0)
-                hit = np.zeros(len(df), dtype=bool)
-                if ok.any():
-                    hit[ok] = _array_points(out, dense, [x[ok] for x in kv]).astype(bool)
-            else:
-                continue
-            for i in np.flatnonzero(hit):
-                ids[i].add(fid)
-    df = df.copy()
+            kc = tuple(flags.key_columns(e.level))
+        except Exception:  # noqa: BLE001
+            continue
+        if set(kc) != set(level) or len(kc) != len(level):
+            continue
+        try:
+            rec, dense = _flag_unit(out, fid)
+        except Exception:  # noqa: BLE001 - a flag of a stage without a folder in this output
+            continue
+        kv = [pd.to_numeric(pd.Series(kv_of[c]), errors="coerce").fillna(-1).astype(np.int64).to_numpy() for c in kc]
+        if rec is not None:
+            s = pd.read_parquet(_abs(out, rec), columns=list(kc))
+            have = set(map(tuple, s[list(kc)].astype(np.int64).to_numpy().tolist()))
+            hit = np.array([tuple(int(x[i]) for x in kv) in have for i in range(n)], dtype=bool)
+        elif dense is not None:
+            ok = np.all([x >= 0 for x in kv], axis=0)
+            hit = np.zeros(n, dtype=bool)
+            if ok.any():
+                hit[ok] = _array_points(out, dense, [x[ok] for x in kv]).astype(bool)
+        else:
+            continue
+        for i in np.flatnonzero(hit):
+            ids[i].add(fid)
+
+
+def _set_flags(sec: Section, df, ids) -> None:
+    df = df.drop(columns=["flag_ids"], errors="ignore").copy()
     df["Flags"] = [flag_cell(";".join(s)) for s in ids]
     sec.rows = df
     sec.flag_ids = frozenset(sec.flag_ids | {x for s in ids for x in s})
+
+
+def _flag_column(sec: Section, out, level):
+    """Column `Flags` (last): per row the ids of every registry flag whose level's key columns are the row's keys
+    `level` and whose file exists, joined with the row's stored `flag_ids` when the table has them."""
+    df = sec.rows
+    level = tuple(level)
+    ids = _stored_ids(df)
+    if len(df) and all(c in df.columns for c in level):
+        _level_ids(out, level, {c: df[c].to_numpy() for c in level}, len(df), ids)
+    _set_flags(sec, df, ids)
+
+
+def _pair_flag_column(sec: Section, out, a, b, level):
+    """Column `Flags` (last) of a table of pairs: per row its stored `flag_ids` joined with the ids of every registry
+    flag of the pair level whose key columns are `level` (k0, k1), set at (a, b) or at (b, a): a pair row shows the
+    ids of both orientations (R5; request vault--6). `a`, `b`: a column name of the rows or one key for every row."""
+    df = sec.rows
+    n = len(df)
+    ids = _stored_ids(df)
+
+    def _keys(x):
+        return df[x].to_numpy() if isinstance(x, str) else np.full(n, int(x), dtype=np.int64)
+    if n:
+        va, vb = _keys(a), _keys(b)
+        k0, k1 = level
+        _level_ids(out, level, {k0: va, k1: vb}, n, ids)
+        _level_ids(out, level, {k0: vb, k1: va}, n, ids)
+    _set_flags(sec, df, ids)
 
 
 def flag_legend(ids, out) -> list[str]:
@@ -1409,8 +1518,7 @@ def _g8(out, col, n):
     note += ("; " if note else "") + _relations_null(out, info)
     sec = Section(title="Partners, by relations rank (abs_cos descending, col_b)", rows=rows, k=k, n_total=N,
                   path=rel, note=note)
-    if "flag_ids" in sec.rows.columns:
-        _flag_column(sec, out, ("col", "col_b"))
+    _pair_flag_column(sec, out, col, "col_b", ("col", "gene_b"))     # the gene-pair level (request vault--6)
     return sec
 
 
@@ -1578,13 +1686,19 @@ def comparisons_section(out, entity, key, n) -> list[str]:
     return [str(x) for x in (res if isinstance(res, (list, tuple)) else str(res).splitlines())]
 
 
+def comparisons_lines_count(lines) -> int:
+    """The k (and N) of a comparisons section: its lines without the `Flags:` lines under the rows (those are the
+    flag layer, R5: a flag changes no count of the section)."""
+    return sum(1 for x in lines if not str(x).startswith("Flags: "))
+
+
 def _c(out, entity, key, n, title="Comparisons"):
     lines = comparisons_section(out, entity, key, _nd(n, "comparisons"))
     if len(lines) == 1 and lines[0].startswith("0 of 0 rows: "):
         sec = _absent(title, "C", lines[0][len("0 of 0 rows: "):])
     else:
-        sec = Section(title=title, rows=pd.DataFrame({"line": lines}), k=len(lines), n_total=len(lines), path=None,
-                      sid="C")
+        k = comparisons_lines_count(lines)
+        sec = Section(title=title, rows=pd.DataFrame({"line": lines}), k=k, n_total=k, path=None, sid="C")
     sec.source = source(out, "C")
     return sec
 
@@ -1659,10 +1773,10 @@ def _d1(out, drug_rank, n):
     name = str(row["drug"].iloc[0])
     srcs = []
     if _exists(out, "tables/drugs.parquet"):
-        row = _merge_side(row, _drug_rows(out, "tables/drugs.parquet", drug_rank, name,
-                                          ("n_doses", "n_plates", "doses_share_a_plate", "max_called", "max_sig",
-                                           "best_dd", "best_dd_n_tied", "n_doses_active", "lowest_active_dose_index",
-                                           "flag_ids")), "drug_rank", "tables_")
+        row = _merge_side(row, _drug_rows(out, "tables/drugs.parquet", drug_rank, name, with_twins(
+            ("n_doses", "n_plates", "doses_share_a_plate", "max_called", "max_sig", "best_dd", "best_dd_n_tied",
+             "n_doses_active", "lowest_active_dose_index", "flag_ids"), "tables/drugs.parquet")), "drug_rank",
+            "tables_")
         srcs.append("tables/drugs.parquet")
         if "best_dd" in row.columns and "best_dd_n_tied" not in row.columns:
             srcs.append("best_dd (e1e107c tables): the dose with the most significant genes (max_sig), a tie going to "
@@ -1747,8 +1861,9 @@ _DLR_COLS = ("measured", "n_genes_with_value", "n_up", "n_down", "n_genes", "rms
 
 def _p4(out, dd, n):
     rel = "tables/drug_line_response.parquet"
-    t = _table(out, rel, need=("dd", "line", "sel_z"), want=_DLR_COLS, key="dd", key_vals=[dd])
-    t = _add_labels(t, "line", "line", out)
+    want = with_twins(_DLR_COLS, rel)
+    t = _table(out, rel, need=("dd", "line", "sel_z"), want=want, key="dd", key_vals=[dd])
+    t = _add_labels(t[["dd", "line"] + [c for c in want if c in t.columns]], "line", "line", out)
     sec = _ordered_section("Lines, by sel_z descending, then line", t, "sel_z", "line", True, _nd(n, "sensitivity"),
                            rel, n_total=len(t), level=("dd", "line"), out=out)
     sec.rows = sec.rows.drop(columns=["dd"])
@@ -1757,8 +1872,9 @@ def _p4(out, dd, n):
 
 def _p5(out, dd, n):
     rel = "tables/drug_line_response.parquet"
-    t = _table(out, rel, need=("dd", "line", "abundance_z"), want=_DLR_COLS, key="dd", key_vals=[dd])
-    t = _add_labels(t, "line", "line", out)
+    want = with_twins(_DLR_COLS, rel)
+    t = _table(out, rel, need=("dd", "line", "abundance_z"), want=want, key="dd", key_vals=[dd])
+    t = _add_labels(t[["dd", "line"] + [c for c in want if c in t.columns]], "line", "line", out)
     sec = _ordered_section("Lines, by abundance_z ascending, then line", t, "abundance_z", "line", False,
                            _nd(n, "deplete"), rel, n_total=len(t), level=("dd", "line"), out=out)
     sec.rows = sec.rows.drop(columns=["dd"])
@@ -1770,15 +1886,17 @@ def _p6(out, dd, n):
     t = _table(out, rel, need=("dd", "rank", "other_dd"),
                want=("rank_tie_group", "cos_pooled", "cos_pooled_unscaled", "cos_pooled_all",
                      "cos_pooled_all_unscaled", "cos_contexts", "cos_contexts_unscaled", "n_shared_sig",
-                     "n_shared_sig_unscaled", "of_n"), key="dd", key_vals=[dd])
+                     "n_shared_sig_unscaled", "of_n", "flag_ids"), key="dd", key_vals=[dd])
     t = t.sort_values(["rank", "other_dd"], kind="stable").reset_index(drop=True).drop(columns=["dd"])
     t = _add_labels(t, "dd", "other_dd", out, prefix="other_")
     of_n = int(t["of_n"].iloc[0]) if "of_n" in t.columns and len(t) else None
     shown, k, total = cap(np.arange(len(t)), _nd(n, "near_dd"))
     rows = t.iloc[shown].reset_index(drop=True).drop(columns=["of_n"], errors="ignore")
     note = "" if of_n is not None else f"N = {total} stored rows (this output has no of_n column)"
-    return Section(title="Drug-doses by cos_pooled, by rank", rows=rows, k=k,
-                   n_total=of_n if of_n is not None else total, path=rel, note=note)
+    sec = Section(title="Drug-doses by cos_pooled, by rank", rows=rows, k=k,
+                  n_total=of_n if of_n is not None else total, path=rel, note=note)
+    _pair_flag_column(sec, out, dd, "other_dd", ("dd", "dd_b"))     # the drug-dose pair level (request vault--6)
+    return sec
 
 
 def _p7(out, dd, n):
@@ -2021,12 +2139,10 @@ def _l3(out, line, n):
 
 def _l45(out, line, n, by, desc, lst, title):
     rel = "tables/drug_line_response.parquet"
-    t = _table(out, rel, need=("dd", "line", by), want=("abundance_z", "log2_rel_abundance", "sel_z", "n_genes",
-                                                        "response_strength", "flag_ids"), key="line",
-               key_vals=[line])
+    want = with_twins(("abundance_z", "log2_rel_abundance", "sel_z", "n_genes", "response_strength", "flag_ids"), rel)
+    t = _table(out, rel, need=("dd", "line", by), want=want, key="line", key_vals=[line])
     t = t.drop(columns=["line"])
-    cols = ["dd"] + [c for c in ("abundance_z", "log2_rel_abundance", "sel_z", "n_genes", "response_strength",
-                                 "flag_ids") if c in t.columns]
+    cols = ["dd"] + [c for c in want if c in t.columns]
     t = _add_labels(t[cols].copy(), "dd", "dd", out)
     t.insert(1, "line", line)
     sec = _ordered_section(title, t, by, "dd", desc, _nd(n, lst), rel, level=("dd", "line"), out=out)
@@ -2044,10 +2160,10 @@ def _l5(out, line, n):
 
 def _l6(out, line, n):
     rel = "tables/drug_line_top.parquet"
-    t = _table(out, rel, need=("col", "line", "dd", "direction", "rank", "z"),
-               want=("lfc", "z_unscaled", "pooled_z"), key="line", key_vals=[line])
+    vals = with_twins(("lfc", "z", "pooled_z"), rel)
+    t = _table(out, rel, need=("col", "line", "dd", "direction", "rank", "z"), want=vals, key="line", key_vals=[line])
     t = t.drop(columns=["line"])
-    t = t[["col", "dd", "direction", "rank"] + [c for c in ("lfc", "z", "z_unscaled", "pooled_z") if c in t.columns]]
+    t = t[["col", "dd", "direction", "rank"] + [c for c in vals if c in t.columns]]
     t = _add_labels(t.reset_index(drop=True), "dd", "dd", out)
     t = _add_labels(t, "gene", "col", out)
     sec = _ordered_section("Single cells of the line, by abs(z) descending, then col, dd", t, None, ["col", "dd"],
@@ -2112,7 +2228,8 @@ def _component_tokens(out, j, n):
 
 
 def line_sections(out, line, n: dict | None = None) -> list[Section]:
-    """L1-L7, X8-X10 and C of a line (2.4)."""
+    """L1-L7, X8, X9, X10L and C of a line (2.4; X10L: the line's own id of the organ section, request
+    validate-genotype--6)."""
     n = N_DOSSIER if n is None else n
     secs = []
     for sid, fn, title in (("L1", _l1, "Line"), ("L2", _l2, "Tokens by spec, descending"),
@@ -2124,7 +2241,8 @@ def line_sections(out, line, n: dict | None = None) -> list[Section]:
     secs += _run("X8", _xref_absent("X8", "Cross-reference: genotype records", "validate"), out, line, n)
     secs += _run("X9", _xref_absent("X9", "Cross-reference: genotype definitions and units of the line",
                                     "validate"), out, line, n)
-    secs += _run("X10", _xref_absent("X10", "Cross-reference: organ groups of the line", "validate"), out, line, n)
+    secs += _run("X10L", _xref_absent("X10L", "Cross-reference: organ groups of the line", "validate"), out, line,
+                 n)
     secs.append(_c(out, "line", line, n))
     return secs
 

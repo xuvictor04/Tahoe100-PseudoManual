@@ -76,7 +76,7 @@ def g8(out, col, n):
             f"memory); " + S._relations_null(out, info))
     sec = S.Section(title="Partners, by relations rank (abs_cos descending, col_b)", rows=rows, k=k, n_total=total,
                     path=RELATIONS, note=note, n_tied=0)
-    S._flag_column(sec, out, ("col", "col_b"))
+    S._pair_flag_column(sec, out, col, "col_b", ("col", "gene_b"))  # the gene-pair level, both orientations (vault--6)
     sec.rows = sec.rows.drop(columns=["col"])
     return sec
 
@@ -148,14 +148,16 @@ def p3(out, dd, n):
 
 def p6(out, dd, n):
     """The drug-dose's rows of embed/drug_similarity.parquet by rank; N = of_n = D - 1."""
-    t = S._table(out, SIMILARITY, need=("dd",) + _P6_COLS, key="dd", key_vals=[dd])
+    t = S._table(out, SIMILARITY, need=("dd",) + _P6_COLS, want=("flag_ids",), key="dd", key_vals=[dd])
     t = t.sort_values(["rank", "other_dd"], kind="stable").reset_index(drop=True).drop(columns=["dd"])
     of_n = int(t["of_n"].iloc[0]) if len(t) else 0
     t = S._add_labels(t, "dd", "other_dd", out, prefix="other_")
     shown, k, _total = S.cap(np.arange(len(t)), S._nd(n, "near_dd"))
     rows = t.iloc[shown].reset_index(drop=True).drop(columns=["of_n"])
-    return S.Section(title="Drug-doses by cos_pooled, by rank", rows=rows, k=k, n_total=of_n, path=SIMILARITY,
-                     note="Rank ties share rank_tie_group (the file row of the group's first row)")
+    sec = S.Section(title="Drug-doses by cos_pooled, by rank", rows=rows, k=k, n_total=of_n, path=SIMILARITY,
+                    note="Rank ties share rank_tie_group (the file row of the group's first row)")
+    S._pair_flag_column(sec, out, dd, "other_dd", ("dd", "dd_b"))   # the drug-dose pair level, both orientations
+    return sec
 
 
 # ----------------------------------------------------------------------------- line sections (2.4)
