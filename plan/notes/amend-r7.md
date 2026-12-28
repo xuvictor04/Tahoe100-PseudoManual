@@ -30,3 +30,11 @@ map, lookups): deferred to round 9 (contract 8.3). Not landed owners: comparison
   amend-r7-tools/tl_console.py (query.render through S.to_console in memory) on dev OUT: test_lookups
   columns_named_when_dropped, every_command, top_all PASS; 46 texts, 0 differ from query.render.
 - next: lookups--6 (harness compare_text).
+- 13:55 lookups--6 applied (9fffaae9): compare_outputs _cut_flag_ids (xref:/suite_list: ids out of Flags cells,
+  Flags: lines, legend lines; unit 'xref flag ids' XREF_LABEL R/X, RULE N/K; blank runs squeezed), _tie_rows order
+  heads (Ctx.order_heads from role 'order': rank, rank_ba, mutual_rank, member_order, component_*_rank),
+  compare_text(outs=...) builds a real Ctx; flag sources from the registry always. test_invariance passes label rules
+  + outs, test_inert outs. Controls 43-44 (test_harness lookup_text_controls): 165 controls, 0 wrong. docs/testing.md.
+  Scratch amend-r7-tools/surf_cmp.py on amend-r6 main_inv R (30 of 745 look-ups): old rules 26 differ, new 0.
+- 14:00 docs regenerated (method.md console_cell_max; quick-start options --top/--lines); test_docs _option_default
+  shows 'off' for a False default (--lines nargs='?').
