@@ -21,3 +21,10 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
   files (data_1 2,025, web 19), 672 source files, 602 parts, 9 listed (group*.npy, R, R_W0), self-check 29 files ok.
   links.py: key routes (col:<col> ...), GENE_TABS comparisons/xref, data_path from EXPLORER_PATHS; group deleted.
   tsf_reader.py: json column type, restore, read_path/read_part/volume_of.
+- 19:06: export.py converted (FOLDERS with comparisons/reference/xref, review branch gone, split into .part<k> +
+  .join.txt unless --no-split, skipped count, --hash, streaming scrub, version_unchecked; explorer export over
+  volumes data_<k> with repos <repo>-data-<k>, pin VOLUME=SHA, publish scripts loop over volumes with
+  -FromVolume/-FromPart, release tensor parts with --with-effects). direction.py, direction_view.py deleted.
+  Self-compare of the explorer output (compare_outputs same): SAME 288,925, EXTRA only from meta 'parts' (fixed:
+  parts.** pattern). Explorer export and results export (--max-file-mb 1: 18 parts of gene_dd) run on W/x1.
+  NEXT: tests/test_explorer_rules.py, tests/retire/explorer-data.txt, docs/explorer-data.md, requests, acceptance.
