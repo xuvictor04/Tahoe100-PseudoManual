@@ -59,3 +59,6 @@ map, lookups): deferred to round 9 (contract 8.3). Not landed owners: comparison
 - 13:46 so far: inert blank PASS (changed 276, SAME 4834), random:1 PASS (changed 386, SAME 4803); invariance D PASS
   (SAME 5315, OPTION 42, EXCLUDED_LABEL 11). inv1 and inv2 computing the base look-up texts (745 commands each,
   ~2 s each at load 12-16). rt1 in test_contract output checks.
+- 14:15 inv R PASS (SAME 5043, XREF_LABEL 1687, EXCLUDED_LABEL 22, DIFF 0) and lookups:R PASS (745 commands, 0
+  differ); S PASS (SAME 5358); inert extreme PASS (changed 306). rt1 FAILs so far = the known six (pipeline,
+  explorer_command_line, deprecated_unused, schema_complete, lists_off_on x2).
