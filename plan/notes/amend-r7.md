@@ -11,3 +11,9 @@ map, lookups): deferred to round 9 (contract 8.3). Not landed owners: comparison
 
 ## Progress
 - 12:16 worktree created.
+- 12:40 lookups--3 applied (2f77ee1d): dossier line NOPE on the amend-r6 dev OUT: finalized AttributeError traceback,
+  now 'no line matches' exit 1; dossier line hct116 builds (706 lines).
+- 12:50 lookups--7 applied: surfaces._level_ids through _scan_rows (first keys shown) + _keys_in (packed int64 isin,
+  np.unique fallback). On amend-r6 main_inert random_1 OUT: gene MTAP 18.7 s -> 1.6 s, CDKN1A 17.9 -> 1.6, NQO1 18.1
+  -> 1.6, dossier gene MTAP 17.4 -> 1.6; texts byte-identical old/new on random_1 and base (gene x3, line, drug, pair,
+  dossier). Logs amend-r7-logs/l7.
