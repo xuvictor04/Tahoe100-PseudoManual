@@ -131,3 +131,8 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/map
     need() recalibrated at two sizes, test_scale (or a G >= 15,000 run).
   No finding: recomputation of 62 tokens at two sizes 0 differences; banned words 0; flags inert by code reading;
   NaN-coordinate copy works. Run folders deleted (g5k/run.sh recreates the G 5,322 data and pipeline).
+
+## Fix step (review findings MAP-R1..R5)
+- 08:40 fix step started (head e1dea62d). Plan: copy review.md to WT plan/reviews/map.md; R1 twins, R2 NaN as null,
+  R3 two-key ties, R4 NaN counts in line lists, R5 memory (per-block flag codes, numpy record arrays, streamed writes,
+  need() at two sizes, scale run). Commit + wip_save after each fix.
