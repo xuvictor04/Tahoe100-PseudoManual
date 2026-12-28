@@ -151,3 +151,4 @@ Restore: git fetch plan/wip/lookups.bundle obj/lookups:obj/lookups
 - 08:08 sampled re-run results so far: inert blank PASS 146, extreme PASS 146; inv R 86 of 146 differ, P 20 of 146: all explained by lookups--6 (classify.py TIE_OUTS=1: 0 remain; logs W/logs/fix_classify_R.log, _P.log).
 - 08:18 sampled re-run (146 commands each): inert blank, blank:options, extreme, extreme:options PASS 0 differ; inv D, S PASS 0 differ; R 86, N 100, K 102, X 19, P 20 differ: all explained by lookups--6 (classify.py TIE_OUTS=1: 0 remain). Running: chunks:min, chunks:7, random:1, random:1:options, min_cells.
 - 08:37 inert random:1 PASS 146 (0 differ), min_cells PASS (1 and 100000), chunks:min / chunks:7 PASS. Only random:1:options left (PID 32682, 77 of 146).
+- 08:57 inert random:1:options PASS 146 (0 differ). FIX STEP DONE: F1-F7 fixed (answers in WT plan/reviews/lookups.md, delivery section 11); obj/lookups HEAD 5ff40230. Next (not this step): land.
