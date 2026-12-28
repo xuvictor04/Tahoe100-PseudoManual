@@ -33,3 +33,7 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
   W/logs/run_tests.log; workdir /tmp/tahoemap_test_f2231055). Plan: invariance A (R,N,K) once the data cache exists,
   then B (P,D,S,X), C (chunks:min,chunks:7,K:options), inert (7 modes) with --reuse-base; NO commit in WT until
   their bases are built (base key holds HEAD).
+- 19:33: runs restarted from a FROZEN worktree /tmp/claude-0/s/755430931814/scratchpad/wt/explorer-data-frozen
+  (detached at a88e9be5; WT stays editable) with --workdir /tmp/tahoemap_test_f2231055: run_tests --seed 0
+  (W/logs/run_tests.log) and invariance A R,N,K (W/logs/inv_A.log). Next: B (P,D,S,X), C (chunks:min,chunks:7,
+  K:options), inert once inv/base.key exists.
