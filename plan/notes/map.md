@@ -78,3 +78,11 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/map
 - 05:41 invariance (restart, --keep): R PASS (DIFF 0, XREF_LABEL 1687), N PASS (DIFF 0, RULE 1578); inert blank PASS
   (changed 276), random:1 PASS (386), extreme PASS (306); min_cells running. Disk 18 GB free.
 - 06:02 invariance K PASS (DIFF 0, RULE 1574). Inert min_cells running. run_tests in test_vault.
+- 06:20 run_tests --seed 0 done: 367 PASS, 13 FAIL, 194 SKIP, 0 WARN, 12 LEGACY, 3 RETIRED, 0 RETIRED_PENDING.
+  FAILs: pipeline + test_export::explorer_command_line + test_contract schema_complete / lists_off_on x2 +
+  test_comparisons::legacy_without_direction x2 (explorer stage: tables/drug_effects mismatch, pre-existing);
+  test_contract::deprecated_unused (10, pre-existing); test_docs physics_generated + generated_current (land step
+  --regenerate); test_xref_genotype::planted_genotype (xref's, pre-existing); test_contract::line_length
+  (tests/test_map.py:24, mine: fix after the runs); test_map::parts + no_mmaps_open (stale import: run_tests' process
+  imported the schema registry at 03:30 before the cc_share XrefUse was added; html_map imported later). Fresh
+  process on the same output: tests/test_map.py --out out_seed0: 15 PASS (18 s).
