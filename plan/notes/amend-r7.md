@@ -85,3 +85,8 @@ map, lookups): deferred to round 9 (contract 8.3). Not landed owners: comparison
   the same output (regression check), so not caused by this step.
 - 16:04 worktree invariance complete: 15 PASS (R, N, K, P, X, D, S, K:options, chunks:min, chunks:7; lookups:R, N, K,
   P, X: 745 commands each, 0 differ). K: SAME 5148, RULE 1574, EXCLUDED_LABEL 22. Inert: extreme:options left.
+- 16:22 worktree inert complete: 7 PASS (extreme:options changed 317, SAME 5073; blank:options 298 SAME 5082;
+  random:1:options 409 SAME 5049); all worktree checks done. Section (requests + worktree checks) committed in the
+  branch (92813edf). land_inert started (log land_inert.log). Land runs: land_inv1 R PASS, land_inv2 X PASS so far;
+  land_rt in test_contract output. Next: land numbers into the section (main), stage plan files from the branch,
+  delete plan/wip/amend-r7.bundle in the land commit, commit, push, remove the worktree.
