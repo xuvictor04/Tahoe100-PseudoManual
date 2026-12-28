@@ -29,6 +29,9 @@ Restore: git fetch plan/wip/lookups.bundle obj/lookups:obj/lookups
 - test_scale --lookups: precheck SKIP (24 GB free < 35 GB).
 - delivery draft committed (plan/deliveries/lookups.md); section 7 to fill from the runs.
 
+- 04:34 comparisons at ~780 of ~1,400 entries of their first variant (P, X; R group on R); inert blank / blank:options
+  ~700. rt2 at test_contract output.
+
 ## Design (done)
 - query.py: sections from surfaces builders (gene/drug/dd/line_sections, _run P6, X4 part) + own pair, module,
   signature, similar; output = surfaces.to_markdown (pipe tables; the text rules of contract 5.6.4 read them);
