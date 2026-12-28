@@ -175,3 +175,4 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/map
   test_contract --out W/seed0 schema_complete, numeric_clean, identifiers, twins: PASS 3 (schema_complete 0 problems on
   2,106 files; twins 0), LEGACY as before.
 - 09:48 delivery and review responses written (G 5,322 row pending: G5K_* placeholders in delivery section 8).
+- 09:55 qcheck at 222e2dd1 (final code so far): inv R N K P D S chunks_min chunks_7 K_options ok (same counts as before), X map ran + schema_complete PASS on its output; inert 7 modes (8 outs) ok, DIFF 0. g5k pipeline at xref genotype.
