@@ -58,3 +58,6 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
   flag_rows of xref flags) and P DIFF 38 (certified build group files in t/): both fixed in 87930b23. A watcher
   (W/watch_outs.sh) keeps hard links of each finished variant/mode OUT in W/recheck/src; W/recheck.py reruns the
   explorer stage with the WT code on base and variant and compares the explorer files only.
+- 21:56: recheck (explorer stage rerun with edeb23f8 on base_options and the K:options variant OUT, explorer files
+  compared): K:options ok True, SAME 313,844, RULE 8,605, DIFF 0. Inert blank (frozen3): explorer SAME 243,204,
+  EXCLUDED_FLAG 46,882, DIFF 0. N, D rechecks running.
