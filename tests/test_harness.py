@@ -486,6 +486,54 @@ def xref_flag_controls():
     out.extend(tied_pair_controls())
     out.extend(plate_option_controls())
     out.extend(vault_text_controls())
+    out.extend(lookup_text_controls())
+    return out
+
+
+def lookup_text_controls():
+    """Controls 43-44 (request lookups--6, the console texts of the dossier and look-ups; compare_text reads the
+    flag registry): (43) an id of a flag whose registry source starts with 'xref:' or 'suite_list:' differing in a
+    `Flags` cell, on a `Flags:` list line or as a legend line 'Flags: <id>: ...' is removed from both texts and
+    reported XREF_LABEL in R, RULE in N (the text SAME); an id of a numeric-source flag differing stays DIFF (R); the
+    same xref id differing in P stays DIFF. (44) in a table with a gene_key_tie_group column the cells of an
+    order-role column (component_gene_rank) that follow col inside a tie group are relaxed with col (P: SAME); a value
+    cell moved between a tie-group row and an untied row stays DIFF."""
+    out = []
+    src = CO._flag_sources(None)
+    xid = next((f for f, (s, _p) in sorted(src.items()) if s.startswith("xref:")), "")
+    nid = next((f for f, (s, _p) in sorted(src.items()) if s == "numeric"), "")
+    if not xid or not nid:
+        return [(43, "registry flags of sources xref: and numeric", "present", f"xref {xid!r}, numeric {nid!r}")]
+
+    def table(cell1, cell2):
+        return (f"## T\nall 2\n| col | z | Flags |\n|---|---|---|\n| 1 | 2.5 | {cell1} |\n| 2 | 1.5 | {cell2} |\n"
+                f"\nFlags: {nid}: rule n; thresholds none\n")
+    tb = table(f"{xid}; {nid}", "")
+    for v, name, var, unit, want in (
+            ("R", "xref id in a Flags cell only in the base", table(nid, ""), "xref flag ids", "XREF_LABEL"),
+            ("R", "the same: the rest of the text", table(nid, ""), "text", "SAME"),
+            ("N", "xref id in a Flags cell only in the base", table(nid, ""), "xref flag ids", "RULE"),
+            ("N", "the same: the rest of the text", table(nid, ""), "text", "SAME"),
+            ("R", "numeric id in a Flags cell only in the base", table(xid, ""), "text", "DIFF"),
+            ("P", "xref id in a Flags cell only in the base", table(nid, ""), "text", "DIFF")):
+        r = CO.compare_text(tb, var, variant=v, mode="invariance", is_path=False, kind="txt")
+        out.append((43, f"{name} ({v}): {unit}", want, status_of(r, unit)))
+    lb = f"row a 1.0\nFlags: {xid}; {nid}\nrow b 2.0\nFlags: {xid}\n\nFlags: {xid}: rule x; thresholds none\n"
+    for v, var, want in (("R", f"row a 1.0\nFlags: {nid}\nrow b 2.0\n", "SAME"),
+                         ("K", f"row a 1.0\nFlags: {nid}\nrow b 2.0\n", "SAME"),
+                         ("R", "row a 1.0\nrow b 2.0\n", "DIFF")):
+        r = CO.compare_text(lb, var, variant=v, mode="invariance", is_path=False, kind="md")
+        what = "xref id only in the base" + ("" if want == "SAME" else ", numeric id too")
+        out.append((43, f"'Flags:' list and legend lines, {what} ({v}): text", want, status_of(r, "text")))
+    h = "| col | symbol | gene_key_tie_group | component_gene_rank | z |\n|---|---|---|---|---|\n"
+    tb = h + "| 4 | a | 4 | 17 | 0.25 |\n| 5 | b | 4 | 42 | 0.25 |\n| 6 | c | -1 | 90 | 3.75 |\n"
+    for name, var, want in (
+            ("the order cells of a tie group follow col",
+             h + "| 4 | b | 4 | 17 | 0.25 |\n| 5 | a | 4 | 42 | 0.25 |\n| 6 | c | -1 | 90 | 3.75 |\n", "SAME"),
+            ("a value cell moved between a tie-group row and an untied row",
+             h + "| 4 | b | 4 | 17 | 3.75 |\n| 5 | a | 4 | 42 | 0.25 |\n| 6 | c | -1 | 90 | 0.25 |\n", "DIFF")):
+        r = CO.compare_text(tb, var, variant="P", mode="invariance", is_path=False, kind="md")
+        out.append((44, f"{name} (P)", want, status_of(r, "text")))
     return out
 
 

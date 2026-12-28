@@ -5,9 +5,9 @@
     status      per stage: done, out of date (why) or not run; options in force; memory and disk of what remains;
                 what runs next; folders of the output that no stage writes
     gene SYMBOL | drug NAME | line NAME | pair A B | module N     look-ups on a finished run (they write nothing)
-    similar DRUG [DOSE]     the drug-doses nearest to one drug-dose (embed/drug_similarity.parquet)
-    signature --up A,B [--down C,D] [--lines]     drug-doses ranked by their correlation with a gene signature (a
-                null of random gene sets matched by expression level)
+    similar NAME [CONC]     the drug-doses of embed/drug_similarity.parquet by stored rank (cos_pooled)
+    signature --up A,B [--down C,D] [--lines [L1,...]]     drug-doses ranked by score = mean clipped z over the up
+                tokens minus over the down tokens, p from 1,000 expression-matched random sets
     dossier KIND NAME      the numbers of one gene, drug, drug-dose or line (writes nothing)
     duplicate DEST [--repo DIR]     copy a finished output folder (big arrays hard-linked)
     export DEST [--with-effects] [--include FILE ...] [--force]     the shareable results, ready to be committed and
@@ -118,14 +118,15 @@ GLOBAL_OPTIONS = [
        action="store_true", help="tensor: do not keep R (per well x line)",
        _off_help="tensor: keep R again after an earlier --no-well-tensor"),
     _o(["--top"], "top", default=None, _top=True,
-       help="look-ups: rows per table (default 15); --top all (or 0) shows every row"),
+       help="look-ups: rows of every list (default 15; similar 10; signature 25); --top all (or 0) shows every row"),
     _o(["--up"], "up", default=None,
        help="signature: the genes of the signature's up part (comma list, or @FILE with one name a line or comma "
             "separated)"),
     _o(["--down"], "down", default=None, help="signature: the genes of the signature's down part (comma list, or "
                                               "@FILE)"),
-    _o(["--lines"], "lines", action="store_true",
-       help="signature: also the cell lines with the highest correlations (needs the tensor stage)"),
+    _o(["--lines"], "lines", nargs="?", const=True, default=False, metavar="L1,...",
+       help="signature: also the score per line on tensor/DDL_z, first sig_lines_top drug-doses per line both ways "
+            "(every line, or the lines of a comma list)"),
     _o(["--repo"], "repo", default=None, metavar="DIR", _group="duplicate",
        help="duplicate: also clone this code repository into DIR (git clone)"),
     _o(["--with-effects"], "with_effects", action="store_true", _group="export",
@@ -1226,7 +1227,9 @@ def main(argv=None):
     if a.command in LOOKUPS:
         from . import query
         global LOOKUP_DONE
-        rc = _legacy_call(query.main, a)
+        # a converted look-up sets no warning filter of its own (R12: np.errstate at the computations; request
+        # lookups--4); the e1e107c look-ups ran with RuntimeWarning silenced
+        rc = query.main(a) if common.is_converted(query) else _legacy_call(query.main, a)
         LOOKUP_DONE = True
         return rc
     if a.command == "status":

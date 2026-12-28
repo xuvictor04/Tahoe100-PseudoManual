@@ -86,7 +86,7 @@ import os
 import re
 import sys
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 import pandas as pd
@@ -113,6 +113,8 @@ N_SUMMARY = {"drugs": 5, "single": 4, "lines": 3, "partners": 8, "members": 6, "
              "components": 3, "records": 6, "comparisons": 5, "xref": 6, "units": 4, "organs": 4, "arm_lists": 6}
 
 OPEN_MAPS = 0     # memory maps open through array_rows / open_maps (R11 test hook)
+CELL_MAX = 40     # console without --wide (to_console): characters of a text cell before the cut (console_cell_max)
+TWIN_MARKS = ("_unscaled", "_uncorrected", "_unclipped", "_with_broad", "_W0")   # D1 twin names (R9)
 
 # Stage of an OUT-relative path (first folder), and the package that converts each stage (1.2)
 STAGE_PACKAGE = {"build": "core", "effects": "core", "tensor": "core", "tables": "tables", "embed": "space",
@@ -632,7 +634,11 @@ def _lines(out) -> pd.DataFrame:
                 if "cell_name" in t.columns:
                     if "line" not in t.columns:
                         t.insert(0, "line", np.arange(len(t), dtype=np.int64))
-                    lab = t.rename(columns={"Cell_ID_DepMap": "depmap_id"})
+                    # the legacy name of the DepMap id only where the file has no depmap_id: every column name of
+                    # the frame unique (request lookups--3)
+                    lab = (t.drop(columns=["Cell_ID_DepMap"]) if "depmap_id" in t.columns
+                           else t.rename(columns={"Cell_ID_DepMap": "depmap_id"}))
+                    lab = lab.loc[:, ~lab.columns.duplicated()]
                     break
         if df is None:
             if lab is None:
@@ -945,10 +951,14 @@ def _level_ids(out, level, kv_of: dict, n: int, ids: list) -> None:
         except Exception:  # noqa: BLE001 - a flag of a stage without a folder in this output
             continue
         kv = [pd.to_numeric(pd.Series(kv_of[c]), errors="coerce").fillna(-1).astype(np.int64).to_numpy() for c in kc]
-        if rec is not None:
-            s = pd.read_parquet(_abs(out, rec), columns=list(kc))
-            have = set(map(tuple, s[list(kc)].astype(np.int64).to_numpy().tolist()))
-            hit = np.array([tuple(int(x[i]) for x in kv) in have for i in range(n)], dtype=bool)
+        if rec is not None:            # the record rows of the shown first keys only (request lookups--7)
+            ok = np.all([x >= 0 for x in kv], axis=0)
+            hit = np.zeros(n, dtype=bool)
+            if ok.any():
+                s = _scan_rows(_abs(out, rec), list(kc), kc[0], np.unique(kv[0][ok]))
+                if len(s):
+                    hit[ok] = _keys_in([x[ok] for x in kv], [s[c].to_numpy().astype(np.int64) for c in kc])
+                del s
         elif dense is not None:
             ok = np.all([x >= 0 for x in kv], axis=0)
             hit = np.zeros(n, dtype=bool)
@@ -958,6 +968,27 @@ def _level_ids(out, level, kv_of: dict, n: int, ids: list) -> None:
             continue
         for i in np.flatnonzero(hit):
             ids[i].add(fid)
+
+
+def _keys_in(rows, recs) -> np.ndarray:
+    """Per row whether its key tuple (rows: one int array per key column, values >= 0) is among the key tuples of
+    `recs` (the same columns): each tuple packed into one int64 (mixed radix of the columns' sizes), or coded by
+    np.unique over both sets when the packing does not fit (request lookups--7)."""
+    rows = [np.asarray(x, dtype=np.int64) for x in rows]
+    recs = [np.asarray(x, dtype=np.int64) for x in recs]
+    n = len(rows[0]) if rows else 0
+    if not n or not len(recs[0]):
+        return np.zeros(n, dtype=bool)
+    size = [int(max(int(a.max()), int(b.max()))) + 1 for a, b in zip(rows, recs)]
+    if math.prod(size) < 2 ** 62:
+        pa, pb = np.zeros(n, dtype=np.int64), np.zeros(len(recs[0]), dtype=np.int64)
+        for a, b, m in zip(rows, recs, size):
+            pa, pb = pa * m + a, pb * m + b
+        return np.isin(pa, pb)
+    both = np.concatenate([np.stack(rows, axis=1), np.stack(recs, axis=1)])
+    _u, code = np.unique(both, axis=0, return_inverse=True)
+    code = np.asarray(code).reshape(-1)
+    return np.isin(code[:n], code[n:])
 
 
 def _set_flags(sec: Section, df, ids) -> None:
@@ -1168,40 +1199,87 @@ def _linked(rows, link):
 
 
 def to_console(sections, width, wide=False, out=None) -> str:
-    """Plain text for a console: per section its title, k of N and aligned columns, cells cut to the column width
-    with '... (k of N characters)' unless wide; the flag legend; cross-references last, each headed
-    'Cross-reference: <source>' (R1, R3)."""
-    num, xr, cmp_ = _split(sections)
-    lines, ids = [], set()
+    """The text of `to_markdown` (pipe tables, the form the text rules of contract 5.6.4 read) for a console of
+    `width` columns: unless wide, each section narrowed (`narrow`: the leading columns that fit, the first column and
+    Flags always kept, a value and its twins kept or left out together, the others named on a note line under the
+    table; a text cell over CELL_MAX characters cut with '... (k of N characters)'; numbers never cut). R1, R3, R9;
+    request lookups--2."""
+    secs = list(sections)
+    return to_markdown(secs if wide else [narrow(s, width) for s in secs], out=out)
 
-    def table(df):
-        d = _display_frame(df)
-        if not len(d.columns):
-            return []
-        cw = max(8, int(width) // max(1, len(d.columns)) - 2)
-        cells = [[str(c) for c in d.columns]] + [[str(v) for v in r] for r in d.itertuples(index=False)]
-        if not wide:
-            cells = [[c if len(c) <= cw else f"{c[:cw]}... ({cw} of {len(c)} characters)" for c in r]
-                     for r in cells]
-        w = [max(len(r[j]) for r in cells) for j in range(len(cells[0]))]
-        return ["  ".join(c.ljust(w[j]) for j, c in enumerate(r)).rstrip() for r in cells]
-    for s in num + cmp_:
-        lines += [s.title, _kn_line(s)]
-        if not s.absent:
-            lines += ([str(x) for x in s.rows["line"]] if s.sid == "C" and "line" in s.rows.columns
-                      else table(s.rows))
-        if s.note:
-            lines.append(s.note)
-        lines.append("")
-        ids |= set(s.flag_ids)
-    if ids:
-        lines += flag_legend(ids, out) + [""]
-    for s in xr:
-        lines += [f"Cross-reference: {s.path or '-'}", s.suite or s.title, _kn_line(s)]
-        if not s.absent:
-            lines += table(s.rows)
-        lines.append("")
-    return "\n".join(lines).rstrip("\n") + "\n"
+
+def narrow(sec, width):
+    """A copy of a section for a console of `width` columns: the leading columns that fit (the first column and
+    Flags kept), the others named in the note ('<d> of <c> columns left out for width: a, b; --wide shows them');
+    text cells over CELL_MAX characters cut with '... (k of N characters)' (LOOKUPS-EXPLORER-07, -08)."""
+    if sec.absent or sec.sid == "C" or not isinstance(sec.rows, pd.DataFrame) or not len(sec.rows.columns):
+        return sec
+    rows = sec.rows.copy()
+    for c in rows.columns:
+        if not (pd.api.types.is_numeric_dtype(rows[c]) or pd.api.types.is_bool_dtype(rows[c])):
+            rows[c] = [(v[:CELL_MAX] + f"... ({CELL_MAX} of {len(v)} characters)") if isinstance(v, str) and
+                       len(v) > CELL_MAX else v for v in rows[c]]
+    disp = _display_frame(rows)
+    pre = 5 if sec.xref else 0
+    w = {c: max([len(str(c)) + pre] + [len(str(v)) for v in disp[c]]) + 3 for c in disp.columns}
+    cols = list(rows.columns)
+    keep_set, used = set(), 1
+    for i, unit in enumerate(twin_units(cols, sec.path)):     # a value and its twins: kept or left out together
+        cw = 0
+        for c in unit:
+            cw += w.get(c, len(str(c)) + 3)
+            if str(c).startswith("log10_q"):
+                cw += w.get("q" + str(c)[len("log10_q"):], 0)
+        if i == 0 or unit == ["Flags"] or used + cw <= width:
+            keep_set.update(unit)
+            used += cw
+    keep = [c for c in cols if c in keep_set]
+    dropped = [c for c in cols if c not in keep_set]
+    if not dropped:
+        return replace(sec, rows=rows)
+    note = f"{len(dropped)} of {len(cols)} columns left out for width: {', '.join(map(str, dropped))}; --wide " \
+           "shows them"
+    return replace(sec, rows=rows[keep], note=(sec.note + "\n" if sec.note else "") + note)
+
+
+def twin_units(cols, path=None):
+    """The columns grouped into units, in the order of each unit's first column: a value with its twins (the
+    columns its FileSpec declares twin_of it, and the columns whose name with every TWIN_MARKS part taken out is
+    its name, e.g. z / z_unscaled, n_call_plus / n_call_unscaled_plus, best_up_z / best_up_unscaled_z); 'Flags'
+    alone. A console keeps or leaves out a unit as a whole (R9: no value shown without its twin)."""
+    def base(c):
+        b = str(c)
+        for m in TWIN_MARKS:
+            b = b.replace(m, "")
+        return b
+    root = {c: c for c in cols}
+
+    def find(c):
+        while root[c] != c:
+            root[c] = root[root[c]]
+            c = root[c]
+        return c
+    by_base = {}
+    for c in cols:
+        if c != "Flags":
+            by_base.setdefault(base(c), []).append(c)
+    pairs = [(v[0], t) for v in by_base.values() for t in v[1:]]
+    try:
+        spec = schema.spec_for(path) if path else None
+    except Exception:  # noqa: BLE001 - a path without a FileSpec: the names only
+        spec = None
+    for c in (spec.columns if spec is not None else ()):
+        if c.twin_of and c.name in root and c.twin_of in root and "Flags" not in (c.name, c.twin_of):
+            pairs.append((c.twin_of, c.name))
+    for a, b in pairs:
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            first, second = (ra, rb) if cols.index(ra) < cols.index(rb) else (rb, ra)
+            root[second] = first
+    units = {}
+    for c in cols:
+        units.setdefault(find(c), []).append(c)
+    return list(units.values())
 
 
 def to_json(sections, head=None) -> dict:

@@ -1189,7 +1189,7 @@ def c_imports_resolve():
                         continue
                     if not _has_name(mod, a.name):
                         gone = _tahoemap_module(f"{base}.{a.name}")[0] is None   # no attribute, no submodule
-                        blk = _retired_block_at(path, n.lineno) if gone and is_test else ""
+                        blk = _retired_scope_at(path, tree, n.lineno) if gone and is_test else ""
                         if gone and not is_test and not conv and id(n) in inner:
                             legacy.append(f"{where} {base}.{a.name}: deleted")         # 7.2: LEGACY
                         elif blk and not integration():
@@ -1218,11 +1218,17 @@ def c_imports_resolve():
                     and n.value.id in aliases and not _has_name(aliases[n.value.id], n.attr):
                 assigned = any(isinstance(m, ast.Attribute) and isinstance(m.ctx, ast.Store) and m.attr == n.attr
                                and isinstance(m.value, ast.Name) and m.value.id == n.value.id for m in ast.walk(tree))
-                if not assigned:
-                    probs.append(f"{os.path.relpath(path, REPO)}:{n.lineno} {n.value.id}.{n.attr}: no such name in "
-                                 f"{aliases[n.value.id].__name__}")
+                if assigned:
+                    continue
+                where = f"{os.path.relpath(path, REPO)}:{n.lineno} {n.value.id}.{n.attr}"
+                blk = _retired_scope_at(path, tree, n.lineno) if is_test else ""
+                if blk and not integration():       # 7.2: a use of a deleted name inside a retired block (lookups--5)
+                    retired.append(f"{where}: deleted, inside {blk} (retired)")
+                else:
+                    probs.append(f"{where}: no such name in {aliases[n.value.id].__name__}")
+    blocks = sorted({r.rsplit("inside ", 1)[1][:-len(" (retired)")] for r in retired})
     return verdict(probs, legacy, counted=f"; {len(files)} files, {n_imp} tahoemap imports; RETIRED {len(retired)}"
-                   + (f" ({'; '.join(retired[:6])})" if retired else ""))
+                   + (f" in {len(blocks)} blocks ({'; '.join(blocks)})" if retired else ""))
 
 
 _RETIRED_BLOCKS = {}
@@ -1253,6 +1259,39 @@ def _retired_block_at(path, lineno):
         _RETIRED_BLOCKS["map"] = res
     key = os.path.normcase(os.path.realpath(path))
     return next((b for f, a, z, b in _RETIRED_BLOCKS["map"] if f == key and a <= lineno <= z), "")
+
+
+_RETIRED_HELPERS = {}
+
+
+def _retired_scope_at(path, tree, lineno):
+    """The retired block holding line `lineno` (_retired_block_at), or the block of a module-level function of the
+    file whose every use in the file lies inside a retired block or inside another such function (a block's helper,
+    e.g. checks.lookup_direction called only by a retired look-up block: request lookups--5); '' otherwise."""
+    blk = _retired_block_at(path, lineno)
+    if blk:
+        return blk
+    key = os.path.normcase(os.path.realpath(path))
+    if key not in _RETIRED_HELPERS:
+        funcs = {st.name: (st.lineno, getattr(st, "end_lineno", st.lineno)) for st in tree.body
+                 if isinstance(st, (ast.FunctionDef, ast.AsyncFunctionDef))}
+        uses = {}
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id in funcs:
+                uses.setdefault(n.id, []).append(n.lineno)
+        res, changed = {}, True
+        while changed:
+            changed = False
+            for name, span in funcs.items():
+                if span in res or not uses.get(name):
+                    continue
+                blks = [_retired_block_at(path, ln) or next((b for (a, z), b in res.items() if a <= ln <= z), "")
+                        for ln in uses[name]]
+                if all(blks):
+                    res[span] = blks[0]
+                    changed = True
+        _RETIRED_HELPERS[key] = res
+    return next((b for (a, z), b in _RETIRED_HELPERS[key].items() if a <= lineno <= z), "")
 
 
 def _calls_named(tree, fname):

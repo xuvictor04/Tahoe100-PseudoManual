@@ -23,8 +23,9 @@
 5. --dossier / --lookups (request surfaces-base--1): for every planted gene, drug, drug-dose and line of the truth,
    `python -m tahoemap dossier KIND NAME --out O` (the look-up commands gene, drug, line, pair, module, similar,
    signature for --lookups) on the base and on each variant, NAME mapped by Planted; the console texts compared by
-   compare_outputs.compare_text(text_rule="labels_mapped"). Blocks test_invariance::dossier:<v>, ::lookups:<v>;
-   SKIP while the cli has no such command.
+   compare_outputs.compare_text(text_rule="labels_mapped", with the label rules of xref_registry and the two OUT
+   folders: request lookups--6). Blocks test_invariance::dossier:<v>, ::lookups:<v>; SKIP while the cli has no such
+   command.
 6. --unread (TESTS-12): the base data linked without metadata/pseudobulk_differential_expression/, run to
    comparisons, compared with the base in mode "same" (no numeric stage reads the table). Block
    test_invariance::unread.
@@ -456,6 +457,13 @@ def surface_compare(a, v, data, base, vdata, vout, relabel, cache):
         ns = argparse.Namespace(dossier=what == "dossier", lookups=what == "lookups")
         cb, cv = surface_commands(ns, pb, ents), surface_commands(ns, pv, ents)
         log = os.path.join(os.path.dirname(vout), f"{what}.log")
+        # the label rules of the cross-references the texts print (the vault notes declare the same in their
+        # FileSpecs): a cross-reference span differing in N or K is RULE (request lookups--6 (2))
+        try:
+            from tahoemap import xref_registry
+            rules = tuple(sorted(xref_registry.label_rules()))
+        except Exception:  # noqa: BLE001 - no registry: no rules (a differing span stays DIFF)
+            rules = ()
         bad, n = [], 0
         for (cid, argv_b), (_cid, argv_v) in zip(cb, cv):
             if cid not in cache:
@@ -467,7 +475,8 @@ def surface_compare(a, v, data, base, vdata, vout, relabel, cache):
                 bad.append(f"{cid}: exit {code_b} / {code_v}")
                 continue
             rep = CO.compare_text(text_b, text_v, relabel=relabel, text_rule="labels_mapped", variant=v,
-                                  mode="invariance", name=cid, is_path=False, kind="txt")
+                                  mode="invariance", name=cid, is_path=False, kind="txt", text_label_rules=rules,
+                                  outs=(base, vout))
             if not rep.ok():
                 bad.append(f"{cid}: {rep.text().splitlines()[0]}")
         out.append((f"{what}:{v}", (not bad and n > 0, f"{n} commands, {len(bad)} differ {bad[:3]} (log {log})")))

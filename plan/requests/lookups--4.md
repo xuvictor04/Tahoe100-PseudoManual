@@ -1,7 +1,7 @@
 FROM: lookups
 TARGET FILE: tahoemap/cli.py (module docstring lines 7-9; option records `--lines`, `--top` of GLOBAL_OPTIONS)
 OWNER PACKAGE: contract
-STATUS: open
+STATUS: applied in amend-r7
 ROUND: 7
 ITEM: CORE-129, REVIEW-DATA-DOCS-216, -305, LOOKUPS-EXPLORER-73, 70-surfaces 5.1 ("help texts (cli.py:7-9, 115-122) state definitions
   only"), 5.3 (`--lines L1,...`: the per-line score for the given lines)
@@ -22,4 +22,11 @@ CHANGE: (1) cli.py lines 7-9 read "similar DRUG [DOSE]  the drug-doses nearest t
 TEST: `python -m tahoemap signature --up A,B --lines L1,L2 --out <OUT>` prints the per-line sections of those two
   lines; `--lines` alone prints every line; `test_contract --static` (`cli`, `identifiers`) PASS; docs regenerate the
   options table (test_docs --regenerate).
-ANSWER:
+ANSWER: applied in amend-r7 as written. tahoemap/cli.py: docstring lines 7-9 with the requested text
+  (`similar NAME [CONC]` ... by stored rank (cos_pooled); `signature --up A,B [--down C,D] [--lines [L1,...]]`
+  ... score = mean clipped z ..., p from 1,000 expression-matched random sets); `--lines` nargs='?', const=True,
+  default=False, metavar 'L1,...', the requested help; `--top` help as requested; `main` calls `query.main(a)`
+  directly when `common.is_converted(query)` (`_legacy_call` only for an unconverted query). TEST: on a seed-0
+  fixture `signature --up MTAP,CDKN1A --lines A549,HCT116` prints the per-line sections of the two lines (all 10:
+  5 drug-doses each way per line), a bare `--lines` every line (all 90 = 18 x 5); test_contract --static cli PASS;
+  docs regenerated (options table; tests/test_docs.py shows 'off' for a False default).

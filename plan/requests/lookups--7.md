@@ -1,7 +1,7 @@
 FROM: lookups
 TARGET FILE: tahoemap/surfaces.py (`_level_ids`)
 OWNER PACKAGE: surfaces-base
-STATUS: open
+STATUS: applied in amend-r7
 ROUND: 7
 ITEM: 70-surfaces 5.4 (each report reads at most one row group per partitioned table per entity; time below 15 s),
   2.5, R5 (flag ids of the pair levels, request vault--6), contract 4.6 (inert modes random:1 and extreme)
@@ -17,4 +17,11 @@ CHANGE: `_level_ids` reads every record file of a level whole and builds a Pytho
   record size. Output unchanged.
 TEST: `gene col:<planted>` on the inert random:1 output below 3 s (test_surfaces_rules `pair_flags` unchanged);
   the same Flags cells as now on the base and random:1 outputs.
-ANSWER:
+ANSWER: applied in amend-r7 as written. tahoemap/surfaces.py `_level_ids`: the record rows whose first key is
+  among the shown rows' first keys are read through `_scan_rows` (row-group statistics, key column first), and
+  membership is tested vectorised (`_keys_in`: the key columns packed into one int64 by mixed radix and np.isin;
+  np.unique codes when the packing does not fit). TEST on the amend-r6 inert random:1 output of seed 0: `gene
+  MTAP` 18.7 s -> 1.6 s, CDKN1A 17.9 -> 1.6, NQO1 18.1 -> 1.6, `dossier gene MTAP` 17.4 -> 1.6 (base output 1.4 s);
+  the texts byte-identical to finalized's on random:1 and on the base (gene x 3, line, drug, pair, dossier gene);
+  `_keys_in` equal to the tuple-set test on 600 rows (both paths). test_surfaces_rules pair_flags: see
+  amendments.md.

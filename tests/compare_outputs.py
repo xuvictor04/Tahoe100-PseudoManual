@@ -516,6 +516,20 @@ class Ctx:
         self.gene_labels = gene_labels                  # toy outputs: callable(out) -> [(col, label)]
         self._tie_maps = {}
         self._runs_rx = False
+        self._order_heads = None
+
+    def order_heads(self):
+        """Request lookups--6 (3): the headers of order-role columns (5.5): the columns of role `order` of the toy
+        FileSpecs given, else of the merged schema (a table column by its name; an array by its file stem, as the
+        dossier and look-ups head it, e.g. component_gene_rank)."""
+        if self._order_heads is None:
+            self._order_heads = _order_heads(self.specs if self.specs else None)
+        return self._order_heads
+
+    def xref_flag_ids(self):
+        """Request lookups--6 (1): the ids of the registry flags computed from cross-references (sources
+        TEXT_XREF_FLAG_SOURCES)."""
+        return {fid for fid, (src, _part) in self.flag_sources.items() if str(src).startswith(TEXT_XREF_FLAG_SOURCES)}
 
     def norm_runs(self, text):
         """Request tables--2: every maximal run 'L1;L2[;...]' of base labels of the gene symbol / ensembl_id maps
@@ -601,6 +615,27 @@ def _flag_file_id(rel):
 
 
 XREF_FLAG_SOURCES = {"R": ("xref:",), "X": ("xref:",), "N": ("xref:", "suite_list:"), "K": ("xref:", "suite_list:")}
+TEXT_XREF_FLAG_SOURCES = ("xref:", "suite_list:")     # flag ids cut from Flags cells and lines of texts (lookups--6)
+
+
+def _order_heads(specs=None):
+    """frozenset of the headers of order-role columns: of `specs` (toy FileSpecs) or of the merged schema."""
+    if specs is None:
+        try:
+            specs = importlib.import_module("tahoemap.schema").load().specs
+        except Exception:                               # noqa: BLE001 - no contract module: no order heads
+            return frozenset()
+    heads = set()
+    for sp in specs:
+        cols = [c for c in (_g(sp, "columns", ()) or ()) if _g(c, "role", "") == "order"]
+        if not cols:
+            continue
+        if _g(sp, "kind", "") in ("npy", "array"):
+            heads.add(os.path.splitext(os.path.basename(str(_g(sp, "path", ""))))[0])
+        else:
+            heads.update(str(_g(c, "name", "")) for c in cols)
+    heads.discard("")
+    return frozenset(heads)
 
 
 def _xref_flag_scope(ctx, spec, rel):
@@ -2194,18 +2229,23 @@ def _map_token_ids(text, inv):
     return "\n".join(lines)
 
 
-def _tie_rows(text):
+def _tie_rows(text, order_heads=()):
     """Request vault--1 (c), the text form of 5.6.2 step 6: in a Markdown table with a column headed
     gene_key_tie_group, consecutive rows sharing one non-negative value of it (and in a table with a `note` column,
     consecutive rows whose note is one tie-group note [[T<col>]]) are compared as a multiset: their col cells
-    replaced by the group and the rows sorted (inside a gene_key tie group the col of each token follows token_id)."""
+    replaced by the group and the rows sorted (inside a gene_key tie group the col of each token follows token_id).
+    Request lookups--6 (3): the cells of the columns headed by an order-role column (`order_heads`: rank, rank_ba,
+    member_order, component_gene_rank, ...; also with the 'Xref ' prefix) are replaced by the group too (5.5: a tie
+    group relaxes only its order columns; a stored order follows col inside the group)."""
     if "|" not in text:
         return text
     lines = text.split("\n")
+    oh = set(order_heads or ())
     for _h, head, rows in _md_tables(lines):
         gi = next((k for k, c in enumerate(head) if c in TIE_GROUP_HEADS), None)
         ni = next((k for k, c in enumerate(head) if c == "note"), None) if gi is None else None
-        cis = [k for k, c in enumerate(head) if c in TIE_COL_HEADS]
+        cis = [k for k, c in enumerate(head) if c in TIE_COL_HEADS or c in oh
+               or (c.startswith("Xref ") and c[len("Xref "):] in oh)]
         if gi is None and ni is None:
             continue
 
@@ -2244,6 +2284,68 @@ def _tie_rows(text):
     return "\n".join(lines)
 
 
+FLAG_LEGEND_LINE = re.compile(r"^\s*Flags: (?P<id>[A-Za-z0-9_]+): ")
+
+
+def _cut_flag_ids(text, ids):
+    """Request lookups--6 (1): (text, removed) with the flag ids of `ids` removed from every cell of a Markdown table
+    column headed 'Flags' or 'Flags <name>' (the other ids of the cell kept, '; '-joined) and from every line
+    starting 'Flags:' (a legend line 'Flags: <id>: ...' of such an id removed whole; a list line 'Flags: a; b' keeps
+    its other ids, and goes when none is left). removed: [(where, ids)] in text order."""
+    if not ids or "Flags" not in text:
+        return text, []
+    lines = text.split("\n")
+    removed = []
+    for _h, head, rows in _md_tables(lines):
+        idx = [k for k, c in enumerate(head) if c == "Flags" or c.startswith("Flags ")]
+        for j in rows if idx else ():
+            cells = _cells(lines[j])
+            hit = False
+            for k in idx:
+                if k >= len(cells):
+                    continue
+                c = cells[k]
+                parts = [x.strip() for x in re.split(r"[;,]", c) if x.strip()]
+                gone = [x for x in parts if x in ids]
+                if gone:
+                    lead, trail = c[:len(c) - len(c.lstrip())], c[len(c.rstrip()):]
+                    cells[k] = lead + "; ".join(x for x in parts if x not in ids) + trail
+                    removed.append(("cell", tuple(gone)))
+                    hit = True
+            if hit:
+                lines[j] = _join_cells(cells)
+    out = []
+    for ln in lines:
+        body = ln.lstrip()
+        if body.startswith("Flags:"):
+            m = FLAG_LEGEND_LINE.match(ln)
+            if m:
+                if m.group("id") in ids:
+                    removed.append(("legend", (m.group("id"),)))
+                    continue
+            else:
+                parts = [x.strip() for x in body[len("Flags:"):].split(";") if x.strip()]
+                gone = [x for x in parts if x in ids]
+                if gone:
+                    removed.append(("line", tuple(gone)))
+                    keep = [x for x in parts if x not in ids]
+                    if not keep:
+                        continue
+                    ln = ln[:len(ln) - len(body)] + "Flags: " + "; ".join(keep)
+        out.append(ln)
+    return "\n".join(out), removed
+
+
+def _squeeze_blank(text):
+    """text with each run of blank lines as one blank line."""
+    out = []
+    for ln in text.split("\n"):
+        if not ln.strip() and out and not out[-1].strip():
+            continue
+        out.append(ln)
+    return "\n".join(out)
+
+
 def _tie_text(text, m):
     """Whole-token labels of tied tokens replaced by their group marker (request tables--4)."""
     if not m:
@@ -2254,13 +2356,19 @@ def _tie_text(text, m):
 
 def compare_text(base, var, relabel=None, text_rule="labels_mapped", flag_text_marks=(), xref_text_marks=(),
                  option_text_marks=(), variant="", mode="same", *, name="", flag_marks=(), xref_marks=(),
-                 option_marks=(), text_label_rules=(), is_path=None, kind="md"):
+                 option_marks=(), text_label_rules=(), is_path=None, kind="md", outs=None):
     """One text pair (paths, or the texts themselves) compared by its rule and marks (contract 5.6.4); console text
-    of the dossier and look-ups uses it with name = the command. relabel: the variant's relabel map (or None)."""
+    of the dossier and look-ups uses it with name = the command. relabel: the variant's relabel map (or None).
+    outs: (base OUT, variant OUT) of the runs the texts were printed from (request lookups--6 (4)): the context reads
+    their key tables, so the labels of tied tokens map to their group (request tables--4); without it no OUT is read.
+    The flag registry's sources are read in both cases (the xref-source flag ids of request lookups--6 (1))."""
     flag_marks = tuple(flag_text_marks) + tuple(flag_marks)
     xref_marks = tuple(xref_text_marks) + tuple(xref_marks)
     option_marks = tuple(option_text_marks) + tuple(option_marks)
-    ctx = Ctx("", "", mode or "same", relabel, variant, [], {}, {}, None)
+    if outs:
+        ctx = Ctx(str(outs[0]), str(outs[1]), mode or "same", relabel, variant, None, {}, {}, None)
+    else:
+        ctx = Ctx("", "", mode or "same", relabel, variant, [], {}, {}, None, flag_sources=_flag_sources(None))
     if is_path is None:
         is_path = os.path.exists(base) and os.path.exists(var) if len(base) < 4096 and len(var) < 4096 else False
     if is_path:
@@ -2282,14 +2390,30 @@ def _text_units(ctx, rep, rel, ta, tb, rule, flag_marks, xref_marks, option_mark
         rep.add(rel, "text", "text", "NOT_COMPARED", f"text rule {rule or 'none'!r} has no comparison")
         return
     md = kind in ("md", "txt", "console")
+    if ctx.mode == "invariance" and ctx.v0 in ("R", "X", "N", "K") and md:       # request lookups--6 (1)
+        xids = ctx.xref_flag_ids()
+        ta, ra = _cut_flag_ids(ta, xids)
+        tb, rb = _cut_flag_ids(tb, xids)
+        if ra or rb:            # a legend block of such ids alone leaves its blank separator line: runs as one
+            ta, tb = _squeeze_blank(ta), _squeeze_blank(tb)
+        if ra != rb:
+            st = "XREF_LABEL" if ctx.v0 in ("R", "X") else "RULE"
+            ids = sorted({x for _w, g in ra + rb for x in g})
+            diff = [(i, x, y) for i, (x, y) in enumerate(zip(ra, rb)) if x != y][:FIRST]
+            rep.add(rel, "xref flag ids", "flag", st, f"{len(ra)} vs {len(rb)} cells / lines with ids of flags "
+                    f"from cross-references; first differing: {diff}",
+                    rule=("flag ids " + ", ".join(ids)) if st == "RULE" else "")
+        elif ra:
+            rep.add(rel, "xref flag ids", "flag", "SAME", "")
     if ctx.mode == "invariance":
         tb = ctx.text_map(tb)
         if rule == "labels_mapped":                     # requests tables--2, tables--4
             ta, tb = ctx.norm_runs(ta), ctx.norm_runs(tb)
             ta, tb = _tie_text(ta, ctx.tie_labels("base", "text")), _tie_text(tb, ctx.tie_labels("var", "text"))
-            if md:                                      # request vault--1 (b), (c)
+            if md:                                      # request vault--1 (b), (c); lookups--6 (3)
                 tb = _map_token_ids(tb, ctx.inv.get(("gene", "token_id")))
-                ta, tb = _tie_rows(ta), _tie_rows(tb)
+                oh = ctx.order_heads()
+                ta, tb = _tie_rows(ta, oh), _tie_rows(tb, oh)
     if ctx.mode == "inert":
         fm = list(flag_marks) + ([README_FLAG_MARK] if md else [])
         ta, _ = _cut(ta, fm, "Flags:" if md else "", "tm-flag" if kind == "html" else "", "Flags" if md else "")

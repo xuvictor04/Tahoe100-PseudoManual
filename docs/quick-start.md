@@ -217,10 +217,10 @@ changes and every stage after it.
 | `--min-cells` | none | effects | - | effects: cells per line per well of the flag min_cells (default: the registry value, 30) |
 | `--tensor-dtype` | float32 | tensor | - | tensor: storage of the per-well x line values R (float16 halves its 4.4 GB) |
 | `--no-well-tensor` / `--well-tensor` | off | tensor | - | tensor: do not keep R (per well x line) |
-| `--top` | none | - | - | look-ups: rows per table (default 15); --top all (or 0) shows every row |
+| `--top` | none | - | - | look-ups: rows of every list (default 15; similar 10; signature 25); --top all (or 0) shows every row |
 | `--up` | none | - | - | signature: the genes of the signature's up part (comma list, or @FILE with one name a line or comma separated) |
 | `--down` | none | - | - | signature: the genes of the signature's down part (comma list, or @FILE) |
-| `--lines` | off | - | - | signature: also the cell lines with the highest correlations (needs the tensor stage) |
+| `--lines` | off | - | - | signature: also the score per line on tensor/DDL_z, first sig_lines_top drug-doses per line both ways (every line, or the lines of a comma list) |
 | `--repo` | none | - | - | duplicate: also clone this code repository into DIR (git clone) |
 | `--with-effects` | off | - | - | export: also atlas/effects (the pooled gene x drug-dose matrices, CSV tables) and atlas/reports |
 | `--include` | none | - | - | export: also these files or folders, at the top of DEST (e.g. a RUN_REPORT.md) |

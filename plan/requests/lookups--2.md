@@ -1,7 +1,7 @@
 FROM: lookups
 TARGET FILE: tahoemap/surfaces.py (`to_console`)
 OWNER PACKAGE: surfaces-base
-STATUS: open
+STATUS: applied in amend-r7
 ROUND: 7
 ITEM: 70-surfaces 5.1 (output: `surfaces.to_console(sections, width, wide)`: a column dropped for width is named under
   the table; a cut text ends with `... (k of N characters)`), LOOKUPS-EXPLORER-07, -08; contract 5.6.4 (the text rules
@@ -22,4 +22,11 @@ CHANGE: `to_console` cuts every cell to max(8, width // n_columns - 2) character
   `surfaces.to_console` as 5.1 names it and every console text keeps the pipe-table form the comparison rules read.
 TEST: `python3 tests/test_lookups.py --only columns_named_when_dropped` with query calling `surfaces.to_console`;
   `test_surfaces_rules` unchanged (to_markdown unchanged).
-ANSWER:
+ANSWER: applied in amend-r7 as written. tahoemap/surfaces.py: `to_console(sections, width, wide=False,
+  out=None)` returns `to_markdown(sections if wide else [narrow(s, width) for s in sections], out=out)` (pipe tables);
+  `narrow`, `twin_units`, TWIN_MARKS and CELL_MAX moved from query (query keeps its copies until lookups--final in
+  round 9); the param record `console_cell_max` (module tahoemap.surfaces, attr CELL_MAX, display) in
+  schema_parts/surfaces_base.py (`cell_max` of query stays until lookups--final deletes it). TEST: query.render
+  through surfaces.to_console in memory (the lookups--final change, scratch only) on a seed-0 fixture:
+  test_lookups columns_named_when_dropped, every_command, top_all PASS, 46 texts equal to query.render's;
+  test_surfaces_rules: see amendments.md.

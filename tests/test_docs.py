@@ -485,7 +485,7 @@ def gen_outputs(arg, base):
 
 def _option_default(o):
     kw = o.kwargs
-    if kw.get("action") == "store_true":
+    if kw.get("action") == "store_true" or kw.get("default") is False:     # a switch (also --lines [L1,...])
         return "off"
     if kw.get("action") == "append":
         return "none"

@@ -141,6 +141,20 @@ Rules for the Markdown notes and canvases of stage vault (amend-r6, request vaul
 - Canvas node and edge texts are normalised as labels_mapped text (`;` runs of symbols sorted, labels of tied tokens
   replaced by their group) before the multiset compare.
 
+Rules for the console texts of the dossier and look-ups (amend-r7, request lookups--6; controls 43-44):
+
+- In R, X, N and K the ids of flags whose registry source starts with `xref:` or `suite_list:` (flags computed from
+  cross-references) are removed from every cell of a Markdown column headed `Flags` or `Flags <name>` and from
+  every line starting `Flags:` (a legend line `Flags: <id>: ...` of such an id whole) in both texts, Markdown files
+  included; when the removed ids differ the text gets a unit `xref flag ids`: XREF_LABEL in R and X, RULE in N and
+  K (the rule names the ids).
+- Inside a run of one gene_key tie group (a `gene_key_tie_group` column) the cells of the order-role columns
+  (FileSpec role `order`: rank, rank_ba, mutual_rank, member_order; an array of that role by its name, e.g.
+  component_gene_rank) are relaxed like the col cells: a stored order follows col inside the group.
+- `test_invariance --dossier / --lookups` compares the texts with the label rules of `xref_registry` (a differing
+  cross-reference span is RULE in N and K) and with both OUT folders, so the labels of tied tokens map to their group
+  (request tables--4); `test_inert` passes the OUT folders too.
+
 Inert modes (environment variables read by `tahoemap.flags` at each call) change only the flag layer; every unit
 that is not a flag must stay SAME, and the flag layer must change:
 

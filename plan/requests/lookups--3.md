@@ -1,7 +1,7 @@
 FROM: lookups
 TARGET FILE: tahoemap/surfaces.py (`_lines`)
 OWNER PACKAGE: surfaces-base
-STATUS: open
+STATUS: applied in amend-r7
 ROUND: 7
 ITEM: R7 (names resolved by `surfaces.resolve`), R10; LOOKUPS-EXPLORER-19 (an unknown line lists the lines)
 CHANGE: on a converted output tables/lines.parquet holds both `depmap_id` and the legacy `Cell_ID_DepMap`; `_lines`
@@ -14,4 +14,8 @@ CHANGE: on a converted output tables/lines.parquet holds both `depmap_id` and th
   frame until then (`query._frame`); the dedup goes when this is applied.
 TEST: `python -m tahoemap dossier line NOPE --out <fixture OUT>` exits 1 with `no line matches 'NOPE'`; `dossier line
   hct116` (case folded) builds; `test_surfaces_rules` PASS.
-ANSWER:
+ANSWER: applied in amend-r7 as written. tahoemap/surfaces.py `_lines`: `Cell_ID_DepMap` is renamed to
+  `depmap_id` only when the file has no `depmap_id` column, else dropped (and any repeated column name dropped), so
+  the line frame holds each column once. TEST on a seed-0 fixture (tables/lines.parquet with both columns):
+  `dossier line NOPE` gives `no line matches 'NOPE'`, exit 1 (finalized: AttributeError traceback); `dossier line
+  hct116` builds (706 lines). The dedup of query._frame goes with lookups--final.

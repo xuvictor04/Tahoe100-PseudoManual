@@ -1,7 +1,7 @@
 # amend-r7 notes (amendment step after round 7)
 
-Worktree /tmp/claude-0/s/755430931814/scratchpad/wt/amend-r7, branch obj/amend-r7 from finalized cb9fcfb7.
-Logs: /tmp/claude-0/s/755430931814/scratchpad/amend-r7-logs, work folders amend-r7-work (not committed).
+Worktree <session scratchpad>/wt/amend-r7, branch obj/amend-r7 from finalized cb9fcfb7.
+Logs: <session scratchpad>/amend-r7-logs, work folders amend-r7-work (not committed).
 Restore: git fetch plan/wip/amend-r7.bundle obj/amend-r7:obj/amend-r7
 
 Open requests with landed owners: lookups--2, -3, -7 (surfaces-base), lookups--4, -5 (contract), lookups--6 (harness).
@@ -101,3 +101,5 @@ map, lookups): deferred to round 9 (contract 8.3). Not landed owners: comparison
 - 18:16 land inert: blank, random:1, extreme, min_cells, blank:options PASS (276, 386, 306, 11, 298); 2 left. The
   section is staged in main (git checkout obj/amend-r7 -- plan/deliveries/amendments.md); land part drafted in
   amend-r7-logs/amend_section_land.md (fill LAND_INERT, append, git add, git rm plan/wip/amend-r7.bundle, commit).
+- 18:33 land inert 7 of 7 PASS (equal to the worktree's). Land section appended and staged; plan/wip/amend-r7.bundle
+  removed; landing commit next.

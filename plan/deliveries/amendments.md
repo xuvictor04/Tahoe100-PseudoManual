@@ -403,3 +403,72 @@ X 2066 OPTION 1, schema_complete of reference, xref, validate, vault PASS; S, ch
 blank:options 279, random:1:options 381, extreme:options 287). `test_docs --regenerate`: 0 files changed;
 `generated_current` PASS (test_docs 18 PASS in run_tests). Added lines (1,565 in 59 files, the plan/ files of this
 step excluded): 0 Python lines over 120 characters, 0 model-name hits.
+
+## amend-r7 (after round 7; landed packages: contract, harness, core, surfaces-base, tables, reference, space, docs, comparisons, xref, validate-genotype, vault, map, lookups)
+
+Branch `obj/amend-r7` from `finalized` cb9fcfb7; worktree checks on synthetic data seed 0 with
+`TAHOEMAP_TEST_MEMORY_GB=6` and `--memory-gb 6` (logs and work folders in the session scratchpad, not committed).
+
+### Requests
+
+| Request | Owner | Status | Change |
+|---|---|---|---|
+| `lookups--3` | surfaces-base | applied in amend-r7 | `tahoemap/surfaces.py` `_lines`: `Cell_ID_DepMap` renamed to `depmap_id` only when the file has no `depmap_id` (else dropped; a repeated column name dropped), so the line frame holds each column once. `dossier line NOPE` on a seed-0 output: `no line matches 'NOPE'`, exit 1 (finalized: AttributeError traceback); `dossier line hct116` builds. |
+| `lookups--7` | surfaces-base | applied in amend-r7 | `tahoemap/surfaces.py` `_level_ids`: the record rows of the shown first keys only (`_scan_rows`: row-group statistics, key column first) and vectorised membership (`_keys_in`: key columns packed into one int64, `np.isin`; `np.unique` codes when the packing does not fit). amend-r6 inert random:1 output: `gene MTAP` 18.7 s -> 1.6 s, CDKN1A 17.9 -> 1.6, NQO1 18.1 -> 1.6, `dossier gene MTAP` 17.4 -> 1.6 (base output 1.4 s); texts byte-identical to finalized's on random:1 and the base (gene x 3, line, drug, pair, dossier gene). |
+| `lookups--2` | surfaces-base | applied in amend-r7 | `tahoemap/surfaces.py` `to_console(sections, width, wide=False, out=None)` = `to_markdown` of the sections narrowed for width (`narrow`, `twin_units`, `TWIN_MARKS`, `CELL_MAX` moved from query; query keeps its copies until lookups--final, round 9); param `console_cell_max` (display, `tahoemap/schema_parts/surfaces_base.py`). With query.render through `surfaces.to_console` in memory (scratch): test_lookups `columns_named_when_dropped`, `every_command`, `top_all` PASS, 46 texts equal to query.render's. |
+| `lookups--4` | contract | applied in amend-r7 | `tahoemap/cli.py`: docstring lines 7-9, `--top` and `--lines` help by definitions; `--lines` nargs='?' const=True default=False (`--lines L1,L2` prints the per-line sections of those lines: all 10 = 2 x 5; bare `--lines` every line: all 90 = 18 x 5); `main` calls `query.main(a)` directly when query is converted (`_legacy_call` only for an unconverted one). Docs regenerated (options table); `tests/test_docs.py` `_option_default` shows `off` for a False default (docs, consequence). |
+| `lookups--5` | contract | applied in amend-r7 (extended, same effect) | `tests/test_contract.py` `c_imports_resolve`: an attribute use of a deleted name through a module alias is RETIRED inside a retired block, and uses (from-imports and attributes) inside a module-level helper used only from retired blocks count the same (`_retired_scope_at`; without it `Q.Out` at tests/checks.py:927 in `lookup_direction` stays a FAIL); the verdict names the blocks. With query.DEPRECATED emptied (scratch): LEGACY only (the known test_windows.py:495 case), RETIRED 17 in 4 blocks. |
+| `lookups--6` | harness | applied in amend-r7 | `tests/compare_outputs.py`: (1) `_cut_flag_ids` (R, X, N, K; md/txt texts): ids of flags with source `xref:` / `suite_list:` out of `Flags` / `Flags <name>` cells and `Flags:` lines (legend lines whole), unit `xref flag ids` XREF_LABEL (R, X) / RULE (N, K); (2) `test_invariance.surface_compare` passes the label rules of `xref_registry`; (3) `_tie_rows(text, order_heads)`: order-role columns (`Ctx.order_heads`: rank, rank_ba, mutual_rank, member_order, component_gene_rank, component_dd_rank, component_line_rank) relaxed inside a tie-group run; (4) `compare_text(..., outs=(base, var))`, passed by `surface_compare` and `test_inert.surface_compare_inert`. Controls 43-44 (`test_harness.lookup_text_controls`, 11 cases); `docs/testing.md` states the rules. |
+| `contract--final`, `core--final`, `harness--final`, `reference--final`, `space--final`, `surfaces-base--final`, `tables--final`, `xref--final`, `validate-genotype--final`, `vault--final`, `map--final`, `lookups--final` | their packages | open (deferred) | Standing final requests (contract 8.3: STATUS open until round 9). Not applied, not rejected. |
+| `core--4`, `tables--1`, `map--1` | explorer-data | open (owner not landed) | Not in this step. |
+| `comparisons--5`, `comparisons--6`, `validate-genotype--8`, `validate-genotype--9` | plan (the spec owner) | open (owner not a landed package) | Not in this step. |
+
+No request was rejected. No request was filed by this step.
+
+Found by this step's own checks and fixed in it (owners contract, docs): the static `line_length` check of the
+worktree FAILed on the new `CELL_MAX` comment of `tahoemap/surfaces.py` (124 characters; shortened). The `--lines`
+option with `default=False` printed `False` in the generated options table: `tests/test_docs.py` `_option_default`
+shows `off` for a False default (docs-owned generator; the table regenerated). The first invariance run was
+restarted: a second process with `--reuse-base` found another git HEAD in the base key (a commit made in the worktree
+after the first process started) and ran the shared base again under the first one's variant R; both were stopped
+and the runs restarted with no commit in the worktree until every process had passed its base step.
+
+### Checks (worktree; code at 25361f56, the code commits of the requests and their answers; inert on dd38714d, the same code before a comment and the answers)
+
+Landed packages whose files changed: surfaces-base (`tahoemap/surfaces.py`, `tahoemap/schema_parts/surfaces_base.py`),
+contract (`tahoemap/cli.py`, `tests/test_contract.py`), harness (`tests/compare_outputs.py`, `tests/test_harness.py`,
+`tests/test_invariance.py`, `tests/test_inert.py`), docs (`tests/test_docs.py`, `docs/testing.md`, `docs/method.md`,
+`docs/quick-start.md`). Consumers of the changed surfaces functions: lookups, vault, map. The latest landed stage is
+map.
+
+| Command | Result |
+|---|---|
+| `python3 tests/test_contract.py --static` | 31 checks: PASS 22, FAIL 1, LEGACY 8, the same set as `finalized` (after the `line_length` fix above): FAIL `deprecated_unused` (the 10 uses of the standing finals); `imports_resolve` LEGACY (the known tests/test_windows.py:495 case), RETIRED 0 while query.DEPRECATED serves the names; `cli`, `line_length`, `no_model_names` PASS. |
+| `python3 tests/run_tests.py --seed 0` | 392 PASS, 8 FAIL, 194 SKIP, 0 WARN, 12 LEGACY, 4 RETIRED, 0 RETIRED_PENDING (150 min at load 12-19). The 8 FAILs are the known ones of `finalized`: `run_tests::pipeline` and `test_export::explorer_command_line` (explorer stage: tables--1, core--4), `test_contract::deprecated_unused` (standing finals), `::schema_complete` (1,520 problems, all under the leftover `explorer.tmp/`), `::lists_off_on`, `::lists_off_on:with_suite_lists` (explorer), `test_comparisons::legacy_without_direction` (explorer), `test_xref_genotype::planted_genotype` (validate-genotype--8). Per file: test_harness 19 PASS 2 SKIP (`compare_controls` 165 controls, numbers 0-44, 0 wrong; `blocks_inventory` 159 rows; `retire_entries` 92 entries, 0 problems); test_surfaces_rules 18 PASS (`pair_flags`: P6 2,830 rows, G8 1,375 rows, 1,036 ids); test_docs 18 PASS (`generated_current` 70 blocks, 0 problems); test_lookups 19 PASS (`columns_named_when_dropped` 139 columns named, 524 twin cases); test_vault 28 PASS; test_map 17 PASS; test_contract 28 PASS 4 FAIL 1 SKIP 12 LEGACY (`cli` PASS: 28 commands, 63 option strings; `lookups_write_nothing` PASS: 13 look-ups, 3,690 paths unchanged). |
+| `python3 tests/test_invariance.py --to map --seed 0 --lookups` (R, N, K, P, X) and `--to map` (D, S, K:options, chunks:min, chunks:7) | 15 of 15 PASS, DIFF 0 (three processes on one base; base 12.6 min). R: SAME 5043, XREF_LABEL 1687, EXCLUDED_LABEL 22; N: SAME 5146, RULE 1578, EXCLUDED_LABEL 22; K: SAME 5148, RULE 1574, EXCLUDED_LABEL 22; P: SAME 5343, EXCLUDED_LABEL 15; X: SAME 2066, OPTION 1 (to xref; CERTIFIED 28, EXCLUDED_RUN_FACT 105); D: SAME 5315, OPTION 42, EXCLUDED_LABEL 11; S, chunks:min, chunks:7: SAME 5358; K:options: SAME 5180, RULE 1833, EXCLUDED_LABEL 22; CERTIFIED 31 and EXCLUDED_RUN_FACT 177 (K:options 178) elsewhere; MISSING 0, EXTRA 0, NOT_COMPARED 0 in each. Look-up texts (request lookups--6 TEST): `lookups:R`, `:N`, `:K`, `:P`, `:X` PASS, 745 commands each, 0 differ (the lookups delivery, harness of `finalized`: R 685, X 94, P 49 commands differing). The map units are 13 more than in the map delivery's numbers in every variant (S: map 340 vs 327): a finalized-code run of the map stage gives the same output (row below), so the count is not caused by this step. |
+| `python3 tests/test_inert.py --to map --seed 0` | 7 of 7 PASS, DIFF 0: blank changed 276 (SAME 4834), random:1 changed 386 (SAME 4803), extreme changed 306 (SAME 4825), min_cells changed 11 (SAME 4839, OPTION 5), blank:options changed 298 (SAME 5082), random:1:options changed 409 (SAME 5049), extreme:options changed 317 (SAME 5073); CERTIFIED 31, EXCLUDED_RUN_FACT 177 (178 with options). |
+| Outputs unchanged by the surfaces changes (lookups--3, --7) | the inert base output (code dd38714d) copied, stages vault and map run again there with `finalized`'s code (main checkout): `compare_outputs.compare(..., "same", stages=["vault", "map"])`: SAME 1839, CERTIFIED 3, EXCLUDED_RUN_FACT 20, DIFF 0, MISSING 0, EXTRA 0. |
+| Look-up timings (lookups--7 TEST) | amend-r6 inert random:1 output of seed 0: `gene MTAP` 18.7 s -> 1.6 s, `gene CDKN1A` 17.9 -> 1.6, `gene NQO1` 18.1 -> 1.6, `dossier gene MTAP` 17.4 -> 1.6 (base output 1.4 s); texts byte-identical to finalized's on random:1 and the base (gene x 3, line, drug, pair, dossier gene). |
+| Look-ups through `surfaces.to_console` (lookups--2 TEST, scratch) | query.render with its numeric part through `surfaces.to_console` (in memory) on a seed-0 fixture: test_lookups `columns_named_when_dropped` (18 sections at width 70, 139 columns named), `every_command` (34 commands), `top_all` (154 lists) PASS; 46 rendered texts equal to query.render's. |
+| `imports_resolve` without query.DEPRECATED (lookups--5 TEST, scratch) | LEGACY only (tests/test_windows.py:495), RETIRED 17 in 4 blocks (checks::probable direction in gene / drug / line / pair ..., test_surfaces::lookup_wave2_checks, ::lookup_wave3_checks, test_windows::query); with the helper rule left out, 1 FAIL (tests/checks.py:927 `Q.Out` in `lookup_direction`). |
+| `signature --lines` (lookups--4 TEST) | `signature --up MTAP,CDKN1A --lines A549,HCT116`: per-line sections all 10 (2 lines x 5 each way); bare `--lines`: all 90 (18 lines x 5). |
+| `python3 tests/test_docs.py --regenerate` | changed docs/method.md (param `console_cell_max`; 105 display parameters) and docs/quick-start.md (options table: `--top`, `--lines`); afterwards 0 files changed. |
+| line length and model names | the added lines of the code and docs (387 in 12 files): 0 Python lines over 120 characters, 0 model-name hits; `py_compile` of the 101 tracked Python files outside plan/: 0 errors. |
+| not run | `test_inert --lookups` (the look-up texts of the inert modes; 745 commands per mode): its comparison changed only by the OUT folders passed (lookups--6 (4)); `test_scale --lookups` (real size: lookups--final, integration round). |
+
+### Land
+
+`git merge --squash obj/amend-r7` into a clean `finalized` (1600f141, notes and work-in-progress commits after it;
+with `plan/wip/amend-r7.bundle` deleted in the land commit); the checks ran from `/home/user/Tahoe100-PseudoManual` on
+the staged tree of the branch's code (equal to the branch outside plan/; after it only plan/ files changed, staged
+again for the commit). `py_compile` of the 101 tracked Python files outside plan/: 0 errors. `test_contract --static`:
+31 checks, PASS 22, FAIL 1 (`deprecated_unused`, the standing finals), LEGACY 8 (as on `finalized`). `run_tests --seed
+0`: 392 PASS, 8 FAIL, 194 SKIP, 0 WARN, 12 LEGACY, 4 RETIRED, 0 RETIRED_PENDING (the known 8 FAILs of the worktree
+run; test_harness 19 PASS 2 SKIP, `compare_controls` 165 controls 0 wrong, `blocks_inventory` 159 rows,
+`retire_entries` 92 entries 0 problems; test_surfaces_rules 18, test_docs 18, test_lookups 19, test_vault 28, test_map
+17 PASS). `test_invariance --to map --seed 0` (three processes, each its own base): 10 of 10 PASS, DIFF 0, every count
+equal to the worktree run (R SAME 5043 XREF_LABEL 1687; N 5146 RULE 1578; K 5148 RULE 1574; P 5343; X 2066 OPTION 1; D
+5315 OPTION 42; S, chunks:min, chunks:7 5358; K:options 5180 RULE 1833). `test_inert --to map --seed 0`: 7 of 7 PASS,
+DIFF 0, equal to the worktree run (changed: blank 276, random:1 386, extreme 306, min_cells 11, blank:options 298,
+random:1:options 409, extreme:options 317). `test_docs --regenerate`: 0 files changed; `generated_current` PASS. Added
+lines (387 in 12 files, the plan/ files of this step excluded): 0 Python lines over 120 characters, 0 model-name hits.

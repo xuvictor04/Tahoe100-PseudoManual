@@ -99,7 +99,7 @@ def surface_compare_inert(a, mode, data, base, out, tcache, tag=""):
                 continue
             rep = CO.compare_text(text_b, text_v, relabel=None, text_rule="labels_mapped",
                                   variant="min_cells" if mode.startswith("min_cells") else mode, mode="inert",
-                                  name=cid, is_path=False, kind="txt")
+                                  name=cid, is_path=False, kind="txt", outs=(base, out))   # request lookups--6 (4)
             if not rep.ok():
                 bad.append(f"{cid}: {rep.text().splitlines()[0]}")
         res.append((what, (not bad and n > 0, f"{('min-cells ' + tag + ': ') if tag else ''}{n} commands, "

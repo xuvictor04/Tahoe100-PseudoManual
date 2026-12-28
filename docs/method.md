@@ -904,7 +904,7 @@ Parameters of stage `explorer`: no Param record yet (package explorer-data has n
 #### Parameters of the surfaces
 
 <!-- gen:params display -->
-Parameters of the surfaces (display parameters) (`schema.param`; 104 records):
+Parameters of the surfaces (display parameters) (`schema.param`; 105 records):
 
 | name | value | unit | definition |
 |---|---|---|---|
@@ -914,6 +914,7 @@ Parameters of the surfaces (display parameters) (`schema.param`; 104 records):
 | `canvas_node_w` | 180 | pixels | canvas node width |
 | `canvas_span` | 3000 | rows | members drawn per module canvas |
 | `cell_max` | 40 | characters | terminal without --wide: characters of a text cell shown before the cut |
+| `console_cell_max` | 40 | characters | console text without --wide (surfaces.to_console): characters of a text cell shown before the cut |
 | `dossier_n_arm_lists` | 15 | rows | rows of the arm_lists list shown by the dossier before its k-of-N line |
 | `dossier_n_baseline_hi` | 25 | rows | rows of the baseline_hi list shown by the dossier before its k-of-N line |
 | `dossier_n_baseline_lo` | 15 | rows | rows of the baseline_lo list shown by the dossier before its k-of-N line |

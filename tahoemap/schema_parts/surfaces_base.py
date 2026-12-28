@@ -26,6 +26,9 @@ PARAMS = [Param(name=f"{kind}_n_{lst}", stage="", module="tahoemap.surfaces", at
                 definition=f"rows of the {lst} list shown by the {kind} before its k-of-N line",
                 unit="rows", package=PACKAGE, kind="display")
           for kind in ("dossier", "summary") for lst in _LISTS]
+PARAMS.append(Param(name="console_cell_max", stage="", module="tahoemap.surfaces", attr="CELL_MAX",
+                    definition="console text without --wide (surfaces.to_console): characters of a text cell shown "
+                               "before the cut", unit="characters", package=PACKAGE, kind="display"))
 
 XREF_USES = [
     XrefUse(consumer="tahoemap.surfaces",
