@@ -61,3 +61,8 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
 - 21:56: recheck (explorer stage rerun with edeb23f8 on base_options and the K:options variant OUT, explorer files
   compared): K:options ok True, SAME 313,844, RULE 8,605, DIFF 0. Inert blank (frozen3): explorer SAME 243,204,
   EXCLUDED_FLAG 46,882, DIFF 0. N, D rechecks running.
+- 22:06: FINAL runs launched from FROZEN #4 (.../wt/explorer-data-frozen4 at 11b7104d) in workdir
+  /tmp/tahoemap_test_final with --keep: inv4_A (R,N,K,P), inv4_B (D,S,X) and inv4_C (K:options,chunks:min,
+  chunks:7) after inv/base.key, inert4 (7 modes) after inv/base_options.key (launcher W/start_final.sh; logs
+  W/logs/inv4_*.log, inert4.log). Frozen3 A/B/C still run (diagnostics); frozen3 inert stopped after blank (explorer
+  DIFF 0). Rules test rerun on W/x1 with 11b7104d (W/logs/rules7.log).
