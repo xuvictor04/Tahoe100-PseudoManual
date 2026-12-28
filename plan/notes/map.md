@@ -96,3 +96,15 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/map
 - 07:50 test_contract --static (05ec0ac7): 31 checks, PASS 22, FAIL 1 (deprecated_unused: the 10 problems of the baseline, cli and surfaces), LEGACY 8; line_length PASS.
 - 07:58 invariance 10 PASS (K:options DIFF 0, RULE 1833); delivery written and committed.
 - 08:00 delivery committed e1dea62d, saved at 8ffac1f5. (A check command started an unintended fresh fixture run of test_contract; stopped by pid 31029/31096, its temp folder removed.) Package work done; remaining runs: none.
+
+## Independent review
+- 07:58 review started (head e1dea62d). Scratch: /tmp/claude-0/s/755430931814/scratchpad/review/map. Findings so far: none.
+- 08:06 checks so far: map stage rerun on a hardlinked copy of run_tests out_seed0 (review/map/fx): peak 0.302 GB,
+  need 0.37 GB; own recomputation (review/map/tools/verify.py) of 62 sampled tokens (drug lists, counts, lines,
+  partners, module drugs, node coords, tour int8): 0 problems; test_map 15 PASS on fx and on fxnan (5 tokens with NaN
+  coordinates, one without embed row): the card shows 'x, y: no value'. Banned words: 0 in page / sources.
+- Findings so far: F1 (blocker, D1/R9): twins not shown: lines table prints response_sd without response_sd_W0;
+  line card (line_dd) prints sel_z, n_genes, abundance_z, log2_rel_abundance without sel_z_unscaled,
+  n_genes_unscaled, abundance_z_uncorrected, log2_rel_abundance_uncorrected (all stored in tables).
+  F2 (minor): NaN coded -1 in int columns (n_responsive_contexts printed '= -1'). F3 (minor): line rank ties via
+  composite float tot*1e6+sd (false ties possible at ~5e-7). Scale run at G 5,322 running (review/map/g5k).
