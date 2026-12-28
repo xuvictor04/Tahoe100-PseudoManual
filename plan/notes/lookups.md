@@ -103,3 +103,8 @@ Restore: git fetch plan/wip/lookups.bundle obj/lookups:obj/lookups
 - 07:40 UTC review started (reviewer; worktree obj/lookups 3241bf08 read-only). Scratch:
   /tmp/claude-0/s/755430931814/scratchpad/review/lookups (out = hard-link copy of the rt2 fixture out_seed0).
   Read brief, reading file, delivery, query.py, schema part, retire file. Findings so far: none confirmed yet.
+- 07:50 checks so far: 20 commands on the fixture, 0 banned words; pair (cos, ranks, halves, per-line r, pooled r,
+  fit twins) and signature s recomputed with own code: equal; signature p within sampling error of an own 20,000-set
+  null. FINDING F1 (major, scale): signature at real width (synthetic D 1,132 x G 62,713, tools/mkwide.py,
+  tools/peak.py in the scratch folder): 3+1 tokens 0.455 GB; 200 up + 200 down 0.983 GB 10.1 s; 500 up 1.191 GB
+  11.2 s > the 0.7 GB bound of 70-surfaces 5.4 (spec formula 0.6 GB). peak_real_width only tests 3+1 tokens.
