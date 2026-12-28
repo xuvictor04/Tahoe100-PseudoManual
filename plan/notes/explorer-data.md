@@ -50,3 +50,5 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
   info flat). Relaunched from FROZEN #3 (.../wt/explorer-data-frozen3 at bceb8db2): inv3_A (R,N,K) now; inv3_B,
   inv3_C after inv/base.key, inert3 after inv/base_options.key (launcher W/start_rest.sh). run_tests2 (frozen2,
   5af91054) and test_scale (frozen2; W/logs/scale.log) keep running.
+- 20:21: new base (frozen3) done 12.2 min; R, P running; base_options building; inert starts after it.
+  W/summ.py prints the reports. Last WT commit 8f7c8790 (filtered projection reads; same output on the fixture).
