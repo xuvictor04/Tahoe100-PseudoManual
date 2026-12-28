@@ -90,3 +90,5 @@ map, lookups): deferred to round 9 (contract 8.3). Not landed owners: comparison
   branch (92813edf). land_inert started (log land_inert.log). Land runs: land_inv1 R PASS, land_inv2 X PASS so far;
   land_rt in test_contract output. Next: land numbers into the section (main), stage plan files from the branch,
   delete plan/wip/amend-r7.bundle in the land commit, commit, push, remove the worktree.
+- 16:43 land so far: R PASS (SAME 5043, XREF_LABEL 1687), N PASS (5146, RULE 1578), X PASS (2066, OPTION 1), D PASS
+  (5315, OPTION 42): equal to the worktree's. land_rt past test_contract output checks; land_inert base running.
