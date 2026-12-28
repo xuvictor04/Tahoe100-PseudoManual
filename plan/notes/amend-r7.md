@@ -95,3 +95,4 @@ map, lookups): deferred to round 9 (contract 8.3). Not landed owners: comparison
 - 17:10 land: K PASS (5148, RULE 1574), S PASS (5358); land_inv2 done (X, D, S). Left: P (land_inv1), K:options,
   chunks:min, chunks:7 (land_inv3), inert 7 modes (land_inert), land_rt (595 result lines).
 - 17:29 land: P PASS (5343), K:options PASS (5180, RULE 1833), inert blank PASS (276); land_inv1 done (R, N, K, P).
+- 17:47 land: chunks:min PASS, inert random:1 PASS (386), extreme PASS (306). land_rt at test_validate_rules.
