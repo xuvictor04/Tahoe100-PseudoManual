@@ -60,3 +60,7 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/map
 - 04:05 run_tests: pipeline FAIL at the explorer stage (pre-existing: "tables/drug_effects.parquet is not reproduced
   exactly by the explorer's arrays", tables--1; map stage ran in 2 s), test_export::explorer_command_line FAIL
   (pre-existing); test_contract output checks running. Invariance base 21.3 min, peak 1.13 GB; R running.
+- 04:22 LESSON: test_inert --reuse-base rebuilt W/inv/base (its key holds HEAD; my plan-file commits at 03:43 changed
+  HEAD) while test_invariance used it: invariance R compared against a half-built base (MISSING_BASE 1420: no vault,
+  no map yet; DIFF 0). R must run again after the main run (--variants R --reuse-base). NO COMMIT IN WT until the
+  runs end (HEAD is part of base.key); notes are saved through wip_save only.
