@@ -55,6 +55,13 @@ Restore: git fetch plan/wip/lookups.bundle obj/lookups:obj/lookups
 - 06:30 N 699 differ: all explained by lookups--6 (classify.py: 0 remain). test_validate_rules 36 PASS on the rt2
   fixture.
 
+- 06:42 inert random:1 / random:1:options ran at ~34 s per command (surfaces._level_ids on dense pair records: 16.5
+  of 18 s of a gene look-up): stopped (PIDs 12779, 12783) and restarted sampled: SURF_SAMPLE=13 (every command but
+  gene, and every 13th planted gene: ~146 commands) one process per mode (random:1, extreme, min_cells,
+  random:1:options, extreme:options), logs W/logs/inert_s13_*.log. Request lookups--7 (surfaces-base).
+  Other test files on the rt2 fixture: test_validate_rules 36 PASS, test_vault 28 PASS, test_xref 37 PASS,
+  test_xref_genotype 17 PASS 1 FAIL (planted_genotype, known since amend-r6).
+
 ## Design (done)
 - query.py: sections from surfaces builders (gene/drug/dd/line_sections, _run P6, X4 part) + own pair, module,
   signature, similar; output = surfaces.to_markdown (pipe tables; the text rules of contract 5.6.4 read them);
