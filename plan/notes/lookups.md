@@ -23,6 +23,12 @@ Restore: git fetch plan/wip/lookups.bundle obj/lookups:obj/lookups
   cells / legend lines and (N, K) xref spans without label rules: request lookups--6 (harness).
 - test_lookups::peak_real_width PASS (max 0.467 GB signature, 6.9 s line under load 12).
 
+- 03:53 comparisons restarted in-process (W/tools/surf_cmp.py runs query.run on cli.make_parser()'s namespace:
+  text equal to the cli's for 7 commands checked): ~18 entries / min per process at load 14; ~2.5-4 h for all.
+- 04:05 run_tests rt2 started on 3bf9... (final code; log W/logs/rt2.log). rt1 died during test_contract output.
+- test_scale --lookups: precheck SKIP (24 GB free < 35 GB).
+- delivery draft committed (plan/deliveries/lookups.md); section 7 to fill from the runs.
+
 ## Design (done)
 - query.py: sections from surfaces builders (gene/drug/dd/line_sections, _run P6, X4 part) + own pair, module,
   signature, similar; output = surfaces.to_markdown (pipe tables; the text rules of contract 5.6.4 read them);
