@@ -37,3 +37,10 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
   (detached at a88e9be5; WT stays editable) with --workdir /tmp/tahoemap_test_f2231055: run_tests --seed 0
   (W/logs/run_tests.log) and invariance A R,N,K (W/logs/inv_A.log). Next: B (P,D,S,X), C (chunks:min,chunks:7,
   K:options), inert once inv/base.key exists.
+- 19:55: fixes after the first runs: label-free run id (vehicle label -> drug key), stamp info within the stamp
+  FileSpec (flat keys; request explorer-data--2 to contract for cli.explorer_status), d/files.js flag_rows
+  (flag_tally), core.js rows without flag files, xr/search.js terms with label rules + row_rule xref, need() holds
+  raised (fixture peak 655 MB; need 0.64 GB fixture, 1.62 GB REAL). Rules test 37/37 PASS on W/x1 (rules5/6 logs).
+  run_tests relaunched from frozen worktree #2 (.../wt/explorer-data-frozen2 at 5af91054; log
+  W/logs/run_tests2.log). Invariance A (old frozen code a88e9be5) still running R for diagnostics; B, C, inert
+  stopped; relaunch all from frozen2 after R's report.
