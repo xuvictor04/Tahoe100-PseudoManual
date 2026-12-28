@@ -11,30 +11,34 @@ map, lookups): deferred to round 9 (contract 8.3). Not landed owners: comparison
 
 ## Progress
 - 12:16 worktree created.
-- 12:40 lookups--3 applied (2f77ee1d): dossier line NOPE on the amend-r6 dev OUT: finalized AttributeError traceback,
+- 12:20 lookups--3 applied (2f77ee1d): dossier line NOPE on the amend-r6 dev OUT: finalized AttributeError traceback,
   now 'no line matches' exit 1; dossier line hct116 builds (706 lines).
-- 12:50 lookups--7 applied: surfaces._level_ids through _scan_rows (first keys shown) + _keys_in (packed int64 isin,
+- 12:22 lookups--7 applied: surfaces._level_ids through _scan_rows (first keys shown) + _keys_in (packed int64 isin,
   np.unique fallback). On amend-r6 main_inert random_1 OUT: gene MTAP 18.7 s -> 1.6 s, CDKN1A 17.9 -> 1.6, NQO1 18.1
   -> 1.6, dossier gene MTAP 17.4 -> 1.6; texts byte-identical old/new on random_1 and base (gene x3, line, drug, pair,
   dossier). Logs amend-r7-logs/l7.
-- 13:05 lookups--5 applied (bace9571): attribute uses inside retired blocks, and inside module-level helpers used only
+- 12:25 lookups--5 applied (bace9571): attribute uses inside retired blocks, and inside module-level helpers used only
   from retired blocks (checks.lookup_direction: Q.Out at checks.py:927), are RETIRED. With query.DEPRECATED emptied
   (temporary, not committed): imports_resolve LEGACY only (the known test_windows.py:495 tahoemap.review), RETIRED 17
   in 4 blocks; without the helper rule 1 FAIL (checks.py:927).
-- 13:10 lookups--4 applied: cli docstring lines, --top / --lines help, --lines nargs='?' const=True, query.main called
+- 12:26 lookups--4 applied: cli docstring lines, --top / --lines help, --lines nargs='?' const=True, query.main called
   directly when converted. signature --up MTAP,CDKN1A --lines A549,HCT116 on dev OUT: per-line sections 'all 10'
   (2 lines x 5); bare --lines 'all 90' (18 lines). cli, line_length, no_model_names PASS. Docs regenerate pending.
-- 13:30 lookups--2 applied: surfaces.to_console(sections, width, wide=False, out=None) = to_markdown of narrow(s, width)
+- 12:28 lookups--2 applied: surfaces.to_console(sections, width, wide=False, out=None) = to_markdown of narrow(s, width)
   (narrow, twin_units, TWIN_MARKS, CELL_MAX moved from query into surfaces; param console_cell_max in
   schema_parts/surfaces_base.py; query keeps its copies until lookups--final, round 9). Scratch check
   amend-r7-tools/tl_console.py (query.render through S.to_console in memory) on dev OUT: test_lookups
   columns_named_when_dropped, every_command, top_all PASS; 46 texts, 0 differ from query.render.
-- next: lookups--6 (harness compare_text).
-- 13:55 lookups--6 applied (9fffaae9): compare_outputs _cut_flag_ids (xref:/suite_list: ids out of Flags cells,
+- 12:31 lookups--6 applied (9fffaae9): compare_outputs _cut_flag_ids (xref:/suite_list: ids out of Flags cells,
   Flags: lines, legend lines; unit 'xref flag ids' XREF_LABEL R/X, RULE N/K; blank runs squeezed), _tie_rows order
   heads (Ctx.order_heads from role 'order': rank, rank_ba, mutual_rank, member_order, component_*_rank),
   compare_text(outs=...) builds a real Ctx; flag sources from the registry always. test_invariance passes label rules
   + outs, test_inert outs. Controls 43-44 (test_harness lookup_text_controls): 165 controls, 0 wrong. docs/testing.md.
   Scratch amend-r7-tools/surf_cmp.py on amend-r6 main_inv R (30 of 745 look-ups): old rules 26 differ, new 0.
-- 14:00 docs regenerated (method.md console_cell_max; quick-start options --top/--lines); test_docs _option_default
+- 12:32 docs regenerated (method.md console_cell_max; quick-start options --top/--lines); test_docs _option_default
   shows 'off' for a False default (--lines nargs='?').
+- 12:33 long runs started on dd38714d (detached with setsid; a container restart kills them: rerun the same
+  commands): inv1 = test_invariance --to map --seed 0 --variants R,N,K --lookups --keep --workdir amend-r7-work/inv
+  (log amend-r7-logs/inv1.log); inert1 = test_inert --to map --seed 0 --keep --workdir amend-r7-work/inert
+  (inert1.log). To start once inv/base exists: inv2 = --reuse-base --variants P,X --lookups --keep (same workdir);
+  inv3 = --reuse-base --variants D,S,K:options,chunks:min,chunks:7 --keep; then run_tests --seed 0 (rt1.log).
