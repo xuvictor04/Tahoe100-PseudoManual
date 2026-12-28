@@ -76,3 +76,8 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
   SKIP. export DEST --explorer on the final base: exit 0 (site, data_1, publish scripts). Request explorer-data--3
   (harness compare_memory time bound). run_tests2 (frozen2 5af91054): 505 PASS, 8 FAIL, 20 SKIP, 11 LEGACY, 82
   RETIRED, 0 RETIRED_PENDING.
+- 23:50: FINAL (frozen4): R, D, N (SAME 289,348 RULE 6,431), K:options (SAME 319,023 RULE 10,438) PASS; inert blank
+  PASS (SAME 247,930 EXCLUDED_FLAG 47,456). S DIFF 2 (core.js rows and files.js rows of the certified pseudobulk build
+  files): fixed in WT (rows of certified files only in their certified parts); recheck S running (W/recheck/S.log).
+  docs generated_current FAIL on the branch is land-step (after --regenerate in a scratch copy all 18 test_docs PASS).
+  Delivery section 7 drafted (FINAL_ROWS / CONTRACT_OUT placeholders to fill).
