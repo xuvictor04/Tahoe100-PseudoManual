@@ -32,6 +32,8 @@ Restore: git fetch plan/wip/lookups.bundle obj/lookups:obj/lookups
 - 04:34 comparisons at ~780 of ~1,400 entries of their first variant (P, X; R group on R); inert blank / blank:options
   ~700. rt2 at test_contract output.
 
+- 04:56 P 1104, X 1078 log entries (base + variant per command), inert blank 1044, blank:options 992.
+
 ## Design (done)
 - query.py: sections from surfaces builders (gene/drug/dd/line_sections, _run P6, X4 part) + own pair, module,
   signature, similar; output = surfaces.to_markdown (pipe tables; the text rules of contract 5.6.4 read them);
