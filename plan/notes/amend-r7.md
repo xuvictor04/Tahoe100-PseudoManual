@@ -62,3 +62,6 @@ map, lookups): deferred to round 9 (contract 8.3). Not landed owners: comparison
 - 14:15 inv R PASS (SAME 5043, XREF_LABEL 1687, EXCLUDED_LABEL 22, DIFF 0) and lookups:R PASS (745 commands, 0
   differ); S PASS (SAME 5358); inert extreme PASS (changed 306). rt1 FAILs so far = the known six (pipeline,
   explorer_command_line, deprecated_unused, schema_complete, lists_off_on x2).
+- 14:35 inv P PASS (SAME 5343, EXCLUDED_LABEL 15) and lookups:P PASS (745, 0 differ); inert min_cells PASS (changed
+  11). Remaining: inv N, K (+ look-ups), X (+ look-ups), K:options, chunks:min, chunks:7; inert 3 options modes;
+  rt1 in test_comparisons.
