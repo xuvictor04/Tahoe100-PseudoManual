@@ -112,3 +112,8 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/map
   response_sd_W0; line card sel_z_unscaled, n_genes_unscaled, abundance_z_uncorrected,
   log2_rel_abundance_uncorrected), MAP-R2 minor (NaN as -1 printed), MAP-R3 minor (composite float line rank key),
   MAP-R4 minor (no NaN count in line lists' k of N). Scale run g5k (G 5,322) at stage xref.
+- 08:32 scale: html_map.run_stage direct (review/map/tools/run_map.py, phases.py): G 1,222: peak 0.310 GB (need
+  0.370); G 5,322 (g5k, D 283, L 18, K 32): peak 0.552 GB (need 0.435; page 16.3 MB inline, xref.js 6.0 MB).
+  Slope 59 KB/token measured vs 15.9 KB/token in need(); linear extrapolation to G 62,713: ~3.9 GB vs need(REAL)
+  1.49 GB (contract 9.6 bound 1.74 GB) -> MAP-R5 major (need() not honest; test_scale would fail). tracemalloc:
+  write peak 193 MB traced for a 16 MB inline page (~7.5 x page bytes in transient copies).
