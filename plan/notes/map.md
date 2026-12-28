@@ -133,6 +133,19 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/map
   NaN-coordinate copy works. Run folders deleted (g5k/run.sh recreates the G 5,322 data and pipeline).
 
 ## Fix step (review findings MAP-R1..R5)
-- 08:40 fix step started (head e1dea62d). Plan: copy review.md to WT plan/reviews/map.md; R1 twins, R2 NaN as null,
+- 08:35 fix step started (head e1dea62d). Plan: copy review.md to WT plan/reviews/map.md; R1 twins, R2 NaN as null,
   R3 two-key ties, R4 NaN counts in line lists, R5 memory (per-block flag codes, numpy record arrays, streamed writes,
   need() at two sizes, scale run). Commit + wip_save after each fix.
+- 08:37 started scale pipelines in background (pid in work/map/scale/run_all.pid): work/map/scale/run_all.sh runs
+  run_pipe.sh g15k (extra 14000 + 100 zero + 100 low: G 15,422) then g5k (extra 3900: G 5,322), each generator +
+  `tahoemap run --to vault` from a git-archive copy of 931cf3f8 (work/map/scale/src); logs work/map/scale/g15k.log,
+  g5k.log; PIPE_DONE marks the end. After a restart: rerun run_all.sh (skips finished ones). Map stage measured later
+  with the fixed WT code on these OUTs (hardlinked copies).
+- 08:55 R1-R4 fixed (commit below): LINE_COLS + response_sd_W0 and best_*_unscaled_dd / _n_tied / _z (line_effects
+  twins of best_*_z); line_dd + sel_z_unscaled, n_genes_unscaled, abundance_z_uncorrected,
+  log2_rel_abundance_uncorrected; INNER_SPECS twin_of; ints with NaN -> null (_int_or_null_tokens; why null / -3);
+  page iv() prints null as 'no value'; _comp_rank / _tied_beyond on key tuples; lines_nan (genes), line_dd_nan
+  (lines_meta) printed ', n NaN'. test_map 17 PASS on W/dev/out (new: tie_keys, absent_values; twins generic over
+  TWIN_SOURCES; caps checks line ranks / tied beyond / NaN counts). The new twins / tie_keys / absent_values / caps
+  fail on the reviewed code (W/headsrc = e1dea62d with the new test, W/dev_headout): 12 twin problems, etc.
+  Dev page 4,109,829 B (was 3,940,684). Peak 0.314 GB.
