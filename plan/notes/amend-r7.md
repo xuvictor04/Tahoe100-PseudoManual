@@ -17,3 +17,10 @@ map, lookups): deferred to round 9 (contract 8.3). Not landed owners: comparison
   np.unique fallback). On amend-r6 main_inert random_1 OUT: gene MTAP 18.7 s -> 1.6 s, CDKN1A 17.9 -> 1.6, NQO1 18.1
   -> 1.6, dossier gene MTAP 17.4 -> 1.6; texts byte-identical old/new on random_1 and base (gene x3, line, drug, pair,
   dossier). Logs amend-r7-logs/l7.
+- 13:05 lookups--5 applied (bace9571): attribute uses inside retired blocks, and inside module-level helpers used only
+  from retired blocks (checks.lookup_direction: Q.Out at checks.py:927), are RETIRED. With query.DEPRECATED emptied
+  (temporary, not committed): imports_resolve LEGACY only (the known test_windows.py:495 tahoemap.review), RETIRED 17
+  in 4 blocks; without the helper rule 1 FAIL (checks.py:927).
+- 13:10 lookups--4 applied: cli docstring lines, --top / --lines help, --lines nargs='?' const=True, query.main called
+  directly when converted. signature --up MTAP,CDKN1A --lines A549,HCT116 on dev OUT: per-line sections 'all 10'
+  (2 lines x 5); bare --lines 'all 90' (18 lines). cli, line_length, no_model_names PASS. Docs regenerate pending.
