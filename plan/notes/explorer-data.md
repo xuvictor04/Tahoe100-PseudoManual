@@ -44,3 +44,9 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
   run_tests relaunched from frozen worktree #2 (.../wt/explorer-data-frozen2 at 5af91054; log
   W/logs/run_tests2.log). Invariance A (old frozen code a88e9be5) still running R for diagnostics; B, C, inert
   stopped; relaunch all from frozen2 after R's report.
+- 20:08: invariance R on a88e9be5: FAIL with DIFF 382 / EXTRA 102, all explained and fixed in bceb8db2 (twins of
+  xref arrays kept role xref; xref flag record parts row_rule xref; search ensembl_id key_list; JSON legacy keys
+  dropped; embed.js legacy columns dropped; core.js dotted keys; hosts.js {hosts:{}}; files.js xref_rows; stamp
+  info flat). Relaunched from FROZEN #3 (.../wt/explorer-data-frozen3 at bceb8db2): inv3_A (R,N,K) now; inv3_B,
+  inv3_C after inv/base.key, inert3 after inv/base_options.key (launcher W/start_rest.sh). run_tests2 (frozen2,
+  5af91054) and test_scale (frozen2; W/logs/scale.log) keep running.
