@@ -108,3 +108,7 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/map
   n_genes_unscaled, abundance_z_uncorrected, log2_rel_abundance_uncorrected (all stored in tables).
   F2 (minor): NaN coded -1 in int columns (n_responsive_contexts printed '= -1'). F3 (minor): line rank ties via
   composite float tot*1e6+sd (false ties possible at ~5e-7). Scale run at G 5,322 running (review/map/g5k).
+- 08:18 review.md draft at /tmp/claude-0/s/755430931814/scratchpad/review/map/review.md: MAP-R1 blocker (twins
+  response_sd_W0; line card sel_z_unscaled, n_genes_unscaled, abundance_z_uncorrected,
+  log2_rel_abundance_uncorrected), MAP-R2 minor (NaN as -1 printed), MAP-R3 minor (composite float line rank key),
+  MAP-R4 minor (no NaN count in line lists' k of N). Scale run g5k (G 5,322) at stage xref.
