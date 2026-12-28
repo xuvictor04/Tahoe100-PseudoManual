@@ -73,3 +73,9 @@ map, lookups): deferred to round 9 (contract 8.3). Not landed owners: comparison
   files 0 errors). Land runs from main (own workdirs, no --keep, no shared base): land_inv1 R,N,K,P; land_inv2 X,D,S
   (logs land_inv1.log, land_inv2.log); to start: land_inv3 K:options,chunks:min,chunks:7, land_inert, land_rt
   (run_tests --seed 0), static, test_docs. wip_save commits only notes/bundle paths: the staged merge stays staged.
+- 15:28 worktree rt1 done (25361f56, 150 min): 392 PASS, 8 FAIL, 194 SKIP, 0 WARN, 12 LEGACY, 4 RETIRED; FAILs the
+  known 8 (pipeline, explorer_command_line, deprecated_unused, schema_complete, lists_off_on x2,
+  legacy_without_direction, planted_genotype); harness 19 PASS 2 SKIP (controls 165, 0-44, 0 wrong; blocks 159;
+  retire 92 entries 0 problems); surfaces_rules 18, docs 18, lookups 19, vault 28, map 17 PASS. chunks:min PASS,
+  inert blank:options PASS. Land static (main): PASS 22 FAIL 1 LEGACY 8 (= finalized); test_docs --regenerate 0
+  files; added lines 387 (non-plan): 0 Python lines > 120, 0 model-name hits. land_rt started (log land_rt.log).
