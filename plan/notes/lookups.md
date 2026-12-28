@@ -148,3 +148,4 @@ Restore: git fetch plan/wip/lookups.bundle obj/lookups:obj/lookups
   Classify R/N/K/P/X differences with W/tools/classify.py (reads ref/inv/inv/<v>/lookups.log).
 - 08:04 static PASS 21 FAIL 1 (deprecated_unused 10, known) LEGACY 9 (log W/logs/fix_static.log); test_lookups 19 PASS on rt2 fixture with --inert random:1 (W/logs/fix_tl.log, 212 s; peak 200+200 --lines 0.490 GB 6.1 s). Next: delivery + review answers + lookups--final (F7) while the comparisons run.
 - 08:07 answers written (WT plan/reviews/lookups.md), delivery sections 7/9/10/11 updated; lookups_write_nothing PASS (13 look-ups, 3,687 paths), test_windows second_wave PASS 4. Waiting for the sampled comparisons (PIDs 32680-32683).
+- 08:08 sampled re-run results so far: inert blank PASS 146, extreme PASS 146; inv R 86 of 146 differ, P 20 of 146: all explained by lookups--6 (classify.py TIE_OUTS=1: 0 remain; logs W/logs/fix_classify_R.log, _P.log).
