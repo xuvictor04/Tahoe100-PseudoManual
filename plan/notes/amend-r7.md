@@ -98,3 +98,6 @@ map, lookups): deferred to round 9 (contract 8.3). Not landed owners: comparison
 - 17:47 land: chunks:min PASS, inert random:1 PASS (386), extreme PASS (306). land_rt at test_validate_rules.
 - 17:58 land: invariance 10 of 10 PASS (chunks:7 last; numbers equal to the worktree's); land_rt 392 PASS, 8 FAIL
   (the known 8), 194 SKIP, 0 WARN, 12 LEGACY, 4 RETIRED (150.5 min). Waiting for land_inert (4 modes left).
+- 18:16 land inert: blank, random:1, extreme, min_cells, blank:options PASS (276, 386, 306, 11, 298); 2 left. The
+  section is staged in main (git checkout obj/amend-r7 -- plan/deliveries/amendments.md); land part drafted in
+  amend-r7-logs/amend_section_land.md (fill LAND_INERT, append, git add, git rm plan/wip/amend-r7.bundle, commit).
