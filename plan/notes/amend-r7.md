@@ -65,3 +65,5 @@ map, lookups): deferred to round 9 (contract 8.3). Not landed owners: comparison
 - 14:35 inv P PASS (SAME 5343, EXCLUDED_LABEL 15) and lookups:P PASS (745, 0 differ); inert min_cells PASS (changed
   11). Remaining: inv N, K (+ look-ups), X (+ look-ups), K:options, chunks:min, chunks:7; inert 3 options modes;
   rt1 in test_comparisons.
+- 14:55 K:options PASS (SAME 5180, RULE 1833). Waiting: N, K (+ look-ups), X (+ look-ups), chunks:min, chunks:7,
+  inert options modes, rt1.
