@@ -114,3 +114,16 @@ Restore: git fetch plan/wip/lookups.bundle obj/lookups:obj/lookups
   query.render builds the legend from the non-xref sections only and the C section carries no flag_ids.
   Checked and fine: P-variant differences are tie-group order only (own diff of the logged texts); module row
   index = modules.parquet position (arrays 33 rows = modules 1..33); unknown names; no banned words.
+- 07:40 UTC (actual clock; the 07:50 / 08:05 stamps above are wrong, both were before 07:35) review written:
+  /tmp/claude-0/s/755430931814/scratchpad/review/lookups/review.md. Findings:
+  F1 major signature memory at real width (200+200 tokens 0.983 GB at G 62,713, 0.608 GB at G 31,357; 500 up
+  1.191 GB; bound 0.7): read needed DD_z columns in row blocks into one float32 array, budgeted null blocks.
+  F2 major `_narrow` on a terminal keeps z / call / n_dd_down / n_sig_drugdoses and drops their twins: keep value
+  and twins as one unit.
+  F3 major signature twins: s_line has no s_line_unscaled (DDL_z_unscaled exists); p has no p_unscaled.
+  F4 minor R5 legend missing for comparisons-row ids and xref-block ids (11 of 20 texts).
+  F5 minor undersized decile pool gives smaller null sets (finite), note says NaN.
+  F6 minor k-of-N path of computed lists names an input array.
+  F7 minor real-width evidence: gene/drug/line measured on legacy layout D 60; test_scale --lookups not run.
+  Passed: 16 test_lookups checks on the copy; own recomputation of G3/G4, pair (300 stored rows), module lines,
+  signature s and p; no banned words / model names / long lines; no label or flag dependence found.
