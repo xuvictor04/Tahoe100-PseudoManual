@@ -66,3 +66,6 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
   chunks:7) after inv/base.key, inert4 (7 modes) after inv/base_options.key (launcher W/start_final.sh; logs
   W/logs/inv4_*.log, inert4.log). Frozen3 A/B/C still run (diagnostics); frozen3 inert stopped after blank (explorer
   DIFF 0). Rules test rerun on W/x1 with 11b7104d (W/logs/rules7.log).
+- 22:35: rechecks with 11b7104d (explorer stage rerun on base and variant OUT of frozen3, explorer files compared):
+  K:options ok (SAME 313,844 RULE 8,605), D ok (SAME 289,065 OPTION 11), N ok (SAME 284,203 RULE 4,853). frozen3
+  chunks:min all SAME (294,543). Rules test 37/37 with dcf608ca (rows_complete fixed for legacy JSON keys).
