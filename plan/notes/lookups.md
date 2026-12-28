@@ -48,6 +48,10 @@ Restore: git fetch plan/wip/lookups.bundle obj/lookups:obj/lookups
   FAIL 14 = the generated blocks the land step regenerates (look-ups status, params, test commands, layout).
   Known FAILs: pipeline (explorer, tables--1), explorer_command_line. Now: test_lookups on its fixture (tl_rt2.log).
 
+- 06:18 test_lookups on the rt2 fixture (/tmp/tahoemap_test_5c588e41/out_seed0): 17 PASS (113 s); peak_real_width
+  gene 0.182 GB 1.3 s, drug 0.173 GB 1.7 s, line 0.214 GB 6.8 s, pair 0.441 GB 1.2 s, signature 0.466 GB 3.2 s.
+  Invariance lookups: D PASS (745, 0 differ, OPTION on Vehicle:), chunks:min PASS (745, 0 differ).
+
 ## Design (done)
 - query.py: sections from surfaces builders (gene/drug/dd/line_sections, _run P6, X4 part) + own pair, module,
   signature, similar; output = surfaces.to_markdown (pipe tables; the text rules of contract 5.6.4 read them);
