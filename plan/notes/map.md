@@ -75,3 +75,5 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/map
   pid 17049; base reused: HEAD 5969528c, clean tree). test_inert (pid 13555, started 03:55) has the current schema.
 - inert blank PASS (flag units changed 276; DIFF 0).
 - 05:12 waiting: invariance (restart) R running; inert random:1 running; run_tests in test_comparisons.
+- 05:41 invariance (restart, --keep): R PASS (DIFF 0, XREF_LABEL 1687), N PASS (DIFF 0, RULE 1578); inert blank PASS
+  (changed 276), random:1 PASS (386), extreme PASS (306); min_cells running. Disk 18 GB free.
