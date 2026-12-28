@@ -77,3 +77,4 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/map
 - 05:12 waiting: invariance (restart) R running; inert random:1 running; run_tests in test_comparisons.
 - 05:41 invariance (restart, --keep): R PASS (DIFF 0, XREF_LABEL 1687), N PASS (DIFF 0, RULE 1578); inert blank PASS
   (changed 276), random:1 PASS (386), extreme PASS (306); min_cells running. Disk 18 GB free.
+- 06:02 invariance K PASS (DIFF 0, RULE 1574). Inert min_cells running. run_tests in test_vault.
