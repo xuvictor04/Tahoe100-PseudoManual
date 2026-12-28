@@ -78,3 +78,6 @@ deferred to round 9. Not landed owners: comparisons--5, -6, validate-genotype--8
   xref 37, reference 26, relations 46, tables 29, docs 18. test_harness rerun: harness_wt.log.
 - 00:21 worktree chunks:min PASS (SAME 5000); harness rerun 19 PASS 0 FAIL (154 controls 0 wrong). Main: inert blank
   PASS, invariance R PASS (XREF_LABEL 1663), D PASS (OPTION 37). Section drafts in amend-r6-logs/amend_section_*.md.
+- 00:49 worktree invariance 10 of 10 PASS (chunks:7 PASS); worktree inert blank:options PASS. Main: N, X PASS, inert
+  random:1 PASS; main run_tests known FAILs so far (pipeline, explorer_command_line, deprecated 10, schema_complete,
+  lists_off_on x2).
