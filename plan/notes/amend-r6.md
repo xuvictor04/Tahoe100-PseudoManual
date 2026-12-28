@@ -85,3 +85,5 @@ deferred to round 9. Not landed owners: comparisons--5, -6, validate-genotype--8
 - 01:46 worktree checks complete: invariance 10/10, inert 7/7 PASS; section committed in the worktree (1065afe4, Land
   placeholder). Main so far: invariance R N K X D S P chunks:min PASS; inert blank random:1 extreme PASS; run_tests
   known FAILs. Remaining main: K:options, chunks:7, inert min_cells + 3 :options, run_tests tail.
+- 02:05 main run_tests: 356 PASS, 8 FAIL (known), 194 SKIP, 0 WARN, 13 LEGACY, 3 RETIRED; main inv2 5/5 PASS; main inv1
+  waits for K:options; main inert 4 of 7 done (PASS).
