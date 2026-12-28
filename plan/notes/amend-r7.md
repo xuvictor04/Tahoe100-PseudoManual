@@ -24,3 +24,9 @@ map, lookups): deferred to round 9 (contract 8.3). Not landed owners: comparison
 - 13:10 lookups--4 applied: cli docstring lines, --top / --lines help, --lines nargs='?' const=True, query.main called
   directly when converted. signature --up MTAP,CDKN1A --lines A549,HCT116 on dev OUT: per-line sections 'all 10'
   (2 lines x 5); bare --lines 'all 90' (18 lines). cli, line_length, no_model_names PASS. Docs regenerate pending.
+- 13:30 lookups--2 applied: surfaces.to_console(sections, width, wide=False, out=None) = to_markdown of narrow(s, width)
+  (narrow, twin_units, TWIN_MARKS, CELL_MAX moved from query into surfaces; param console_cell_max in
+  schema_parts/surfaces_base.py; query keeps its copies until lookups--final, round 9). Scratch check
+  amend-r7-tools/tl_console.py (query.render through S.to_console in memory) on dev OUT: test_lookups
+  columns_named_when_dropped, every_command, top_all PASS; 46 texts, 0 differ from query.render.
+- next: lookups--6 (harness compare_text).
