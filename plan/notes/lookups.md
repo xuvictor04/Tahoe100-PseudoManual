@@ -52,6 +52,9 @@ Restore: git fetch plan/wip/lookups.bundle obj/lookups:obj/lookups
   gene 0.182 GB 1.3 s, drug 0.173 GB 1.7 s, line 0.214 GB 6.8 s, pair 0.441 GB 1.2 s, signature 0.466 GB 3.2 s.
   Invariance lookups: D PASS (745, 0 differ, OPTION on Vehicle:), chunks:min PASS (745, 0 differ).
 
+- 06:30 N 699 differ: all explained by lookups--6 (classify.py: 0 remain). test_validate_rules 36 PASS on the rt2
+  fixture.
+
 ## Design (done)
 - query.py: sections from surfaces builders (gene/drug/dd/line_sections, _run P6, X4 part) + own pair, module,
   signature, similar; output = surfaces.to_markdown (pipe tables; the text rules of contract 5.6.4 read them);
