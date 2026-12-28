@@ -36,6 +36,9 @@ Restore: git fetch plan/wip/lookups.bundle obj/lookups:obj/lookups
 
 - 05:17 P 1416 / 1490, X 1388, R 2083 (old 818 + 1265), blank 1364, blank:options 1295; rt2 at test_harness.
 
+- 05:38 results: inert blank PASS (745 commands, 0 differ); invariance P 49 differ, R 685, X 94: every one explained
+  by lookups--6 (1)-(4) (W/tools/classify.py on the logged texts: 0 remain). Next variants running.
+
 ## Design (done)
 - query.py: sections from surfaces builders (gene/drug/dd/line_sections, _run P6, X4 part) + own pair, module,
   signature, similar; output = surfaces.to_markdown (pipe tables; the text rules of contract 5.6.4 read them);
