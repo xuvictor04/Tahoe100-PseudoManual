@@ -98,3 +98,8 @@ Restore: git fetch plan/wip/lookups.bundle obj/lookups:obj/lookups
 
 ## Commands that pass
 - test_lookups on W/ref/inv/inv/base (dev): 15 checks PASS (peak_real_width not yet run).
+
+## Independent review
+- 07:40 UTC review started (reviewer; worktree obj/lookups 3241bf08 read-only). Scratch:
+  /tmp/claude-0/s/755430931814/scratchpad/review/lookups (out = hard-link copy of the rt2 fixture out_seed0).
+  Read brief, reading file, delivery, query.py, schema part, retire file. Findings so far: none confirmed yet.
