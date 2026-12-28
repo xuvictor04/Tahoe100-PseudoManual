@@ -155,3 +155,7 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/map
   forced parts (tools/gen2.py; W/dev/base_r14 vs W/dev/new_r5). Fixture: traced after D 13.2 MB (was 20.8), write
   peak 15.5 MB (was 51.2); RSS peak 0.294 GB (cli). Phase B RSS +140 MB is allocator retention of read_rows
   (tools/rss_read.py: reads alone grow RSS), to measure at G 15k. Next: measure g15k / g5k, recalibrate need().
+- 09:10 R5 part 2 committed: run_stage wraps the phases in arrow_reads_lean() (pa.system_memory_pool + cpu_count 1,
+  restored after): fixture cli peak 0.294 -> 0.219 GB (reads alone: +86 MB -> +27 MB; tools/rss_read2.py). qcheck
+  (HEAD aa12a445, before part 2): inv R N K P D S chunks_min chunks_7 K_options ok; X: map left to schema_complete by
+  design (no unit; the stage ran). Inert qcheck running (W/logs/fix_qc_inert.log).
