@@ -117,3 +117,5 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/map
   Slope 59 KB/token measured vs 15.9 KB/token in need(); linear extrapolation to G 62,713: ~3.9 GB vs need(REAL)
   1.49 GB (contract 9.6 bound 1.74 GB) -> MAP-R5 major (need() not honest; test_scale would fail). tracemalloc:
   write peak 193 MB traced for a 16 MB inline page (~7.5 x page bytes in transient copies).
+- 08:36 cli peak at G 5,322 0.574 GB (fixture 0.302): 66 KB/token, ~4.4 GB at real width vs need 1.49 GB (MAP-R5
+  major). verify.py and test_map on g5k: 0 differences, 15 PASS. review.md has MAP-R1..R5.
