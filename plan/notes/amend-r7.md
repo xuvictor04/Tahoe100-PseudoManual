@@ -68,3 +68,8 @@ map, lookups): deferred to round 9 (contract 8.3). Not landed owners: comparison
 - 14:55 K:options PASS (SAME 5180, RULE 1833). Waiting: N, K (+ look-ups), X (+ look-ups), chunks:min, chunks:7,
   inert options modes, rt1.
 - 15:04 N PASS (SAME 5146, RULE 1578, EXCLUDED_LABEL 22) and lookups:N PASS (745, 0 differ).
+- 15:16 worktree: X PASS (SAME 2066, OPTION 1) and lookups:X PASS (745, 0 differ); inv2 done. LAND STARTED: main
+  checkout = finalized 1600f141 + 'git merge --squash obj/amend-r7' (staged; code equal to the branch; py_compile 101
+  files 0 errors). Land runs from main (own workdirs, no --keep, no shared base): land_inv1 R,N,K,P; land_inv2 X,D,S
+  (logs land_inv1.log, land_inv2.log); to start: land_inv3 K:options,chunks:min,chunks:7, land_inert, land_rt
+  (run_tests --seed 0), static, test_docs. wip_save commits only notes/bundle paths: the staged merge stays staged.
