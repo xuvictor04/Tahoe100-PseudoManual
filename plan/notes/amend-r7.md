@@ -46,3 +46,7 @@ map, lookups): deferred to round 9 (contract 8.3). Not landed owners: comparison
   (worktree): 31 checks PASS 21 FAIL 2 LEGACY 8 -> line_length fixed (b26ac48e, a comment); finalized static PASS 22
   FAIL 1 (deprecated_unused 10) LEGACY 8: same set after the fix. Answers of lookups--2..7 committed (25361f56).
   Scratch surf_cmp on amend-r6 main_inv: P 25 + 40 + 18 lines 0 differ; N 25: old 22 differ, new 0.
+- 12:53 inv1 restarted on 25361f56 (the first inv1 started on dd38714d; inv2 with --reuse-base found another git HEAD
+  in the base key and re-ran the shared base under inv1's R: both killed, logs in amend-r7-logs/old). DO NOT COMMIT
+  IN THE WORKTREE until inv2 (P,X --lookups) and inv3 (D,S,K:options,chunks:min,chunks:7) have started with
+  --reuse-base after the base of inv1 is done. inert1 (dd38714d; own workdir) and rt1 unaffected.
