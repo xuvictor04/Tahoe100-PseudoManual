@@ -13,6 +13,16 @@ Restore: git fetch plan/wip/lookups.bundle obj/lookups:obj/lookups
 - 03:13 run_tests --seed 0 started in background (log W/logs/rt1.log, work /tmp/tahoemap_test_5c588e41).
 - 03:15 surf_cmp inv R started (W/tools/surf_cmp.py WT W/ref inv R).
 
+- 03:48 code near final (cdcf3f5d). Runs in background (restart from here if the container is lost):
+  inv groups "R N K", "P D S", "X chunks:min chunks:7" and inert groups "blank random:1 extreme min_cells",
+  "blank:options random:1:options extreme:options": `python3 W/tools/surf_cmp.py WT W/ref inv|inert <names>`,
+  logs W/logs/inv_*.log, inert_*.log; run_tests rt1 (started 03:13 on 9a0ee6ab-era code: rerun at the end).
+- Found with the harness compare on one command per kind (W/tools/one_cmp.py, one_diff.py, one_inert.py):
+  inert random:1 all SAME after flag-role columns headed 'Flags <name>' and xref-block flag ids on 'Flags:' lines;
+  P, D (OPTION), S SAME except P line L7 tie group ranks; R, N, K, X differ only in xref-source flag ids inside Flags
+  cells / legend lines and (N, K) xref spans without label rules: request lookups--6 (harness).
+- test_lookups::peak_real_width PASS (max 0.467 GB signature, 6.9 s line under load 12).
+
 ## Design (done)
 - query.py: sections from surfaces builders (gene/drug/dd/line_sections, _run P6, X4 part) + own pair, module,
   signature, similar; output = surfaces.to_markdown (pipe tables; the text rules of contract 5.6.4 read them);
@@ -27,8 +37,12 @@ Restore: git fetch plan/wip/lookups.bundle obj/lookups:obj/lookups
   resolve of an unknown or case-folded line name crashed (also `dossier line NOPE`): query dedups the cached frame;
   request lookups--3 to surfaces-base.
 
+## Requests written
+- lookups--2 (surfaces-base to_console), --3 (surfaces-base _lines dup), --4 (contract cli help, --lines value,
+  _legacy_call), --5 (contract imports_resolve attribute uses in retired blocks), --6 (harness compare_text: xref
+  flag ids, label rules, tie-group order columns), --final (standing).
+
 ## Left
-- requests lookups--2 (surfaces-base to_console), --3 (surfaces-base _lines dup), --4 (contract cli help/--lines)
 - acceptance: static, run_tests, invariance lookups (R..chunks), inert lookups, test_lookups incl. peak_real_width,
   test_scale --lookups (needs a 62,713 pipeline: 35 GB disk; 9.7 GB free), delivery.
 
