@@ -39,6 +39,8 @@ Restore: git fetch plan/wip/lookups.bundle obj/lookups:obj/lookups
 - 05:38 results: inert blank PASS (745 commands, 0 differ); invariance P 49 differ, R 685, X 94: every one explained
   by lookups--6 (1)-(4) (W/tools/classify.py on the logged texts: 0 remain). Next variants running.
 
+- 05:58 inert blank:options PASS (745, 0 differ). Waiting for D, N, chunks:min, random:1, random:1:options.
+
 ## Design (done)
 - query.py: sections from surfaces builders (gene/drug/dd/line_sections, _run P6, X4 part) + own pair, module,
   signature, similar; output = surfaces.to_markdown (pipe tables; the text rules of contract 5.6.4 read them);
