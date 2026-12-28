@@ -57,3 +57,6 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/map
   blank,random:1,extreme,min_cells --reuse-base (log W/logs/inert_main.log); the option modes run after test_invariance
   finished K:options (it builds W/inv/base_options; avoid a race on it).
 - test_contract --out W/dev/out --only schema_complete,numeric_clean,identifiers,twins: PASS 3, LEGACY 4 (no map hit).
+- 04:05 run_tests: pipeline FAIL at the explorer stage (pre-existing: "tables/drug_effects.parquet is not reproduced
+  exactly by the explorer's arrays", tables--1; map stage ran in 2 s), test_export::explorer_command_line FAIL
+  (pre-existing); test_contract output checks running. Invariance base 21.3 min, peak 1.13 GB; R running.
