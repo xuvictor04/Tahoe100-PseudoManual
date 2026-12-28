@@ -108,3 +108,9 @@ Restore: git fetch plan/wip/lookups.bundle obj/lookups:obj/lookups
   null. FINDING F1 (major, scale): signature at real width (synthetic D 1,132 x G 62,713, tools/mkwide.py,
   tools/peak.py in the scratch folder): 3+1 tokens 0.455 GB; 200 up + 200 down 0.983 GB 10.1 s; 500 up 1.191 GB
   11.2 s > the 0.7 GB bound of 70-surfaces 5.4 (spec formula 0.6 GB). peak_real_width only tests 3+1 tokens.
+- 08:05 FINDING F2 (minor, R5): flag ids shown without a legend line: 11 of 20 look-ups on the fixture
+  (scratch bat/*.txt, legend check script): comparisons-row ids (resp_test_*, dd_cells_var_p_ge, cells_test_*,
+  sel_test_*) and xref-block ids (geno_unit_heavy_lines_ratio_ge in line look-ups) have no `Flags: <id>: rule` line;
+  query.render builds the legend from the non-xref sections only and the C section carries no flag_ids.
+  Checked and fine: P-variant differences are tie-group order only (own diff of the logged texts); module row
+  index = modules.parquet position (arrays 33 rows = modules 1..33); unknown names; no banned words.
