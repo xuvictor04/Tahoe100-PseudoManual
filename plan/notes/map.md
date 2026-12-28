@@ -167,3 +167,4 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/map
   block 1024 tokens: peak 0.398 vs 0.350 (-> 221 B per extra block row). need() refit (commit below): fixture 0.226,
   G 15,422 0.377, REAL_DIMS 0.98 GB (was 1.49 with a dishonest slope). Page bytes 49,415,233 vs need 51,190,715
   (B_GENE 3,050); xref.js 15,854,180 vs 16,266,870. Next: cli peaks once vault is done (test_scale way), g5k point.
+- 09:50 cli at G 15,422 with vault (test_scale way: python -m tahoemap map, process peak): reviewed code 0.785 GB, fixed 0.369 GB (need printed 0.38); measure.py with vault 0.378. M_TOKEN_B 6,300 -> 7,000 B (commit). g5k pipeline running (W/scale/g5k.log).
