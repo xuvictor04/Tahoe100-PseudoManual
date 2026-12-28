@@ -174,3 +174,4 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/map
   since the build): the check now allows an over-limit part only when it holds one item -> PASS (122 parts, 1 one-item).
   test_contract --out W/seed0 schema_complete, numeric_clean, identifiers, twins: PASS 3 (schema_complete 0 problems on
   2,106 files; twins 0), LEGACY as before.
+- 10:10 delivery and review responses written (G 5,322 row pending: G5K_* placeholders in delivery section 8).
