@@ -1,7 +1,7 @@
 FROM: docs
 TARGET FILE: tahoemap/html_map.py
 OWNER PACKAGE: map
-STATUS: open
+STATUS: applied in obj/map
 ROUND: 4
 ITEM: REVIEW-DATA-DOCS-161, -162 (docs deletes `docs/DESIGN-review-and-physics.md`; its Part 1 is replaced by the
   generated `docs/DESIGN-physics.md`); C8.3 (another owner's file)
@@ -15,4 +15,11 @@ CHANGE: the module docstring (line 7 at the docs land: "seven tabs (docs/DESIGN-
   script; after the land step's `--regenerate` the doc shows `Param <name>` as the source.
 TEST: `grep -n "DESIGN-review-and-physics" tahoemap/html_map.py` returns nothing; `python3 tests/test_docs.py --only
   physics_generated,generated_current` PASS after `--regenerate`.
-ANSWER:
+ANSWER: applied in obj/map (round 7). The module docstring of tahoemap/html_map.py is rewritten (MAP-01) and names
+  no removed document (`grep -n "DESIGN-review-and-physics" tahoemap/html_map.py` returns nothing). The physics
+  constants are display Params of schema_parts/map.py: map_phys_alpha_min, map_phys_alpha_decay, map_phys_v_decay,
+  map_phys_rep, map_phys_spr, map_phys_centre, map_phys_theta2, map_phys_s0, map_phys_push_len, map_phys_dmin2,
+  map_phys_maxd (module tahoemap.html_map, attrs MAP_PHYS_*); test_docs.physics_params reads all 11 from them
+  (source `Param map_phys_*`). The page script reads them from the stamp params (its `const S` calls param(),
+  no literal value). After the land step's `python3 tests/test_docs.py --regenerate`, physics_generated and generated_current compare the
+  regenerated blocks (before it: FAIL, the docs-owned blocks are regenerated only by that step).

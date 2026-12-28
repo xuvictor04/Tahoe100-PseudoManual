@@ -842,7 +842,7 @@ Status of `vault`: converted (package vault, contract 2.0.0).
 <!-- /gen:stages -->
 
 <!-- gen:stages map -->
-Status of `map`: e1e107c behaviour until package map lands.
+Status of `map`: converted (package map, contract 2.0.0).
 <!-- /gen:stages -->
 
 <!-- gen:stages explorer -->
@@ -894,7 +894,7 @@ Parameters of stage `vault`: none registered.
 <!-- /gen:params -->
 
 <!-- gen:params map -->
-Parameters of stage `map`: no Param record yet (package map has not landed).
+Parameters of stage `map`: none registered.
 <!-- /gen:params -->
 
 <!-- gen:params explorer -->
@@ -904,7 +904,7 @@ Parameters of stage `explorer`: no Param record yet (package explorer-data has n
 #### Parameters of the surfaces
 
 <!-- gen:params display -->
-Parameters of the surfaces (display parameters) (`schema.param`; 65 records):
+Parameters of the surfaces (display parameters) (`schema.param`; 95 records):
 
 | name | value | unit | definition |
 |---|---|---|---|
@@ -933,6 +933,36 @@ Parameters of the surfaces (display parameters) (`schema.param`; 65 records):
 | `dossier_n_top_genes` | 25 | rows | rows of the top_genes list shown by the dossier before its k-of-N line |
 | `dossier_n_units` | 12 | rows | rows of the units list shown by the dossier before its k-of-N line |
 | `dossier_n_xref` | 12 | rows | rows of the xref list shown by the dossier before its k-of-N line |
+| `map_fn_chars` | 110 | characters | characters of a function text |
+| `map_inline_max_mb` | 20 | MiB | largest data object kept inline in the page |
+| `map_label_cap` | 450 | labels | labels per physics view |
+| `map_mod_labels` | 40 | modules | modules whose number is drawn on the maps (1 to this) |
+| `map_n_drugs` | 8 | rows | drug-dose rows per token and sign of z |
+| `map_n_line_card` | 10 | rows | drug-doses of a line card |
+| `map_n_lines` | 5 | rows | line rows per token |
+| `map_n_members` | 15 | rows | members per module arm |
+| `map_n_mod_drugs` | 10 | rows | drug-doses per module and direction |
+| `map_n_partners` | 15 | rows | partner rows per token |
+| `map_n_search` | 14 | rows | search matches listed before k of N |
+| `map_nbr_max` | 300 | tokens | default largest neighbourhood |
+| `map_palette` | ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948", "#104281", "#9a6324", "#00695c", "#7d8f00", "#a3307a", "#18a7c9", "#8b1a1a", "#9c7ce8", "#7cb518", "#37474f", "#5e2b97", "#bf8040"] | colours | module colours by module number mod 20 |
+| `map_part_max_mb` | 45 | MiB | largest part file |
+| `map_phys_alpha_decay` | 0.020502271193923338 |  | physics alphaDecay = 1 - 0.002 ** (1 / 300) |
+| `map_phys_alpha_min` | 0.002 |  | physics alphaMin |
+| `map_phys_centre` | 0.03 |  | physics centre pull |
+| `map_phys_dmin2` | 4 |  | physics dmin2 (smallest squared distance) |
+| `map_phys_maxd` | 52 | levels | physics MAXD (quadtree depth) |
+| `map_phys_push_len` | 6 |  | physics pushLen (rest lengths of a push spring) |
+| `map_phys_rep` | 30 |  | physics rep (repulsion) |
+| `map_phys_s0` | 30 | pixels | physics s0 (rest length unit) |
+| `map_phys_spr` | 1 |  | physics spr (spring strength) |
+| `map_phys_theta2` | 0.64 |  | physics theta2 (Barnes-Hut) |
+| `map_phys_v_decay` | 0.4 |  | physics vDecay (velocity decay) |
+| `map_seed_jiggle` | 7 |  | seed of the physics jiggle LCG |
+| `map_seed_placement` | 1234 |  | seed of the placement (plus the number of tokens) |
+| `map_seed_tour` | 20261109 |  | seed of the tour planes |
+| `map_tour_ends_dd` | 2 | rows | drug-doses at each end of a tour axis |
+| `map_tour_ends_genes` | 3 | rows | tokens at each end of a tour axis |
 | `summary_n_arm_lists` | 6 | rows | rows of the arm_lists list shown by the summary before its k-of-N line |
 | `summary_n_baseline_hi` | 10 | rows | rows of the baseline_hi list shown by the summary before its k-of-N line |
 | `summary_n_baseline_lo` | 5 | rows | rows of the baseline_lo list shown by the summary before its k-of-N line |
@@ -1051,6 +1081,6 @@ id, and `plan/deliveries/<package>.md` gives its tests and their counts. Sizes m
 | xref | `tahoemap/xref.py` | 1 | 2.0.0 |
 | validate | `tahoemap/validate.py` | 10 | 2.0.0 |
 | vault | `tahoemap/vault.py` | 10 | 2.0.0 |
-| map | `tahoemap/html_map.py` | 11 | e1e107c (legacy) |
+| map | `tahoemap/html_map.py` | 12 | 2.0.0 |
 | explorer | `tahoemap/explorer.py` | 4 | e1e107c (legacy) |
 <!-- /gen:versions -->

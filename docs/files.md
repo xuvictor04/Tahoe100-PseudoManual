@@ -9369,9 +9369,53 @@ xref, validate.
 | Flags: flag id | threshold | value | option |
 |---|---|---|---|
 
-# map
+# map (version 12, contract 2.0.0)
 
-legacy (e1e107c files; no FileSpec yet): package map has not landed.
+Folder `map/`. Reads the outputs of: build, effects, tensor, tables, embed, relations, graph, comparisons, reference,
+xref, validate, vault.
+
+## map/gene_map.html - the gene map page: CSS and script (the same text in every run), the data object in <script id="tm-data"> when it is at most map_inline_max_mb MiB, else script tags of the part files; a script tag of gene_map_data/xref.js
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | page shell: CSS, script, the inline data block | string | text |  |
+
+## map/gene_map_data/index.json - the files of the page: inline or parts, each part with its keys, col range, bytes and sha256; xref.js and the page with their bytes and sha256
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `format` | format number of this file (1) | int64 | statistic |  |
+| `inline` | the data object is inline in the page (depends on the bytes of the data, which follow label lengths) | bool | run_fact |  |
+| `parts` | one record per part file: part, file, bytes, sha256, keys, col_lo, col_hi (a layout by bytes) | json | run_fact |  |
+| `parts.*.*` | a field of a part record | json | run_fact |  |
+| `xref.file` | path of xref.js under map/ | string | text |  |
+| `xref.bytes` | digest of a file compared unit by unit elsewhere: its size | int64 | run_fact | bytes |
+| `xref.sha256` | digest of a file compared unit by unit elsewhere: its sha256 | string | run_fact |  |
+| `page.file` | path of the page under map/ | string | text |  |
+| `page.bytes` | digest of a file compared unit by unit elsewhere: its size | int64 | run_fact | bytes |
+| `page.sha256` | digest of a file compared unit by unit elsewhere: its sha256 | string | run_fact |  |
+
+## map/gene_map_data/part_*.js - a part of the data object, written when the data exceed map_inline_max_mb MiB: TAHOE_MAP_PART(<NN>, <object>); at most map_part_max_mb MiB; the per-token tables split by col ranges (gene_map_data/index.json)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | one call holding part of the data object | string | text |  |
+
+## map/gene_map_data/xref.js - the cross-reference values the page shows after the numbers: TAHOE_MAP_XREF(<object>)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | one call holding the cross-reference object | json | xref |  |
+
+## Parameters
+
+| parameter | value | unit | definition |
+|---|---|---|---|
+
+## Flag thresholds in effect
+
+| Flags: flag id | threshold | value | option |
+|---|---|---|---|
 
 # explorer
 

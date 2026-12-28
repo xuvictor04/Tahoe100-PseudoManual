@@ -59,9 +59,9 @@ appear only with `--with-suite-lists`, once the rule is in force (status below).
 [testing.md](testing.md#1-commands-and-times).
 
 <!-- gen:stages suite-lists -->
-Status of the suite-list rule: in force in packages space, comparisons, xref, validate-genotype, vault; the e1e107c
-modules of packages map, lookups, explorer-data read `tahoemap/data/control_sets.json` or
-`tahoemap/data/drug_classes.json` with or without `--with-suite-lists` until their package lands.
+Status of the suite-list rule: in force in packages space, comparisons, xref, validate-genotype, vault, map; the e1e107c
+modules of packages lookups, explorer-data read `tahoemap/data/control_sets.json` or `tahoemap/data/drug_classes.json`
+with or without `--with-suite-lists` until their package lands.
 <!-- /gen:stages -->
 
 <!-- gen:test-commands -->
@@ -81,6 +81,7 @@ modules of packages map, lookups, explorer-data read `tahoemap/data/control_sets
 - `python3 tests/test_validate_rules.py`: package validate-genotype, kind unit, required land
 - `python3 tests/test_vault.py`: package vault, kind unit, required land
 - `python3 tests/test_xref_genotype.py`: package validate-genotype, kind unit, required land
+- `python3 tests/test_map.py`: package map, kind unit, required land
 
 Legacy scripts without a TEST dict, run by `tests/run_tests.py` as one block each: `tests/test_export.py`,
 `tests/test_windows.py`.
@@ -366,9 +367,9 @@ at once, and chunk sizes grow with `--memory-gb`; the notes of each estimate bel
 | xref | 2.42 | 6.43 (bound 18.90) | 0.50 | not measured | need() estimate |
 | validate | 1.05 | 1.36 (bound 5.48) | 0.68 | not measured | need() estimate |
 | vault | 0.97 | 2.81 | 0.00 | not measured | need() estimate |
-| map | - | - | - | - | not estimated (legacy module) |
+| map | 1.02 | 0.27 | 0.00 | not measured | need() estimate |
 | explorer | - | - | - | - | not estimated (legacy module) |
-| 12 estimated stages | 2.42 (largest) | 157.01 (sum; bound 190.46) | - | - | sum of the rows above |
+| 13 estimated stages | 2.42 (largest) | 157.28 (sum; bound 190.73) | - | - | sum of the rows above |
 
 Notes of the estimates (each stage's `need()` notes; counts that depend on the machine are evaluated for 4 CPUs and 15
 GB of physical memory, `--memory-gb` default 12; "here" in a note means that machine):
@@ -433,4 +434,5 @@ GB of physical memory, `--memory-gb` default 12; "here" in a note means that mac
 - validate: validate: S 4100, M 235, A 705, U_g 460, n_max 2500, n_arm 2000, E_rows 722625 (estimate), X_rows 25085200
   (estimate)
 - vault: 62713 gene notes, 0 tie-group notes, 235 modules
+- map: 235 modules, 600000 graph edges, 0 record flag positions
 <!-- /gen:sizes -->

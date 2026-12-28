@@ -1,0 +1,20 @@
+# map (round 7): legacy blocks that test the e1e107c map page (70-surfaces 10; contract 8.6). Format: tests/retire/README.md.
+checks::self-contained HTML map	test_map::data_block	-	MAP-135, SURFACES-N03: the data are inline up to map_inline_max_mb, else in gene_map_data/part_NN.js; cross-references in gene_map_data/xref.js
+checks::tabs, and the graph edges for the physics tabs	test_map::browser	-	TESTS-223, MAP-35: the tabs and the data key edges (every row of graph/edges.parquet)
+checks::physics tabs run; the sign switch parts the planted HDAC arms	test_map::browser	-	TESTS-223 ui#7: the cos < 0 switch re-heats and pushes
+checks::the spread layouts move the modules apart	test_map::browser	-	MAP-88: the spread layouts drawn at Spread 1, mixed linearly below
+checks::flagged drug-doses stay in the side panel's lists, with an alert	test_map::flagged_lists	-	MAP-29, -70, TESTS-41, CORE-86: rows keep their ranked place with their registry ids; no alert words (R5)
+checks::opens at Spread 1; spread slider, tour, axis mode, neighbourhood depth, alerts in the side panel	test_map::browser	-	MAP-28, -61, TESTS-223: tabs and panels without alert words (R5, R6)
+checks::probable direction: side-panel lists = direction_view, arrows and their toggles, an older output	-	-	D2, MAP-120..-130, TESTS-133: the probable-direction layer of the map is deleted
+test_fix_back::map_page	test_map::data_block	-	TESTS-119: the page data parsed with json.loads of the tm-data element or the part files
+test_fix_back::selective_lines	test_map::caps	-	MAP-114, -117: the line card lists drug_line_response rows by sel_z, then dd, k of N; selective_by_line is a neutral legacy name
+test_surfaces::map_stamp_checks	test_map::data_block	-	MAP-135: the run record is the data key stamp; bytes per file in gene_map_data/index.json
+test_surfaces::map_base_checks	test_map::data_block	-	70-surfaces 6.5: explorer_base is a key of the stamp
+test_surfaces::map_snippet_checks	test_map::data_block	-	MAP-17: function texts are xref values of xref.js, cut at map_fn_chars with k of N characters
+test_surfaces::map_line_checks	test_map::caps	-	TESTS-132: a line's best drug-dose each way over every drug-dose, no per-line cut selects a row
+test_surfaces::map_values_checks	test_map::module_names	-	MAP-14, -23: modules named M<id>; lfc as stored at 3 significant digits, no fold x100
+test_surfaces::map_explorer_order_checks	test_map::caps	-	MAP-53: explorer links by key; the list orders of the data
+test_surfaces::map_direction_checks	-	-	D2, TESTS-133: decode_dir and the arrow layer are deleted
+test_surfaces::map_panel_checks	test_map::caps	-	TESTS-41, -134: k of N of every list from the data
+test_surfaces::map_wave2_checks	test_map::browser	-	MAP-123, REVIEW-DATA-DOCS-168: q from log10_q, genotype records as cross-references, no flag words
+test_surfaces::map_wave3_checks	test_map::twins	-	TESTS-150 (space 6.5): lfc_vs_dmso with its twin; no alert sign on a module card

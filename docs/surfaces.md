@@ -9,7 +9,7 @@ Status of `vault`: converted (package vault, contract 2.0.0).
 <!-- /gen:stages -->
 
 <!-- gen:stages map -->
-Status of `map`: e1e107c behaviour until package map lands.
+Status of `map`: converted (package map, contract 2.0.0).
 <!-- /gen:stages -->
 
 <!-- gen:stages explorer -->
