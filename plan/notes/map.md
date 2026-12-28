@@ -50,3 +50,6 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/map
 - 03:36 (e1a655b8): cc_share at the shown drug rows in xref.js (MAP-26); k of N lines count the shown rows with a flag
   id (MAP-138). test_map 15 PASS; qcheck R, K ok. FREEZE html_map.py while the runs are going (a change after the
   invariance base's map stage invalidates the comparisons).
+- 03:40 (81b57a56): memory work without output change (byte-identical page and xref.js on W/dev/out): columns joined
+  per block in phase B, dense flag masks read by memory map (record files kept), parts encoded and written one at a
+  time; need() calibrated: fixture 0.37 GB (peak 0.297 GB), REAL_DIMS 1.49 GB, disk 0.198 + 0.066 GB.
