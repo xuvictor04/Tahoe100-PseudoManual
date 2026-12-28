@@ -90,3 +90,4 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/map
 - 06:35 started test_inert option modes (blank:options, random:1:options, extreme:options) --reuse-base, log W/logs/inert_options.log, pid 23844; it builds W/inv/base_options long before invariance reaches K:options (then reused by key).
 - 06:51 invariance D PASS (DIFF 0, OPTION 42); removed D's data/out. Option-mode inert building base_options.
 - 07:11 invariance S PASS (DIFF 0); inert blank:options PASS (changed 298). X and random:1:options running.
+- 07:21 invariance X PASS (DIFF 0, OPTION 1). chunks:min running; random:1:options running.
