@@ -40,3 +40,13 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/map
   --dump-dom with a probe script since playwright is absent), tests/retire/map.txt 19 entries (test_harness
   retire_entries PASS, 85 entries 0 problems), docs--1 applied (ANSWER in WT), map--final written. Static: ft_scan and
   xref_uses fixed; deprecated_unused FAIL pre-existing (cli / core names; 13 problems, none of html_map).
+- 03:30 disk: 8.6 GB free with both builders running; removed the superseded amend-r6 runs
+  scratchpad/amend-r6-work/inv and /inert (head 40a0f0c5, 16.6 GB; the later main_inv / main_inert of the same
+  amendment step are kept: W/qc and W/dev use them).
+- 03:31 MISTAKE: my pkill -f 'tests/run_tests.py --seed 0$' also stopped the lookups builder's run_tests (pid 20975, started 03:12, log work/lookups/logs/rt1.log); left a notice file beside its log (rt1.log.NOTICE_from_map_builder.txt). Lesson: stop own runs by pid only.
+- 03:33 started (background, pids in W/logs/*.pid): run_tests --seed 0 (log W/logs/run_tests.log, workdir
+  /tmp/tahoemap_test_62dbe98f), test_invariance --to map, 10 variants (log W/logs/inv_all.log). Inert to start once
+  the invariance base exists (it reuses W/inv/base). test_scale: precheck needs 35 GB free (25 GB here): DEFERRED.
+- 03:36 (e1a655b8): cc_share at the shown drug rows in xref.js (MAP-26); k of N lines count the shown rows with a flag
+  id (MAP-138). test_map 15 PASS; qcheck R, K ok. FREEZE html_map.py while the runs are going (a change after the
+  invariance base's map stage invalidates the comparisons).
