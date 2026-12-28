@@ -30,3 +30,9 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/map
   states run / not run (CV.load) and links to the explorer gene page's comparisons tab.
 - validation/modules.csv read directly (XrefUse reads must be under reference/ or xref/); shown in the xref block.
 - Bytes per part live in gene_map_data/index.json (run_fact), not in the stamp (the stamp is inside the data).
+- 03:18 milestone 2 (252da839): lines <= 120 (template wrapped by tools/wrap.py, wrap2.py in W/tools; node --check
+  OK), compare declarations fixed. Quick checks (W/tools/qcheck.py: map stage rerun on hardlinked copies of the
+  amend-r6 main_inv / main_inert outputs, compare_outputs on map files): invariance R, N, K, P, D, S, chunks:min,
+  chunks:7, K:options all ok; inert blank (changed 19), random:1 (28), extreme (30), min_cells 1 / 100000 (OPTION 2),
+  blank/random:1/extreme:options all ok.
+- Next: tests/test_map.py, tests/retire/map.txt, docs--1, map--final, static checks, then the full runs.
