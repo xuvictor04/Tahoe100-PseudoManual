@@ -159,3 +159,4 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/map
   restored after): fixture cli peak 0.294 -> 0.219 GB (reads alone: +86 MB -> +27 MB; tools/rss_read2.py). qcheck
   (HEAD aa12a445, before part 2): inv R N K P D S chunks_min chunks_7 K_options ok; X: map left to schema_complete by
   design (no unit; the stage ran). Inert qcheck running (W/logs/fix_qc_inert.log).
+- 09:20 test_contract --static: PASS 22, FAIL 1 (deprecated_unused): 11 problems, one new: html_map:1224 uses gene_flags (a deprecated name of atlas_core, matched by name): attribute renamed gene_codes; deprecated_unused back to the 10 baseline problems; line_length, no_model_names PASS.
