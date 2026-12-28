@@ -140,3 +140,9 @@ Restore: git fetch plan/wip/lookups.bundle obj/lookups:obj/lookups
 - 07:53 F2 fixed (twin_units, _narrow keeps units); columns_named_when_dropped: 524 (value, twin) cases, 11 commands, widths 70/120: 0 split (old code 98).
 - 07:56 F4 fixed (render: legend lines for comparisons-row and xref-block ids, before the xref blocks); new check legend_complete PASS (34 texts, 241 ids; old code FAIL 26). Review battery texts (review tools/battery.py -> W/fix/bat): 0 of 20 miss a legend line (was 11).
 - 07:58 F6 fixed (_computed: path None + '--top all lists every row'); new check computed_lists PASS (old code FAIL 12).
+- 07:59 re-runs of the look-up comparisons on HEAD 24989061 (all fixes F1-F6), sampled SURF_SAMPLE=13 (146 commands:
+  every non-gene command + every 13th planted gene), old logs renamed *.build.log. PIDs 32680 (inv R N K, log
+  W/logs/fix_inv_RNK.log), 32681 (inv P D S X chunks:min chunks:7, fix_inv_PDSX.log), 32682 (inert blank
+  blank:options random:1 random:1:options, fix_inert_a.log), 32683 (inert extreme extreme:options min_cells,
+  fix_inert_b.log). Restart the same commands from WT with SURF_SAMPLE=13 if the container is lost.
+  Classify R/N/K/P/X differences with W/tools/classify.py (reads ref/inv/inv/<v>/lookups.log).
