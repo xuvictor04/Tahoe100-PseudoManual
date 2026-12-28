@@ -161,17 +161,17 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/map
   design (no unit; the stage ran). Inert qcheck running (W/logs/fix_qc_inert.log).
 - 09:20 test_contract --static: PASS 22, FAIL 1 (deprecated_unused): 11 problems, one new: html_map:1224 uses gene_flags (a deprecated name of atlas_core, matched by name): attribute renamed gene_codes; deprecated_unused back to the 10 baseline problems; line_length, no_model_names PASS.
 - 09:27 disk 8.4 GB free (g15k vault running): removed /tmp/tahoemap_test_62dbe98f/inv/base and base_options (stale invariance bases of HEAD 5969528c; reports kept).
-- 09:45 G 15,422 (W/scale/g15k/nv: hardlinked pipeline output without vault, vault still running): run_stage direct
+- 09:37 G 15,422 (W/scale/g15k/nv: hardlinked pipeline output without vault, vault still running): run_stage direct
   (tools/run_map.py): reviewed code (W/headsrc) peak 0.815 GB, fixed 0.363 GB; fixture 0.335 vs 0.224 GB. Slope
   reviewed 33.8 KB/token, fixed 9.8 KB/token. measure.py (phases): A +39 MB, B +128 MB (page text 49 MB), D +28 MB;
   block 1024 tokens: peak 0.398 vs 0.350 (-> 221 B per extra block row). need() refit (commit below): fixture 0.226,
   G 15,422 0.377, REAL_DIMS 0.98 GB (was 1.49 with a dishonest slope). Page bytes 49,415,233 vs need 51,190,715
   (B_GENE 3,050); xref.js 15,854,180 vs 16,266,870. Next: cli peaks once vault is done (test_scale way), g5k point.
-- 09:50 cli at G 15,422 with vault (test_scale way: python -m tahoemap map, process peak): reviewed code 0.785 GB, fixed 0.369 GB (need printed 0.38); measure.py with vault 0.378. M_TOKEN_B 6,300 -> 7,000 B (commit). g5k pipeline running (W/scale/g5k.log).
-- 10:00 test_map on W/seed0 (hardlinked copy of run_tests out_seed0, map rerun by HEAD; cli peak 0.200 GB, need 0.23):
+- 09:39 cli at G 15,422 with vault (test_scale way: python -m tahoemap map, process peak): reviewed code 0.785 GB, fixed 0.369 GB (need printed 0.38); measure.py with vault 0.378. M_TOKEN_B 6,300 -> 7,000 B (commit). g5k pipeline running (W/scale/g5k.log).
+- 09:42 test_map on W/seed0 (hardlinked copy of run_tests out_seed0, map rerun by HEAD; cli peak 0.200 GB, need 0.23):
   17 PASS. On W/scale/g15k/out (G 15,422, 2 parts): 16 PASS, 1 FAIL parts ("1 part above the limit by more than one
   block": a one-item part (the edges table, 180,017 rows in one block) at the forced 0.5 MiB limit; layout unchanged
   since the build): the check now allows an over-limit part only when it holds one item -> PASS (122 parts, 1 one-item).
   test_contract --out W/seed0 schema_complete, numeric_clean, identifiers, twins: PASS 3 (schema_complete 0 problems on
   2,106 files; twins 0), LEGACY as before.
-- 10:10 delivery and review responses written (G 5,322 row pending: G5K_* placeholders in delivery section 8).
+- 09:48 delivery and review responses written (G 5,322 row pending: G5K_* placeholders in delivery section 8).
