@@ -139,3 +139,4 @@ Restore: git fetch plan/wip/lookups.bundle obj/lookups:obj/lookups
   peak_real_width: 200+200 --lines 0.489 GB 6.1 s PASS (old code 1.006 GB FAIL); signature_null twins PASS (old FAIL).
 - 07:53 F2 fixed (twin_units, _narrow keeps units); columns_named_when_dropped: 524 (value, twin) cases, 11 commands, widths 70/120: 0 split (old code 98).
 - 07:56 F4 fixed (render: legend lines for comparisons-row and xref-block ids, before the xref blocks); new check legend_complete PASS (34 texts, 241 ids; old code FAIL 26). Review battery texts (review tools/battery.py -> W/fix/bat): 0 of 20 miss a legend line (was 11).
+- 07:58 F6 fixed (_computed: path None + '--top all lists every row'); new check computed_lists PASS (old code FAIL 12).
