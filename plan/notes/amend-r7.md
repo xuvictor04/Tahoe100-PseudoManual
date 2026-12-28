@@ -53,3 +53,6 @@ map, lookups): deferred to round 9 (contract 8.3). Not landed owners: comparison
 - 13:01 regression (stage outputs unchanged by the surfaces changes): the inert base (dd38714d) copied, vault and map
   re-run there with finalized code (main checkout): compare 'same' vault+map: SAME 1839, CERTIFIED 3,
   EXCLUDED_RUN_FACT 20, DIFF 0 (amend-r7-work/regress/fin; logs regress_vault.log, regress_map.log).
+- 13:10 inv1 base done (12.6 min, 25361f56); inv2 (P,X --lookups) and inv3 (D,S,K:options,chunks:min,chunks:7)
+  started with --reuse-base: 'base: reused'. Commits in the worktree are safe again (plan files only; no code edits
+  until the runs end).
