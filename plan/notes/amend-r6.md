@@ -82,3 +82,6 @@ deferred to round 9. Not landed owners: comparisons--5, -6, validate-genotype--8
   random:1 PASS; main run_tests known FAILs so far (pipeline, explorer_command_line, deprecated 10, schema_complete,
   lists_off_on x2).
 - 01:16 worktree inert random:1:options PASS; main: S, K PASS, inert extreme PASS.
+- 01:46 worktree checks complete: invariance 10/10, inert 7/7 PASS; section committed in the worktree (1065afe4, Land
+  placeholder). Main so far: invariance R N K X D S P chunks:min PASS; inert blank random:1 extreme PASS; run_tests
+  known FAILs. Remaining main: K:options, chunks:7, inert min_cells + 3 :options, run_tests tail.
