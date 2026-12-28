@@ -127,3 +127,8 @@ Restore: git fetch plan/wip/lookups.bundle obj/lookups:obj/lookups
   F7 minor real-width evidence: gene/drug/line measured on legacy layout D 60; test_scale --lookups not run.
   Passed: 16 test_lookups checks on the copy; own recomputation of G3/G4, pair (300 stored rows), module lines,
   signature s and p; no banned words / model names / long lines; no label or flag dependence found.
+
+## Fix step (review F1-F7)
+- 07:42 UTC fix step started. Review copied to WT plan/reviews/lookups.md. Order: F5, F6, F2, F4, F3, F1, F7
+  (each: reproduce, fix, check, commit, wip_save). Review tools: /tmp/claude-0/s/755430931814/scratchpad/review/lookups/tools
+  (mkwide.py G D -> synthetic legacy OUT, peak.py args -> child peak RSS). Fixture: /tmp/tahoemap_test_5c588e41/out_seed0.
