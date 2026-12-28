@@ -52,3 +52,9 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
   5af91054) and test_scale (frozen2; W/logs/scale.log) keep running.
 - 20:21: new base (frozen3) done 12.2 min; R, P running; base_options building; inert starts after it.
   W/summ.py prints the reports. Last WT commit 8f7c8790 (filtered projection reads; same output on the fixture).
+- 21:21: test_scale --stages explorer --genes 62713 stopped: under load 15 the unmeasured prerequisites took
+  effects 10.6 min, tensor 6.5 min, tables 51.6 min (generator PASS: peak 1.092 GB, need 1.392 GB); embed .. map
+  would take hours more on the shared machine. Reported DEFERRED. Invariance R/P (frozen3) gave R DIFF 1 (files.js
+  flag_rows of xref flags) and P DIFF 38 (certified build group files in t/): both fixed in 87930b23. A watcher
+  (W/watch_outs.sh) keeps hard links of each finished variant/mode OUT in W/recheck/src; W/recheck.py reruns the
+  explorer stage with the WT code on base and variant and compares the explorer files only.
