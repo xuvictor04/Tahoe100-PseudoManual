@@ -74,3 +74,4 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/map
   as W/logs/inv_all_stale_schema.log, restarted all 10 variants with --reuse-base --keep (log W/logs/inv_all2.log,
   pid 17049; base reused: HEAD 5969528c, clean tree). test_inert (pid 13555, started 03:55) has the current schema.
 - inert blank PASS (flag units changed 276; DIFF 0).
+- 05:12 waiting: invariance (restart) R running; inert random:1 running; run_tests in test_comparisons.
