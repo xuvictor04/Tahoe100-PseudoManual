@@ -36,3 +36,7 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/map
   chunks:7, K:options all ok; inert blank (changed 19), random:1 (28), extreme (30), min_cells 1 / 100000 (OPTION 2),
   blank/random:1/extreme:options all ok.
 - Next: tests/test_map.py, tests/retire/map.txt, docs--1, map--final, static checks, then the full runs.
+- 03:27 milestone 3 (498349f6): tests/test_map.py 15 checks (15 PASS on W/dev/out; browser by headless google-chrome
+  --dump-dom with a probe script since playwright is absent), tests/retire/map.txt 19 entries (test_harness
+  retire_entries PASS, 85 entries 0 problems), docs--1 applied (ANSWER in WT), map--final written. Static: ft_scan and
+  xref_uses fixed; deprecated_unused FAIL pre-existing (cli / core names; 13 problems, none of html_map).
