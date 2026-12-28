@@ -87,3 +87,5 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/map
   imported the schema registry at 03:30 before the cc_share XrefUse was added; html_map imported later). Fresh
   process on the same output: tests/test_map.py --out out_seed0: 15 PASS (18 s).
 - 06:30 inert main 4 PASS (blank 276, random:1 386, extreme 306, min_cells 11 / OPTION 5). invariance P PASS (DIFF 0). Removed the data and out of finished variants R N K P (reports kept) for disk.
+- 06:35 started test_inert option modes (blank:options, random:1:options, extreme:options) --reuse-base, log W/logs/inert_options.log, pid 23844; it builds W/inv/base_options long before invariance reaches K:options (then reused by key).
+- 06:51 invariance D PASS (DIFF 0, OPTION 42); removed D's data/out. Option-mode inert building base_options.
