@@ -92,3 +92,5 @@ map, lookups): deferred to round 9 (contract 8.3). Not landed owners: comparison
   delete plan/wip/amend-r7.bundle in the land commit, commit, push, remove the worktree.
 - 16:43 land so far: R PASS (SAME 5043, XREF_LABEL 1687), N PASS (5146, RULE 1578), X PASS (2066, OPTION 1), D PASS
   (5315, OPTION 42): equal to the worktree's. land_rt past test_contract output checks; land_inert base running.
+- 17:10 land: K PASS (5148, RULE 1574), S PASS (5358); land_inv2 done (X, D, S). Left: P (land_inv1), K:options,
+  chunks:min, chunks:7 (land_inv3), inert 7 modes (land_inert), land_rt (595 result lines).
