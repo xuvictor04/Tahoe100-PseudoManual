@@ -65,6 +65,9 @@ Restore: git fetch plan/wip/lookups.bundle obj/lookups:obj/lookups
 - 06:56 invariance done: D, S, chunks:min, chunks:7 PASS (745, 0 differ); R 685, N 699, K 701, P 49, X 94 differ,
   all explained by lookups--6 (classify.py 0 remain). Sampled inert runs in progress.
 
+- 07:07 sampled inert (146 commands: every non-gene command + every 13th planted gene): extreme PASS,
+  extreme:options PASS, min_cells PASS (min-cells 1 and 100000, 146 each, 0 differ). random:1 / :options running.
+
 ## Design (done)
 - query.py: sections from surfaces builders (gene/drug/dd/line_sections, _run P6, X4 part) + own pair, module,
   signature, similar; output = surfaces.to_markdown (pipe tables; the text rules of contract 5.6.4 read them);
