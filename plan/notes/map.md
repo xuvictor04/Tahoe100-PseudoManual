@@ -86,3 +86,4 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/map
   (tests/test_map.py:24, mine: fix after the runs); test_map::parts + no_mmaps_open (stale import: run_tests' process
   imported the schema registry at 03:30 before the cc_share XrefUse was added; html_map imported later). Fresh
   process on the same output: tests/test_map.py --out out_seed0: 15 PASS (18 s).
+- 06:30 inert main 4 PASS (blank 276, random:1 386, extreme 306, min_cells 11 / OPTION 5). invariance P PASS (DIFF 0). Removed the data and out of finished variants R N K P (reports kept) for disk.
