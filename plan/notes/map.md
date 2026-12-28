@@ -91,3 +91,5 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/map
 - 06:51 invariance D PASS (DIFF 0, OPTION 42); removed D's data/out. Option-mode inert building base_options.
 - 07:11 invariance S PASS (DIFF 0); inert blank:options PASS (changed 298). X and random:1:options running.
 - 07:21 invariance X PASS (DIFF 0, OPTION 1). chunks:min running; random:1:options running.
+- 07:31 invariance chunks:min PASS (DIFF 0); inert random:1:options PASS (changed 409). chunks:7, extreme:options running.
+- 07:42 invariance chunks:7 PASS; inert extreme:options PASS (changed 317): inert option modes 3 PASS. K:options running (base_options reused).
