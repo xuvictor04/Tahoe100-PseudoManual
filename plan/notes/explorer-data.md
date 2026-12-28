@@ -69,3 +69,10 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
 - 22:35: rechecks with 11b7104d (explorer stage rerun on base and variant OUT of frozen3, explorer files compared):
   K:options ok (SAME 313,844 RULE 8,605), D ok (SAME 289,065 OPTION 11), N ok (SAME 284,203 RULE 4,853). frozen3
   chunks:min all SAME (294,543). Rules test 37/37 with dcf608ca (rows_complete fixed for legacy JSON keys).
+- 23:22: FINAL (frozen4 11b7104d): invariance R PASS (SAME 287,494, XREF_LABEL 8,393), D PASS (SAME 294,380, OPTION
+  52). Contract checks on the final base (WT a666db2d): 28 PASS, 11 LEGACY, 1 FAIL (deprecated_unused: the standing
+  finals) so far; schema_complete PASS (4,154 files). test_export.py standalone (final base): 7 PASS, 5 FAIL (basic,
+  review_copy, too_large, explorer_export, explorer_command_line: all retired in tests/retire/explorer-data.txt), 2
+  SKIP. export DEST --explorer on the final base: exit 0 (site, data_1, publish scripts). Request explorer-data--3
+  (harness compare_memory time bound). run_tests2 (frozen2 5af91054): 505 PASS, 8 FAIL, 20 SKIP, 11 LEGACY, 82
+  RETIRED, 0 RETIRED_PENDING.
