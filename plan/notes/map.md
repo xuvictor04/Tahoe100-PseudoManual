@@ -95,3 +95,4 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/map
 - 07:42 invariance chunks:7 PASS; inert extreme:options PASS (changed 317): inert option modes 3 PASS. K:options running (base_options reused).
 - 07:50 test_contract --static (05ec0ac7): 31 checks, PASS 22, FAIL 1 (deprecated_unused: the 10 problems of the baseline, cli and surfaces), LEGACY 8; line_length PASS.
 - 07:58 invariance 10 PASS (K:options DIFF 0, RULE 1833); delivery written and committed.
+- 08:00 delivery committed e1dea62d, saved at 8ffac1f5. (A check command started an unintended fresh fixture run of test_contract; stopped by pid 31029/31096, its temp folder removed.) Package work done; remaining runs: none.
