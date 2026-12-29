@@ -373,3 +373,8 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
     stage info and set `complete: false` in manifest.json when the in-place swap had errors (export already refuses an
     incomplete explorer).
   Scratch run folders deleted (scripts and logs kept in review/explorer-data/).
+
+## Fix step (contract 8.1 step 6)
+- 03:58 UTC 2026-12-29: fix step started from WT head 0104f045; review copied to plan/reviews/explorer-data.md in the WT.
+  Order: ED-R1 (xref thresholds/parameters), R6, R8, R7, R10 (small), R5 (twins), R2 (group routing, release), R4
+  (disk constants measured), R3 (memory: cs/xg blocks), R9 (publish e2e test).
