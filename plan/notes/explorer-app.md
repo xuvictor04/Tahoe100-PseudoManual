@@ -104,4 +104,6 @@ Work folder W: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-app (fixtur
 - browser_suite on W/inv/base_options (--with-suite-lists --with-tahoe-de --exclude-plates): PASS, 8 suite tables headed suite_list:<name>
 - page_texts inert blank:options (base_options vs blank_options): PASS 0 DIFF, 53 SAME, 27 pages flag text changed
 - page_texts X: 49 SAME, 5 DIFF, 8 XREF_LABEL; not required (contract 5.7: variant X compares the surfaces only by schema_complete); every DIFF follows --with-suite-lists of X: the file inventory (700 vs 676 files), About counts (371 vs 364 tables), flag entries (119 vs 109), stage options
-- invariance R, N, K, P, D, S, X PASS; inert blank, random:1, extreme, blank:options PASS; min_cells FAIL only info.run (explorer-data--5)
+- page_texts chunks:min: PASS 0 DIFF, 53 SAME, cross-reference blocks 8 SAME
+- page_texts inert random:1:options: PASS 0 DIFF, 53 SAME, 30 pages flag text changed
+- invariance R, N, K, P, D, S, X, chunks:min PASS; inert blank, random:1, extreme, blank:options, random:1:options PASS; min_cells FAIL only info.run (explorer-data--5)
