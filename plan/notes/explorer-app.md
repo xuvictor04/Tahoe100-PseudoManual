@@ -66,6 +66,14 @@ Work folder W: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-app (fixtur
   stage options were marked tm-option). test_inert::min_cells FAIL only on stages/explorer.json info.run
   (request explorer-data--5, as in explorer-data's delivery).
 
+- 14:00 STATE: every item done (110, table in the delivery); delivery committed (78a61b52 on finalized via wip_save)
+  with results, requests, limits. Final test_explorer_app with --options-out W/inv/base_options: 30 PASS, 1 SKIP
+  (browser_peak). Invariance 10/10 PASS; page texts PASS in every required variant/mode. LEFT: inert
+  extreme:options rerun (log W/logs/inert_extreme_options.log, from frozen1) + its page texts
+  (`--page-texts W/inv/base_options W/inert/extreme_options/out --variant extreme:options --inert`), then fill
+  EXTREME_OPTIONS_* in scratchpad/tools/results.md, `python3 scratchpad/tools/delivery.py`, commit, wip_save,
+  return the structured result (requests_written explorer-app--1..--4).
+
 ## Design as built (pages)
 - 20_load: d/paths.js (TM.path formats EXPLORER_PATHS patterns; Python // and 0Nd with sign), d/volumes.js (binary
   search on first paths per family), d/hosts.js (local ../<volume>/ by script, then the host by fetch); split files
