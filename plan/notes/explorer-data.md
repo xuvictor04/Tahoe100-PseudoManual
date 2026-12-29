@@ -81,3 +81,7 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
   files): fixed in WT (rows of certified files only in their certified parts); recheck S running (W/recheck/S.log).
   docs generated_current FAIL on the branch is land-step (after --regenerate in a scratch copy all 18 test_docs PASS).
   Delivery section 7 drafted (FINAL_ROWS / CONTRACT_OUT placeholders to fill).
+- 00:04: recheck S with 5960c46d-era code (explorer rerun on final base and S OUT): ok True, SAME 289,078, CERTIFIED
+  21, DIFF 0. Requests explorer-data--3 (harness compare_memory) and --4 (xref suite-list source labels) filed.
+  Delivery: section 7 table, sections 9 and 10 (deviations 8-11) written. Waiting: A (K, P), B (X), C (chunks:min,
+  chunks:7), inert (6 modes after blank).
