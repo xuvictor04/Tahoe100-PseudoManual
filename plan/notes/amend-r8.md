@@ -44,3 +44,11 @@ map, lookups): deferred to round 9 (contract 8.3). Not landed owners: comparison
 - 17:54 inv base done (18.1 min); inv2 (X,D,S) and inv3 (K:options,chunks:min,chunks:7) started with --reuse-base
   (launcher amend-r8-tools/launch_inv23.sh). Request answers committed (amend-r8 branch), request amend-r8--1 filed
   (explorer-app: page computations of predicted z and full cosines from the new t/ files).
+- 18:39 worktree: inv X PASS (SAME 2066, OPTION 1), R PASS (SAME 302,618, XREF_LABEL 8,394, EXCLUDED_LABEL 115, 2216
+  s), inert blank PASS (changed 5,968, SAME 262,885). rt1 legacy blocks: no FAIL so far.
+- 18:39 LAND STARTED: main = finalized 14d3201c + `git merge --squash obj/amend-r8` (staged; code equal to frozen-r8;
+  py_compile 103 files OK; 40 files staged). Land static PASS 23 FAIL 1 (deprecated_unused) LEGACY 7; test_docs
+  --regenerate 0 files; added lines 719 in 27 non-plan files: 0 Python lines > 120, 0 model-name hits. land_rt
+  (run_tests --seed 0 --workdir amend-r8-work/land_rt) and land_inv1 (R,N,K,P, own base, workdir land_inv1) started;
+  to start when the worktree runs end: land_inv2 X,D,S; land_inv3 K:options,chunks:min,chunks:7; land_inert (7 modes).
+  wip_save commits only notes/bundle paths: the staged merge stays staged.
