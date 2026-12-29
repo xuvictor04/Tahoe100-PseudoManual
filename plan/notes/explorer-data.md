@@ -449,3 +449,5 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
 - 07:08 (clock): P PASS (SAME 295,654), K PASS (SAME 290,850, RULE 6,271), inert random:1 PASS (SAME 243,793,
   EXCLUDED_FLAG 52,636, changed 31,008). test_contract --out x1f: PASS 31, LEGACY 12, FAIL 2 (standing, --4), --static
   head: PASS 23, LEGACY 7, FAIL 1 (standing). Waiting: chunks:min, D, S (load 7-9).
+- 07:23 (clock): fix runs complete: invariance R, N, K, P, D, S, chunks:min PASS; inert blank, extreme, random:1 PASS
+  (numbers in delivery 7.1). Next: cleanup (frozen WT fz1, /tmp/tahoemap_test_fix, W/x5p, x1p copies), final save.
