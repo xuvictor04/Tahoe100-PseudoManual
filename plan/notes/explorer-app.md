@@ -46,6 +46,10 @@ Work folder W: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-app (fixtur
 - 11:10 page texts by structure: R PASS (53 SAME, 6 XREF_LABEL), N PASS (53 SAME, 5 RULE xref blocks), inert blank
   PASS, random:1 PASS. Invariance R, N PASS; inert blank, random:1 PASS.
 
+- 11:20 page texts inert extreme PASS (25 pages flag text changed). Ledger of results:
+  /tmp/claude-0/s/755430931814/scratchpad/tools/ledger.txt; delivery generator scratchpad/tools/delivery.py
+  (items.py, delivery_head.md, delivery_tail.md, results.md).
+
 ## Design as built (pages)
 - 20_load: d/paths.js (TM.path formats EXPLORER_PATHS patterns; Python // and 0Nd with sign), d/volumes.js (binary
   search on first paths per family), d/hosts.js (local ../<volume>/ by script, then the host by fetch); split files
