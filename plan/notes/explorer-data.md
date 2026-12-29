@@ -119,3 +119,9 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
   (contract, legacy --with-pooled-r), --2 (contract, cli.explorer_status), --3 (harness, compare_memory time bound),
   --4 (xref, suite-list source labels), --5 (contract, stamp info.run option_record). Applied: core--4, tables--1,
   map--1. Frozen worktrees and test workdirs removed; compressed final reports in W/reports, logs in W/logs.
+
+## Independent review
+- 03:45 UTC: review started (head 0104f045). Scratch /tmp/claude-0/s/755430931814/scratchpad/review/explorer-data. Explorer stage
+  rerun on a hard-linked copy of the seed-0 fixture W/out0: exit 0, 0.6 min, peak RSS 657 MB (need 0.64 GB).
+  602 sources: 366 arrays, 136 tables read whole per kind pass, 14 partitioned, 86 whole files. A G=5,000
+  fixture pipeline is running (review/explorer-data/out5k) for the two-size memory/disk measurement. Findings so far: none confirmed.
