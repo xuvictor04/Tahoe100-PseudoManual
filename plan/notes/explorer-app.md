@@ -127,3 +127,10 @@ Work folder W: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-app (fixtur
   --options-out W/inv/base_options: 30 PASS, 1 SKIP (browser_peak), 121 s. no_words, one_definition_js PASS.
 - Candidate findings (being checked): default 'Simple columns' presets show corrected values without their twins
   (81_drug.js:51 z/lfc without z_unscaled/lfc_W0; 82_dd.js:36 call without call_unscaled).
+- 14:55 confirmed: (F1 major) no page shows the 69 t/ whole files, d/fdr.js, or d/embed.js parts components/contexts/
+  broad_components (grep: no TM.load.file('t', ...); 'What is where' lists kind t with no route to open it).
+  (F2 major) twins hidden in default views: dd Tokens tab Simple = call w/o call_unscaled; drug Tokens-by-dose
+  Simple = z, lfc w/o z_unscaled, lfc_W0; gene overview gddList q w/o log10_q_*_unscaled; dd overview topList call
+  and q w/o twins. (F3 major, scale) module 'list every member' keeps [g, i] refs: up to MAX_MODULE=300 decoded
+  buckets (~3.4 MB each at real D) held beyond the 300 MiB cache. Checked OK: drug cosines 95/95, line cosines
+  18/18 vs numpy; module pooled z (module ids 1-based, row m-1) equal.
