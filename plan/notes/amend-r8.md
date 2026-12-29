@@ -25,3 +25,17 @@ map, lookups): deferred to round 9 (contract 8.3). Not landed owners: comparison
   the volume layout, 5 retire entries removed. Found: the explorer volumes lacked .gitattributes and web/.nojekyll
   (e1e107c wrote them; export docstring and the KEEP check expect them): restored in explorer._readme + FileSpecs.
   test_explorer_app on dev OUT: 34 PASS 1 FAIL (tsf_js read d/vault.js: excluded) 2 SKIP.
+- 17:31 dev checks on fad7a027 code: test_explorer_rules 44 PASS 1 SKIP (rows_complete 660 parts equal; units
+  reachable 3,160; export_lists, publish e2e PASS); test_explorer_app 35 PASS 2 SKIP (browser_caps, browser_retained
+  drawn without button 0 kept, browser_search line by cell name 0 line files read + vault note); test_export: the 5
+  converted blocks PASS (too_large 4, explorer_export 23, explorer_command_line, publish_end_to_end 3) and ps1 SKIP;
+  basic/review_copy stay retired. Found and fixed: test_export.refusals had lost its @case (blocks_inventory);
+  explorer.source_bytes crashed `tahoe status` on a stand-in npy (now sized from the FileSpec). test_contract
+  --static PASS 23 FAIL 1 (deprecated_unused) LEGACY 7 (= explorer-app delivery). test_docs --regenerate: README,
+  method, quick-start, files changed (committed).
+- 17:33 LONG RUNS on the frozen worktree <scratchpad>/wt/frozen-r8 (detached fad7a027; commits in wt/amend-r8 are
+  safe): inv1 = test_invariance --to explorer --seed 0 --variants R,N,K,P --keep --workdir amend-r8-work/inv
+  (inv1.log); inert1 = test_inert --to explorer --seed 0 --keep --workdir amend-r8-work/inert (inert1.log); rt1 =
+  run_tests --seed 0 --workdir amend-r8-work/rt1 (rt1.log). To start once inv/base exists: inv2 = --reuse-base
+  --variants X,D,S --keep; inv3 = --reuse-base --variants K:options,chunks:min,chunks:7 --keep (same workdir).
+  A container restart kills them: rerun the same commands from frozen-r8 (recreate it at fad7a027 if gone).
