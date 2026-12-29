@@ -390,3 +390,8 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
   'k of N (all: README.md of the export)' + README section, README check command prints count and every path; explorer
   error lists complete; schema part dup list and t/ definition uncut. New rules check text_cuts (static scan of
   [:n] and '...' in owned sources + tsf_reader run): PASS.
+- 04:33: ED-R10 fixed in code: validation/report.md copied to web/validation/report.md (FileSpec = the source's at the
+  web path, ED.COPIED_TEXTS; files.js form 'copy'); swap_in lists failures per path (errors, stale_not_removed lists
+  of 'explorer/<path>: <Error>'), mark_incomplete sets manifest complete false + swap_fallback_errors; checks
+  inventory (copy equal byte for byte) and swap_fallback (monkeypatched rename/replace/remove) PASS; schema_complete
+  PASS (4,163 files). comparisons_view: deviation to write in the delivery (generic routes; CV is a display reader).
