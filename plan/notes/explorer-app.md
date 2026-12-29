@@ -12,6 +12,11 @@ Work folder W: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-app (fixtur
   /opt/pw-browsers, revision 1243; 1.66 wanted 1260 and its bundled launch failed). A new container needs the same
   pip install (tests SKIP without it).
 
+- 10:10 tests/test_explorer_app.py written: 10 static checks (node) + 18 browser checks + browser_modes/missing_part/
+  browser_peak; all PASS on W/out_seed0 except browser_peak (SKIP: needs the real-width explorer of test_scale).
+  schema_parts/explorer_app.py (marker), tests/retire/explorer-app.txt (17 test_explorer_browser blocks),
+  docs/explorer.md rewritten. run_tests --seed 0 running in W/rt (log W/logs/run_tests_1.log).
+
 ## Design as built (pages)
 - 20_load: d/paths.js (TM.path formats EXPLORER_PATHS patterns; Python // and 0Nd with sign), d/volumes.js (binary
   search on first paths per family), d/hosts.js (local ../<volume>/ by script, then the host by fetch); split files
