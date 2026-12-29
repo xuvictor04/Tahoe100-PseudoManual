@@ -110,3 +110,7 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
 - 02:49: final5: S PASS (SAME 295,743), K, chunks:min done or nearly; inert blank PASS, random:1:options PASS (SAME
   274,652). Left: one invariance variant, inert min_cells (request explorer-data--5 expected), extreme:options,
   blank:options.
+- 03:25: FINAL5 complete: invariance R, N, K, P, D, S, X, K:options, chunks:min, chunks:7 all PASS; inert blank,
+  extreme, random:1, blank:options, extreme:options, random:1:options PASS; min_cells FAIL only on the explorer
+  stamp's info.run (request explorer-data--5). Delivery section 7 written from W/rows5.py. Next: final review of the
+  delivery, cleanup of frozen worktrees and workdirs, StructuredOutput.
