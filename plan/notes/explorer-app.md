@@ -59,6 +59,9 @@ Work folder W: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-app (fixtur
   /tmp/claude-0/s/755430931814/scratchpad/wt/explorer-app-frozen2 (ba86298a), workdir W/rt2, log W/logs/run_tests_2.log.
 - Invariance R, N, K PASS; inert blank, random:1, extreme PASS; page texts R, N, K, blank, random:1, extreme PASS.
 
+- 12:00 final code test_explorer_app: 29 PASS, 2 SKIP. Page texts (final code) R, N, K, P, blank, random:1,
+  extreme PASS. Invariance P PASS. Waiting: D, S, X, K:options, chunks; inert min_cells and the options modes.
+
 ## Design as built (pages)
 - 20_load: d/paths.js (TM.path formats EXPLORER_PATHS patterns; Python // and 0Nd with sign), d/volumes.js (binary
   search on first paths per family), d/hosts.js (local ../<volume>/ by script, then the host by fetch); split files
