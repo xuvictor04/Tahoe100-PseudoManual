@@ -440,3 +440,7 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
   (planted: no --data; ps1: no PowerShell); memory_need had passed vacuously (ru_maxrss of the child carries the
   parent's over fork+exec): now VmHWM of the child; rerun with the WT code and --data: planted PASS, no_words PASS,
   memory_need PASS (fixture 0.327 / need 0.707 GB; G 5,000 0.495 / 0.757 GB).
+- 06:23 (clock): fix runs (frozen fz1 26b3d610): invariance R PASS (SAME 288,837, XREF_LABEL 8,394, CERTIFIED 59,
+  EXCLUDED_RUN_FACT 280, EXCLUDED_LABEL 111), N PASS (SAME 290,691, RULE 6,432), inert blank PASS (SAME 249,140,
+  EXCLUDED_FLAG 47,590, flag units changed 5,930). Running: P, chunks:min; K, D, S; extreme, random:1 (about 24 min
+  each at load 4-6). test_contract --out x1f running (W/logs/contract_outF.log).
