@@ -106,4 +106,6 @@ Work folder W: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-app (fixtur
 - page_texts X: 49 SAME, 5 DIFF, 8 XREF_LABEL; not required (contract 5.7: variant X compares the surfaces only by schema_complete); every DIFF follows --with-suite-lists of X: the file inventory (700 vs 676 files), About counts (371 vs 364 tables), flag entries (119 vs 109), stage options
 - page_texts chunks:min: PASS 0 DIFF, 53 SAME, cross-reference blocks 8 SAME
 - page_texts inert random:1:options: PASS 0 DIFF, 53 SAME, 30 pages flag text changed
-- invariance R, N, K, P, D, S, X, chunks:min PASS; inert blank, random:1, extreme, blank:options, random:1:options PASS; min_cells FAIL only info.run (explorer-data--5)
+- inert extreme:options first run: FAIL FileNotFoundError (W/inv/base_options/explorer/web/README.md): test_invariance's K:options was rebuilding the shared base_options at the same time (my two runs in one workdir); to be rerun after the invariance run
+- invariance chunks:7 PASS (SAME 295779)
+- TODO after invariance K:options: rerun `test_inert.py --to explorer --modes extreme --keep --reuse-base --workdir W` from the frozen worktree; page texts K:options, extreme:options; then the delivery.
