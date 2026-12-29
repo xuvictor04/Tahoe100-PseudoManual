@@ -17,6 +17,15 @@ Work folder W: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-app (fixtur
   schema_parts/explorer_app.py (marker), tests/retire/explorer-app.txt (17 test_explorer_browser blocks),
   docs/explorer.md rewritten. run_tests --seed 0 running in W/rt (log W/logs/run_tests_1.log).
 
+- 10:00 requests filed: explorer-app--1 (explorer-data: GENE_TABS 'wells'), --2 (explorer-data: d/vault.js,
+  d/keys.js lines_labels, d/core.js citation, t/ all-token vector files), --3 (harness: SKIP replacement -> SKIP),
+  --4 (harness: test_explorer_browser::setup calls the removed explorer.write_app: FAIL wherever a browser exists,
+  since explorer-data landed; not retirable: not in blocks.tsv).
+- Background runs (W/logs): run_tests_1.log (run_tests --seed 0, workdir W/rt), invariance.log (test_invariance --to
+  explorer --keep --workdir W; outputs kept in W/inv/<v>). Afterwards: page texts (test_explorer_app.py --page-texts
+  W/inv/base/out W/inv/<v>/out --variant <v>), browser_suite on the K:options output, inert --to explorer.
+- test_contract --static: 31 checks PASS 23, FAIL 1 (deprecated_unused: standing, not this package), LEGACY 7.
+
 ## Design as built (pages)
 - 20_load: d/paths.js (TM.path formats EXPLORER_PATHS patterns; Python // and 0Nd with sign), d/volumes.js (binary
   search on first paths per family), d/hosts.js (local ../<volume>/ by script, then the host by fetch); split files
