@@ -100,3 +100,7 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
   min_cells: only DIFF stages/explorer.json info.run (the run id follows options by design): request explorer-data--5
   (contract: info.run option_record). blank:options PASS (SAME 279,130). FINAL RERUN from FROZEN #5 (719d02cb) in
   /tmp/tahoemap_test_final5 (launcher W/start_final5.sh; logs W/logs/inv5_*.log, inert5.log; cleaner W/clean_ok5.sh).
+- 02:05: final5: R PASS (SAME 288,801), P PASS (SAME 295,618), K:options PASS (SAME 320,387 RULE 10,438), inert
+  random:1 PASS (SAME 243,757, EXCLUDED_FLAG 52,636). The :options inert modes run in a second workdir
+  /tmp/tahoemap_test_final5b (hard links of base_options, same key; log W/logs/inert5b.log); driver 1 is stopped
+  after min_cells by W/stop_inert1.sh (so the two never share a mode folder). Rules 38/38 on x1 with 7fc4d497.
