@@ -34,6 +34,11 @@ Work folder W: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-app (fixtur
 - test_explorer_app on W/out_seed0: 29 PASS, 2 SKIP (browser_suite: needs the K:options output; browser_peak: needs the
   real-width explorer, deferred like explorer-data's test_scale).
 
+- 10:30 run_tests_1 (code of ~09:40) FAILs so far: test_explorer_browser::setup (request --4), deprecated_unused
+  (standing), lists_off_on:with_suite_lists (explorer-data--4, xref-owned), explorer_paths (2 path literals in JS
+  messages: fixed in cd2c9583, PASS on W/out_seed0), compare_memory (explorer-data--3 time bound). A final run_tests
+  from the final code is still to do (fresh workdir W/rt2).
+
 ## Design as built (pages)
 - 20_load: d/paths.js (TM.path formats EXPLORER_PATHS patterns; Python // and 0Nd with sign), d/volumes.js (binary
   search on first paths per family), d/hosts.js (local ../<volume>/ by script, then the host by fetch); split files
