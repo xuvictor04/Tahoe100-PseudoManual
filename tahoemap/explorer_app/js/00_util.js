@@ -1,8 +1,10 @@
 // Tahoe-100M explorer: shared helpers (DOM, links, number display, readiness, error banner).
-// Every file of js/ is joined in name order into app.js; each adds to the one global object TM.
+// Every file of js/ is joined in name order into app.js by the explorer stage; each adds to the one global object TM.
+// The pages show the stored numbers of the run with their definitions (d/docs.js); they compute only what section 7
+// of docs/surfaces.md lists as computed on display, and every such value is marked "computed in this page".
 'use strict';
 var TM = window.TM = window.TM || {};
-TM.APP_VERSION = 1;
+TM.APP_VERSION = 2;
 TM.diag = [];                                  // diagnostics lines (copied by "copy diagnostics")
 TM.timings = {};                               // name -> ms (the browser test reads them)
 TM.pages = TM.pages || {};                     // route kind -> render(ctx)
@@ -24,7 +26,6 @@ TM.h = function (tag, attrs) {
       if (v === undefined || v === null || v === false) continue;
       if (k === 'class') el.className = v;
       else if (k === 'text') el.textContent = v;
-      else if (k === 'html') el.innerHTML = v;
       else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
       else if (k === 'dataset') { for (var d in v) el.dataset[d] = v[d]; }
       else if (k.slice(0, 2) === 'on' && typeof v === 'function') el.addEventListener(k.slice(2), v);
@@ -42,14 +43,6 @@ TM.append = function (el, c) {
   return el;
 };
 TM.clear = function (el) { while (el.firstChild) el.removeChild(el.firstChild); return el; };
-TM.esc = function (s) {
-  return String(s).replace(/[&<>"']/g, function (c) {
-    return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c];
-  });
-};
-TM.frag = function () { var f = document.createDocumentFragment(); TM.append(f, [].slice.call(arguments)); return f; };
-// A plain-language paragraph; parts may be strings or nodes. A plain object as the first part holds attributes
-// (TM.p({class: 'muted'}, 'Loading...')), as in TM.h.
 TM.isAttrs = function (x) {
   return x !== null && typeof x === 'object' && !Array.isArray(x) && !(x instanceof Node);
 };
@@ -62,56 +55,76 @@ TM.note = function () {
   at.class = 'note' + (at.class ? ' ' + at.class : '');
   return TM.h('p', at, a);
 };
-TM.section = function (title, id) {
-  var s = TM.h('section', {class: 'sec', id: id || null});
+TM.section = function (title, id, cls) {
+  var s = TM.h('section', {class: 'sec' + (cls ? ' ' + cls : ''), id: id || null});
   if (title) s.appendChild(TM.h('h2', null, title));
   return s;
 };
 TM.details = function (summary, body, open) {
   return TM.h('details', {open: !!open}, TM.h('summary', null, summary), body);
 };
+// The one fixed form of the vehicle rule on a page (R16): an element of class tm-option.
+TM.vehicleLine = function () {
+  var v = TM.data && TM.data.meta ? TM.data.meta.vehicle_rule : '';
+  return TM.h('p', {class: 'tm-option small'}, 'Vehicle: ' + (v || 'not recorded'));
+};
 
 // ----------------------------------------------------------------------------- links (hash routes, real <a href>)
-TM.q = function (s) { return encodeURIComponent(String(s)); };
+// Routes take a key form (col:<col>, drug:<drug_rank>, line:<line>, module:<module>, plate:<plate>, set:<cset>,
+// unit:<geno_unit>; a drug-dose by its dd) or a label, which the page resolves to keys (R7).
+TM.enc = function (s) { return encodeURIComponent(String(s)); };
 TM.href = {
   home: function () { return '#/'; },
-  search: function (q) { return '#/search/' + TM.q(q); },
-  gene: function (label, tab, sub, subArg) {
-    var h = '#/gene/' + TM.q(label);
-    if (sub) return h + '/' + sub + '/' + TM.q(subArg);
+  search: function (q) { return '#/search/' + TM.enc(q); },
+  gene: function (col, tab, sub, subArg) {
+    var h = '#/gene/' + (typeof col === 'number' ? 'col:' + col : TM.enc(col));
+    if (sub) return h + '/' + sub + '/' + TM.enc(subArg);
     return tab ? h + '/' + tab : h;
   },
-  drug: function (name, tab) { return '#/drug/' + TM.q(name) + (tab ? '/' + tab : ''); },
+  drug: function (r, tab) {
+    return '#/drug/' + (typeof r === 'number' ? 'drug:' + r : TM.enc(r)) + (tab ? '/' + tab : '');
+  },
   dd: function (dd, tab) { return '#/dd/' + dd + (tab ? '/' + tab : ''); },
-  line: function (name, tab) { return '#/line/' + TM.q(name) + (tab ? '/' + tab : ''); },
-  module: function (m) { return '#/module/' + TM.q(m); },
-  group: function (gid) { return '#/group/' + TM.q(gid); },
-  pair: function (a, b) { return '#/pair/' + TM.q(a) + '/' + TM.q(b); },
-  set: function (src, set) { return '#/set/' + TM.q(src) + '/' + TM.q(set); },
-  plate: function (p) { return '#/plate/' + TM.q(p); },
+  line: function (l, tab) {
+    return '#/line/' + (typeof l === 'number' ? 'line:' + l : TM.enc(l)) + (tab ? '/' + tab : '');
+  },
+  module: function (m) { return '#/module/' + (typeof m === 'number' ? 'module:' + m : TM.enc(m)); },
+  plate: function (p) { return '#/plate/' + (typeof p === 'number' ? 'plate:' + p : TM.enc(p)); },
+  set: function (c) { return '#/set/' + c; },
+  unit: function (u) { return '#/unit/' + u; },
+  pair: function (a, b) { return '#/pair/col:' + a + '/col:' + b; },
   browse: function (kind) { return '#/browse/' + kind; },
   files: function () { return '#/files'; },
-  about: function () { return '#/about'; },
+  about: function (tab) { return '#/about' + (tab ? '/' + tab : ''); },
   downloads: function () { return '#/downloads'; },
-  doc: function (path) { return '#/doc/' + TM.q(path); }
+  doc: function (name) { return '#/doc/' + TM.enc(name); },
+  xref: function (kind, key) { return '#/xref/' + kind + '/' + key; },
+  list: function (v) { return '#/list/' + v; }
 };
 TM.a = function (href, text, attrs) {
   var o = Object.assign({href: href}, attrs || {});
   return TM.h('a', o, text);
 };
-// External link: opens in a new tab, marked with an arrow.
+// External link: opens in a new tab.
 TM.ext = function (url, text) {
-  return TM.h('a', {href: url, target: '_blank', rel: 'noopener', class: 'ext'}, text, ' \u2197');
+  return TM.h('a', {href: url, target: '_blank', rel: 'noopener', class: 'ext'}, text);
 };
 
 // ----------------------------------------------------------------------------- numbers
+// A number of a JSON record written by the stages (R15): null is NaN, the strings 'inf' / '-inf' are the infinities.
+TM.num = function (x) {
+  if (x === null || x === undefined) return NaN;
+  if (x === 'inf') return Infinity;
+  if (x === '-inf') return -Infinity;
+  return typeof x === 'number' ? x : +x;
+};
 TM.fmt = {};
 TM.fmt.int = function (n) {
   if (n === null || n === undefined || (typeof n === 'number' && !isFinite(n))) return '';
   return Number(n).toLocaleString('en-US');
 };
-// Display of a stored value. kind: 'f32' | 'f16' | 'f64' | 'int'. Exact (shortest text that reads back to the same
-// stored bits) unless the reader turned on "short numbers"; NaN shows as empty with the reason elsewhere.
+// Display of a stored value. kind: 'f32' | 'f16' | 'f64' | 'int'. Exact (the shortest text that reads back to the same
+// stored bits) unless the reader turned on "short numbers"; NaN shows as an empty cell.
 TM.fmt.num = function (x, kind) {
   if (x === null || x === undefined) return '';
   if (typeof x !== 'number') return String(x);
@@ -121,7 +134,7 @@ TM.fmt.num = function (x, kind) {
   return TM.csv.num(x, kind || 'f64');
 };
 TM.fmt.short = function (x) {
-  if (!isFinite(x)) return String(x);
+  if (!isFinite(x)) return x > 0 ? 'inf' : '-inf';
   if (x === 0) return '0';
   var a = Math.abs(x);
   if (a >= 1e5 || a < 1e-3) return x.toExponential(2);
@@ -130,35 +143,21 @@ TM.fmt.short = function (x) {
 TM.fmt.fold = function (lfc) {               // fold = 2^lfc, computed in the page
   if (lfc === null || lfc === undefined || isNaN(lfc)) return '';
   var f = Math.pow(2, lfc);
-  return TM.state.short ? TM.fmt.short(f) + '\u00d7' : String(+f.toPrecision(6)) + '\u00d7';
+  return TM.state.short ? TM.fmt.short(f) : String(+f.toPrecision(6));
 };
-TM.fmt.pct = function (x) { return isNaN(x) ? '' : Math.round(100 * x) + '%'; };
-// a q value of a column named q / q_up / q_down / q_group / label_q ...: stored 0 means below 1e-45 (the smallest
-// float32). A table cell writes '< 1e-45' (common.Q_ZERO, as the vault, the look-ups and the map write it), so the
-// meaning is visible without a hover; the row drawer and records write '0 (< 1e-45)'; the title says it was stored
-// as 0, and every CSV keeps the exact stored 0.
-TM.Q_ZERO = '< 1e-45';
-TM.Q_ZERO_TITLE = 'q below 1e-45 (stored as 0)';
-TM.Q_ZERO_EXACT = '0 (< 1e-45)';
-TM.isQName = function (name) { return /(^|_)q(_|$)/.test(String(name || '')); };
-TM.fmt.qNode = function (v, text) {
-  return TM.h('span', {class: 'qzero', title: TM.Q_ZERO_TITLE, dataset: {qzero: 1}},
-    text === undefined ? TM.Q_ZERO : text);
+// A q (or p) value as text from its stored log10 form (R8; common.fmt_q(log10_q=...)): mantissa with `digits`
+// decimals and a signed two-digit exponent, so a q below the float32 range prints as its value ('3.16e-52'), never
+// as 0. '' for a missing value.
+TM.fmt.qlog = function (lq, digits) {
+  if (lq === null || lq === undefined || typeof lq !== 'number' || isNaN(lq)) return '';
+  if (!isFinite(lq)) return lq > 0 ? '' : '0';
+  var d = digits === undefined ? 2 : digits, e = Math.floor(lq), m = Math.pow(10, lq - e), mt = m.toFixed(d);
+  if (+mt >= 10) { e += 1; mt = (m / 10).toFixed(d); }
+  var ae = Math.abs(e);
+  return mt + 'e' + (e < 0 ? '-' : '+') + (ae < 10 ? '0' + ae : String(ae));
 };
-// a q value for display: a node '< 1e-45' for a stored 0, else the number text ('' for NaN). exact: write the stored
-// 0 too ('0 (< 1e-45)'), for records and sentences.
-TM.fmt.q = function (v, kind, exact) {
-  if (v === 0) return TM.fmt.qNode(0, exact ? TM.Q_ZERO_EXACT : TM.Q_ZERO);
-  return TM.fmt.num(v, kind || 'f64');
-};
-// the same as text (for a sentence built as one string)
-TM.fmt.qText = function (v, kind) { return v === 0 ? TM.Q_ZERO_EXACT : TM.fmt.num(v, kind || 'f64'); };
-// TP53 status as the pages write it: 'not recorded' (no TP53 alteration in the line's metadata) is presumed wild type
-TM.TP53_DOC = 'TP53 status (tables/lines tp53_status): "altered" (a TP53 alteration recorded in the line\u2019s ' +
-  'metadata), "not recorded" (none recorded: presumed wild type, not tested here)';
-TM.tp53Text = function (s) {
-  return s === 'not recorded' ? 'not recorded (presumed wild type)' : (s || '');
-};
+// TM.q(log10_q): the q text of a stored log10_q (R8; LOOKUPS-EXPLORER-128)
+TM.q = TM.fmt.qlog;
 TM.fmt.bytes = function (b) {
   if (b === null || b === undefined || isNaN(b)) return '';
   if (b < 1024) return b + ' B';
@@ -167,8 +166,120 @@ TM.fmt.bytes = function (b) {
   return (b / 1073741824).toFixed(2) + ' GB';
 };
 TM.fmt.plural = function (n, one, many) { return TM.fmt.int(n) + ' ' + (n === 1 ? one : (many || one + 's')); };
-TM.fmt.kofn = function (k, n, what) {
-  return TM.fmt.int(k) + ' of ' + TM.fmt.int(n) + (what ? ' ' + what : '');
+// "k of N" (common.k_of_n): 'all 1,132' when k == N, else '15 of 1,132' with the place that holds all N.
+TM.kofn = function (k, n, where) {
+  if (k >= n) return 'all ' + TM.fmt.int(n);
+  return TM.fmt.int(k) + ' of ' + TM.fmt.int(n) + (where ? ' (all: ' + where + ')' : '');
+};
+
+// The first k rows of an ordered list with the R4 tie note: the rows beyond k equal to row k on the sort value are
+// counted ("+t tied with row k"), and each row gets its competition rank on the sort value ("2=" when shared, the
+// group counted over the whole list). rows: the ordered row ids; value(row): the sort value.
+TM.topK = function (rows, k, value) {
+  var n = rows.length, kk = Math.min(k, n), rank = [], vals = [];
+  function same(a, b) { return a === b || (typeof a === 'number' && typeof b === 'number' && isNaN(a) && isNaN(b)); }
+  for (var r = 0; r < Math.min(n, kk + 1); r++) vals.push(value(rows[r]));
+  for (r = 0; r < kk; r++) {
+    var first = r > 0 && same(vals[r], vals[r - 1]) ? rank[r - 1].n : r + 1;
+    rank.push({n: first, shared: (r > 0 && same(vals[r], vals[r - 1])) || (r + 1 < vals.length &&
+      same(vals[r], vals[r + 1]))});
+  }
+  var tied = 0;
+  if (kk > 0 && kk < n) {
+    for (var j = kk; j < n && same(value(rows[j]), vals[kk - 1]); j++) tied++;
+  }
+  return {rows: rows.slice(0, kk), k: kk, n: n, tied: tied, rank: rank.map(function (x) {
+    return String(x.n) + (x.shared ? '=' : ''); })};
+};
+// the "k of N" line of a top-k list with its tie note (R3, R4)
+TM.topKText = function (t, where) {
+  return TM.kofn(t.k, t.n, where) + (t.tied ? ' (+' + TM.fmt.int(t.tied) + ' tied with row ' + t.k + ')' : '');
+};
+// R9 twins: the uncorrected twin of a stored value is its name with one of these suffixes (lfc_W0, z_unscaled,
+// median_response_uncorrected, rms_z_unclipped, vector_norm_with_broad); a key 'z@5' (a column per drug-dose) has
+// the twin 'z_unscaled@5'.
+TM.TWIN_SUFFIXES = ['_W0', '_unscaled', '_uncorrected', '_unclipped', '_with_broad'];
+TM.twinKeys = function (key) {
+  var s = String(key), at = s.indexOf('@'), base = at >= 0 ? s.slice(0, at) : s, tail = at >= 0 ? s.slice(at) : '';
+  return TM.TWIN_SUFFIXES.map(function (x) { return base + x + tail; });
+};
+// the original of a twin key ('z_unscaled@5' -> 'z@5'), or null
+TM.twinOriginal = function (key) {
+  var s = String(key), at = s.indexOf('@'), base = at >= 0 ? s.slice(0, at) : s, tail = at >= 0 ? s.slice(at) : '';
+  for (var j = 0; j < TM.TWIN_SUFFIXES.length; j++) {
+    var x = TM.TWIN_SUFFIXES[j];
+    if (base.length > x.length && base.slice(-x.length) === x) return base.slice(0, -x.length) + tail;
+  }
+  return null;
+};
+// Marks a hand-drawn table for the twin check of the tests: data-cols = the stored names shown (in order),
+// data-avail = every stored name of its source.
+TM.markCols = function (el, shown, avail) {
+  el.dataset.cols = shown.join('|');
+  el.dataset.avail = avail.join('|');
+  return el;
+};
+
+// ----------------------------------------------------------------------------- statistics computed in the page
+// One minimum for every Pearson r of the pages (gene tab corr, pair page pooled r and per-line agreement; 70-surfaces
+// 5(d)): r is computed from n >= R_MIN_N pairs with a value on both sides, NaN below (docs/explorer.md section 5).
+TM.R_MIN_N = 5;
+// r from the sums [n, sx, sy, sxx, syy, sxy]; NaN below R_MIN_N or when one side has no variance
+TM.rFromSums = function (s) {
+  var n = s[0];
+  if (n < TM.R_MIN_N) return NaN;
+  var va = s[3] - s[1] * s[1] / n, vb = s[4] - s[2] * s[2] / n;
+  return va > 0 && vb > 0 ? (s[5] - s[1] * s[2] / n) / Math.sqrt(va * vb) : NaN;
+};
+TM.sumsAdd = function (s, u, v) { s[0]++; s[1] += u; s[2] += v; s[3] += u * u; s[4] += v * v; s[5] += u * v; };
+// [n, r] of two arrays over the positions where both have a value (and use(k) is true when given)
+TM.pearson = function (x, y, use) {
+  var s = [0, 0, 0, 0, 0, 0];
+  for (var k = 0; k < x.length; k++) {
+    if (use && !use(k)) continue;
+    if (isNaN(x[k]) || isNaN(y[k])) continue;
+    TM.sumsAdd(s, x[k], y[k]);
+  }
+  return [s[0], TM.rFromSums(s)];
+};
+
+// ----------------------------------------------------------------------------- copies of rows
+// Rows of decoded table parts copied into plain arrays, so a page that reads many files keeps none of them (the
+// page cache alone holds decoded files; LOOKUPS-EXPLORER-133). add(tab, rows) copies the rows (every row when rows
+// is null); table() gives an object read like a decoded table ({n, cols, c}).
+TM.rowCopy = function () {
+  var cols = null, by = {}, n = 0;
+  function add(tab, rows) {
+    if (!tab) return;
+    if (!cols) {
+      cols = tab.cols.map(function (c) {
+        return {name: c.name, t: c.t, pd: c.pd, na: c.na, kind: c.kind, vals: [], raws: c.rawAt ? [] : null};
+      });
+      cols.forEach(function (o) { by[o.name] = o; });
+    }
+    var list = rows || null, m = list ? list.length : tab.n;
+    tab.cols.forEach(function (c) {
+      var o = by[c.name];
+      if (!o) return;
+      for (var r = 0; r < m; r++) {
+        var i = list ? list[r] : r;
+        o.vals.push(c.get(i));
+        if (o.raws) o.raws.push(c.rawAt(i));
+      }
+    });
+    n += m;
+  }
+  function table(name) {
+    var out = {name: name || '', n: n, cols: [], c: {}};
+    (cols || []).forEach(function (o) {
+      var col = {name: o.name, t: o.t, pd: o.pd, na: o.na, kind: o.kind, n: n, get: function (i) { return o.vals[i]; }};
+      if (o.raws) col.rawAt = function (i) { return o.raws[i]; };
+      out.cols.push(col);
+      out.c[o.name] = col;
+    });
+    return out;
+  }
+  return {add: add, table: table, n: function () { return n; }};
 };
 
 // ----------------------------------------------------------------------------- small helpers
@@ -181,37 +292,46 @@ TM.debounce = function (fn, ms) {
   };
 };
 TM.now = function () { return performance.now(); };
-TM.time = function (name, ms) { TM.timings[name] = Math.round(ms * 10) / 10; TM.log('time ' + name + ' ' +
-    ms.toFixed(1) + ' ms'); };
+TM.time = function (name, ms) {
+  TM.timings[name] = Math.round(ms * 10) / 10;
+  TM.log('time ' + name + ' ' + ms.toFixed(1) + ' ms');
+};
 TM.range = function (n) { var a = new Uint32Array(n); for (var i = 0; i < n; i++) a[i] = i; return a; };
 TM.split = function (s, sep) {                 // split a joined text field; '' / null -> []
   if (s === null || s === undefined || s === '') return [];
-  return String(s).split(sep || '|').map(function (x) { return x.trim(); }).filter(function (x) { return x; });
+  return String(s).split(sep || ';').map(function (x) { return x.trim(); }).filter(function (x) { return x; });
 };
-TM.uniq = function (arr) { var s = new Set(),
-  o = []; arr.forEach(function (x) { if (!s.has(x)) { s.add(x); o.push(x); } }); return o; };
-TM.nextFrame = function () { return new Promise(function (r) { requestAnimationFrame(function () { setTimeout(r,
-            0); }); }); };
+TM.nextFrame = function () {
+  return new Promise(function (r) { requestAnimationFrame(function () { setTimeout(r, 0); }); });
+};
+// min and max of the finite values of an array, by a loop (no apply over G arguments: LOOKUPS-EXPLORER-142)
+TM.extent = function (arr, n) {
+  var lo = Infinity, hi = -Infinity, len = n === undefined ? arr.length : n;
+  for (var i = 0; i < len; i++) {
+    var v = arr[i];
+    if (v === null || v === undefined || typeof v !== 'number' || !isFinite(v)) continue;
+    if (v < lo) lo = v;
+    if (v > hi) hi = v;
+  }
+  return lo <= hi ? [lo, hi] : [NaN, NaN];
+};
 
 // ----------------------------------------------------------------------------- readiness (tests wait on it)
-// Each page calls TM.ready(name) when it has rendered everything it will render without user action.
+// Each page calls TM.ready(name) when it has drawn everything it draws without user action.
 TM.readyState = {name: null, seq: 0, hash: null};
 TM.ready = function (name) {
   var r = TM.route && TM.route.cur;
-  if (r && r.seq !== TM.route.seq) return;      // a newer route is rendering: this one is stale
+  if (r && r.seq !== TM.route.seq) return;      // a newer route is drawing: this one is stale
   TM.readyState = {name: name, seq: r ? r.seq : 0, hash: location.hash};
   if (TM.timings['ready.' + name] === undefined) TM.timings['ready.' + name] = Math.round(performance.now());
   document.documentElement.setAttribute('data-ready', name);
   document.dispatchEvent(new CustomEvent('tm-ready', {detail: TM.readyState}));
   TM.log('ready ' + name);
 };
-TM.isReady = function (name) {
-  return TM.readyState.name === name && TM.route && TM.readyState.seq === TM.route.seq;
-};
 
 // ----------------------------------------------------------------------------- the error banner (no blank page)
-// The banner lists what failed on the page being shown. A new page (another address) starts with an empty banner;
-// every failure stays in the diagnostics ("copy diagnostics"), each with the address it happened on.
+// The banner lists what failed on the page shown. Another address starts with an empty banner; every failure stays
+// in the diagnostics ("copy diagnostics") with the address it happened on.
 TM.errors = [];
 TM.banner = function (msg, detail) {
   TM.errors.push('[' + (location.hash || '#/') + '] ' + msg + (detail ? ' | ' + detail : ''));
@@ -231,21 +351,30 @@ TM.bannerReset = function () {
   box.hidden = true;
 };
 TM.diagnostics = function () {
-  var c = TM.core;
+  var m = TM.data && TM.data.meta;
   return ['Tahoe-100M explorer diagnostics', 'page: ' + location.href, 'agent: ' + navigator.userAgent,
-    'run: ' + (c ? c.run : '(core not loaded)'), 'data source: ' + JSON.stringify(TM.load ? TM.load.status : null),
-    'errors:'].concat(TM.errors, ['log:'], TM.diag).join('\n');
+    'run: ' + (m ? m.run : '(core not loaded)'), 'data sources: ' + JSON.stringify(TM.load ? TM.load.status : null),
+    'hosts: ' + JSON.stringify(TM.load ? TM.load.getHosts() : null), 'errors:'].concat(TM.errors, ['log:'],
+    TM.diag).join('\n');
 };
 TM.copyText = function (text, btn) {
-  function done(ok) { if (btn) { var t = btn.textContent; btn.textContent = ok ? 'copied' :
-      'select and copy below'; setTimeout(function () { btn.textContent = t; }, 1500); } }
+  function done(ok) {
+    if (!btn) return;
+    var t = btn.textContent;
+    btn.textContent = ok ? 'copied' : 'select and copy below';
+    setTimeout(function () { btn.textContent = t; }, 1500);
+  }
   if (navigator.clipboard && window.isSecureContext) {
     navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
   } else {
-    var ta = TM.h('textarea', {class: 'copybox'}); ta.value = text; document.body.appendChild(ta); ta.select();
+    var ta = TM.h('textarea', {class: 'copybox'});
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
     var ok = false;
     try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
-    document.body.removeChild(ta); done(ok);
+    document.body.removeChild(ta);
+    done(ok);
   }
 };
 window.addEventListener('error', function (e) {
@@ -257,22 +386,27 @@ window.addEventListener('unhandledrejection', function (e) {
   TM.banner('A step of this page failed: ' + (r && r.message ? r.message : String(r)), r && r.stack ? r.stack : '');
 });
 
-// ----------------------------------------------------------------------------- an error box (R7)
-// o: {title, volume, path, tried: [[source, error]], works: text, get: text or node}
+// ----------------------------------------------------------------------------- an error box
+// o: {title, volume, path, tried: [[source, error]], works: text, get: text or node, message}
 TM.errorBox = function (o) {
-  var box = TM.h('div', {class: 'errbox', role: 'alert', dataset: {errbox: o.path || ''}});
-  box.appendChild(TM.h('strong', null, '\u26a0 ' + (o.title || 'Some data could not be loaded')));
+  var box = TM.h('div', {class: 'errbox', role: 'alert', dataset: {errbox: o.path || o.id || ''}});
+  box.appendChild(TM.h('strong', null, o.title || 'Some data could not be loaded'));
   if (o.message) box.appendChild(TM.p(o.message));
   if (o.path) {
-    box.appendChild(TM.p('File: ', TM.h('code', null, o.path), o.volume ? ' (in the ' + o.volume +
-      ' volume' + (o.volume === 'data' ? ': the folder "data" next to "web", or the data repository' : '') + ')' : ''));
+    box.appendChild(TM.p('File: ', TM.h('code', null, o.path), o.volume ? ' (volume ' + o.volume + ')' : ''));
   }
   if (o.tried && o.tried.length) {
     var ul = TM.h('ul', {class: 'small'});
     o.tried.forEach(function (t) { ul.appendChild(TM.h('li', null, TM.h('code', null, t[0]), ': ', t[1])); });
-    box.appendChild(TM.h('div', null, 'Where the page looked:', ul));
+    box.appendChild(TM.h('div', null, 'Where the page looked (all ' + o.tried.length + '):', ul));
   }
   if (o.works) box.appendChild(TM.p('What still works: ', o.works));
   if (o.get) box.appendChild(TM.p('How to get it: ', o.get));
   return box;
+};
+// A missing constant or record of d/core.js: an error box naming it (no fallback value; LOOKUPS-EXPLORER-154).
+TM.missingConstant = function (name, where) {
+  return TM.errorBox({title: 'Missing record: ' + name, id: 'const:' + name, message: 'The page needs ' + name +
+    ' from ' + (where || 'd/core.js') + ' and does not hold a copy of its own. The explorer data were written ' +
+    'without it.', get: 'run the explorer stage again (python -m tahoemap explorer).'});
 };

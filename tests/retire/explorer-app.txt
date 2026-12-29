@@ -1,0 +1,20 @@
+# Retired legacy test blocks of package explorer-app (70-surfaces 10; contract 8.6). Format: block id, replacement,
+# until, reasons (tab separated). The replacements are checks of tests/test_explorer_app.py (the pages read the
+# explorer-data layout; the e1e107c blocks of tests/test_explorer_browser.py test the e1e107c pages).
+test_explorer_browser::t_modes	test_explorer_app::browser_modes	-	LOOKUPS-EXPLORER-134 LOOKUPS-EXPLORER-135 TESTS-179: data volumes by d/volumes.js and d/hosts.js (local folder, raw-like host, unreachable host with the hosts error, another run); file URLs by as_uri
+test_explorer_browser::t_search	test_explorer_app::browser_search	-	TESTS-181 LOOKUPS-EXPLORER-144: the zero-read token found as a token with no_reads_in_source; no 'below the detection cut'; cross-reference terms only when ticked
+test_explorer_browser::t_alias	test_explorer_app::browser_search	-	LOOKUPS-EXPLORER-144: aliases and annotation texts are cross-reference terms (xr/search.js), searched only when ticked, under Cross-reference:
+test_explorer_browser::t_routes	test_explorer_app::browser_routes	-	TESTS-182 CORE-61: the routes of links.py and 6.4; no direction, arrows, group or control-set routes
+test_explorer_browser::t_complete	test_explorer_app::browser_values	-	TESTS-183 TESTS-177: every row of the token's gene_dd rows in the page and its CSV, bit for bit; arrays read with mmap_mode=r
+test_explorer_browser::t_downloads	test_explorer_app::browser_values	-	TESTS-183 CORE-61: exact CSV of the stored values (module columns left the numeric layer)
+test_explorer_browser::t_filters	test_explorer_app::browser_filters	-	TESTS-183: the filter banner states k of N rows hidden
+test_explorer_browser::t_corr	test_explorer_app::browser_corr	-	TESTS-184: pooled and per-line r against numpy on the stored and float16 values
+test_explorer_browser::t_mg53	test_explorer_app::browser_search	-	TESTS-181 TESTS-178: the zero-read token (MG53-like) picked by data, shown with no_reads_in_source; no flag selects or orders a row
+test_explorer_browser::t_moved	test_explorer_app::missing_part	-	LOOKUPS-EXPLORER-136: each part the size guard moved, deleted in turn, shows its error box
+test_explorer_browser::t_map	test_explorer_app::browser_map	-	request map--1: the web copy of the map with gene_map_data opened from file://, explorer_base '../'
+test_explorer_browser::t_perline	test_explorer_app::browser_perline	-	TESTS-192 TESTS-177: per-line cells of a token against the tensor slab DDL_*[col] (mmap_mode=r), no argwhere over the whole tensor
+test_explorer_browser::t_pages	test_explorer_app::browser_line	-	TESTS-187 TESTS-178 CORE-61: line genetics from xr/l.js records as stored, every drug-dose of the line; no comparison arrows; entities picked by key or data
+test_explorer_browser::t_wave2	test_explorer_app::browser_xref	-	TESTS-188: annotations in the Cross-reference tab; suite parts only with --with-suite-lists; no resembles box; lines by stored sel_z
+test_explorer_browser::t_review	test_explorer_app::browser_similar	-	TESTS-191 TESTS-194 LOOKUPS-EXPLORER-128: cos values and ranks as stored; no 'most like', alert labels or tier marks; q from log10_q
+test_explorer_browser::t_layout	test_explorer_app::browser_layout	-	the layout at 1280, 420 and 390 px with the new pages
+test_explorer_browser::t_timings	test_explorer_app::browser_timings	-	TESTS-197 TESTS-193: timing targets, fail beyond 3 x; waits on the page's readiness flag, no fixed sleeps

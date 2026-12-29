@@ -82,6 +82,7 @@ comparisons, xref, validate-genotype, vault, map, lookups, explorer-data).
 - `python3 tests/test_xref_genotype.py`: package validate-genotype, kind unit, required land
 - `python3 tests/test_lookups.py`: package lookups, kind unit, required land
 - `python3 tests/test_map.py`: package map, kind unit, required land
+- `python3 tests/test_explorer_app.py`: package explorer-app, kind unit, required land
 - `python3 tests/test_explorer_rules.py`: package explorer-data, kind unit, required land
 
 Legacy scripts without a TEST dict, run by `tests/run_tests.py` as one block each: `tests/test_export.py`,

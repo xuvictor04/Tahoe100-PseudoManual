@@ -25,15 +25,15 @@
   </div>
 </header>
 <div id="tm-errbanner" class="errbanner" role="alert" hidden>
-  <strong>Something on this page did not work.</strong> What failed:
+  <strong>A step of this page did not work.</strong> What failed:
   <ul></ul>
   <button type="button" data-act="copy">copy diagnostics</button>
   <button type="button" data-act="close">hide</button>
 </div>
 <main id="main" tabindex="-1">
   <p>Loading the explorer&hellip;</p>
-  <noscript><p><strong>This page needs JavaScript.</strong> The data files are in the folder d/ (one line each,
-  TAHOE_SHARD(...)); tsf_reader.py reads them in Python.</p></noscript>
+  <noscript><p><strong>This page needs JavaScript.</strong> The data files are in the folders d/ and data_&lt;k&gt;/
+  (one line each, TAHOE_SHARD(...)); tahoemap/tsf_reader.py reads them in Python.</p></noscript>
 </main>
 <footer id="tm-foot"></footer>
 <script src="app.js"></script>
@@ -42,7 +42,7 @@ if (window.TM && TM.boot) { TM.boot(); }
 else {
   document.getElementById('main').innerHTML = '<p><strong>The page script app.js did not load.</strong> ' +
     'It should be in this folder next to index.html. Run the explorer stage again (python -m tahoemap explorer), ' +
-    'or open the published site. The data files are complete in d/.</p>';
+    'or open the published site. The data files are complete in d/ and the data_&lt;k&gt; folders.</p>';
 }
 </script>
 </body>

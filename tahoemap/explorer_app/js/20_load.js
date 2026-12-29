@@ -1,17 +1,26 @@
-// Loader: one in-flight promise per data file, a fixed order of sources, run-id check, an LRU cache.
-// web volume: <script src="d/<id>.js"> (same site, or the folder opened from disk).
-// data volume: (1) <script src="../data/<id>.js"> (the local folder next to web/), then (2) each URL of d/hosts.js
-// "data" with fetch() of the text (raw.githubusercontent.com sends text/plain + nosniff, so a script tag cannot be
-// used there); the payload is taken out with a regular expression and decoded.
+// Loader of the explorer files (docs/explorer-data.md): the path scheme of d/paths.js (EXPLORER_PATHS, read here,
+// never copied), the volumes of d/volumes.js and their base addresses in d/hosts.js.
+// - web volume (index.html, d/*.js): a <script src> next to this page;
+// - data volumes data_<k> / data_dd_<k>: the volume of a path is found by binary search on the volumes' first paths;
+//   it is read (1) from the local folder ../<volume>/ next to web/ with a <script src>, then (2) from the address of
+//   d/hosts.js with fetch() of the text (raw.githubusercontent.com answers text/plain with nosniff, so a script tag
+//   cannot be used there); the payload is taken out with a regular expression and decoded;
+// - a file split by rows above file_max_mb is read as <path>.part<k>.js (k = 1 .. of, each in its own volume) and
+//   joined (tables by rows, arrays along their first axis);
+// - a web file the size guard moved (search shards beyond the first, d/files.js) is read from the data volumes;
+// - every file is checked against the run id of d/core.js; decoded files stay in a cache of CACHE_MB MiB (least
+//   recently used first out; the d/ meta files are pinned).
 TM.load = (function () {
-  var TRY_MS = 30000, RETRIES = 2, CACHE_MAX = 300 * 1048576;
+  var TRY_MS = 30000, RETRIES = 2, CACHE_MB = 300, CACHE_MAX = CACHE_MB * 1048576;
   var SHARD_RE = /^TAHOE_SHARD\("([^"]+)","([A-Za-z0-9+/=]*)"\);\s*$/;
+  var CALL_RE = /^\s*([A-Z_]+)\(([\s\S]*)\);\s*$/;
   var pending = {};          // shard id -> {got} while its script runs
-  var inflight = {};         // volume:id -> promise
-  var cache = new Map();     // volume:id -> {sh, bytes}; Map keeps insertion order = LRU order
-  var cacheBytes = 0, pinned = {};
-  var status = {data: {state: 'unknown', source: null, reason: '', tried: []}, data_dd: {state: 'unknown'}};
-  var hosts = null, probes = {};
+  var inflight = {};         // path -> promise
+  var cache = new Map();     // path -> {sh, bytes}; Map keeps insertion order = LRU order
+  var cacheBytes = 0, peakBytes = 0, pinned = {};
+  var tracked = null;        // test hook (track): cache key -> WeakRef of every file decoded since
+  var status = {};           // volume -> {state, source, tried}
+  var rec = {paths: null, volumes: null, hosts: null, hostsError: null};
 
   window.TAHOE_SHARD = function (id, b64) { var p = pending[id]; if (p) p.got = b64; };
 
@@ -31,6 +40,16 @@ TM.load = (function () {
       s.onerror = function () { finish(new Error('not found or not readable')); };
       s.src = url;
       document.head.appendChild(s);
+    });
+  }
+  // a JavaScript call file (d/paths.js, d/volumes.js, d/hosts.js): its JSON argument through the named callback
+  function callFile(url, name) {
+    return new Promise(function (res, rej) {
+      var got;
+      window[name] = function (o) { got = o; };
+      script(url, TRY_MS).then(function () {
+        if (got === undefined) rej(new Error(url + ' ran but did not call ' + name)); else res(got);
+      }, rej);
     });
   }
   function shardViaScript(url, id) {
@@ -71,10 +90,10 @@ TM.load = (function () {
     });
   }
   function checkRun(sh, where) {
-    var run = TM.core ? TM.core.run : null;
+    var run = TM.data && TM.data.meta ? TM.data.meta.run : null;
     if (run && sh.run !== run) {
-      var e = new Error('this data is from run ' + sh.run + ', the page from run ' + run +
-        ': the data were re-published; reload (' + where + ')');
+      var e = new Error('this file is from run ' + sh.run + ', the page from run ' + run +
+        ': the data were published again; reload the page (' + where + ')');
       e.runMismatch = true;
       throw e;
     }
@@ -89,6 +108,28 @@ TM.load = (function () {
       cacheBytes -= cache.get(k.value).bytes;
       cache.delete(k.value);
     }
+    if (cacheBytes > peakBytes) peakBytes = cacheBytes;
+    if (tracked && typeof WeakRef !== 'undefined') tracked.set(key, new WeakRef(sh));
+  }
+  // Test hooks (tests/test_explorer_app.py browser_retained): budget(mb) sets the cache size; track() starts
+  // recording every decoded file; retained() lists the recorded files still alive (after a garbage collection) that
+  // are neither in the cache nor pinned: decoded files a page keeps beyond the cache budget.
+  function budget(mb) {
+    CACHE_MAX = mb * 1048576;
+    for (var it = cache.keys(), k = it.next(); cacheBytes > CACHE_MAX && !k.done; k = it.next()) {
+      if (pinned[k.value]) continue;
+      cacheBytes -= cache.get(k.value).bytes;
+      cache.delete(k.value);
+    }
+  }
+  function track() { tracked = new Map(); }
+  function retained() {
+    var out = [];
+    if (!tracked) return out;
+    tracked.forEach(function (ref, key) {
+      if (!cache.has(key) && !pinned[key] && ref.deref()) out.push(key);
+    });
+    return out;
   }
   function fromCache(key) {
     var e = cache.get(key);
@@ -97,204 +138,282 @@ TM.load = (function () {
     cache.set(key, e);
     return e.sh;
   }
-  function failure(volume, id, tried, why) {
-    var e = new Error(why || ('could not load ' + volume + ' file ' + id + '.js'));
+
+  // ------------------------------------------------------------------- the path scheme (d/paths.js)
+  function pad(v, w) {                     // Python format(v, '0<w>d'): the sign counts in the width
+    var s = String(Math.abs(v)), n = w - (v < 0 ? 1 : 0);
+    while (s.length < n) s = '0' + s;
+    return (v < 0 ? '-' : '') + s;
+  }
+  function evalExpr(expr, values) {        // 'name // 100 // 2' with Python floor division
+    var parts = expr.split('//').map(function (x) { return x.trim(); });
+    var v = values[parts[0]];
+    if (v === undefined) throw new Error('d/paths.js: no value for ' + parts[0]);
+    for (var i = 1; i < parts.length; i++) v = Math.floor(v / (+parts[i]));
+    return v;
+  }
+  // The path of a key (or a name for the kinds t, xs, xv, meta): the pattern of d/paths.js formatted with the key
+  // and the derived value of the key definition ('b = col // 16').
+  function path(kind, key) {
+    if (!rec.paths) throw new Error('d/paths.js is not loaded');
+    var k = rec.paths.kinds[kind];
+    if (!k) throw new Error('d/paths.js has no kind ' + kind);
+    var pattern = k[0], keydef = String(k[1]);
+    var names = {}, re = /\{([A-Za-z_][A-Za-z0-9_]*)/g, m;
+    while ((m = re.exec(pattern))) names[m[1]] = 1;
+    var list = Object.keys(names);
+    if (!list.length) return pattern;
+    if (list.length === 1 && list[0] === 'name') return pattern.replace('{name}', String(key));
+    var values = {};
+    list.forEach(function (n) { values[n] = +key; });
+    var d = /^\s*([A-Za-z_]\w*)\s*=\s*([A-Za-z_]\w*)\s*\/\/\s*(\d+)\s*$/.exec(keydef);
+    if (d) values[d[1]] = Math.floor((+key) / (+d[3]));
+    return pattern.replace(/\{([^:}]+)(?::([^}]*))?\}/g, function (all, expr, fmt) {
+      var v = evalExpr(expr, values), w = /^0?(\d+)d$/.exec(fmt || '');
+      return w ? pad(v, +w[1]) : String(v);
+    });
+  }
+  function family(kind) { return rec.paths.kinds[kind][2]; }
+  // keys per file of a kind: the divisor of its key definition ('b = col // 16' -> 16, 'cset // 100' -> 100), 1 for
+  // the kinds of one key per file (read from d/paths.js: no literal in the pages; TESTS-159)
+  function per(kind) {
+    var k = rec.paths.kinds[kind], m = /\/\/\s*(\d+)/.exec(String(k[1]));
+    return m ? +m[1] : 1;
+  }
+  // the first key of every file of a kind for the keys 0 .. n-1
+  function firstKeys(kind, n) {
+    var p = per(kind), out = [];
+    for (var k = 0; k < n; k += p) out.push(k);
+    return out;
+  }
+  // Reads the files of a kind at the given keys, four at a time; onFile(sh, key) for each file read. Every file that
+  // fails is kept with its error and the reading goes on. -> Promise({n, failed: [[path, message]]})
+  function batch(kind, keys, onFile, onProgress) {
+    var queue = keys.slice(), failed = [], done = 0;
+    function one(k) {
+      return file(kind, k).then(function (sh) { onFile(sh, k); }, function (e) {
+        failed.push([e.path || path(kind, k), e.message]);
+      }).then(function () { done++; if (onProgress) onProgress(done, keys.length, failed.length); });
+    }
+    function worker() { return queue.length ? one(queue.shift()).then(worker) : Promise.resolve(); }
+    return Promise.all([worker(), worker(), worker(), worker()]).then(function () {
+      return {n: keys.length, failed: failed};
+    });
+  }
+  // the volume that holds a path of a family: binary search on the first paths (tsf_reader.volume_of)
+  function volumeOf(rel, fam) {
+    var vols = (rec.volumes || []).filter(function (v) {
+      return v.name.indexOf(fam + '_') === 0 && (fam !== 'data' || v.name.indexOf('data_dd_') !== 0);
+    }).sort(function (a, b) { return a.first < b.first ? -1 : a.first > b.first ? 1 : 0; });
+    var lo = 0, hi = vols.length - 1, at = -1;
+    while (lo <= hi) {
+      var mid = (lo + hi) >> 1;
+      if (vols[mid].first <= rel) { at = mid; lo = mid + 1; } else hi = mid - 1;
+    }
+    if (at < 0 || rel > vols[at].last) return null;
+    return vols[at].name;
+  }
+  function sources(volume) {
+    var list = [{base: '../' + volume + '/', mode: 'script', label: 'local folder ../' + volume + '/'}];
+    var h = rec.hosts && rec.hosts[volume];
+    if (h && h.replace(/\/?$/, '/') !== list[0].base) {
+      var b = h.replace(/\/?$/, '/');
+      list.push({base: b, mode: /^https?:/i.test(b) ? 'fetch' : 'script', label: 'online copy ' + b});
+    }
+    var st = status[volume];
+    if (st && st.source) {                 // the source that worked first for this volume goes first
+      list.sort(function (a, b) {
+        return (a.base === st.source.base ? -1 : 0) - (b.base === st.source.base ? -1 : 0);
+      });
+    }
+    return list;
+  }
+  function failure(volume, rel, tried, why) {
+    var e = new Error(why || ('could not load ' + rel + ' (volume ' + volume + ')'));
     e.volume = volume;
-    e.path = (volume === 'web' ? 'd/' : '') + id + '.js';
+    e.path = rel;
     e.tried = tried;
     if (tried.some(function (t) { return /from run/.test(t[1]); })) e.runMismatch = true;
     return e;
   }
-
-  // ------------------------------------------------------------------- web volume
-  function web(id, opts) {
-    var key = 'web:' + id, c = fromCache(key);
-    if (c) return Promise.resolve(c);
-    if (inflight[key]) return inflight[key];
-    var t0 = TM.now(), url = 'd/' + id + '.js';
-    var p = shardViaScript(url, id).then(TM.tsf.decode).then(function (sh) {
-      checkRun(sh, url);
-      return movedParts(sh);
-    }).then(function (sh) {
-      sh.source = 'web';
-      sh.ms = TM.now() - t0;
-      remember(key, sh);
-      if (opts && opts.pin) pinned[key] = 1;
-      delete inflight[key];
-      TM.log('web ' + id + ' ' + sh.ms.toFixed(0) + ' ms');
-      return sh;
-    }, function (e) {
-      delete inflight[key];
-      if (e.runMismatch) throw failure('web', id, [[url, e.message]], e.message);
-      throw failure('web', id, [[url, e.message]]);
-    });
-    inflight[key] = p;
-    return p;
-  }
-  // parts the size guard moved to the data volume (meta.moved {part: "w/<id>"}): merged back in
-  function movedParts(sh) {
-    var mv = sh.meta && sh.meta.moved;
-    if (!mv) return sh;
-    sh.missingParts = {};
-    return Promise.all(Object.keys(mv).map(function (part) {
-      return data(mv[part]).then(function (w) {
-        Object.keys(w.a).forEach(function (k) { sh.a[k] = w.a[k]; });
-        Object.keys(w.t).forEach(function (k) { sh.t[k] = w.t[k]; });
-      }, function (e) { sh.missingParts[part] = e; });
-    })).then(function () { return sh; });
-  }
-
-  // ------------------------------------------------------------------- data volume
-  function loadHosts() {
-    if (hosts) return Promise.resolve(hosts);
-    return new Promise(function (res) {
-      window.TAHOE_HOSTS = function (o) { hosts = o; };
-      script('d/hosts.js', TRY_MS).then(function () { res(hosts || {data: [], data_dd: [], release: []}); },
-        function (e) {
-          TM.log('hosts.js: ' + e.message);
-          hosts = {data: [], data_dd: [], release: [], error: e.message};
-          res(hosts);
-        });
-    });
-  }
-  function sources(volume) {
-    var list = [{base: '../' + volume + '/', mode: 'script', label: 'local folder ../' + volume + '/'}];
-    ((hosts && hosts[volume]) || []).forEach(function (u) {
-      var b = u.replace(/\/?$/, '/');
-      list.push({base: b, mode: 'fetch', label: hostLabel(b)});
-    });
-    return list;
-  }
-  function hostLabel(b) {
-    var m = /^https:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\//.exec(b);
-    if (m) return 'online (raw.githubusercontent.com ' + m[1] + '/' + m[2] + ' @ ' + m[3] + ')';
-    return 'online (' + b + ')';
-  }
-  var probeLock = Promise.resolve();        // script probes run one at a time: they share window.TAHOE_PROBE
-  function probeOne(src) {
-    var url = src.base + 'probe.js';
-    if (src.mode === 'script') {
-      var p = probeLock.then(function () {
-        return new Promise(function (res, rej) {
-          var got = null;
-          window.TAHOE_PROBE = function (o) { got = o; };
-          script(url, TRY_MS).then(function () {
-            if (!got) rej(new Error('probe.js ran but held nothing')); else res(got);
-          }, rej);
-        });
-      });
-      probeLock = p.catch(function () {});
-      return p;
+  // one file of a volume, decoded (no cache)
+  function one(volume, rel) {
+    var id = rel.replace(/\.js$/, ''), tried = [];
+    if (volume === 'web') {
+      return shardViaScript(rel, id).then(TM.tsf.decode).then(function (sh) {
+        sh.source = 'web';
+        return checkRun(sh, rel);
+      }, function (e) { tried.push([rel, e.message]); throw failure('web', rel, tried); });
     }
-    return fetchText(url).then(function (t) {
-      var m = /^TAHOE_PROBE\((\{.*\})\);\s*$/.exec(t);
-      if (!m) throw new Error('probe.js is not a probe file');
-      return JSON.parse(m[1]);
-    });
-  }
-  // -> Promise(source or null); sets status[volume]
-  function probe(volume) {
-    if (probes[volume]) return probes[volume];
-    var st = status[volume] = {state: 'checking', source: null, reason: '', tried: []};
-    probes[volume] = loadHosts().then(function () {
-      var list = sources(volume), i = 0;
-      function next() {
-        if (i >= list.length) {
-          st.state = 'unreachable';
-          var mism = st.tried.filter(function (t) { return /from run/.test(t[1]); });
-          st.reason = mism.length ? mism[0][1] : (list.length === 1 ?
-            'no folder ../' + volume + '/ next to this page and no online copy is listed in d/hosts.js' :
-            'every source failed');
-          st.runMismatch = mism.length > 0;
-          TM.log(volume + ' volume not reachable: ' + st.reason);
-          if (TM.footer) TM.footer();
-          return null;
-        }
-        var src = list[i++], t0 = TM.now();
-        return probeOne(src).then(function (pr) {
-          if (pr.volume && pr.volume !== volume) throw new Error('probe.js belongs to volume ' + pr.volume);
-          if (TM.core && pr.run !== TM.core.run) {
-            throw new Error('this data is from run ' + pr.run + ', the page from run ' + TM.core.run +
-              ': the data were re-published; reload');
-          }
-          st.state = src.mode === 'script' ? 'local' : 'online';
-          st.source = src;
-          st.label = src.label;
-          st.probe = pr;
-          TM.log(volume + ' volume: ' + src.label + ' (' + (TM.now() - t0).toFixed(0) + ' ms)');
-          if (TM.footer) TM.footer();
-          return src;
-        }).catch(function (e) {
-          st.tried.push([src.base + 'probe.js', e.message]);
-          return next();
-        });
+    var list = sources(volume), i = 0;
+    status[volume] = status[volume] || {state: 'unknown', source: null, tried: []};
+    function next() {
+      if (i >= list.length) {
+        var st = status[volume];
+        if (!st.source) st.state = 'unreachable';
+        st.tried = tried.slice();
+        if (TM.footer) TM.footer();
+        throw failure(volume, rel, tried, (rec.hostsError ? 'd/hosts.js could not be read (' + rec.hostsError +
+          '); ' : '') + 'no source of volume ' + volume + ' holds ' + rel);
       }
-      return next();
-    });
-    return probes[volume];
+      var s = list[i++], url = s.base + rel;
+      var get = s.mode === 'script' ? shardViaScript(url, id) : shardViaFetch(url, id);
+      return get.then(TM.tsf.decode).then(function (sh) {
+        checkRun(sh, url);
+        sh.source = s.label;
+        var st = status[volume];
+        if (!st.source) {
+          st.source = s;
+          st.state = s.mode === 'script' ? 'local' : 'online';
+          if (TM.footer) TM.footer();
+        }
+        return sh;
+      }).catch(function (e) { tried.push([url, e.message]); return next(); });
+    }
+    return next();
   }
-  function data(id, volume) {
-    volume = volume || 'data';
-    var key = volume + ':' + id, c = fromCache(key);
+  // join the parts of a split file: tables by rows, arrays along their first axis
+  function join(parts) {
+    var sh = parts[0], out = {id: sh.id.replace(/\.part1$/, ''), run: sh.run, kind: sh.kind, meta: sh.meta,
+      head: sh.head, a: {}, t: {}, bytes: 0, part: null, source: sh.source, nParts: parts.length};
+    Object.keys(sh.a).forEach(function (name) {
+      var a0 = sh.a[name], n = 0;
+      parts.forEach(function (p) { n += p.a[name].v.length; });
+      var v = new a0.v.constructor(n), raw = a0.raw ? new Uint16Array(n) : null, off = 0, rows = 0;
+      parts.forEach(function (p) {
+        v.set(p.a[name].v, off);
+        if (raw) raw.set(p.a[name].raw, off);
+        off += p.a[name].v.length;
+        rows += p.a[name].shape[0] || 0;
+      });
+      out.a[name] = {name: name, t: a0.t, shape: [rows].concat(a0.shape.slice(1)), v: v, raw: raw};
+      out.bytes += v.byteLength + (raw ? raw.byteLength : 0);
+    });
+    Object.keys(sh.t).forEach(function (name) {
+      var n = 0;
+      parts.forEach(function (p) { n += p.t[name].n; });
+      var tab = {name: name, n: n, cols: [], c: {}};
+      sh.t[name].cols.forEach(function (c0, j) {
+        var pcs = parts.map(function (p) { return p.t[name].cols[j]; }), at = [], acc = 0;
+        pcs.forEach(function (c) { at.push(acc); acc += c.n; });
+        var col = {name: c0.name, t: c0.t, pd: c0.pd, na: c0.na, kind: c0.kind, n: n, joined: true,
+          get: function (i) {
+            var k = pcs.length - 1;
+            while (k > 0 && at[k] > i) k--;
+            return pcs[k].get(i - at[k]);
+          }};
+        if (c0.rawAt) col.rawAt = function (i) { var k = pcs.length - 1; while (k > 0 && at[k] > i) k--;
+          return pcs[k].rawAt(i - at[k]); };
+        tab.cols.push(col);
+        tab.c[col.name] = col;
+      });
+      out.t[name] = tab;
+    });
+    parts.forEach(function (p) { if (!Object.keys(sh.a).length) out.bytes += p.bytes; });
+    return out;
+  }
+  // the file at a volume-relative path, whole: the file itself or its parts
+  function fileAt(fam, rel) {
+    var key = fam + ':' + rel, c = fromCache(key);
     if (c) return Promise.resolve(c);
     if (inflight[key]) return inflight[key];
     var t0 = TM.now();
-    var p = probe(volume).then(function (src) {
-      var st = status[volume];
-      if (!src) throw failure(volume, id, st.tried.slice(), 'the ' + volume + ' volume is not reachable: ' + st.reason);
-      var list = [src].concat(sources(volume).filter(function (s) { return s.base !== src.base; }));
-      var tried = [], i = 0;
-      function next() {
-        if (i >= list.length) throw failure(volume, id, tried);
-        var s = list[i++], url = s.base + id + '.js';
-        var get = s.mode === 'script' ? shardViaScript(url, id) : shardViaFetch(url, id);
-        return get.then(TM.tsf.decode).then(function (sh) {
-          checkRun(sh, url);
-          sh.source = s.label;
-          return sh;
-        }).catch(function (e) { tried.push([url, e.message]); return next(); });
-      }
-      return next();
+    function vol(r) { return fam === 'web' ? 'web' : volumeOf(r, fam); }
+    function whole() {
+      var v = vol(rel);
+      if (!v) return Promise.reject(failure(fam, rel, [], rel + ' is in no ' + fam + ' volume of d/volumes.js'));
+      return one(v, rel);
+    }
+    function split(first) {
+      var p1 = rel.replace(/\.js$/, '.part1.js'), v1 = vol(p1);
+      if (!v1) return Promise.reject(first);
+      return one(v1, p1).then(function (s1) {
+        var of = s1.part ? s1.part.of : 1, rest = [];
+        for (var k = 2; k <= of; k++) {
+          var pk = rel.replace(/\.js$/, '.part' + k + '.js'), vk = vol(pk);
+          rest.push(vk ? one(vk, pk) : Promise.reject(failure(fam, pk, [], pk + ' is in no volume')));
+        }
+        return Promise.all(rest).then(function (r) { return join([s1].concat(r)); });
+      }, function (e2) {
+        var e = first;
+        e.tried = (first.tried || []).concat(e2.tried || []);
+        throw e;
+      });
+    }
+    var p = whole().catch(function (e) {
+      if (e.runMismatch) throw e;
+      return split(e);
+    }).catch(function (e) {        // a web file the size guard moved: read from the data volumes
+      if (fam !== 'web' || e.runMismatch) throw e;
+      var v = volumeOf(rel, 'data');
+      if (!v) throw e;
+      return one(v, rel).catch(function (e2) { e.tried = (e.tried || []).concat(e2.tried || []); throw e; });
     }).then(function (sh) {
       sh.ms = TM.now() - t0;
+      sh.path = rel;
       remember(key, sh);
       delete inflight[key];
-      TM.log(volume + ' ' + id + ' ' + sh.ms.toFixed(0) + ' ms from ' + sh.source);
+      TM.log(fam + ' ' + rel + ' ' + sh.ms.toFixed(0) + ' ms from ' + sh.source);
       return sh;
     }, function (e) { delete inflight[key]; throw e; });
     inflight[key] = p;
     return p;
   }
-  function cached(volume, id) { var e = cache.get(volume + ':' + id); return e ? e.sh : null; }
-  return {web: web, data: data, probe: probe, hosts: loadHosts, status: status, cached: cached,
-    sources: sources, stats: function () { return {entries: cache.size, bytes: cacheBytes}; },
-    getHosts: function () { return hosts; }};
+  // The file of a key of a kind (d/paths.js); opts.pin keeps it in the cache.
+  function file(kind, key, opts) {
+    var rel = path(kind, key);
+    return fileAt(family(kind), rel).then(function (sh) {
+      if (opts && opts.pin) pinned[family(kind) + ':' + rel] = 1;
+      return sh;
+    });
+  }
+  function meta(name) {
+    var rel = path('meta', name);
+    return fileAt('web', rel).then(function (sh) { pinned['web:' + rel] = 1; return sh; });
+  }
+  // d/paths.js, d/volumes.js, d/hosts.js (plain call files); hosts.js may fail: the error is kept and shown
+  function start() {
+    return Promise.all([callFile('d/paths.js', 'TAHOE_PATHS'), callFile('d/volumes.js', 'TAHOE_VOLUMES'),
+      callFile('d/hosts.js', 'TAHOE_HOSTS').catch(function (e) { rec.hostsError = e.message; return {hosts: {}}; }),
+      callFile('d/vault.js', 'TAHOE_VAULT').catch(function () { return null; })])
+      .then(function (r) {
+        rec.paths = r[0].paths || r[0];
+        rec.volumes = r[1];
+        rec.hosts = (r[2] && r[2].hosts) || {};
+        rec.vault = r[3];
+        return rec;
+      });
+  }
+  function cached(kind, key) {
+    var rel = path(kind, key), e = cache.get(family(kind) + ':' + rel);
+    return e ? e.sh : null;
+  }
+  return {start: start, file: file, fileAt: fileAt, meta: meta, path: path, volumeOf: volumeOf, sources: sources,
+    per: per, firstKeys: firstKeys, batch: batch, budget: budget, track: track, retained: retained,
+    status: status, cached: cached, rec: rec, CACHE_MB: CACHE_MB, CALL_RE: CALL_RE,
+    stats: function () { return {entries: cache.size, bytes: cacheBytes, peak: peakBytes}; },
+    getHosts: function () { return {hosts: rec.hosts, error: rec.hostsError}; }};
 })();
-
-// Shard ids (docs/explorer-data.md section 5), zero-padded.
-TM.ids = {
-  pad: function (n, w) { var s = String(n); while (s.length < w) s = '0' + s; return s; },
-  g: function (col) { var b = Math.floor(col / 16); return 'g/' + TM.ids.pad(Math.floor(b / 100), 2) + '/' +
-    TM.ids.pad(b, 4); },
-  x: function (col) { return 'x/' + TM.ids.pad(Math.floor(col / 1000), 2) + '/' + TM.ids.pad(col, 5); },
-  p: function (dd) { return 'p/' + TM.ids.pad(Math.floor(dd / 100), 2) + '/' + TM.ids.pad(dd, 4); },
-  y: function (dd) { return 'y/' + TM.ids.pad(Math.floor(dd / 100), 2) + '/' + TM.ids.pad(dd, 4); },
-  l: function (line) { return 'l/' + TM.ids.pad(line, 2); },
-  m: function (m) { return 'm/' + TM.ids.pad(m, 3); },
-  dg: function (k) { return 'dg/' + TM.ids.pad(k, 3); },
-  dr: function (i) { return 'dr/' + TM.ids.pad(i, 3); }
+TM.path = TM.load.path;
+// the files of a batch that could not be read: every one with its error, "k of N files" (LOOKUPS-EXPLORER-196)
+TM.batchFailures = function (res, what) {
+  if (!res.failed.length) return null;
+  var ul = TM.h('ul', {class: 'small'}, res.failed.map(function (f) {
+    return TM.h('li', null, TM.h('code', null, f[0]), ': ', f[1]); }));
+  return TM.h('div', {class: 'errbox', role: 'alert', dataset: {errbox: 'batch'}}, TM.h('strong', null,
+    res.failed.length + ' of ' + res.n + ' ' + (what || 'files') + ' could not be read; the list below is computed ' +
+    'without them'), ul);
 };
 
-// A standard "data volume unreachable" box for a data file (R7): which file, where, how to get it.
+// A standard "file could not be loaded" box: which file, which volume, every source tried with its error, the
+// d/hosts.js error when that file failed, and what still works.
 TM.dataError = function (e, what, works) {
-  var st = TM.load.status.data || {};
-  var get = st.runMismatch || (e && e.runMismatch) ?
-      'Reload the page (the data and the page come from different runs). If it stays, the ' +
-    'data repository was re-published after this page: open the page again from the same publication.' :
-    'Open the explorer from the folder made by the pipeline (OUT/explorer/web/index.html, with OUT/explorer/data ' +
-    'next to it), or from the published site when online. In Python: tsf_reader.py reads the file.';
-  return TM.errorBox({title: (what || 'Per-line data') + ' could not be loaded', message: e && e.message,
-    volume: e && e.volume || 'data', path: e && e.path, tried: e && e.tried, works: works ||
-    'every table built from the web volume on this page (pooled values, records) is complete above and below.',
-    get: get});
+  var hostErr = TM.load.rec.hostsError;
+  var get = e && e.runMismatch ? 'reload the page (the data and the page come from different runs); if it stays, ' +
+    'open the page and the data of the same publication.' : 'open the explorer from the folder the pipeline wrote ' +
+    '(OUT/explorer/web/index.html, with the data_<k> folders next to web/), or the published site when online; ' +
+    'tahoemap/tsf_reader.py reads the file in Python.';
+  return TM.errorBox({title: (what || 'A data file') + ' could not be loaded', message: (e && e.message) +
+    (hostErr ? ' [d/hosts.js: ' + hostErr + ']' : ''), volume: e && e.volume, path: e && e.path, tried: e && e.tried,
+    works: works || 'the other sections of this page and every other page.', get: get});
 };

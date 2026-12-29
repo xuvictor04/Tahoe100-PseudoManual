@@ -1,605 +1,248 @@
-// Cell-line page #/line/<cell name|CVCL_|ACH->[/<tab>] (section 4.6). Tabs: identity (every tables/lines column, its
-// drivers), genetics (every genotype group and every natural-knockout line set that holds the line), sensitivity
-// (every drug-dose: cells left, response), genes (every line_effects row), baseline (every gene's level), modules
-// (every module at every drug-dose), space (its vectors), wells (every well: its cells there), downloads.
-// The line's own file d/l/LL.js (web volume) holds its line_effects rows, module scores, groups and composition
-// shifts.
+// The cell line page: #/line/<line:L | label>[/<tab>]. A label is resolved over the cell line id (d/keys.js), the
+// cell name and the DepMap id (tables/lines of the line files); a label shared by several lines lists every match
+// (LOOKUPS-EXPLORER-148). Data: the line file l (tables/lines and the line rows of atlas/effects, embed and
+// comparisons, tables/drug_line_response of every drug-dose, the line vectors) and the cross-reference file xr/l.
+// Tabs: overview, drugs (every drug-dose: abundance and selectivity as stored), baseline (baseline specificity of every
+// token, computed in the page from tables/line_effects), xref (genotype records, definitions and units as stored),
+// downloads. The lists hold every row.
 TM.line = (function () {
-  var TABS = [['identity', 'Identity'], ['genetics', 'Genetics'], ['sensitivity', 'Sensitivity'],
-    ['response', 'Response and growth'], ['genes', 'Genes'], ['baseline', 'Baseline'], ['modules', 'Modules'],
-    ['space', 'Vector space'], ['wells', 'Wells'], ['downloads', 'Downloads']];
+  var TABS = [['overview', 'Overview'], ['drugs', 'Drug-doses'], ['baseline', 'Baseline'], ['similar', 'Line cosines'],
+    ['comparisons', 'Comparisons'], ['xref', 'Cross-reference'], ['downloads', 'Downloads']];
   function D() { return TM.data; }
-  function web(id) { return TM.load.web(id); }
-  function docsOf(file) { return (TM.data.docs[file] || {}).cols || {}; }
-
-  function page(ctx) {
-    var d = D(), main = ctx.main, a = ctx.segs[1] || '', l = d.lineByName(a);
-    if (l < 0) {
-      TM.route.go(TM.href.search('line:' + a), true, 'No cell line is called "' + a + '"; here is the search for it.');
-      return;
-    }
-    var name = d.line.name[l];
-    if (name !== a) {
-      var qs = ctx.params.toString();
-      TM.route.go(TM.href.line(name, ctx.segs[2]) + (qs ? '?' + qs : ''), true, a + ' is the cell line ' + name + '.');
-      return;
-    }
-    main.appendChild(TM.p({class: 'muted'}, 'Loading ' + name + '\u2026'));
-    return web(TM.ids.l(l)).then(function (sh) { return {sh: sh}; }, function (e) { return {err: e}; })
-      .then(function (r) {
-        if (!ctx.live()) return;
-        TM.clear(main);
-        if (ctx.notice) main.appendChild(ctx.notice);
-        var x = {l: l, name: name, sh: r.sh || null, csv: name};
-        main.appendChild(header(x));
-        if (r.err) {
-          main.appendChild(TM.errorBox({title: 'The line\u2019s own file could not be loaded', message: r.err.message,
-            volume: 'web', path: r.err.path, tried: r.err.tried, works: 'Identity, Sensitivity, Baseline, Vector ' +
-            'space and Wells. Not available: its line_effects rows, groups and module scores.'}));
+  function resolve(seg) {
+    var k = TM.keyOf(seg, 'line');
+    if (k !== null) return Promise.resolve(k >= 0 && k < D().L ? [k] : []);
+    return TM.loadLineNames().catch(function () { return null; }).then(function () {
+      var lo = String(seg).toLowerCase(), out = [], L = D().line;
+      for (var l = 0; l < D().L; l++) {
+        if ([L.id[l], L.name[l], L.depmap[l]].some(function (v) { return v && String(v).toLowerCase() === lo; })) {
+          out.push(l);
         }
-        var sh = x.sh, M = d.core.t.modules ? d.core.t.modules.n : 0;
-        return TM.tabbed(ctx, {kind: 'line', title: name, tabs: TABS, cur: ctx.segs[2] || 'identity',
-          href: function (t) { return TM.href.line(name, t === 'identity' ? null : t); },
-          counts: {genetics: sh ? TM.fmt.int(sh.t.grp.n) + ' groups' : 'not loaded', sensitivity: TM.fmt.int(d.D),
-            genes: sh ? TM.fmt.int(sh.t.le.n) : 'not loaded', baseline: TM.fmt.int(d.G),
-            modules: TM.fmt.int(M) + ' \u00d7 ' + TM.fmt.int(d.D), wells: TM.fmt.int(d.W),
-            response: sh && sh.t.dlr ? TM.fmt.int(sh.t.dlr.n) : sh ? 'not in this run' : 'not loaded'},
-          fns: {identity: function (p) { return tIdentity(p, x); }, genetics: function (p) { return tGenetics(p, x); },
-            sensitivity: function (p) { return tSensitivity(p, x); }, genes: function (p) { return tGenes(p, x); },
-            response: function (p) { return tResponse(p, x); },
-            baseline: function (p) { return tBaseline(p, x); }, modules: function (p) { return tModules(p, x); },
-            space: function (p) { return tSpace(p, x); }, wells: function (p) { return tWells(p, x); },
-            downloads: function (p) { return tDownloads(p, x); }}});
-      });
-  }
-  function drivers(l) {
-    var t = TM.data.core.t.drivers;
-    return t ? TM.rowsWhere(t, function (i) { return t.c.line.get(i) === l; }) : [];
-  }
-  function driverNode(i) {
-    var t = TM.data.core.t.drivers, g = t.c.gene.get(i), col = TM.data.colOfLabel.get(g);
-    var ch = t.c.change.get(i), ty = t.c.type.get(i);
-    return [col !== undefined ? TM.geneLink(col, g) : TM.h('span', {title: 'not a measured gene of this run'}, g),
-      ty || ch ? ' (' + [ty, ch].filter(function (s) { return s; }).join(', ') + ')' : ''];
-  }
-  function header(x) {
-    var d = D(), l = x.l, t = d.core.t.lines, r = TM.rowsWhere(t, function (i) { return t.c.line.get(i) === l; })[0];
-    x.row = r;
-    var box = TM.h('div', {class: 'ghead', dataset: {line: x.name}});
-    var id = d.line.id[l], dm = d.line.depmap[l];
-    box.appendChild(TM.h('div', null, TM.h('h1', null, x.name), TM.h('span', {class: 'sym-sub'}, [d.line.organ[l],
-      id, dm, d.line.tp53[l] ? 'TP53 ' + TM.tp53Text(d.line.tp53[l]) : null].filter(function (s) { return s; })
-      .join(' \u00b7 '))));
-    var dv = drivers(l);
-    box.appendChild(TM.h('div', {class: 'aliases'}, 'Drivers (' + dv.length + '): ',
-        dv.length ? dv.map(function (i, j) {
-      return [j ? ', ' : '', driverNode(i)];
-    }) : 'none recorded'));
-    var badges = TM.h('div', {class: 'badges'});
-    var nd = t.c.n_dd_depleted ? t.c.n_dd_depleted.get(r) : null;
-    if (nd !== null && nd !== undefined) {
-      badges.appendChild(TM.h('span', {class: 'badge'}, TM.fmt.plural(nd, 'drug-dose') + (nd === 1 ? ' depletes' :
-        ' deplete') + ' it (DD_Az \u2264 ' +
-        d.K.DEPLETE_Z + ')' + (t.c.n_dd_depleted_clean ? ', ' + TM.fmt.int(t.c.n_dd_depleted_clean.get(r)) +
-        ' of them without an untrusted flag' : '')));
-    }
-    if (t.c.in_growth_analysis && t.c.in_growth_analysis.get(r) === false) {
-      badges.appendChild(TM.h('span', {class: 'badge warnb'}, 'not in the growth analysis'));
-    }
-    box.appendChild(badges);
-    var L = TM.h('div', {class: 'extlinks'});
-    var vp = x.sh && x.sh.meta.vault ? TM.vaultUrl(x.sh.meta.vault) : null;
-    if (vp) L.appendChild(TM.ext(vp, 'vault note'));
-    if (id) L.appendChild(TM.ext('https://www.cellosaurus.org/' + encodeURIComponent(id), 'Cellosaurus'));
-    if (dm) L.appendChild(TM.ext('https://depmap.org/portal/cell_line/' + encodeURIComponent(dm), 'DepMap'));
-    box.appendChild(L);
-    return box;
-  }
-  function notice(x) {
-    var d = D();
-    return TM.h('div', {class: 'callout', dataset: {notice: 'line'}}, 'One line\u2019s full gene \u00d7 drug-dose ' +
-      'block (' + TM.fmt.int(d.G) + ' genes \u00d7 ' + TM.fmt.int(d.D) + ' drug-doses = ' + TM.fmt.int(d.G * d.D) +
-      ' values) is reached gene by gene (each gene\u2019s page, in ' + x.name + ') or drug-dose by drug-dose (each ' +
-      'drug-dose\u2019s Per-line values tab); it is never truncated. This page lists every gene, drug-dose, module, ' +
-      'group and well of the line.');
-  }
-  function geneInLine(x) {
-    var inp = TM.h('input', {type: 'search', placeholder: 'a gene, e.g. TP53', 'aria-label': 'gene in this line'});
-    var msg = TM.h('span', {class: 'small muted'});
-    function go() {
-      var r = TM.search.resolveGene(inp.value.trim());
-      if (r) location.hash = TM.href.gene(r.e.raw.label, null, 'line', x.name);
-      else msg.textContent = ' "' + inp.value + '" is not a measured gene.';
-    }
-    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
-    return TM.h('div', {class: 'tbl-ctl'}, 'Open a gene in ' + x.name + ': ', inp,
-      TM.h('button', {type: 'button', class: 'dl', onclick: go}, 'open'), msg);
-  }
-
-  // ------------------------------------------------------------------- Identity
-  function tIdentity(pane, x) {
-    var d = D(), t = d.core.t.lines;
-    pane.appendChild(notice(x));
-    pane.appendChild(geneInLine(x));
-    var s1 = TM.section('The line (tables/lines, every column)');
-    s1.appendChild(TM.recordOf(t, x.row, docsOf('tables/lines.parquet')));
-    pane.appendChild(s1);
-    var dv = drivers(x.l), dt = d.core.t.drivers;
-    var s2 = TM.section('Drivers (' + dv.length + ')');
-    s2.appendChild(TM.note('The driver genes of the line and their variants (tables/lines drivers and ' +
-      'driver_changes, one row per gene). A driver that is not a measured gene of the run has no link.'));
-    if (dv.length) {
-      var sub = TM.subTable(dt, dv);
-      s2.appendChild(TM.table({key: 'drv', n: sub.n, csv: x.csv + '_drivers', cols: [
-        {key: 'gene', label: 'Gene', type: 'str', get: function (i) { return sub.c.gene.get(i); },
-          show: function (i) { return driverNode(dv[i])[0]; }},
-        {key: 'type', label: 'Type', type: 'str', get: function (i) { return sub.c.type.get(i); }},
-        {key: 'change', label: 'Change', type: 'str', long: true, get: function (i) { return sub.c.change.get(i); }}]})
-        .el);
-    }
-    pane.appendChild(s2);
-    var vp = x.sh && x.sh.meta.vault ? TM.vaultUrl(x.sh.meta.vault) : null;
-    if (vp) pane.appendChild(TM.p(TM.ext(vp, 'The vault note of ' + x.name)));
-  }
-
-  // ------------------------------------------------------------------- Genetics
-  var GKIND = {genotype: 'Genotype groups (a recorded mutation or loss)', null: 'Natural-knockout line sets (lines ' +
-    'that do not express a gene)', pseudo: 'Random pseudo-groups (negative controls of the direction stage)'};
-  function tGenetics(pane, x) {
-    var d = D(), sh = x.sh;
-    if (!sh) { pane.appendChild(TM.p('The line\u2019s own file could not be loaded (see above).')); return; }
-    pane.appendChild(TM.p('Every comparison group of the direction stage that holds ' + x.name + ' (' +
-      TM.fmt.int(sh.t.grp.n) + '), on the altered side (it carries the mutation, or lacks the gene) or on the intact ' +
-      'side. Each row is the full group row with its alerts and notes; the group link lists its arrows.'));
-    return web('groups').then(function (gs) {
-      var g = gs.t.groups, byRow = {}, grp = sh.t.grp;
-      for (var i = 0; i < g.n; i++) byRow[g.c._row.get(i)] = i;
-      var side = {}, kinds = {};
-      for (i = 0; i < grp.n; i++) {
-        var gi = byRow[grp.c._grp.get(i)];
-        if (gi === undefined) continue;
-        side[gi] = grp.c.side.get(i);
-        var k = g.c.kind.get(gi);
-        (kinds[k] = kinds[k] || []).push(gi);
-      }
-      var docs = docsOf('direction/groups.parquet');
-      var order = ['genotype', 'null'].concat(Object.keys(kinds).filter(function (k) {
-        return k !== 'genotype' && k !== 'null';
-      }).sort());
-      order.forEach(function (k) {
-        var rows = kinds[k] || [];
-        rows.sort(function (a, b) { return (side[a] === 'altered' ? 0 : 1) - (side[b] === 'altered' ? 0 :
-              1) || a - b; });
-        var sub = TM.subTable(g, rows);
-        var na = rows.filter(function (r) { return side[r] === 'altered'; }).length;
-        var cols = [{key: 'side', label: 'Side of ' + x.name, type: 'str', simple: true,
-          get: function (i) { return side[rows[i]]; }, doc: 'altered: the line carries the alteration (or lacks the ' +
-            'gene); intact: the line is on the other side of the comparison'}].concat(TM.tableCols(sub, docs, {
-          links: {group_id: function (v) { return TM.href.group(v); },
-            gene: function (v, i) { var c = sub.c.gene_col.get(i); return c >= 0 ? TM.href.gene(d.labelOf[c] || v) :
-              null; }},
-          simple: k === 'null' ? ['group_id', 'gene', 'genes_same_lines', 'description', 'n_altered', 'n_intact',
-            'alerts', 'notes', 'n_edges_response', 'n_edges_baseline', 'n_edges_sensitivity'] :
-            ['group_id', 'gene', 'mechanism', 'description', 'variants', 'n_altered', 'n_intact', 'alerts', 'notes',
-              'n_edges_response', 'n_edges_baseline', 'n_edges_sensitivity']}));
-        cols.forEach(function (c) {
-          if (c.key === 'genes_same_lines') {
-            c.long = true;
-            c.show = function (i) {
-              var v = TM.split(sub.c.genes_same_lines.get(i),
-                /;/.test(sub.c.genes_same_lines.get(i) || '') ? ';' : ',');
-              return v.length ? v.map(function (s, j) {
-                var col = d.colOfLabel.get(s);
-                return [j ? ', ' : '', col !== undefined ? TM.geneLink(col, s) : s];
-              }) : '';
-            };
-          }
-        });
-        var sec = TM.section((GKIND[k] || 'Groups of kind ' + k) + ': ' + TM.fmt.int(rows.length) + ' (' +
-          TM.fmt.int(na) + ' with ' + x.name + ' on the altered side)');
-        sec.dataset.kind = k;
-        if (k === 'null') {
-          sec.appendChild(TM.note('Each set is the lines where a gene is not truly expressed; genes_same_lines lists ' +
-            'every gene absent from exactly the same lines (they cannot be told apart). On the altered side, ' +
-            x.name + ' is one of the lines without the gene.'));
-        }
-        sec.appendChild(TM.table({key: 'g_' + k, n: sub.n, cols: cols, csv: x.csv + '_groups_' + k,
-              id: 'line-groups-' + k,
-          filters: [{key: 'alt', label: 'altered side only',
-              test: function (i) { return side[rows[i]] === 'altered'; }}]})
-          .el);
-        pane.appendChild(sec);
-      });
-      if (!order.some(function (k) { return (kinds[k] || []).length; })) {
-        pane.appendChild(TM.p(x.name + ' is in no comparison group of this run.'));
-      }
-    }, function (e) {
-      pane.appendChild(TM.errorBox({title: 'groups.js could not be loaded', message: e.message, path: e.path,
-        volume: 'web', tried: e.tried}));
-    });
-  }
-
-  // ------------------------------------------------------------------- Sensitivity
-  function sensRows() { var d = D(), out = []; for (var k = 0; k < d.D; k++) out.push([k, 0]); return out; }
-  function sensTable(x, dda, o) {
-    var d = D(), rows = sensRows();
-    rows.forEach(function (r) { r[1] = x.l; });
-    var K = d.K, Az = dda.a.DD_Az, L = d.L;
-    return TM.table({key: (o && o.key) || '', n: rows.length, id: o && o.id, csv: x.csv + '_sensitivity',
-      cols: TM.drug.abundanceCols(dda, rows, true).filter(function (c) {
-        return ['line', 'organ', 'tp53', 'line_index'].indexOf(c.key) < 0;
-      }), sort: [['DD_Az', 'asc']],
-      filters: [{key: 'depleted', label: 'depleted', test: function (i) { return Az &&
-            Az.v[i * L + x.l] <= K.DEPLETE_Z; }},
-        {key: 'trusted', label: 'trustworthy counts only',
-          test: function (i) { return !TM.drug.untrusted(i).length; }}],
-      rowClass: function (i) { return TM.drug.untrusted(i).length ? 'art-row' : null; }});
-  }
-  function tSensitivity(pane, x) {
-    var d = D(), K = d.K, L = d.L;
-    pane.appendChild(TM.p('Every drug-dose (' + TM.fmt.int(d.D) + ') and how many cells of ' + x.name + ' it leaves ' +
-      'relative to the other lines in the same wells (DD_A, and its z DD_Az: \u2264 ' + K.DEPLETE_Z + ' = depleted), ' +
-      'how strongly the line shows the drug\u2019s response (beta, r) and its cell-cycle and proteasome effects. ' +
-      'Sorted from the most depleted. Drug-doses whose cell counts are less trustworthy keep their place, marked.'));
-    return web('ddarr').then(function (dda) {
-      var Az = dda.a.DD_Az, nd = 0, nt = 0;
-      for (var k = 0; k < d.D; k++) {
-        if (Az && Az.v[k * L + x.l] <= K.DEPLETE_Z) { nd++; if (!TM.drug.untrusted(k).length) nt++; }
-      }
-      pane.appendChild(TM.h('p', {class: 'answer'}, TM.fmt.int(nd) + ' of ' + TM.fmt.int(d.D) + ' drug-doses ' +
-        'deplete ' + x.name + ' (DD_Az \u2264 ' + K.DEPLETE_Z + '); ' + TM.fmt.int(nd - nt) + ' of these have less ' +
-        'trustworthy cell counts.'));
-      pane.appendChild(sensTable(x, dda, {id: 'line-sens'}).el);
-    }, function (e) {
-      pane.appendChild(TM.errorBox({title: 'ddarr.js could not be loaded', message: e.message, path: e.path,
-        volume: 'web', tried: e.tried}));
-    });
-  }
-
-  // ------------------------------------------------------------------- Genes
-  function genesTable(x, o) {
-    var d = D(), le = x.sh.t.le, docs = docsOf('tables/line_effects.parquet');
-    var dd = function (v) { return v >= 0 ? TM.href.dd(v) : null; };
-    var cols = TM.tableCols(le, docs, {links: {
-      symbol: function (v, i) { return TM.href.gene(d.labelOf[le.c.col.get(i)] || v, null, 'line', x.name); },
-      best_up_dd: dd, best_down_dd: dd, best_up_dd_all: dd, best_down_dd_all: dd,
-      best_up_drug: function (v) { return TM.href.drug(v); }, best_down_drug: function (v) { return TM.href.drug(v); },
-      best_up_drug_all: function (v) { return TM.href.drug(v); },
-          best_down_drug_all: function (v) { return TM.href.drug(v); }},
-    simple: ['symbol', 'baseline_cpm', 'expressed', 'response_sd', 'n_dd_up_all', 'n_dd_down_all', 'best_up_drug_all',
-      'best_up_dose_all', 'best_up_z_all', 'best_up_flags_all', 'best_down_drug_all', 'best_down_dose_all',
-      'best_down_z_all', 'best_down_flags_all'], negNone: true});
-    cols.forEach(function (c) {
-      if (/flags/.test(c.key)) { var g = c.get; c.show = function (i) { return TM.gene.flagText(g(i)); }; }
-    });
-    return TM.table({key: (o && o.key) || '', n: le.n, cols: cols, csv: x.csv + '_genes', id: o && o.id,
-      sort: [['response_sd', 'desc']],
-          sortPresets: [{label: 'largest response spread', sort: [['response_sd', 'desc']]},
-        {label: 'most drug-doses up', sort: [['n_dd_up_all', 'desc']]},
-        {label: 'most drug-doses down', sort: [['n_dd_down_all', 'desc']]},
-        {label: 'highest baseline', sort: [['baseline_cpm', 'desc']]}],
-      filters: [{key: 'expressed', label: 'truly expressed',
-          test: function (i) { return le.c.expressed.get(i) === true; }},
-        {key: 'notexp', label: 'not truly expressed',
-          test: function (i) { return le.c.expressed.get(i) === false; }}]});
-  }
-  // every drug-dose of tables/drug_line_response for this line (the line's own file, table dlr)
-  function tResponse(pane, x) {
-    var d = D(), t = x.sh ? x.sh.t.dlr : null;
-    if (!t) {
-      pane.appendChild(TM.p(x.sh ? 'This run has no tables/drug_line_response.parquet (a tables stage older than ' +
-        'version 5). The Sensitivity tab has the growth (DD_A, DD_Az) and response strength at every drug-dose.' :
-        'The line\u2019s own file could not be loaded (see above).'));
-      return;
-    }
-    var nSel = 0;
-    for (var i = 0; i < t.n; i++) if (t.c.selective.get(i)) nSel++;
-    pane.appendChild(TM.p('Every drug-dose (' + TM.fmt.int(t.n) + ') in ' + x.name + ': how many genes the line ' +
-      'moves on its own there, how that compares with the other lines (rel_log2, sel_z), how strongly it shows the ' +
-      'drug\u2019s consensus response, and how many of its cells are left. Sorted by sel_z; ' + TM.fmt.int(nSel) +
-      ' drug-dose' + (nSel === 1 ? '' : 's') + ' at which the line is selective (\u2605) keep their place in every ' +
-      'order.'));
-    pane.appendChild(TM.dd.dlrTable(t, '', 'line-response', x.csv + '_response_growth', 'Every drug-dose in ' +
-      x.name + ' (tables/drug_line_response: ' + TM.fmt.int(t.n) + ' rows)', true).el);
-  }
-  function tGenes(pane, x) {
-    var d = D();
-    if (!x.sh) { pane.appendChild(TM.p('The line\u2019s own file could not be loaded (see above).')); return; }
-    pane.appendChild(TM.p('Every gene\u2019s row of tables/line_effects for ' + x.name + ' (' +
-      TM.fmt.int(x.sh.t.le.n) + '): its baseline, whether the line truly expresses it, how much it responds, how ' +
-      'many drug-doses raise or lower it in this line at the calibrated cut (|z| \u2265 ' + d.K.line_z_threshold +
-      ' and at least 1.5\u00d7), and the strongest of them with their flags. A gene opens in this line.'));
-    pane.appendChild(geneInLine(x));
-    pane.appendChild(genesTable(x, {id: 'line-genes'}).el);
-  }
-
-  // ------------------------------------------------------------------- Baseline
-  function knockouts(x) {             // gene column -> [group ids] of the natural-knockout sets lacking it in this line
-    if (!x.sh) return Promise.resolve({});
-    return web('groups').then(function (gs) {
-      var g = gs.t.groups, byRow = {}, grp = x.sh.t.grp, out = {};
-      for (var i = 0; i < g.n; i++) byRow[g.c._row.get(i)] = i;
-      for (i = 0; i < grp.n; i++) {
-        var gi = byRow[grp.c._grp.get(i)];
-        if (gi === undefined || g.c.kind.get(gi) !== 'null' || grp.c.side.get(i) !== 'altered') continue;
-        var gid = g.c.group_id.get(gi), cols = [g.c.gene_col.get(gi)];
-        var same = String(g.c.genes_same_lines.get(gi) || '');
-        TM.split(same, same.indexOf(';') >= 0 ? ';' : ',').forEach(function (s) {
-          var c = TM.data.colOfLabel.get(s);
-          if (c !== undefined) cols.push(c);
-        });
-        TM.uniq(cols).forEach(function (c) { if (c >= 0) (out[c] = out[c] || []).push(gid); });
       }
       return out;
-    }, function () { return null; });
-  }
-  function baselineTable(x, lc, ko, o) {
-    var d = D(), L = d.L, C = lc.a.line_cpm.shape[1], Gm = lc.a.line_measured ? lc.a.line_measured.shape[1] : 0;
-    var cpm = lc.a.line_cpm.v, em = lc.a.expr_mask ? lc.a.expr_mask.v : null, lm = lc.a.line_measured ?
-      lc.a.line_measured.v : null, l = x.l;
-    var med = new Float64Array(d.G), nlm = new Int32Array(d.G), tmp = new Float64Array(L);
-    for (var g = 0; g < d.G; g++) {
-      for (var j = 0; j < L; j++) tmp[j] = cpm[j * C + g];
-      var s = Float64Array.from(tmp).sort();
-      med[g] = L % 2 ? s[(L - 1) / 2] : (s[L / 2 - 1] + s[L / 2]) / 2;
-      var c = 0;
-      for (j = 0; lm && j < L; j++) if (lm[j * Gm + g]) c++;
-      nlm[g] = c;
-    }
-    return TM.table({key: (o && o.key) || '', n: d.G, id: o && o.id, csv: x.csv + '_baseline', sort: [['cpm', 'desc']],
-      cols: [
-        {key: 'gene', label: 'Gene', type: 'str', get: function (g) { return d.symbolOf[g]; },
-          show: function (g) { return TM.a(TM.href.gene(d.labelOf[g], null, 'line', x.name), d.symbolOf[g]); }},
-        {key: 'col', label: 'col', type: 'int', cls: 'num', get: function (g) { return g; }},
-        {key: 'cpm', label: 'CPM', type: 'f32', cls: 'num', get: function (g) { return cpm[l * C + g]; },
-          doc: 'the line\u2019s level of the gene over all its wells (atlas line_cpm)'},
-        {key: 'expr_mask', label: 'expressed (atlas rule)', type: 'bool',
-          get: function (g) { return em ? em[l * C + g] === 1 : null; },
-          doc: 'level \u2265 25% of the median line\u2019s (atlas expr_mask)'},
-        {key: 'line_measured', label: 'truly expressed', type: 'bool',
-          get: function (g) { return lm ? lm[l * Gm + g] === 1 : null; },
-          doc: TM.data.colDoc('tables/line_effects.parquet', 'expressed') || 'the line truly expresses the gene ' +
-            '(tensor line_measured): otherwise it has no per-line values'},
-        {key: 'median_line', label: 'median line CPM', type: 'f64', cls: 'num', computed: true,
-          get: function (g) { return med[g]; }, doc: 'the median of the gene\u2019s CPM over the ' + L + ' lines'},
-        {key: 'ratio', label: 'ratio to the median line', type: 'f64', cls: 'num', computed: true,
-          get: function (g) { return med[g] > 0 ? cpm[l * C + g] / med[g] : NaN; },
-          missing: function () { return 'the median line has 0 CPM'; },
-          doc: 'this line\u2019s CPM / the median line\u2019s CPM (computed)'},
-        {key: 'n_lines', label: 'lines truly expressing', type: 'int', cls: 'num', computed: true,
-          get: function (g) { return lm ? nlm[g] : NaN; }, doc: 'lines (of ' + L + ') that truly express the gene'},
-        {key: 'knockout', label: 'natural knockout here', type: 'str', long: true, get: function (g) {
-          return ko ? (ko[g] ? 'yes: ' + ko[g].join(', ') : '') : null;
-        }, show: function (g) {
-          if (!ko || !ko[g]) return '';
-          return ['yes: ', ko[g].map(function (gid, j) { return [j ? ', ' : '', TM.a(TM.href.group(gid), gid)]; })];
-        }, missing: function () { return ko === null ? 'groups.js could not be loaded' : ''; },
-        doc: 'the gene belongs to a natural-knockout line set (direction groups of kind null) that lacks it in ' +
-          'this line: the group named, or a gene absent from exactly the same lines'}],
-      filters: [{key: 'meas', label: 'truly expressed', test: function (g) { return lm && lm[l * Gm + g] === 1; }},
-        {key: 'notmeas', label: 'not truly expressed', test: function (g) { return lm && lm[l * Gm + g] !== 1; }},
-        {key: 'ko', label: 'natural knockout here', test: function (g) { return !!(ko && ko[g]); }}]});
-  }
-  function tBaseline(pane, x) {
-    var d = D();
-    pane.appendChild(TM.p('Every gene\u2019s level in ' + x.name + ' at rest (' + TM.fmt.int(d.G) + ' genes): counts ' +
-      'per million over all its wells, whether the line expresses it (atlas rule) and truly expresses it (enough to ' +
-      'have per-line values), its ratio to the median line, in how many lines it is truly expressed, and whether it ' +
-      'is a natural knockout here.'));
-    return Promise.all([web('linecpm'), knockouts(x)]).then(function (r) {
-      pane.appendChild(baselineTable(x, r[0], r[1], {id: 'line-baseline'}).el);
-    }, function (e) {
-      pane.appendChild(TM.errorBox({title: 'linecpm.js could not be loaded', message: e.message, path: e.path,
-        volume: 'web', tried: e.tried}));
     });
   }
-
-  // ------------------------------------------------------------------- Modules
-  function tModules(pane, x) {
-    var d = D(), sh = x.sh, mt = d.core.t.modules;
-    if (!sh) { pane.appendChild(TM.p('The line\u2019s own file could not be loaded (see above).')); return; }
-    var MS = sh.a.ms;
-    if (!MS) {
-      if (sh.missingParts && sh.missingParts.ms) {
-        pane.appendChild(TM.dataError(sh.missingParts.ms, 'The module scores of ' + x.name + ' (moved to the data ' +
-          'volume by the size guard)'));
-      } else {
-        pane.appendChild(TM.p('No module scores in this run (graph stage).'));
+  function tabBar(l, cur) {
+    return TM.h('nav', {class: 'tabs', 'aria-label': 'line tabs'}, TABS.map(function (t) {
+      return TM.a(TM.href.line(l, t[0]), t[1], {class: t[0] === cur ? 'on' : null, dataset: {tab: t[0]}});
+    }));
+  }
+  function tOverview(l, sh, pane) {
+    var recs = TM.h('div', {class: 'cards'});
+    ['line', 'atlas.effects.lines', 'embed.lines', 'comparisons.lines'].forEach(function (p) {
+      if (!sh.t[p] || !sh.t[p].n) return;
+      recs.appendChild(TM.h('div', {class: 'card', dataset: {part: p}}, TM.h('h3', null, p, ' ', TM.h('span',
+        {class: 'muted small'}, TM.parts.src(sh, p))), TM.parts.record(sh, p, 0)));
+    });
+    pane.appendChild(recs);
+    var t = sh.t.line;
+    if (t && t.n && t.c.cellosaurus_id && t.c.cellosaurus_id.get(0)) {
+      pane.appendChild(TM.p({class: 'small'}, 'Cellosaurus record: ', TM.ext('https://www.cellosaurus.org/' +
+        t.c.cellosaurus_id.get(0), t.c.cellosaurus_id.get(0))));
+    }
+    pane.appendChild(TM.h('h2', null, 'Every part of this line file'));
+    pane.appendChild(TM.parts.fileView(sh, {prefix: 'l_', keyText: 'line' + l, open: function () { return false; }}));
+  }
+  function tDrugs(l, sh, pane) {
+    var t = sh.t.dlr;
+    if (!t) { pane.appendChild(TM.p('0 of 0 rows: tables/drug_line_response is not in this file')); return; }
+    pane.appendChild(TM.p('Every drug-dose (' + TM.fmt.int(t.n) + ' of ' + TM.fmt.int(D().D) + ') in this line ' +
+      '(tables/drug_line_response), as stored. Default order: abundance_z ascending, then dd; sort by any column ' +
+      '(sel_z descending gives the selectivity order).'));
+    pane.appendChild(TM.parts.tableView(sh, 'dlr', null, {key: 'ldlr', sort: [['abundance_z', 'asc']],
+      keyText: 'line' + l}).el);
+  }
+  // baseline specificity of every token in this line (computed in the page): spec = log2(baseline_cpm[g, l] + 1)
+  // minus the median over the other lines of log2(baseline_cpm + 1), from tables/line_effects of every gene bucket
+  function tBaseline(l, sh, pane) {
+    var G = D().G, L = D().L, keys = TM.load.firstKeys('g', G);
+    pane.appendChild(TM.p('Baseline specificity of every token in this line, computed in this page: spec = ' +
+      'log2(baseline_cpm + 1) in this line minus the median over the other lines of log2(baseline_cpm + 1) ' +
+      '(baseline_cpm of tables/line_effects). It reads every gene bucket (' + TM.fmt.int(keys.length) + ' files).'));
+    var out = TM.h('div');
+    var btn = TM.h('button', {type: 'button', class: 'dl', dataset: {act: 'baseline'}, onclick: function () {
+      btn.disabled = true;
+      run();
+    }}, 'compute the baseline specificity of every token');
+    pane.appendChild(btn);
+    pane.appendChild(out);
+    function run() {
+      var own = new Float64Array(G).fill(NaN), med = new Float64Array(G).fill(NaN), expd = new Int8Array(G).fill(-1);
+      var prog = TM.p({class: 'small'}, '');
+      out.appendChild(prog);
+      return TM.load.batch('g', keys, function (g) {
+        var t = g.t.le, per = {};
+        for (var i = 0; i < t.n; i++) {
+          var c = t.c.col.get(i), ln = t.c.line.get(i), v = Math.log2(t.c.baseline_cpm.get(i) + 1);
+          if (ln === l) { own[c] = v; expd[c] = t.c.expressed && t.c.expressed.get(i) ? 1 : 0; }
+          else if (!isNaN(v)) (per[c] = per[c] || []).push(v);
+        }
+        Object.keys(per).forEach(function (c) {
+          var a = per[c].sort(function (x, y) { return x - y; }), m = a.length;
+          med[c] = m ? (m % 2 ? a[(m - 1) / 2] : (a[m / 2 - 1] + a[m / 2]) / 2) : NaN;
+        });
+      }, function (d, k, f) { prog.textContent = d + ' of ' + k + ' gene buckets read (' + f + ' failed)'; })
+        .then(function (res) {
+          TM.append(out, TM.batchFailures(res, 'gene buckets'));
+          out.appendChild(TM.table({key: 'spec', n: G, csv: 'line' + l + '_baseline_spec', sort: [['spec', 'desc']],
+            cols: [{key: 'col', label: 'col', type: 'int', get: function (i) { return i; },
+              show: function (i) { return TM.parts.link('gene', i); }},
+            {key: 'log2_cpm', label: 'log2(baseline_cpm + 1)', type: 'f64', cls: 'num', computed: true,
+              get: function (i) { return own[i]; }},
+            {key: 'median_other', label: 'median other lines', type: 'f64', cls: 'num', computed: true,
+              get: function (i) { return med[i]; }},
+            {key: 'spec', label: 'spec', type: 'f64', cls: 'num', computed: true,
+              get: function (i) { return own[i] - med[i]; }, doc: 'log2(baseline_cpm + 1) minus the median over the ' +
+                'other ' + (L - 1) + ' lines (computed in this page)'},
+            {key: 'expressed', label: 'expressed', type: 'int', cls: TM.roleCls('tables/line_effects.parquet',
+              'expressed'),
+              get: function (i) { return expd[i] < 0 ? null : expd[i]; },
+              doc: TM.colDoc('tables/line_effects.parquet', 'expressed')}]}).el);
+          TM.ready('line/baseline:done');
+        });
+    }
+  }
+  // the comparisons rows of the line: comparisons/lines and every line set with the line on a side (lines_low,
+  // lines_other of comparisons/line_sets), as stored, in cset order
+  function tComparisons(l, sh, pane) {
+    if (sh.t['comparisons.lines'] && sh.t['comparisons.lines'].n) {
+      pane.appendChild(TM.parts.record(sh, 'comparisons.lines', 0));
+    }
+    var box = TM.h('div');
+    pane.appendChild(box);
+    return TM.blockRows({el: box, kind: 'cs', part: 'comparisons.line_sets', src: 'comparisons/line_sets.parquet',
+      count: TM.sets.count(), what: 'the line sets with this line on a side', ready: 'line/comparisons',
+      pick: function (t, i) {
+        var lo = t.c.lines_low ? t.c.lines_low.get(i) || [] : [], ot = t.c.lines_other ? t.c.lines_other.get(i) ||
+          [] : [];
+        return lo.indexOf(l) >= 0 ? 'low' : ot.indexOf(l) >= 0 ? 'other' : null;
+      }, done: function (tab, tags) {
+        box.appendChild(TM.p({class: 'kofn'}, TM.fmt.int(tab.n) + ' line sets of the comparisons have this line on ' +
+          'a side (comparisons/line_sets), in cset order; each set page holds its tests.'));
+        if (tab.n) {
+          box.appendChild(TM.copiedTable(tab, tags, 'comparisons/line_sets.parquet', 'lsets', 'line' + l + '_sets',
+            'side of this line'));
+        }
+      }}).catch(function (e) { pane.appendChild(TM.dataError(e, 'A set file')); });
+  }
+  // cosine of this line's response vector (embed/line_response_vectors) and baseline vector with every line's,
+  // computed in the page from the line files (LOOKUPS-EXPLORER-191)
+  function tSimilar(l, sh, pane) {
+    var L = D().L, me = sh.a['embed.line_response_vectors'], mb = sh.a['embed.line_baseline_vectors'];
+    if (!me) { pane.appendChild(TM.p('0 of 0 rows: embed/line_response_vectors is not in this run')); return null; }
+    pane.appendChild(TM.p('Cosine of the line vectors (embed/line_response_vectors and embed/line_baseline_vectors) ' +
+      'of this line and every line, computed in this page: cos = dot(a, b) / (|a| |b|), from -1 to 1; it reads ' +
+      'every line file (' + L + ').'));
+    function cos(a, b) {
+      var s = 0, na = 0, nb = 0;
+      for (var i = 0; i < a.length; i++) { s += a[i] * b[i]; na += a[i] * a[i]; nb += b[i] * b[i]; }
+      return na > 0 && nb > 0 ? s / Math.sqrt(na * nb) : NaN;
+    }
+    var cr = new Float64Array(L).fill(NaN), cb = new Float64Array(L).fill(NaN), keys = [];
+    for (var k = 0; k < L; k++) keys.push(k);
+    return TM.load.batch('l', keys, function (o, k2) {
+      var v = o.a['embed.line_response_vectors'], vb = o.a['embed.line_baseline_vectors'];
+      if (v) cr[k2] = cos(me.v, v.v);
+      if (vb && mb) cb[k2] = cos(mb.v, vb.v);
+    }).then(function (res) {
+      TM.append(pane, TM.batchFailures(res, 'line files'));
+      pane.appendChild(TM.table({key: 'lsim', n: L, csv: 'line' + l + '_cosines', sort: [['cos_response', 'desc']],
+        cols: [{key: 'line', label: 'line', type: 'int', get: function (i) { return i; },
+          show: function (i) { return TM.parts.link('line', i); }},
+        {key: 'cos_response', label: 'cos (response vectors)', type: 'f64', cls: 'num', computed: true,
+          get: function (i) { return cr[i]; }},
+        {key: 'cos_baseline', label: 'cos (baseline vectors)', type: 'f64', cls: 'num', computed: true,
+          get: function (i) { return cb[i]; }}]}).el);
+    });
+  }
+  // the genotype definitions with the line in alt_lines or cmp_lines (xref/genotype/definitions, xr/v), as stored
+  function definitions(l, pane) {
+    var sec = TM.section('Cross-reference: genotype definitions with this line on a side', 'ldefs', 'tm-xref');
+    pane.appendChild(sec);
+    return TM.load.file('xv', 'xref.genotype.definitions').then(function (sh) {
+      var t = sh.t['xref.genotype.definitions'], rows = [];
+      if (!t) { sec.appendChild(TM.p('0 of 0 rows: xref/genotype/definitions is not in this run')); return; }
+      for (var i = 0; i < t.n; i++) {
+        var a = t.c.alt_lines ? t.c.alt_lines.get(i) || [] : [], c = t.c.cmp_lines ? t.c.cmp_lines.get(i) || [] : [];
+        if (a.indexOf(l) >= 0 || c.indexOf(l) >= 0) rows.push(i);
       }
-      return;
-    }
-    var M = MS.shape[0], Dn = MS.shape[1], nums = [], lab = TM.drug.moduleLabels();
-    for (var i = 0; i < M; i++) nums.push(mt ? mt.c.module.get(i) : i + 1);
-    pane.appendChild(TM.p('The score of every module (' + M + ') at every drug-dose (' + TM.fmt.int(Dn) + ') in ' +
-      x.name + ': the mean per-line z of the module\u2019s + arm minus its \u2212 arm (graph/module_scores, exact ' +
-      'float16).'));
-    pane.appendChild(TM.heat({rows: M, cols: Dn, name: 'line-ms', kind: 'f16', unit: 'module score', clip: 2,
-      rowH: M > 60 ? 8 : 12, value: function (m, k) { return MS.v[m * Dn + k]; },
-      exact: function (m, k) { return TM.csv.f16(MS.v[m * Dn + k], MS.raw[m * Dn + k]); },
-      reasons: ['no score (no member measured in this line here)'],
-      rowLabel: function (m) { return 'module ' + nums[m]; }, rowSub: function (m) { return lab[nums[m]] || ''; },
-      rowHref: function (m) { return TM.href.module(nums[m]); }, colLabel: function (k) { return d.dd.label[k]; },
-      colHref: function (k) { return TM.href.dd(k); }}).el);
-    pane.appendChild(TM.table({key: '', n: M * Dn, id: 'line-ms-table', csv: x.csv + '_module_scores',
-      title: 'The same as a table (' + TM.fmt.int(M * Dn) + ' rows)', cols: [
-        {key: 'module', label: 'Module', type: 'int', cls: 'num',
-          get: function (i) { return nums[Math.floor(i / Dn)]; },
-          show: function (i) { var m = nums[Math.floor(i / Dn)]; return TM.a(TM.href.module(m), 'module ' + m); }},
-        {key: 'label', label: 'Label', type: 'str', long: true,
-          get: function (i) { return lab[nums[Math.floor(i / Dn)]] ||
-          ''; }},
-        {key: 'dd', label: 'Drug-dose', type: 'str', get: function (i) { return d.dd.label[i % Dn]; },
-          show: function (i) { return TM.ddLink(i % Dn); }},
-        {key: 'score', label: 'module score', type: 'f16', cls: 'num', get: function (i) { return MS.v[i]; },
-          text: function (i) { return TM.csv.f16(MS.v[i], MS.raw[i]); },
-          missing: function () { return 'no member measured in this line here'; }},
-        {key: 'dd_flags', label: 'Drug-dose flags', type: 'str', long: true,
-          get: function (i) { return d.dd.flags[i % Dn]; }},
-        {key: 'k', label: 'dd', type: 'int', cls: 'num', get: function (i) { return i % Dn; }}]}).el);
+      sec.appendChild(TM.p({class: 'small'}, TM.fmt.int(rows.length) + ' of ' + TM.fmt.int(t.n) + ' definitions.'));
+      if (rows.length) sec.appendChild(TM.parts.tableView(sh, 'xref.genotype.definitions', rows, {key: 'ldef',
+        keyText: 'line' + l}).el);
+    }, function (e) { sec.appendChild(TM.dataError(e, TM.load.path('xv', 'xref.genotype.definitions'))); });
   }
-
-  // ------------------------------------------------------------------- Vector space
-  function cosRows(V, Kd, l, L) {
-    var out = new Float64Array(L).fill(NaN), n0 = 0, i, q;
-    for (q = 0; q < Kd; q++) n0 += V.v[l * Kd + q] * V.v[l * Kd + q];
-    for (i = 0; i < L; i++) {
-      var s = 0, n1 = 0;
-      for (q = 0; q < Kd; q++) { s += V.v[i * Kd + q] * V.v[l * Kd + q]; n1 += V.v[i * Kd + q] * V.v[i * Kd + q]; }
-      out[i] = n0 > 0 && n1 > 0 ? s / Math.sqrt(n0 * n1) : NaN;
-    }
-    return out;
+  // genotype records, definitions and units of the line, from xr/l and the unit files, as stored (no group mean)
+  function tXref(l, sh, pane) {
+    pane.appendChild(TM.h('h2', {class: 'tm-xref'}, 'Cross-reference: xr/l (genotype records of this line as ' +
+      'recorded; a gene without a record has none)'));
+    return TM.load.fileAt('data', TM.load.path('xl', 0)).then(function (x) {
+      var rt = x.t['xref.genotype.records'], nrec = rt ? (TM.parts.keyRows(rt, 'line', l) || []).length : 0;
+      pane.appendChild(TM.p({dataset: {records: nrec}}, nrec ? TM.fmt.int(nrec) + ' genotype records of this line ' +
+        '(xref/genotype/records), as recorded, in the parts below.' : 'no record (xref/genotype/records has no row ' +
+        'of this line)'));
+      pane.appendChild(TM.parts.fileView(x, {xref: true, key: l, keyCols: ['line'], prefix: 'xl_', keyText: 'line' + l,
+        open: function (p) { return /genotype\.(lines|records)$/.test(p); }}));
+      return definitions(l, pane).then(function () {
+        var sec = TM.section('Cross-reference: genotype units with this line on a side', 'lunits', 'tm-xref');
+        pane.appendChild(sec);
+        return TM.blockRows({el: sec, kind: 'xu', part: 'xref.genotype.units', src: 'xref/genotype/units.parquet',
+          count: TM.units.count(), what: 'the genotype units with this line on a side', ready: 'line/xref',
+          pick: function (t, i) {
+            var alt = t.c.alt_lines.get(i) || [], cmp = t.c.cmp_lines.get(i) || [];
+            return alt.indexOf(l) >= 0 ? 'alt' : cmp.indexOf(l) >= 0 ? 'cmp' : null;
+          }, done: function (tab, tags) {
+            sec.appendChild(TM.p({class: 'small'}, TM.fmt.int(tab.n) + ' units name this line in alt_lines or ' +
+              'cmp_lines (xref/genotype/units), in geno_unit order.'));
+            if (tab.n) {
+              sec.appendChild(TM.copiedTable(tab, tags, 'xref/genotype/units.parquet', 'lu', 'line' + l + '_units',
+                'side of this line'));
+            }
+          }});
+      });
+    }, function (e) { pane.appendChild(TM.dataError(e, 'The cross-reference file of the lines (xr/l.js)')); });
   }
-  function tSpace(pane, x) {
-    var d = D(), L = d.L, l = x.l;
-    pane.appendChild(TM.p('The line in the vector space: its response vector (how its responses to the drugs load on ' +
-      'each component of the space) and its baseline vector (its genes at rest), the components where it is among ' +
-      'the most sensitive lines, and the lines whose vectors are most alike.'));
-    return web('ddarr').then(function (dda) {
-      var R = dda.a.line_response_vectors, B = dda.a.line_baseline_vectors, sv = dda.a.singular_values;
-      if (!R) { pane.appendChild(TM.p('No line vectors in this run (embed stage).')); return; }
-      var Kd = R.shape[1], comp = d.core.t.components, crow = {};
-      for (var i = 0; comp && i < comp.n; i++) crow[comp.c.component.get(i)] = i;
-      // embed/components numbers the components from 1: component k + 1 is vector index k
-      function cc(name) { var c = comp && comp.c[name]; return function (k) { var r = crow[k + 1]; return c &&
-        r !== undefined ? c.get(r) : null; }; }
-      var sens = function (k) { return TM.split(cc('most_sensitive_lines')(k), /;/.test(cc('most_sensitive_lines')(k) ||
-        '') ? ';' : ',').some(function (s) { return s.split(' (')[0].trim() === x.name; }); };
-      var nSens = 0;
-      for (var k = 0; k < Kd; k++) if (sens(k)) nSens++;
-      pane.appendChild(TM.h('p', {class: 'answer'}, x.name + ' is among the most sensitive lines of ' + nSens + ' of ' +
-        'the ' + Kd + ' components.'));
-      pane.appendChild(TM.table({key: '', n: Kd, id: 'line-comp', csv: x.csv + '_vectors', sort: [['absr', 'desc']],
-        title: 'Its vectors, one row per component (' + Kd + ')', cols: [
-          {key: 'component', label: 'Component', type: 'int', cls: 'num', get: function (k) { return k + 1; },
-            doc: 'component number (embed/components; vector index + 1)'},
-          {key: 'response', label: 'response vector', type: 'f32', cls: 'num',
-            get: function (k) { return R.v[l * Kd + k]; },
-            doc: 'embed/line_response_vectors: the line\u2019s responses loaded on this component'},
-          {key: 'absr', label: '|response|', type: 'f32', cls: 'num',
-            get: function (k) { return Math.abs(R.v[l * Kd + k]); }},
-          {key: 'baseline', label: 'baseline vector', type: 'f32', cls: 'num',
-            get: function (k) { return B ? B.v[l * Kd + k] : NaN; },
-            doc: 'embed/line_baseline_vectors: the line\u2019s genes at rest on this component'},
-          {key: 'sv', label: 'singular value', type: 'f32', cls: 'num',
-            get: function (k) { return sv ? sv.v[k] : NaN; }},
-          {key: 'variance', label: 'variance % of the space', type: 'f64', cls: 'num',
-            get: cc('variance_pct_of_space')},
-          {key: 'sensitive', label: 'among its most sensitive lines', type: 'bool', get: sens,
-            doc: 'the line is named in the component\u2019s most_sensitive_lines (embed/components)'},
-          {key: 'most_sensitive_lines', label: 'most sensitive lines', type: 'str', long: true,
-            get: cc('most_sensitive_lines')},
-          {key: 'top_pos_genes', label: 'top + genes', type: 'str', long: true, get: cc('top_pos_genes')},
-          {key: 'top_neg_genes', label: 'top \u2212 genes', type: 'str', long: true, get: cc('top_neg_genes')},
-          {key: 'top_pos_drugdoses', label: 'top + drug-doses', type: 'str', long: true, get: cc('top_pos_drugdoses')},
-          {key: 'top_neg_drugdoses', label: 'top \u2212 drug-doses', type: 'str', long: true,
-            get: cc('top_neg_drugdoses')}],
-        filters: [{key: 'sens', label: 'where it is among the most sensitive', test: sens}]}).el);
-      var cr = cosRows(R, Kd, l, L), cb = B ? cosRows(B, Kd, l, L) : null, others = [];
-      for (i = 0; i < L; i++) if (i !== l) others.push(i);
-      pane.appendChild(TM.table({key: 'lines', n: others.length, id: 'line-similar', csv: x.csv + '_similar_lines',
-        title: 'Every other line by the cosine of the response vectors (' + others.length + ')',
-        sort: [['cos_r', 'desc']], cols: [
-          {key: 'line', label: 'Line', type: 'str', get: function (i) { return d.line.name[others[i]]; },
-            show: function (i) { return TM.lineLink(others[i]); }},
-          {key: 'organ', label: 'Organ', type: 'str', get: function (i) { return d.line.organ[others[i]]; }},
-          {key: 'cos_r', label: 'cos (response)', type: 'f64', cls: 'num', computed: true,
-            get: function (i) { return cr[others[i]]; }, doc: 'cosine of the two lines\u2019 response vectors'},
-          {key: 'cos_b', label: 'cos (baseline)', type: 'f64', cls: 'num', computed: true,
-            get: function (i) { return cb ? cb[others[i]] : NaN; }, doc: 'cosine of the two baseline vectors'}]}).el);
-    }, function (e) {
-      pane.appendChild(TM.errorBox({title: 'ddarr.js could not be loaded', message: e.message, path: e.path,
-        volume: 'web', tried: e.tried}));
+  function tDownloads(l, sh, pane) {
+    var ul = TM.h('ul', {class: 'files'});
+    [TM.load.path('l', l), TM.load.path('xl', 0)].forEach(function (rel) {
+      var v = TM.load.volumeOf(rel, 'data');
+      ul.appendChild(TM.h('li', null, TM.h('code', null, rel), ' (volume ' + v + '): ',
+        TM.load.sources(v).map(function (s, j) { return [j ? ' | ' : '', TM.a(s.base + rel, s.label)]; })));
     });
-  }
-
-  // ------------------------------------------------------------------- Wells
-  function wellsTable(x, dda, o) {
-    var d = D(), w = d.core.t.wells, L = d.L, l = x.l, A = dda.a, comp = x.sh ? x.sh.t.comp : null, shift = {};
-    for (var i = 0; comp && i < comp.n; i++) shift[comp.c.sample.get(i)] = comp.c.shift_log2.get(i);
-    var wi = function (i2) { return w.c.w ? w.c.w.get(i2) : i2; };
-    function arr(name, j3) { var a = A[name]; return function (i2) { if (!a) return NaN; var p = wi(i2) * L + l;
-      return j3 === undefined ? a.v[p] : a.v[p * 3 + j3]; }; }
-    function wc(name) { var c = w.c[name]; return function (i2) { return c ? c.get(i2) : null; }; }
-    return TM.table({key: (o && o.key) || '', n: w.n, id: o && o.id, csv: x.csv + '_wells', sort: [['zA', 'asc']],
-      cols: [
-        {key: 'plate', label: 'Plate', type: 'str', get: wc('plate'), show: function (i2) {
-          return TM.a(TM.href.plate(wc('plate')(i2)), wc('plate')(i2)); }},
-        {key: 'well', label: 'Well', type: 'str', get: wc('well')},
-        {key: 'drug', label: 'Drug', type: 'str', get: wc('drug')},
-        {key: 'dose', label: 'Dose', type: 'str', get: wc('dose')},
-        {key: 'dd', label: 'dd', type: 'int', cls: 'num', get: wc('drugdose_row'),
-          show: function (i2) { var k = wc('drugdose_row')(i2); return k >= 0 ? TM.ddLink(k, String(k)) : ''; }},
-        {key: 'is_dmso', label: 'DMSO', type: 'bool', get: wc('is_dmso')},
-        {key: 'used', label: 'Used', type: 'bool', get: wc('used_in_drugdose')},
-        {key: 'cells', label: 'cells of ' + x.name, type: 'f32', cls: 'num', get: arr('well_line_cells'),
-          doc: 'cells of the line in the well (tensor/well_line_cells)'},
-        {key: 'umi', label: 'UMI of ' + x.name, type: 'f32', cls: 'num', get: arr('well_line_umi')},
-        {key: 'A2', label: 'A2', type: 'f32', cls: 'num', get: arr('A2'),
-          doc: 'log2 relative abundance of the line in the well, position-corrected (atlas A2)'},
-        {key: 'zA', label: 'zA', type: 'f32', cls: 'num', get: arr('zA'), doc: 'its z (atlas zA)'},
-        {key: 'VA', label: 'VA', type: 'f32', cls: 'num', get: arr('VA'), doc: 'counting variance (atlas VA)'},
-        {key: 'beta', label: 'beta', type: 'f32', cls: 'num', get: arr('wbeta'), doc: 'atlas beta (per well)'},
-        {key: 'rcor', label: 'r', type: 'f32', cls: 'num', get: arr('wrcor'), doc: 'atlas rcor (per well)'},
-        {key: 'S', label: 'S phase', type: 'f32', cls: 'num', get: arr('wr2', 0)},
-        {key: 'G2M', label: 'G2/M', type: 'f32', cls: 'num', get: arr('wr2', 1)},
-        {key: 'PROT', label: 'proteasome', type: 'f32', cls: 'num', get: arr('wr2', 2)},
-        {key: 'shift', label: 'composition shift (log2)', type: 'f32', cls: 'num',
-          get: function (i2) { var v = shift[wc('sample')(i2)]; return v === undefined ? NaN : v; },
-          missing: function () { return comp ? 'no composition-shift row for this well and line' :
-            'the line\u2019s own file could not be loaded'; },
-          doc: 'atlas/effects/composition_shift: the library-size shift of the line in the well (log2)'},
-        {key: 'sample', label: 'sample', type: 'str', get: wc('sample')}]});
-  }
-  function tWells(pane, x) {
-    var d = D();
-    pane.appendChild(TM.p('Every well of the screen (' + TM.fmt.int(d.W) + ') and ' + x.name +
-        ' in it: its cells and ' +
-      'UMI, its relative abundance (A2, zA), how strongly it shows the drug\u2019s response there, and its ' +
-      'composition shift. Sorted from the lowest zA.'));
-    return web('ddarr').then(function (dda) {
-      pane.appendChild(wellsTable(x, dda, {id: 'line-wells'}).el);
-    }, function (e) {
-      pane.appendChild(TM.errorBox({title: 'ddarr.js could not be loaded', message: e.message, path: e.path,
-        volume: 'web', tried: e.tried}));
-    });
-  }
-
-  // ------------------------------------------------------------------- Downloads
-  function tDownloads(pane, x) {
-    var d = D();
-    pane.appendChild(TM.p('CSV files hold the exact stored numbers (float32 and float16 written with the fewest ' +
-      'digits that read back to the same value; empty fields have a missing_reason). Each tab also has its own CSV ' +
-      'buttons.'));
-    function btn(text, fn, csv) { return TM.h('button', {type: 'button', class: 'dl', onclick: fn, dataset: {csv: csv}},
-      text); }
-    var ul = TM.h('ul', {class: 'links'});
-    ul.appendChild(TM.h('li', null, btn('Sensitivity: every drug-dose (' + TM.fmt.int(d.D) + ' rows)', function () {
-      web('ddarr').then(function (dda) { sensTable(x, dda, {key: 'x'}).csvAll(); });
-    }, 'sensitivity'), ' ', TM.h('code', null, TM.csv.fname([x.csv + '_sensitivity']))));
-    if (x.sh) {
-      ul.appendChild(TM.h('li', null, btn('Genes: every line_effects row (' + TM.fmt.int(x.sh.t.le.n) + ' rows)',
-        function () { genesTable(x, {key: 'x'}).csvAll(); }, 'genes'), ' ', TM.h('code', null,
-        TM.csv.fname([x.csv + '_genes']))));
-    }
-    ul.appendChild(TM.h('li', null, btn('Baseline: every gene (' + TM.fmt.int(d.G) + ' rows)', function () {
-      Promise.all([web('linecpm'), knockouts(x)]).then(function (r) { baselineTable(x, r[0], r[1],
-            {key: 'x'}).csvAll(); });
-    }, 'baseline')));
-    ul.appendChild(TM.h('li', null, btn('Wells: every well (' + TM.fmt.int(d.W) + ' rows)', function () {
-      web('ddarr').then(function (dda) { wellsTable(x, dda, {key: 'x'}).csvAll(); });
-    }, 'wells')));
     pane.appendChild(ul);
-    pane.appendChild(TM.h('h3', null, 'The raw data files of this line'));
-    pane.appendChild(TM.h('ul', {class: 'links'},
-      TM.h('li', null, TM.fileLinks('web', TM.ids.l(x.l)), ': the line\u2019s own file (its line_effects rows, ' +
-        'module scores at every drug-dose, groups and composition shifts).'),
-      TM.h('li', null, TM.fileLinks('web', 'ddarr'), ': cells left and response of every line at every drug-dose and ' +
-        'in every well; the vectors.'),
-      TM.h('li', null, TM.fileLinks('web', 'linecpm'), ': every gene\u2019s baseline in every line.'),
-      TM.h('li', null, TM.a('tsf_reader.py', 'tsf_reader.py'), ': reads any of these files in Python (numpy only). ' +
-        'The format: ', TM.a(TM.href.doc('docs/explorer-data.md'), 'explorer data format'), '.')));
   }
-
+  function page(ctx) {
+    var main = ctx.main, seg = ctx.segs[1] || '';
+    return resolve(seg).then(function (ls) {
+      if (!ctx.live()) return null;
+      if (ls.length !== 1) {
+        main.appendChild(TM.h('h1', null, 'Cell line "' + seg + '"'));
+        main.appendChild(ls.length ? TM.h('div', null, TM.p(ls.length + ' lines match; give the key (line:<line>):'),
+          TM.h('ul', {class: 'cands'}, ls.map(function (l) { return TM.h('li', null, TM.parts.link('line', l)); }))) :
+          TM.p('No line has this cell line id, cell name or DepMap id. ', TM.a(TM.href.search(seg), 'Search'), '.'));
+        TM.ready('line:candidates');
+        return null;
+      }
+      var l = ls[0], tab = ctx.segs[2] || 'overview';
+      if (!TABS.some(function (t) { return t[0] === tab; })) tab = 'overview';
+      return TM.load.file('l', l).then(function (sh) {
+        if (!ctx.live()) return null;
+        main.appendChild(TM.h('h1', null, TM.lineLabel(l), TM.h('span', {class: 'sym-sub'}, ' line ' + l)));
+        main.appendChild(TM.p({class: 'small'}, 'cell_line_id ' + D().line.id[l] + (D().line.noLineId[l] ?
+          ' (the group of cells without a line id)' : '')));
+        var vl = TM.vaultLink('line', l);
+        if (vl) main.appendChild(TM.p({class: 'small'}, vl));
+        main.appendChild(tabBar(l, tab));
+        var pane = TM.h('div', {class: 'tabpane', dataset: {tab: tab}});
+        main.appendChild(pane);
+        var fn = {overview: tOverview, drugs: tDrugs, baseline: tBaseline, similar: tSimilar,
+          comparisons: tComparisons, xref: tXref, downloads: tDownloads}[tab];
+        return Promise.resolve(fn(l, sh, pane)).then(function () { if (ctx.live()) TM.ready('line/' + tab); });
+      }, function (e) {
+        main.appendChild(TM.dataError(e, 'The file of this line'));
+        TM.ready('line:error');
+      });
+    });
+  }
   return {page: page, TABS: TABS};
 })();
 TM.pages.line = function (ctx) { return TM.line.page(ctx); };

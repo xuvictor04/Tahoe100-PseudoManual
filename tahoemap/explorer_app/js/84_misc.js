@@ -1,1175 +1,909 @@
-// Other pages (section 4.7): #/module/<m> (and the 3 summed atlas modules #/module/S_PHASE ...), #/group/<id> (and
-// #/group/cmp:<n> for a comparison that only arrows name), #/pair/<A>/<B>, #/set/<source>/<set>, #/plate/<plate>,
-// #/browse/<kind>, #/files, #/about, #/downloads, #/doc/<path>.
-(function () {
-  function D() { return TM.data; }
-  function web(id) { return TM.load.web(id); }
-  function docsOf(file) { return (TM.data.docs[file] || {}).cols || {}; }
-  function geneHref(v, col) { return TM.href.gene(TM.data.labelOf[col] || v); }
-  function errLoad(where, e) {
-    return TM.errorBox({title: where + ' could not be loaded', message: e.message, path: e.path, volume: e.volume ||
-      'web', tried: e.tried});
-  }
-  // rows of several decoded tables (same columns) as one table
-  TM.concatTables = function (tabs) {
-    tabs = tabs.filter(function (t) { return t && t.n; });
-    var n = 0, starts = [];
-    tabs.forEach(function (t) { starts.push(n); n += t.n; });
-    function loc(i) {
-      var lo = 0, hi = starts.length - 1;
-      while (lo < hi) { var m = (lo + hi + 1) >> 1; if (starts[m] <= i) lo = m; else hi = m - 1; }
-      return [lo, i - starts[lo]];
-    }
-    var out = {n: n, cols: [], c: {}};
-    if (!tabs.length) return out;
-    tabs[0].cols.forEach(function (c0) {
-      var col = {name: c0.name, t: c0.t, kind: c0.kind, pd: c0.pd, d: c0.d, v: c0.kind === 'str' ? c0.v : undefined,
-        get: function (i) {
-        var p = loc(i), c = tabs[p[0]].c[c0.name]; return c ? c.get(p[1]) : null;
-      }};
-      if (c0.rawAt) col.rawAt = function (i) { var p = loc(i), c = tabs[p[0]].c[c0.name]; return c.rawAt(p[1]); };
-      out.cols.push(col);
-      out.c[c0.name] = col;
+// Pages of the other entities (module, plate, line set, genotype unit, token pair), the complete browse tables, the
+// file inventory (What is where), About (stages, parameters, row counts, flag registry entries, validation tables),
+// the documents and the downloads. Shared loaders of the files several pages read whole (every plate, every set
+// file, every unit file, d/files.js).
+TM.plates = {
+  _p: null,
+  load: function () {
+    if (TM.plates._p) return TM.plates._p;
+    var ps = [];
+    for (var p = 0; p < TM.data.P; p++) ps.push(TM.load.file('pl', p));
+    TM.plates._p = Promise.all(ps);
+    TM.plates._p.catch(function () { TM.plates._p = null; });
+    return TM.plates._p;
+  },
+  // per well: true when tables/wells (pl part 'wells') records is_vehicle
+  vehicleWells: function (pls) {
+    var v = new Uint8Array(TM.data.N);
+    pls.forEach(function (pl) {
+      var t = pl.t.wells;
+      if (!t || !t.c.is_vehicle) return;
+      for (var i = 0; i < t.n; i++) if (t.c.is_vehicle.get(i)) v[t.c.w.get(i)] = 1;
     });
-    return out;
-  };
-  function geneLinks(tab, name) {
-    var o = {};
-    o[name] = function (v, i) { var c = tab.c.col ? tab.c.col.get(i) : TM.data.colOfLabel.get(v); return geneHref(v,
-        c); };
-    return o;
+    return v;
   }
-
-  // ------------------------------------------------------------------- Module
-  var ATLAS = ['S_PHASE', 'G2M_PHASE', 'PROTEASOME'];
-  var MTABS = [['overview', 'Overview'], ['members', 'Members'], ['drugdoses', 'Drug-doses'], ['lines', 'Per line'],
-    ['enrichment', 'Enrichment & novel members'], ['edges', 'Edges']];
-  TM.pages.module = function (ctx) {
-    var a = ctx.segs[1] || '', d = D(), main = ctx.main;
-    if (ATLAS.indexOf(String(a).toUpperCase()) >= 0) return atlasModule(ctx, String(a).toUpperCase());
-    var m = +a;
-    if (!(m >= 0) || String(Math.floor(m)) !== String(a)) {
-      TM.route.go(TM.href.search('module:' + a), true, 'No module "' + a + '"; here is the search for it.');
-      return;
-    }
-    var mt = d.core.t.modules, known = m === 0;
-    for (var i = 0; mt && i < mt.n; i++) if (mt.c.module.get(i) === m) known = true;
-    if (!known) {
-      TM.route.go(TM.href.search('module:' + a), true, 'No module ' + a + ' in this run (modules 1 to ' +
-        (mt ? mt.n : 0) + ', and 0 for the genes in no module); here is the search.');
-      return;
-    }
-    main.appendChild(TM.p({class: 'muted'}, 'Loading module ' + m + '\u2026'));
-    return web(TM.ids.m(m)).then(function (sh) {
-      if (!ctx.live()) return;
-      TM.clear(main);
-      if (ctx.notice) main.appendChild(ctx.notice);
-      var lab = TM.drug.moduleLabels()[m] || '';
-      var box = TM.h('div', {class: 'ghead', dataset: {module: m}});
-      box.appendChild(TM.h('div', null, TM.h('h1', null, 'Module ' + m), TM.h('span', {class: 'sym-sub'}, m === 0 ?
-        sh.meta.what || 'the genes of the space that no module took' : lab || 'no label')));
-      var mr = sh.t.module && sh.t.module.n ? TM.tsf.row(sh.t.module, 0) : {};
-      var lr = sh.t.label && sh.t.label.n ? TM.tsf.row(sh.t.label, 0) : {};
-      var bd = TM.h('div', {class: 'badges'}, TM.h('span', {class: 'badge'}, TM.fmt.int(sh.t.members.n) +
-        ' members' + (mr.n_plus !== undefined ? ' (' + mr.n_plus + ' on the + arm, ' + mr.n_minus + ' on the \u2212 ' +
-        'arm)' : '')));
-      if (lr.label_alert) {                       // validation/module_labels label_alert already starts with '\u26a0 '
-        var la = String(lr.label_alert);
-        bd.appendChild(TM.h('span', {class: 'badge warnb', dataset: {labelAlert: 1}},
-          la.charAt(0) === '\u26a0' ? la : '\u26a0 ' + la));
+};
+TM.heatColor = function (v, clip) {
+  var lo = [28, 92, 171], mid = [232, 231, 227], hi = [179, 38, 30], t = Math.max(-1, Math.min(1, v / clip));
+  var a = t < 0 ? lo : hi, f = Math.abs(t);
+  return [0, 1, 2].map(function (j) { return Math.round(mid[j] + (a[j] - mid[j]) * f); });
+};
+TM.filesMeta = function () {
+  if (!TM._files) TM._files = TM.load.meta('files');
+  return TM._files;
+};
+// the row count of a source file from d/files.js (rows, or xref_rows for a cross-reference file); null when absent
+TM.sourceRows = function (path) {
+  return TM.filesMeta().then(function (f) {
+    var t = f.t.files;
+    for (var i = 0; i < t.n; i++) {
+      if (t.c.path.get(i) === path) {
+        var r = t.c.rows.get(i), x = t.c.xref_rows.get(i);
+        return r >= 0 ? r : x >= 0 ? x : null;
       }
-      if (lr.label_weak) bd.appendChild(TM.h('span', {class: 'badge'}, 'weak label: ' + (lr.label_weak_why || 'yes')));
-      if (mr.covariate_tag) {
-        bd.appendChild(TM.h('span', {class: 'badge', dataset: {covariate: mr.covariate_kinds || 1},
-          title: 'graph/modules covariate_tag: the module score moves with this per-well measure across drug-doses'},
-        (mr.covariate_kinds ? mr.covariate_kinds + ': ' : '') + mr.covariate_tag));
+    }
+    return null;
+  });
+};
+TM.sets = {
+  count: function () {
+    var r = (TM.data.meta.rows || {})['comparisons/line_sets.parquet'];
+    return r !== undefined ? Promise.resolve(r) : TM.sourceRows('comparisons/line_sets.parquet');
+  }
+};
+TM.units = {
+  count: function () { return TM.sourceRows('xref/genotype/units.parquet'); }
+};
+// The rows of one source table spread over the files of a block kind (cs: comparisons/line_sets, xu:
+// xref/genotype/units), copied (TM.rowCopy) as each file is read, so the page keeps no decoded file (the page cache
+// alone holds them; LOOKUPS-EXPLORER-133). When d/files.js routes the source to a whole file too (kind t or xv), that
+// one file is read instead. Otherwise the files are read after the reader asks: the button prints their count and the
+// bytes of the sources they hold first; TM.ready(o.ready + ':done') when drawn. o: {el, kind, part, src, count:
+// Promise(n), pick(tab, i) -> tag or null, done(tab, tags, res), what, ready}.
+TM.blockRows = function (o) {
+  return TM.filesMeta().then(function (f) {
+    var t = f.t.files, whole = null, srcBytes = 0, nSrc = 0;
+    for (var i = 0; i < t.n; i++) {
+      var k = t.c.kind.get(i);
+      if (t.c.path.get(i) === o.src && (k === 't' || k === 'xv')) whole = [k, t.c.part.get(i)];
+      if (k === o.kind) { srcBytes += Math.max(0, t.c.bytes.get(i)); nSrc++; }
+    }
+    var acc = TM.rowCopy(), tags = [];
+    function take(tab) {
+      if (!tab) return;
+      var rows = [];
+      for (var r = 0; r < tab.n; r++) {
+        var tag = o.pick ? o.pick(tab, r) : true;
+        if (tag !== null && tag !== undefined) { rows.push(r); tags.push(tag); }
       }
-      if (lr.label_drugs) bd.appendChild(TM.h('span', {class: 'badge'}, 'drugs: ' + lr.label_drugs));
-      box.appendChild(bd);
-      var vp = sh.meta.vault ? TM.vaultUrl(sh.meta.vault) : null;
-      if (vp) box.appendChild(TM.h('div', {class: 'extlinks'}, TM.ext(vp, 'vault note')));
-      main.appendChild(box);
-      return TM.tabbed(ctx, {kind: 'module', title: 'Module ' + m, tabs: MTABS, cur: ctx.segs[2] || 'overview',
-        href: function (t) { return TM.href.module(m) + (t === 'overview' ? '' : '/' + t); },
-        counts: {members: TM.fmt.int(sh.t.members.n), drugdoses: m ? TM.fmt.int(d.D) : '\u2013', lines: m ? d.L +
-          ' \u00d7 ' + TM.fmt.int(d.D) : '\u2013', enrichment: sh.t.enr.n + ' + ' + sh.t.nmem.n,
-          edges: TM.fmt.int(sh.t.edges.n)},
-        fns: {overview: function (p) { mOverview(p, sh, m); }, members: function (p) { mMembers(p, sh, m); },
-          drugdoses: function (p) { mDrugdoses(p, sh, m); }, lines: function (p) { mLines(p, sh, m); },
-          enrichment: function (p) { mEnrichment(p, sh, m); }, edges: function (p) { mEdges(p, sh, m); }}});
-    }, function (e) {
-      TM.clear(main);
-      main.appendChild(errLoad('The module file ' + TM.ids.m(m) + '.js', e));
-      TM.ready('module:error');
+      acc.add(tab, rows);
+    }
+    function finish(res) {
+      o.done(acc.table(o.part), tags, res);
+      TM.ready(o.ready + ':done');
+    }
+    if (whole) {
+      return TM.load.file(whole[0], whole[1]).then(function (sh) {
+        take(sh.t[whole[1]] || sh.t[o.part]);
+        o.el.appendChild(TM.p({class: 'small'}, 'Read from the whole file ' + TM.load.path(whole[0], whole[1]) + '.'));
+        o.done(acc.table(o.part), tags, {n: 1, failed: []});
+      });
+    }
+    return o.count.then(function (n) {
+      var keys = TM.load.firstKeys(o.kind, n || 0), first = keys.length ? TM.load.path(o.kind, keys[0]) : '',
+        last = keys.length ? TM.load.path(o.kind, keys[keys.length - 1]) : '';
+      var prog = TM.p({class: 'small'}, '');
+      var btn = TM.h('button', {type: 'button', class: 'dl', dataset: {act: 'read-' + o.kind}, onclick: function () {
+        btn.disabled = true;
+        o.el.appendChild(prog);
+        TM.load.batch(o.kind, keys, function (sh) { take(sh.t[o.part]); }, function (d, m, fl) {
+          prog.textContent = d + ' of ' + m + ' files read (' + fl + ' failed)';
+        }).then(function (res) {
+          TM.append(o.el, TM.batchFailures(res, o.kind + ' files'));
+          finish(res);
+        });
+      }}, 'read ' + o.what + ': ' + TM.fmt.int(keys.length) + ' files (' + first + (keys.length > 1 ? ' to ' +
+        last : '') + '), which hold ' + nSrc + ' source parts of ', TM.h('span', {class: 'tm-runfact'},
+        TM.fmt.bytes(srcBytes)), ' (d/files.js); the page keeps only the rows it shows');
+      o.el.appendChild(btn);
     });
-  };
-  function mOverview(p, sh, m) {
-    p.appendChild(TM.p(m === 0 ? 'Module 0 is not a module: it lists the genes of the vector space that no module ' +
-      'took. Their partners are on their own pages.' : 'A module is a group of genes that move together in the ' +
-      'vector space, split into a + arm and a \u2212 arm that move in opposite directions. Its score at a drug-dose ' +
-      'is the mean z of the + arm minus the mean z of the \u2212 arm.'));
-    if (sh.t.module && sh.t.module.n) {
-      var s1 = TM.section('The module (graph/modules, every column)');
-      s1.appendChild(TM.recordOf(sh.t.module, 0, Object.assign({top_plus: 'the + arm\u2019s strongest members',
-        top_minus: 'the \u2212 arm\u2019s strongest members', drugs_up: 'drug-doses that raise its score most',
-        drugs_down: 'drug-doses that lower it most', responsive_lines: 'lines where it responds most'},
-      docsOf('graph/modules.parquet'))));
-      p.appendChild(s1);
-    }
-    if (sh.t.label && sh.t.label.n) {
-      var s2 = TM.section('Its label (validation/module_labels, every column)');
-      s2.appendChild(TM.recordOf(sh.t.label, 0, docsOf('validation/module_labels.csv')));
-      p.appendChild(s2);
-    }
-  }
-  function mMembers(p, sh, m) {
-    var t = sh.t.members;
-    p.appendChild(TM.table({key: '', n: t.n, id: 'module-members', csv: 'module_' + m + '_members',
-      title: 'Every member (' + t.n + ')', sort: [['axis_proj', 'desc']],
-      cols: TM.tableCols(t, Object.assign({}, docsOf('graph/nodes.parquet'), {arm: '+ or \u2212 arm of the module',
-        axis_proj: 'position along the module\u2019s axis (+ arm high, \u2212 arm low)',
-        degree: 'edges of the nodal map touching the gene'}),
-      {links: geneLinks(t, 'symbol'), simple: ['symbol', 'arm', 'axis_proj', 'degree']})}).el);
-  }
-  function mDrugdoses(p, sh, m) {
-    var d = D(), pz = sh.a.pz;
-    if (!pz) { p.appendChild(TM.p(m === 0 ? 'Module 0 has no score.' :
-          'No pooled module score in this file.')); return; }
-    p.appendChild(TM.p('The module\u2019s pooled score at every drug-dose (' + TM.fmt.int(d.D) + '), highest first ' +
-      '(graph/module_pooled_z, exact float32).'));
-    p.appendChild(TM.table({key: '', n: d.D, id: 'module-pz', csv: 'module_' + m + '_pooled_z', sort: [['pz', 'desc']],
-      cols: [
-        {key: 'dd', label: 'Drug-dose', type: 'str', get: function (k) { return d.dd.label[k]; },
-          show: function (k) { return TM.ddLink(k); }},
-        {key: 'pz', label: 'pooled score (z)', type: 'f32', cls: 'num', get: function (k) { return pz.v[k]; },
-          doc: 'mean pooled z of the + arm minus the \u2212 arm (of all members in a single-armed module)'},
-        {key: 'dd_flags', label: 'Drug-dose flags', type: 'str', long: true,
-          get: function (k) { return d.dd.flags[k]; },
-          show: function (k) { return TM.gene.flagText(d.dd.flags[k]); }},
-        {key: 'k', label: 'dd', type: 'int', cls: 'num', get: function (k) { return k; }}],
-      rowClass: function (k) { return TM.hasArt(d.dd.flags[k]) ? 'art-row' : null; }}).el);
-  }
-  function mLines(p, sh, m) {
-    var d = D(), MS = sh.a.ms, L = d.L, Dn = d.D;
-    if (!MS) {
-      if (sh.missingParts && sh.missingParts.ms) p.appendChild(TM.dataError(sh.missingParts.ms, 'The module scores ' +
-        '(moved to the data volume by the size guard)'));
-      else p.appendChild(TM.p(m === 0 ? 'Module 0 has no score.' : 'No per-line scores in this file.'));
-      return;
-    }
-    p.appendChild(TM.p('The module\u2019s score in each line at every drug-dose (graph/module_scores, exact ' +
-      'float16).'));
-    p.appendChild(TM.heat({rows: L, cols: Dn, name: 'module', kind: 'f16', unit: 'module score', clip: 2,
-      value: function (l, k) { return MS.v[k * L + l]; },
-      exact: function (l, k) { return TM.csv.f16(MS.v[k * L + l], MS.raw[k * L + l]); },
-      reasons: ['no score (no member measured in this line)'], rowLabel: function (l) { return d.line.name[l]; },
-      rowSub: function (l) { return d.line.organ[l]; }, rowHref: function (l) { return TM.href.line(d.line.name[l]); },
-      colLabel: function (k) { return d.dd.label[k]; }, colHref: function (k) { return TM.href.dd(k); }}).el);
-    p.appendChild(TM.table({key: 'ms', n: Dn * L, id: 'module-ms', csv: 'module_' + m + '_scores_by_line',
-      title: 'The same as a table (' + TM.fmt.int(Dn * L) + ' rows)', cols: [
-        {key: 'dd', label: 'Drug-dose', type: 'str', get: function (i) { return d.dd.label[Math.floor(i / L)]; },
-          show: function (i) { return TM.ddLink(Math.floor(i / L)); }},
-        {key: 'line', label: 'Line', type: 'str', get: function (i) { return d.line.name[i % L]; },
-          show: function (i) { return TM.lineLink(i % L); }},
-        {key: 'score', label: 'module score', type: 'f16', cls: 'num', get: function (i) { return MS.v[i]; },
-          text: function (i) { return TM.csv.f16(MS.v[i], MS.raw[i]); },
-          missing: function () { return 'no member measured in this line'; }},
-        {key: 'k', label: 'dd', type: 'int', cls: 'num', get: function (i) { return Math.floor(i / L); }}]}).el);
-  }
-  function mEnrichment(p, sh, m) {
-    var e = sh.t.enr, nm = sh.t.nmem;
-    p.appendChild(TM.table({key: 'enr', n: e.n, id: 'module-enr', csv: 'module_' + m + '_enrichment',
-      title: 'Enrichment: every gene set tested against the module\u2019s arms (' + e.n + ')',
-      cols: TM.tableCols(e, docsOf('validation/module_enrichment.csv'), {links: {set: function (v, i) {
-        return TM.href.set(e.c.source.get(i), v); }}}),
-      sort: [['q', 'asc']]}).el);
-    p.appendChild(TM.table({key: 'nmem', n: nm.n, id: 'module-novel', csv: 'module_' + m + '_novel_members',
-      title: 'Novel members: genes the module adds to a known set (' + nm.n + ')',
-      cols: TM.tableCols(nm, docsOf('validation/novel_members.csv'), {links: geneLinks(nm, 'symbol')})}).el);
-  }
-  function mEdges(p, sh, m) {
-    var t = sh.t.edges, d = D();
-    p.appendChild(TM.table({key: '', n: t.n, id: 'module-edges', csv: 'module_' + m + '_edges', sort: [['cos', 'desc']],
-      title: 'Edges of the nodal map with both genes in the module (' + t.n + ')', cols: [
-        {key: 'a', label: 'Gene A', type: 'str', get: function (i) { return d.symbolOf[t.c.col_a.get(i)]; },
-          show: function (i) { return TM.geneLink(t.c.col_a.get(i)); }},
-        {key: 'b', label: 'Gene B', type: 'str', get: function (i) { return d.symbolOf[t.c.col_b.get(i)]; },
-          show: function (i) { return TM.geneLink(t.c.col_b.get(i)); }},
-        {key: 'pair', label: 'Pair', type: 'str', csv: false, get: function () { return 'pair'; },
-          show: function (i) { return TM.a(TM.href.pair(d.labelOf[t.c.col_a.get(i)], d.labelOf[t.c.col_b.get(i)]),
-            'pair'); }}].concat(TM.tableCols(t, docsOf('graph/edges.parquet')))}).el);
-  }
-  // the 3 summed atlas modules (gene columns G .. G+2): their pooled values at every drug-dose (d/g/mod.js)
-  function atlasModule(ctx, name) {
-    var d = D(), main = ctx.main;
-    main.appendChild(TM.h('h1', null, name + ' (summed atlas module)'));
-    main.appendChild(TM.p('One of the 3 summed modules of the atlas: the sum of the counts of a fixed list of ' +
-      (name === 'PROTEASOME' ? 'proteasome' : name === 'S_PHASE' ? 'S-phase' : 'G2/M-phase') +
-          ' genes, treated as one ' +
-      'column. Its pooled values at every drug-dose are below; the same values are the ' + name + '_lfc and ' + name +
-      '_z columns of each drug-dose\u2019s QC.'));
-    return web('g/mod').then(function (sh) {
-      if (!ctx.live()) return;
-      var j = -1, cols = sh.a.cols.v, ag = sh.t.agenes;
-      for (var i = 0; i < cols.length; i++) {
-        var lab = d.labelOf[cols[i]] || (ag && ag.c.symbol ? ag.c.symbol.get(i) : '');
-        if (lab === name || (ag && ag.c.label && ag.c.label.get(i) === name)) j = i;
-      }
-      if (j < 0) j = ATLAS.indexOf(name);
-      if (ag) {
-        var r = TM.rowsWhere(ag, function (i2) { return ag.c.col.get(i2) === cols[j]; })[0];
-        if (r !== undefined) main.appendChild(TM.recordOf(ag, r));
-      }
-      var n = d.D, A = sh.a;
-      function v(nm) { return function (k) { return A[nm] ? A[nm].v[j * n + k] : NaN; }; }
-      main.appendChild(TM.table({key: '', n: n, id: 'atlas-module', csv: name + '_drugdoses', sort: [['z', 'desc']],
-        cols: [
-          {key: 'dd', label: 'Drug-dose', type: 'str', get: function (k) { return d.dd.label[k]; },
-            show: function (k) { return TM.ddLink(k); }},
-          {key: 'lfc', label: 'log2 FC', type: 'f32', cls: 'num', get: v('lfc')},
-          {key: 'z', label: 'z', type: 'f32', cls: 'num', get: v('z')},
-          {key: 'q_up', label: 'q rise', type: 'f32', cls: 'num', get: v('q_up')},
-          {key: 'q_down', label: 'q fall', type: 'f32', cls: 'num', get: v('q_dn')},
-          {key: 'flags', label: 'Flags', type: 'str', long: true, get: function (k) { return A.flag ?
-            d.flag.s[A.flag.v[j * n + k]] : ''; }, show: function (k) { return A.flag ?
-                TM.flagNode(A.flag.v[j * n + k]) :
-            ''; }},
-          {key: 'k', label: 'dd', type: 'int', cls: 'num', get: function (k) { return k; }}]}).el);
-      TM.ready('module');
-    }, function (e) { main.appendChild(errLoad('g/mod.js', e)); TM.ready('module'); });
-  }
+  });
+};
+// a table of copied rows (TM.blockRows) with its source's column definitions, and a first column of tags
+TM.copiedTable = function (tab, tags, src, key, csv, tagCol) {
+  var base = TM.parts.cols(tab, src, null);
+  return TM.table({key: key, n: tab.n, csv: csv, cols: (tagCol ? [{key: 'tag', label: tagCol, type: 'str',
+    get: function (i) { return tags[i]; }}] : []).concat(base)}).el;
+};
+function tabNav(items, cur, href) {
+  return TM.h('nav', {class: 'tabs'}, items.map(function (t) {
+    return TM.a(href(t[0]), t[1], {class: t[0] === cur ? 'on' : null, dataset: {tab: t[0]}});
+  }));
+}
 
-  // ------------------------------------------------------------------- Group
-  TM.pages.group = function (ctx) {
-    var gid = ctx.segs.slice(1).join('/'), main = ctx.main, d = D();
-    main.appendChild(TM.p({class: 'muted'}, 'Loading the direction groups\u2026'));
-    return Promise.all([web('groups'), TM.dirGroupHrefs()]).then(function (r) {
-      if (!ctx.live()) return;
-      TM.clear(main);
-      if (ctx.notice) main.appendChild(ctx.notice);
-      var gs = r[0], by = r[1], g = gs.t.groups, cm = gs.t.cmp;
-      var mc = /^cmp:(\d+)$/.exec(gid), row, cmp, dg, title;
-      if (mc) {
-        row = TM.rowsWhere(cm, function (i) { return cm.c._cmp.get(i) === +mc[1]; })[0];
-        if (row === undefined) return missing();
-        cmp = +mc[1]; dg = cm.c._dg.get(row);
-        title = cm.c.text.get(row);
-        main.appendChild(TM.h('h1', null, 'Comparison: ' + title));
-        main.appendChild(TM.p('A comparison that only arrows name (kinds: ' + (cm.c.kinds.get(row) || '') + '): drug ' +
-          'targets and gene levels across the lines have no group row of their own. Its ' +
-          TM.fmt.int(cm.c.n_edges.get(row)) + ' arrows are below.'));
-        main.appendChild(TM.recordOf(cm, row));
-      } else {
-        row = TM.rowsWhere(g, function (i) { return g.c.group_id.get(i) === gid; })[0];
-        if (row === undefined) return missing();
-        cmp = g.c._cmp.get(row); dg = g.c._dg.get(row);
-        var gc = g.c.gene_col.get(row);
-        main.appendChild(TM.h('h1', null, 'Direction group ' + gid));
-        main.appendChild(TM.p(g.c.description.get(row) || '', gc >= 0 ? [' \u00b7 gene ', TM.geneLink(gc)] : ''));
-        var lines = function (name) {
-          return TM.split(g.c[name].get(row), ',').map(function (nm, j) {
-            var l = d.lineByName(nm); return [j ? ', ' : '', l >= 0 ? TM.lineLink(l, nm) : nm];
+// ----------------------------------------------------------------------------- module
+TM.pages.module = function (ctx) {
+  var main = ctx.main, seg = ctx.segs[1] || '', m = TM.keyOf(seg, 'module');
+  if (m === null && /^M\d+$/i.test(seg)) m = +seg.slice(1);
+  if (m === null) {
+    main.appendChild(TM.p('A module is named M<id> or module:<id>. ', TM.a(TM.href.browse('modules'), 'Every module'),
+      '.'));
+    TM.ready('module:candidates');
+    return null;
+  }
+  return TM.load.file('m', m).then(function (sh) {
+    if (!ctx.live()) return null;
+    var D = TM.data;
+    main.appendChild(TM.h('h1', null, 'Module M' + m));
+    if (sh.t.module && sh.t.module.n) main.appendChild(TM.parts.record(sh, 'module', 0));
+    var z = sh.a['graph.module_pooled_z'], zu = sh.a['graph.module_pooled_z_unscaled'];
+    if (z) {
+      main.appendChild(TM.h('h2', null, 'Module pooled z over every drug-dose (' + TM.fmt.int(D.D) + '), by value ' +
+        'descending, then dd'));
+      main.appendChild(TM.table({key: 'mz', n: D.D, csv: 'M' + m + '_pooled_z', sort: [['z', 'desc']], cols: [
+        {key: 'dd', label: 'dd', type: 'int', get: function (i) { return i; },
+          show: function (i) { return TM.parts.link('dd', i); }},
+        {key: 'z', label: 'module_pooled_z', type: 'f32', cls: 'num', get: function (i) { return z.v[i]; },
+          doc: TM.colDoc(TM.parts.src(sh, 'graph.module_pooled_z'), 'value')},
+        {key: 'zu', label: 'module_pooled_z_unscaled', type: 'f32', cls: 'num',
+          get: function (i) { return zu ? zu.v[i] : null; },
+          doc: TM.colDoc(TM.parts.src(sh, 'graph.module_pooled_z_unscaled'), 'value')}]}).el);
+    }
+    var lz = sh.a['graph.module_line_z'];
+    if (lz) {
+      main.appendChild(TM.h('h2', null, 'Module line z (' + TM.fmt.int(D.D) + ' drug-doses x ' + D.L + ' lines)'));
+      main.appendChild(TM.heat({name: 'module_line_z', rows: D.L, cols: D.D, unit: 'z',
+        value: function (r, c) { return lz.v[c * D.L + r]; }, text: function (r, c) {
+          return TM.csv.f32(lz.v[c * D.L + r]); }, rowLabel: TM.lineLabel, colLabel: TM.ddLabel}).el);
+    }
+    // members: the m part of graph/nodes rows of the module (spec 6.3 'members') when the run's m files hold it;
+    // else the graph/nodes rows of every gene bucket, read after the reader asks, the module's rows copied as each
+    // bucket is read (TM.rowCopy: no bucket kept beyond the page cache)
+    var mem = TM.h('div', {dataset: {members: 1}});
+    main.appendChild(TM.h('h2', null, 'Members'));
+    main.appendChild(mem);
+    var own = Object.keys(sh.t).filter(function (p) { return TM.parts.src(sh, p) === 'graph/nodes.parquet'; });
+    function membersTable(tab) {
+      mem.appendChild(TM.p({class: 'small'}, TM.fmt.int(tab.n) + ' members (graph/nodes rows of the module), by ' +
+        'member_order.'));
+      mem.appendChild(TM.table({key: 'mm', n: tab.n, csv: 'M' + m + '_members', sort: [['member_order', 'asc']],
+        cols: TM.parts.cols(tab, 'graph/nodes.parquet', null)}).el);
+    }
+    if (own.length) {
+      mem.appendChild(TM.p({class: 'small'}, 'From the part ' + own[0] + ' of this module file.'));
+      membersTable(sh.t[own[0]]);
+    } else {
+      var keys = TM.load.firstKeys('g', D.G);
+      var btn = TM.h('button', {type: 'button', class: 'dl', dataset: {act: 'members'}, onclick: function () {
+        btn.disabled = true;
+        var acc = TM.rowCopy(), prog = TM.p({class: 'small'}, '');
+        mem.appendChild(prog);
+        TM.load.batch('g', keys, function (g) {
+          var t = g.t.node, rows = [];
+          if (!t) return;
+          for (var i = 0; i < t.n; i++) if (t.c.module.get(i) === m) rows.push(i);
+          acc.add(t, rows);
+        }, function (d, k, f) { prog.textContent = d + ' of ' + k + ' gene buckets read (' + f + ' failed)'; })
+          .then(function (res) {
+            TM.append(mem, TM.batchFailures(res, 'gene buckets'));
+            var tab = acc.table('node');
+            if (!tab.n) mem.appendChild(TM.p('0 members found in graph/nodes'));
+            else membersTable(tab);
+            TM.ready('module:members');
           });
-        };
-        main.appendChild(TM.p(TM.h('strong', null, 'Altered side (' + g.c.n_altered.get(row) + '): '),
-          lines('altered_lines')));
-        main.appendChild(TM.p(TM.h('strong', null, 'Other side (' + g.c.n_intact.get(row) + '): '),
-          lines('intact_lines')));
-        var al = g.c.alerts.get(row);
-        if (al) main.appendChild(TM.h('p', {class: 'alert-text'}, al));
-        if (g.c.notes && g.c.notes.get(row)) main.appendChild(TM.h('p', {class: 'notes-text'}, 'Notes: ' +
-          g.c.notes.get(row)));
-        var sec = TM.section('The group (direction/groups, every column)');
-        sec.appendChild(TM.recordOf(g, row, docsOf('direction/groups.parquet'), {gene: function (v) {
-          return gc >= 0 ? TM.href.gene(d.labelOf[gc] || v) : null;
-        }}));
-        main.appendChild(sec);
-        // a gene the screen does not measure: its rows of direction/gene_tests are in groups.js (dtestx)
-        var tx = gs.t.dtestx, gname = g.c.gene ? g.c.gene.get(row) : '';
-        if (tx && gname && !(gc >= 0)) {
-          var trows = TM.subTable(tx, TM.rowsWhere(tx, function (i) { return tx.c.symbol.get(i) === gname; }));
-          if (trows.n) {
-            main.appendChild(TM.p({class: 'small', dataset: {tested: 1}}, TM.dirTestedText(gname + ' (not a ' +
-              'measured gene of this screen)', trows, TM.colValues(trows, 'n_edges').reduce(function (a, b) {
-              return a + (b > 0 ? b : 0); }, 0))));
-            main.appendChild(TM.table({key: 'dtest', n: trows.n, id: 'group-dtest', csv: gname + '_direction_tests',
-              title: 'Tests ' + gname + ' took part in (direction/gene_tests: ' + trows.n + ' rows)',
-              cols: TM.tableCols(trows, docsOf('direction/gene_tests.parquet'))}).el);
+      }}, 'list every member (graph/nodes rows of the module; this run\u2019s module files hold no members part, ' +
+        'so it reads ' + TM.fmt.int(keys.length) + ' gene buckets and keeps the module\u2019s rows only)');
+      mem.appendChild(btn);
+    }
+    main.appendChild(TM.h('h2', null, 'Every part of this module file'));
+    main.appendChild(TM.parts.fileView(sh, {prefix: 'm_', keyText: 'M' + m, open: function () { return false; }}));
+    main.appendChild(TM.h('h2', {class: 'tm-xref'}, 'Cross-reference: rows of M' + m + ' in xr/m.js'));
+    return TM.load.fileAt('data', TM.load.path('xm', 0)).then(function (x) {
+      var pos = (x.meta.keys || []).indexOf(m);
+      main.appendChild(TM.parts.fileView(x, {xref: true, key: m, keyCols: ['module'], pos: pos >= 0 ? pos : null,
+        prefix: 'xm_', keyText: 'M' + m, open: function (p) { return p === 'validation.modules'; }}));
+    }, function (e) { main.appendChild(TM.dataError(e, TM.load.path('xm', 0))); }).then(function () {
+      TM.ready('module');
+    });
+  }, function (e) { main.appendChild(TM.dataError(e, 'The file of module M' + m)); TM.ready('module:error'); });
+};
+
+// ----------------------------------------------------------------------------- plate
+TM.pages.plate = function (ctx) {
+  var main = ctx.main, seg = ctx.segs[1] || '', p = TM.keyOf(seg, 'plate');
+  if (p === null) {
+    TM.data.plate.label.forEach(function (lab, k) { if (lab === seg) p = k; });
+  }
+  if (p === null || p < 0 || p >= TM.data.P) {
+    main.appendChild(TM.p('No plate "' + seg + '". ', TM.a(TM.href.browse('plates'), 'Every plate'), '.'));
+    TM.ready('plate:candidates');
+    return null;
+  }
+  return TM.load.file('pl', p).then(function (sh) {
+    if (!ctx.live()) return null;
+    main.appendChild(TM.h('h1', null, 'Plate ' + TM.plateLabel(p), TM.h('span', {class: 'sym-sub'}, ' plate ' + p)));
+    main.appendChild(TM.vehicleLine());
+    if (sh.t.plate && sh.t.plate.n) main.appendChild(TM.parts.record(sh, 'plate', 0));
+    var t = sh.t.wells;
+    if (t) {
+      var grid = TM.h('table', {class: 'grid96 big'}), cells = {}, noslot = [];
+      for (var i = 0; i < t.n; i++) {
+        var s = t.c.slot.get(i);
+        if (s >= 0 && s < 96) cells[s] = i; else noslot.push(i);
+      }
+      for (var r = 0; r < 8; r++) {
+        var tr = TM.h('tr');
+        for (var c = 0; c < 12; c++) {
+          var k = cells[r * 12 + c];
+          if (k === undefined) { tr.appendChild(TM.h('td', {class: 'empty'})); continue; }
+          var veh = t.c.is_vehicle && t.c.is_vehicle.get(k), dd = t.c.dd ? t.c.dd.get(k) : null;
+          tr.appendChild(TM.h('td', {class: (veh ? 'tm-vehicle' : '') + (t.c.flag_ids &&
+            TM.split(t.c.flag_ids.get(k)).length ? ' tm-flagged' : ''), dataset: {w: t.c.w.get(k)}},
+          TM.h('div', {class: 'small'}, t.c.sample.get(k)), dd !== null && dd >= 0 ? TM.parts.link('dd', dd) : ''));
+        }
+        grid.appendChild(tr);
+      }
+      main.appendChild(TM.h('h2', null, 'Wells by slot (8 x 12); a vehicle well has the grey outline tm-vehicle'));
+      main.appendChild(grid);
+      if (noslot.length) main.appendChild(TM.p('Wells without a slot (' + noslot.length + ')'));
+      main.appendChild(TM.parts.tableView(sh, 'wells', null, {key: 'plw', keyText: 'plate' + p}).el);
+    }
+    main.appendChild(TM.h('h2', null, 'Every part of this plate file'));
+    main.appendChild(TM.parts.fileView(sh, {prefix: 'pl_', keyText: 'plate' + p, open: function () { return false; }}));
+    TM.ready('plate');
+  }, function (e) { main.appendChild(TM.dataError(e, 'The file of this plate')); TM.ready('plate:error'); });
+};
+
+// ----------------------------------------------------------------------------- line set (comparisons) and unit
+function blockPage(ctx, kind, label, keyCol, ready, xref) {
+  var main = ctx.main, k = TM.keyOf(ctx.segs[1], '');
+  if (k === null) k = TM.keyOf(ctx.segs[1], kind === 'cs' ? 'set' : 'unit');
+  if (k === null || k < 0) {
+    main.appendChild(TM.p('No ' + label + ' "' + ctx.segs[1] + '".'));
+    TM.ready(ready + ':candidates');
+    return null;
+  }
+  return TM.load.file(kind, k).then(function (sh) {
+    if (!ctx.live()) return null;
+    var pos = (sh.meta.keys || []).indexOf(k);
+    main.appendChild(TM.h('h1', {class: xref ? 'tm-xref' : null}, (xref ? 'Cross-reference: ' : '') + label + ' ' + k));
+    if (pos < 0) {
+      main.appendChild(TM.p('The file ' + TM.load.path(kind, k) + ' does not list ' + label + ' ' + k + '.'));
+    }
+    main.appendChild(TM.p({class: 'small'}, 'Its rows and slices in ' + TM.load.path(kind, k) + ' (' +
+      (sh.meta.keys || []).length + ' ' + label + 's per file).'));
+    main.appendChild(TM.parts.fileView(sh, {key: k, keyCols: [keyCol], pos: pos >= 0 ? pos : null, xref: xref,
+      prefix: kind + '_', keyText: kind + k, open: function (p) {
+        return /line_sets$|xref\.genotype\.units$/.test(p); }}));
+    TM.ready(ready);
+  }, function (e) { main.appendChild(TM.dataError(e, 'The file of ' + label + ' ' + k)); TM.ready(ready + ':error'); });
+}
+TM.pages.set = function (ctx) { return blockPage(ctx, 'cs', 'line set', 'cset', 'set', false); };
+TM.pages.unit = function (ctx) { return blockPage(ctx, 'xu', 'genotype unit', 'geno_unit', 'unit', true); };
+
+// ----------------------------------------------------------------------------- pair of tokens
+TM.pages.pair = function (ctx) {
+  var main = ctx.main, a = TM.keyOf(ctx.segs[1], 'col'), b = TM.keyOf(ctx.segs[2], 'col'), D = TM.data;
+  if (a === null || b === null || a < 0 || b < 0 || a >= D.G || b >= D.G) {
+    main.appendChild(TM.p('A pair is named #/pair/col:<a>/col:<b>.'));
+    TM.ready('pair:candidates');
+    return null;
+  }
+  main.appendChild(TM.h('h1', null, 'Tokens ', TM.geneLink(a), ' and ', TM.geneLink(b)));
+  return Promise.all([TM.load.file('g', a), TM.load.file('g', b), TM.load.file('x', a), TM.load.file('x', b),
+    TM.load.meta('embed')]).then(function (r) {
+    if (!ctx.live()) return null;
+    var ga = r[0], gb = r[1], xa = r[2], xb = r[3], em = r[4];
+    var rel = ga.t.rel, rr = rel ? TM.parts.keyRows(rel, 'col_a', a).filter(function (i) {
+      return rel.c.col_b.get(i) === b; }) : [];
+    var relb = gb.t.rel, rb = relb ? TM.parts.keyRows(relb, 'col_a', b).filter(function (i) {
+      return relb.c.col_b.get(i) === a; }) : [];
+    main.appendChild(TM.h('h2', null, 'Stored relations rows (relations/gene_relations)'));
+    main.appendChild(TM.p({class: 'small'}, 'col_a = ' + a + ', col_b = ' + b + ': ' + rr.length + ' row; col_a = ' +
+      b + ', col_b = ' + a + ': ' + rb.length + ' row (a pair is stored when it is within the stored partners of ' +
+      'col_a).'));
+    if (rr.length) main.appendChild(TM.parts.tableView(ga, 'rel', rr, {key: 'pra'}).el);
+    if (rb.length) main.appendChild(TM.parts.tableView(gb, 'rel', rb, {key: 'prb'}).el);
+    // fit set of the vector space: embed/drugdoses in_fit (d/embed.js)
+    var fit = new Uint8Array(D.D), et = em.t['embed.drugdoses'];
+    if (et) for (var i = 0; i < et.n; i++) if (et.c.in_fit.get(i)) fit[et.c.dd.get(i)] = 1;
+    var pearson = TM.pearson;
+    // pooled lfc of each token over the drug-doses (tables/gene_dd rows)
+    function pooled(g, c) {
+      var out = new Float64Array(D.D).fill(NaN), t = g.t.gdd, rows = TM.parts.keyRows(t, 'col', c) || [];
+      rows.forEach(function (j) { out[t.c.dd.get(j)] = t.c.lfc.get(j); });
+      return out;
+    }
+    var pa = pooled(ga, a), pb = pooled(gb, b), all = pearson(pa, pb), inf = pearson(pa, pb, function (k) {
+      return fit[k]; });
+    main.appendChild(TM.h('h2', null, 'Pooled r (computed in this page)'));
+    main.appendChild(TM.p('Pearson r of the pooled lfc of the two tokens (tables/gene_dd) over every drug-dose with ' +
+      'both values: r = ' + TM.fmt.num(all[1], 'f64') + ' (n = ' + all[0] + '); over the drug-doses of the vector ' +
+      'space\u2019s fit set (embed/drugdoses in_fit): r = ' + TM.fmt.num(inf[1], 'f64') + ' (n = ' + inf[0] + '). ' +
+      'An r needs n >= ' + TM.R_MIN_N + '.'));
+    var L = D.L, la = xa.a.lfc, lb = xb.a.lfc, leA = TM.parts.keyRows(ga.t.le, 'col', a) || [],
+      leB = TM.parts.keyRows(gb.t.le, 'col', b) || [];
+    var exA = {}, exB = {};
+    leA.forEach(function (j) { exA[ga.t.le.c.line.get(j)] = ga.t.le.c.expressed ? ga.t.le.c.expressed.get(j) : null; });
+    leB.forEach(function (j) { exB[gb.t.le.c.line.get(j)] = gb.t.le.c.expressed ? gb.t.le.c.expressed.get(j) : null; });
+    var res = [];
+    for (var l = 0; l < L; l++) {
+      var xa2 = new Float64Array(D.D), xb2 = new Float64Array(D.D);
+      for (var d = 0; d < D.D; d++) { xa2[d] = la.v[d * L + l]; xb2[d] = lb.v[d * L + l]; }
+      res.push([pearson(xa2, xb2), pearson(xa2, xb2, function (k) { return fit[k]; })]);
+    }
+    main.appendChild(TM.h('h2', null, 'Per-line agreement (computed in this page)'));
+    main.appendChild(TM.p('Per line: Pearson r of the per-line lfc of the two tokens (tensor DDL_lfc, float16) over ' +
+      'every drug-dose with both values, and over the fit set, side by side; n >= ' + TM.R_MIN_N + '; the expressed ' +
+      'value of each ' +
+      'token in the line (tables/line_effects).'));
+    main.appendChild(TM.table({key: 'pl', n: L, csv: 'pair_' + a + '_' + b, sort: [['r_all', 'desc']], cols: [
+      {key: 'line', label: 'line', type: 'int', get: function (k) { return k; },
+        show: function (k) { return TM.parts.link('line', k); }},
+      {key: 'r_all', label: 'r (every drug-dose)', type: 'f64', cls: 'num', computed: true,
+        get: function (k) { return res[k][0][1]; }},
+      {key: 'n_all', label: 'n', type: 'int', cls: 'num', computed: true, get: function (k) { return res[k][0][0]; }},
+      {key: 'r_fit', label: 'r (fit set)', type: 'f64', cls: 'num', computed: true,
+        get: function (k) { return res[k][1][1]; }},
+      {key: 'n_fit', label: 'n (fit set)', type: 'int', cls: 'num', computed: true,
+        get: function (k) { return res[k][1][0]; }},
+      {key: 'exp_a', label: 'expressed ' + TM.geneLabel(a), type: 'bool', cls: TM.roleCls(
+        'tables/line_effects.parquet', 'expressed'), get: function (k) {
+        return exA[k] === undefined ? null : exA[k]; }},
+      {key: 'exp_b', label: 'expressed ' + TM.geneLabel(b), type: 'bool', cls: TM.roleCls(
+        'tables/line_effects.parquet', 'expressed'), get: function (k) {
+        return exB[k] === undefined ? null : exB[k]; }}]}).el);
+    var lo = Math.min(a, b), hi = Math.max(a, b);
+    main.appendChild(TM.h('h2', {class: 'tm-xref'}, 'Cross-reference: the pair in xref/crossref/gene_pairs'));
+    return TM.load.file('xg', lo).then(function (x) {
+      var t = x.t['xref.crossref.gene_pairs'], rows = t ? (TM.parts.keyRows(t, 'col_lo', lo) || []).filter(
+        function (j) { return t.c.col_hi.get(j) === hi; }) : [];
+      main.appendChild(TM.h('div', {class: 'tm-xref'}, rows.length ? TM.parts.tableView(x, 'xref.crossref.gene_pairs',
+        rows, {key: 'pgp'}).el : TM.p('no stored row for this pair (gene_pairs holds the pairs of its pair sources)')));
+      TM.ready('pair');
+    }, function (e) { main.appendChild(TM.dataError(e, 'The cross-reference bucket')); TM.ready('pair'); });
+  }, function (e) { main.appendChild(TM.dataError(e, 'A file of the pair')); TM.ready('pair:error'); });
+};
+
+// ----------------------------------------------------------------------------- browse
+TM.pages.browse = function (ctx) {
+  var main = ctx.main, kind = ctx.segs[1] || 'genes', D = TM.data;
+  var KINDS = [['genes', 'Gene tokens'], ['drugs', 'Drugs'], ['drugdoses', 'Drug-doses'], ['lines', 'Cell lines'],
+    ['modules', 'Modules'], ['plates', 'Plates'], ['sets', 'Line sets']];
+  main.appendChild(TM.h('h1', null, 'Browse'));
+  main.appendChild(tabNav(KINDS, kind, TM.href.browse));
+  function keysTable(name) {
+    var t = D.keys[name], cs = TM.parts.cols(t, 'atlas/effects/keys/' + name + '.parquet', null);
+    main.appendChild(TM.p('Every row of atlas/effects/keys/' + name + '.parquet (' + TM.fmt.int(t.n) + ' rows), ' +
+      'in key order.'));
+    main.appendChild(TM.table({key: 'b' + name, n: t.n, cols: cs, csv: 'browse_' + name}).el);
+  }
+  if (kind === 'genes') {
+    var G = D.gene;
+    main.appendChild(TM.p('Every gene token (' + TM.fmt.int(D.G) + '): key, labels and reads_total (d/keys.js); ' +
+      'the numbers of each token are on its page.'));
+    main.appendChild(TM.table({key: 'bg', n: D.G, csv: 'browse_genes', cols: [
+      {key: 'col', label: 'col', type: 'int', get: function (i) { return i; },
+        show: function (i) { return TM.parts.link('gene', i); }},
+      {key: 'label', label: 'label', type: 'str', get: function (i) { return G.label[i]; }},
+      {key: 'symbol', label: 'symbol', type: 'str', get: function (i) { return G.symbol[i]; }},
+      {key: 'token_id', label: 'token_id', type: 'int', get: function (i) { return G.token[i]; },
+        show: function (i) { return TM.h('span', {class: 'tm-token'}, String(G.token[i])); }},
+      {key: 'ensembl_id', label: 'ensembl_id', type: 'str', get: function (i) { return G.ensembl[i]; }},
+      {key: 'reads_total', label: 'reads_total', type: 'int', cls: 'num', get: function (i) { return G.reads[i]; },
+        doc: TM.colDoc('atlas/effects/keys/genes.parquet', 'reads_total')},
+      {key: 'gene_key_tie_group', label: 'gene_key_tie_group', type: 'int', get: function (i) {
+        return G.tieGroup[i]; }, doc: TM.colDoc('atlas/effects/keys/genes.parquet', 'gene_key_tie_group')}]}).el);
+  } else if (kind === 'drugs') {
+    keysTable('drugs');
+  } else if (kind === 'drugdoses') {
+    keysTable('dds');
+    return TM.load.meta('embed').then(function (em) {
+      if (em.t['embed.drugdoses']) {
+        main.appendChild(TM.h('h2', null, 'embed/drugdoses (every drug-dose, d/embed.js)'));
+        main.appendChild(TM.parts.tableView(em, 'embed.drugdoses', null, {key: 'bedd'}).el);
+      }
+      main.appendChild(TM.h('h2', null, 'The other parts of d/embed.js (components, contexts)'));
+      main.appendChild(TM.parts.fileView(em, {prefix: 'bem_', only: function (p) { return p !== 'embed.drugdoses'; },
+        open: function () { return false; }}));
+      TM.ready('browse/' + kind);
+    });
+  } else if (kind === 'lines') {
+    return TM.loadLineNames().then(function (shs) {
+      var rows = [];
+      shs.forEach(function (sh) { if (sh.t.line && sh.t.line.n) rows.push(sh); });
+      if (!rows.length) { keysTable('lines'); TM.ready('browse/lines'); return; }
+      var base = TM.parts.cols(rows[0].t.line, 'tables/lines.parquet', null);
+      main.appendChild(TM.p('Every line (' + rows.length + '): tables/lines rows of the line files, in key order.'));
+      main.appendChild(TM.table({key: 'bl', n: rows.length, csv: 'browse_lines', cols: base.map(function (c) {
+        return Object.assign({}, c, {get: function (i) { return rows[i].t.line.c[c.key].get(0); },
+          show: c.show ? function (i) { return TM.parts.cols(rows[i].t.line, 'tables/lines.parquet', [0])
+            .filter(function (z) { return z.key === c.key; })[0].show(0); } : undefined});
+      })}).el);
+      TM.ready('browse/lines');
+    }, function (e) {
+      keysTable('lines');
+      main.appendChild(TM.dataError(e, 'A line file'));
+      TM.ready('browse/lines');
+    });
+  } else if (kind === 'plates') {
+    keysTable('plates');
+  } else if (kind === 'modules') {
+    main.appendChild(TM.p('Every module of the nodal map (' + D.modules.length + ', graph/info.json):'));
+    main.appendChild(TM.h('ul', {class: 'browse'}, D.modules.map(function (m) {
+      return TM.h('li', null, TM.moduleLink(m)); })));
+  } else if (kind === 'sets') {
+    var sbox = TM.h('div');
+    main.appendChild(sbox);
+    return TM.blockRows({el: sbox, kind: 'cs', part: 'comparisons.line_sets', src: 'comparisons/line_sets.parquet',
+      count: TM.sets.count(), what: 'every line set', ready: 'browse/sets', done: function (tab, tags) {
+        sbox.appendChild(TM.p('Every line set of the comparisons (comparisons/line_sets: ' + TM.fmt.int(tab.n) +
+          ' rows), in key order.'));
+        if (tab.n) sbox.appendChild(TM.copiedTable(tab, tags, 'comparisons/line_sets.parquet', 'bs', 'browse_sets'));
+      }}).then(function () { TM.ready('browse/sets'); }, function (e) {
+      main.appendChild(TM.dataError(e, 'A set file'));
+      TM.ready('browse/sets');
+    });
+  } else {
+    main.appendChild(TM.p('No browse table "' + kind + '".'));
+  }
+  TM.ready('browse/' + kind);
+  return null;
+};
+
+// ----------------------------------------------------------------------------- one data file, every part
+// #/file/<kind>/<key or name>[?part=<part>]: the file of a key of a kind of d/paths.js (kinds t, xv, xs and meta: a
+// name), every part drawn (TM.parts.fileView) with the file's path, volume and source; a JSON source stored as the
+// file's meta is printed as stored. The files page links every d/files.js row with a kind here (R19, brief 1).
+TM.fileKey = function (kind) {               // the first key of a keyed kind (a module id starts at 1)
+  if (kind === 'm') return TM.data.modules.length ? TM.data.modules[0] : 1;
+  return 0;
+};
+TM.fileHref = function (kind, part) {
+  var k = (TM.load.rec.paths || {kinds: {}}).kinds[kind];
+  if (kind === 'web') return TM.href.doc(part);
+  if (!k) return null;
+  var named = /name/.test(String(k[1]));
+  return '#/file/' + kind + '/' + (named ? TM.enc(part) : TM.fileKey(kind)) + '?part=' + TM.enc(part);
+};
+function namedFile(kind, name) {
+  if (kind === 'meta') return TM.load.meta(name);
+  return TM.load.file(kind, name).catch(function (e) {
+    // the build's group arrays: t/<folder>/<file>.js (the last '.' of the name a folder; docs/explorer-data.md)
+    var i = String(name).lastIndexOf('.');
+    if (kind !== 't' || i < 0 || e.runMismatch) throw e;
+    return TM.load.file(kind, name.slice(0, i) + '/' + name.slice(i + 1)).catch(function () { throw e; });
+  });
+}
+TM.pages.file = function (ctx) {
+  var main = ctx.main, kind = ctx.segs[1] || '', arg = ctx.segs.slice(2).join('/'), part = ctx.params.get('part');
+  var kinds = (TM.load.rec.paths || {kinds: {}}).kinds, k = kinds[kind];
+  main.appendChild(TM.h('h1', null, 'Data file'));
+  if (!k) {
+    main.appendChild(TM.p('A data file is #/file/<kind>/<key or name> with a kind of d/paths.js: ',
+      Object.keys(kinds).sort().map(function (x, j) {
+        return [j ? ', ' : '', TM.a('#/file/' + x + '/' + (/name/.test(String(kinds[x][1])) ? '' : TM.fileKey(x)),
+          x)]; }), '. ', TM.a(TM.href.files(), 'What is where'), ' links every source file to its data file.'));
+    TM.ready('file:candidates');
+    return null;
+  }
+  var named = /name/.test(String(k[1])), key = named ? arg : TM.keyOf(arg, '');
+  if (key === null || key === '' || (!named && (isNaN(key) || key < 0))) {
+    main.appendChild(TM.p('No key "' + arg + '" of kind ' + kind + ' (' + k[0] + ', key ' + k[1] + ').'));
+    TM.ready('file:candidates');
+    return null;
+  }
+  var rel = TM.load.path(kind, key);
+  main.appendChild(TM.p({class: 'small'}, 'Kind ' + kind + ' (', TM.h('code', null, k[0]), ', key ' + k[1] +
+    ', volume family ' + k[2] + '); this file: ', TM.h('code', null, rel), named ? '' : [' (key ' + key + '); ',
+    TM.a('#/file/' + kind + '/' + Math.max(0, key - TM.load.per(kind)), 'previous file'), ' | ',
+    TM.a('#/file/' + kind + '/' + (key + TM.load.per(kind)), 'next file')]));
+  function draw(sh) {
+    if (!ctx.live()) return;
+    var box = TM.h('div', {class: 'filepage', dataset: {path: sh.path || rel}});
+    box.appendChild(TM.p({class: 'small'}, 'File ', TM.h('code', null, sh.path || rel), ' read from ' + sh.source +
+      '; decoded ', TM.h('span',
+      {class: 'tm-runfact'}, TM.fmt.bytes(sh.bytes)), (sh.meta.keys ? '; keys of this file: ' + sh.meta.keys.length +
+      ' (' + sh.meta.keys[0] + ' to ' + sh.meta.keys[sh.meta.keys.length - 1] + ')' : '') + '.'));
+    var extra = {};
+    Object.keys(sh.meta || {}).forEach(function (m) { if (m !== 'parts' && m !== 'keys') extra[m] = sh.meta[m]; });
+    var nParts = Object.keys(sh.t).length + Object.keys(sh.a).length;
+    if (Object.keys(extra).length) {      // a JSON source stored whole as the file's meta (tsf_reader prints it)
+      var pre = TM.h('pre', {class: 'doctext mono', dataset: {part: named && !nParts ? key : 'meta'}},
+        JSON.stringify(extra, null, 1));
+      box.appendChild(TM.h('h2', null, named && !nParts ? key + ' (the JSON source as stored)' : 'File meta'));
+      box.appendChild(pre);
+    }
+    box.appendChild(TM.parts.fileView(sh, {prefix: 'f_', keyText: kind + '_' + key, open: function (p) {
+      return !part || p === part; }}));
+    main.appendChild(box);
+    var target = part ? box.querySelector('[data-part="' + part.replace(/"/g, '') + '"]') : null;
+    if (part && !target) {
+      main.appendChild(TM.p({class: 'absent', dataset: {absent: part}}, '0 of 0 rows: part ' + part + ' is not in ' +
+        rel + ' (its stage did not run, or the part is in another key\u2019s file of this kind)'));
+    } else if (target && target.scrollIntoView) target.scrollIntoView();
+    TM.ready('file');
+  }
+  function read() {
+    return (named ? namedFile(kind, key) : TM.load.file(kind, key)).then(draw, function (e) {
+      main.appendChild(TM.dataError(e, rel));
+      TM.ready('file:error');
+    });
+  }
+  // a file whose source is above the page cache is read on request (its size printed first)
+  if (kind === 't' || kind === 'xv' || kind === 'xs') {
+    return TM.filesMeta().then(function (f) {
+      var t = f.t.files, src = null;
+      for (var i = 0; i < t.n; i++) if (t.c.kind.get(i) === kind && t.c.part.get(i) === key) src = i;
+      var b = src === null ? 0 : t.c.bytes.get(src);
+      if (b > TM.load.CACHE_MB * 1048576) {
+        var btn = TM.h('button', {type: 'button', class: 'dl', dataset: {act: 'read-file'}, onclick: function () {
+          btn.disabled = true; read(); }}, 'read this file (its source ' + t.c.path.get(src) + ' is ',
+          TM.h('span', {class: 'tm-runfact'}, TM.fmt.bytes(b)), ', above the page cache of ' + TM.load.CACHE_MB +
+          ' MiB)');
+        main.appendChild(btn);
+        TM.ready('file:ask');
+        return null;
+      }
+      return read();
+    }, read);
+  }
+  return read();
+};
+
+// ----------------------------------------------------------------------------- gene list (validation/sets)
+// #/list/<vlist>: one gene list of validation/sets (published lists; with --with-suite-lists also the suite lists,
+// headed suite_list:<source>, class tm-suite: R2, LOOKUPS-EXPLORER-210) with its members (xref/effects/list_members
+// rows of its list_id) and the member cosines computed in this page; #/list/cols/<a-b,c,...> the same cosines of any
+// set of tokens. Member cosines (LOOKUPS-EXPLORER-211): cos = dot(u_a, u_b) / (|u_a| |u_b|) of embed/gene_unit (the
+// x file of each member), for every pair of members with a vector, by blocks of members; per member the mean and the
+// max over the other members and their n; no n x n matrix is kept.
+TM.memberCosines = function (cols, el, ready) {
+  var n = cols.length, K = 0, U = null, ok = new Uint8Array(n), keyIx = {};
+  cols.forEach(function (c, i) { keyIx[c] = i; });
+  var btn = TM.h('button', {type: 'button', class: 'dl', dataset: {act: 'member-cos'}, onclick: function () {
+    btn.disabled = true;
+    var prog = TM.p({class: 'small'}, '');
+    el.appendChild(prog);
+    TM.load.batch('x', cols, function (x, c) {
+      var u = x.a['embed.gene_unit'];
+      if (!u) return;
+      if (!U) { K = u.v.length; U = new Float64Array(n * K); }
+      var i = keyIx[c], bad = false;
+      for (var k = 0; k < K; k++) { U[i * K + k] = u.v[k]; if (isNaN(u.v[k])) bad = true; }
+      ok[i] = bad ? 0 : 1;
+    }, function (d, m, fl) { prog.textContent = d + ' of ' + m + ' token files read (' + fl + ' failed)'; })
+      .then(function (res) {
+        TM.append(el, TM.batchFailures(res, 'token files'));
+        var t0 = TM.now(), mean = new Float64Array(n).fill(NaN), max = new Float64Array(n).fill(NaN),
+          cnt = new Int32Array(n), sum = new Float64Array(n), norm = new Float64Array(n), all = [0, 0], B = 64;
+        for (var i = 0; i < n; i++) {
+          var q = 0;
+          for (var k = 0; k < K; k++) q += U[i * K + k] * U[i * K + k];
+          norm[i] = Math.sqrt(q);
+        }
+        for (var a0 = 0; a0 < n; a0 += B) {           // blocks of B members against every later member
+          for (var b0 = a0; b0 < n; b0 += B) {
+            for (var a = a0; a < Math.min(n, a0 + B); a++) {
+              if (!ok[a]) continue;
+              for (var b = Math.max(b0, a + 1); b < Math.min(n, b0 + B); b++) {
+                if (!ok[b]) continue;
+                var dot = 0;
+                for (var j = 0; j < K; j++) dot += U[a * K + j] * U[b * K + j];
+                var cs = dot / (norm[a] * norm[b]);
+                sum[a] += cs; sum[b] += cs; cnt[a]++; cnt[b]++;
+                if (!(max[a] >= cs)) max[a] = cs;
+                if (!(max[b] >= cs)) max[b] = cs;
+                all[0] += cs; all[1]++;
+              }
+            }
           }
         }
-      }
-      return web(TM.ids.dg(dg)).then(function (sh) {
-        var e = sh.t.edges, rows = TM.rowsWhere(e, function (i) { return e.c._cmp.get(i) === cmp; });
-        main.appendChild(TM.dirTable(e, rows, 'arrows', 'Its arrows (' + rows.length + ')', by,
-          'group_' + gid.replace(/[^A-Za-z0-9]+/g, '_')).el);
-        TM.ready('group');
-      }, function (e) { main.appendChild(errLoad('The direction file ' + TM.ids.dg(dg) + '.js',
-          e)); TM.ready('group'); });
-    }, function (e) {
-      TM.clear(main);
-      main.appendChild(errLoad('groups.js', e));
-      TM.ready('group');
-    });
-    function missing() {
-      TM.route.go(TM.href.search(gid), true,
-        'No direction group "' + gid + '" in this run; here is the search for it.');
-    }
-  };
-
-  // ------------------------------------------------------------------- Pair
-  var PAIR_MIN_N = 5, PAIR_Z = 2;               // as query.py: per-line r needs 5 shared drug-doses; "moves": |z| >= 2
-  function pearson(xs, ys) {
-    var n = xs.length, sx = 0, sy = 0, i;
-    if (n < 2) return NaN;
-    for (i = 0; i < n; i++) { sx += xs[i]; sy += ys[i]; }
-    var mx = sx / n, my = sy / n, vx = 0, vy = 0, c = 0;
-    for (i = 0; i < n; i++) { var a = xs[i] - mx, b = ys[i] - my; vx += a * a; vy += b * b; c += a * b; }
-    return vx > 0 && vy > 0 ? c / Math.sqrt(vx * vy) : NaN;
+        for (i = 0; i < n; i++) if (cnt[i]) mean[i] = sum[i] / cnt[i];
+        TM.time('member_cosines', TM.now() - t0);
+        el.appendChild(TM.p({class: 'small', dataset: {pairs: all[1], meanCos: all[1] ? all[0] / all[1] : ''}},
+          'Mean cosine over the ' + TM.fmt.int(all[1]) + ' pairs of members with a vector (computed in this page): ' +
+          (all[1] ? TM.fmt.num(all[0] / all[1], 'f64') : '(no pair)') + '; members with a vector: ' +
+          TM.fmt.int(ok.reduce(function (x, y) { return x + y; }, 0)) + ' of ' + TM.fmt.int(n) + '.'));
+        el.appendChild(TM.table({key: 'mcos', n: n, csv: 'member_cosines', sort: [['mean', 'desc']], cols: [
+          {key: 'col', label: 'col', type: 'int', get: function (r) { return cols[r]; },
+            show: function (r) { return TM.parts.link('gene', cols[r]); }},
+          {key: 'mean', label: 'mean cos to the other members', type: 'f64', cls: 'num', computed: true,
+            get: function (r) { return mean[r]; }, doc: 'mean of cos(u_member, u_other) over the other members with ' +
+            'a vector (embed/gene_unit; computed in this page)'},
+          {key: 'max', label: 'max cos to the other members', type: 'f64', cls: 'num', computed: true,
+            get: function (r) { return max[r]; }},
+          {key: 'n', label: 'n', type: 'int', cls: 'num', computed: true, get: function (r) { return cnt[r]; },
+            doc: 'other members with a vector'}]}).el);
+        U = null;
+        TM.ready(ready + ':done');
+      });
+  }}, 'compute the member cosines: reads ' + TM.fmt.int(n) + ' token files (x/; embed/gene_unit), keeps ' + n +
+    ' vectors and no n x n matrix');
+  el.appendChild(btn);
+};
+function parseCols(spec) {
+  var out = [], seen = {};
+  String(spec || '').split(',').forEach(function (part) {
+    var m = /^(\d+)-(\d+)$/.exec(part.trim()), lo, hi;
+    if (m) { lo = +m[1]; hi = +m[2]; } else if (/^\d+$/.test(part.trim())) { lo = hi = +part.trim(); } else return;
+    for (var c = lo; c <= hi && c < TM.data.G; c++) if (!seen[c]) { seen[c] = 1; out.push(c); }
+  });
+  return out;
+}
+TM.pages.list = function (ctx) {
+  var main = ctx.main, seg = ctx.segs[1] || '';
+  if (seg === 'cols') {
+    var cs = parseCols(ctx.segs[2]);
+    main.appendChild(TM.h('h1', null, 'Tokens ' + (ctx.segs[2] || '')));
+    main.appendChild(TM.p(TM.fmt.int(cs.length) + ' tokens (keys given in the address: #/list/cols/<a-b,c,...>).'));
+    if (cs.length) TM.memberCosines(cs, main, 'list');
+    TM.ready('list');
+    return null;
   }
-  function ranks(v) {                            // average ranks of ties (as scipy.stats.rankdata)
-    var ix = Array.from(v.keys()).sort(function (a, b) { return v[a] - v[b]; }), r = new Float64Array(v.length);
-    for (var i = 0; i < ix.length;) {
-      var j = i;
-      while (j + 1 < ix.length && v[ix[j + 1]] === v[ix[i]]) j++;
-      for (var k = i; k <= j; k++) r[ix[k]] = (i + j) / 2 + 1;
-      i = j + 1;
-    }
-    return r;
-  }
-  TM.pages.pair = function (ctx) {
-    var main = ctx.main, d = D(), A = TM.search.resolveGene(ctx.segs[1] || ''), B = TM.search.resolveGene(ctx.segs[2] ||
-      '');
-    if (!A || !B) {
-      main.appendChild(TM.h('h1', null, 'Pair: ' + (ctx.segs[1] || '?') + ' and ' + (ctx.segs[2] || '?')));
-      main.appendChild(TM.errorBox({title: 'Both genes must be measured genes',
-        message: (A ? '' : '"' + ctx.segs[1] + '" is not one. ') + (B ? '' : '"' + ctx.segs[2] + '" is not one.')}));
-      if (!A) main.appendChild(TM.p(TM.a(TM.href.search(ctx.segs[1] || ''), 'Search for ' + ctx.segs[1])));
-      if (!B) main.appendChild(TM.p(TM.a(TM.href.search(ctx.segs[2] || ''), 'Search for ' + ctx.segs[2])));
-      TM.ready('pair');
-      return;
-    }
-    main.appendChild(TM.p({class: 'muted'}, 'Loading both genes\u2026'));
-    return Promise.all([TM.gene.load(A.e.col), TM.gene.load(B.e.col)]).then(function (gg) {
+  var v = TM.keyOf(seg, '');
+  if (v === null) v = TM.keyOf(seg, 'vlist');
+  return Promise.all([TM.load.file('xv', 'validation.sets'), TM.load.file('xv', 'xref.effects.list_members')])
+    .then(function (r) {
       if (!ctx.live()) return;
-      TM.clear(main);
-      var a = gg[0], b = gg[1];
-      main.appendChild(TM.h('div', {class: 'ghead', dataset: {pair: a.label + '|' + b.label}},
-        TM.h('h1', null, a.symbol + ' and ' + b.symbol), TM.h('span', {class: 'sym-sub'}, 'two genes compared: how ' +
-          'they relate in the vector space, their pooled profiles over every drug-dose, their agreement inside each ' +
-          'line, and the probable-direction arrows between them'),
-        TM.h('div', {class: 'extlinks'}, TM.a(TM.href.gene(a.label), a.symbol + ' \u203a'),
-          TM.a(TM.href.gene(b.label), b.symbol + ' \u203a'), TM.a(TM.href.pair(b.label, a.label), 'swap'))));
-      var s1 = TM.section('How they relate in the vector space');
-      main.appendChild(s1);
-      var p1 = pairRelation(s1, a, b);
-      var s2 = TM.section('Pooled profiles over every drug-dose');
-      main.appendChild(s2);
-      pairPooled(s2, a, b);
-      var s3 = TM.section('Agreement inside each cell line');
-      main.appendChild(s3);
-      var p3 = pairLines(s3, a, b);
-      var s4 = TM.section('Probable-direction arrows between them');
-      main.appendChild(s4);
-      var p4 = pairDirection(s4, a, b);
-      return Promise.all([p1, p3, p4]).then(function () { TM.ready('pair'); });
-    });
-  };
-  function pairRelation(sec, a, b) {
-    var d = D(), docs = TM.gene.REL_DOCS, any = false;
-    [[a, b], [b, a]].forEach(function (p) {
-      var rel = p[0].t.rel, r = TM.rowsWhere(rel, function (i) { return rel.c.col_b.get(i) === p[1].col; })[0];
-      if (r !== undefined) {
-        any = true;
-        sec.appendChild(TM.h('h3', null, p[1].symbol + ' in ' + p[0].symbol + '\u2019s stored partners (rank ' +
-          rel.c.rank.get(r) + ' of ' + rel.n + ')'));
-        sec.appendChild(TM.recordOf(rel, r, docs));
-      } else if (p[0].missing.rel) {
-        sec.appendChild(TM.dataError(p[0].missing.rel, 'The stored partners of ' + p[0].symbol));
-      } else {
-        sec.appendChild(TM.p(p[1].symbol + ' is not among ' + p[0].symbol + '\u2019s ' + rel.n + ' stored partners.'));
-      }
-    });
-    var str = a.t.string, sr = TM.rowsWhere(str, function (i) {
-      return (str.c.col_a.get(i) === b.col || str.c.col_b.get(i) === b.col);
-    });
-    sec.appendChild(TM.p('STRING: ' + (sr.length ? 'combined score ' + str.c.score.get(sr[0]) : 'no STRING link of ' +
-      'score 400 or more in this run') + '.'));
-    if (any || !a.egene.included || !b.egene.included) {
-      if (!a.egene.included || !b.egene.included) {
-        sec.appendChild(TM.p((a.egene.included ? b.symbol : a.symbol) + ' is not in the vector space, so the two ' +
-          'have no cosine. Their pooled profiles and per-line agreement are below.'));
-      }
-      return Promise.resolve();
-    }
-    return TM.gene.loadSpace().then(function (sp) {
-      var res = TM.gene.corrCompute(sp, a.col), k = sp.pos[b.col];
-      if (!res || k < 0) return;
-      sec.appendChild(TM.h('h3', null, 'Computed here (they are not each other\u2019s stored partners)'));
-      sec.appendChild(TM.record([['cos (computed)', TM.csv.num(res.cos[k]), docs.cos],
-        ['|cos| rank among ' + a.symbol + '\u2019s ' + TM.fmt.int(res.N - 1) + ' others', TM.fmt.int(res.rank[k])],
-        ['z_gene (computed)', TM.csv.num(res.z[k]), docs.z_gene],
-        ['cos half 1 (computed)', res.h1 ? TM.csv.num(res.h1[k]) : '', docs.cos_half1],
-        ['cos half 2 (computed)', res.h2 ? TM.csv.num(res.h2[k]) : '', docs.cos_half2],
-        ['fdr (computed)', TM.csv.num(res.fdr[k]), docs.fdr],
-        ['evidence (computed)', ['both halves', 'one half', 'not reproduced'][res.ev[k]], docs.evidence]]));
-    }, function (e) { sec.appendChild(errLoad('The vector space', e)); });
-  }
-  function artAt(G, k) { return TM.data.flag.clean[G.flag[k]] !== 1; }
-  function activeDD() {
-    var d = D(), e = d.core.t.edd, act = new Uint8Array(d.D);
-    for (var i = 0; e && i < e.n; i++) if (e.c.active_context.get(i)) act[e.c.dd.get(i)] = 1;
-    return act;
-  }
-  function pairPooled(sec, a, b) {
-    var d = D(), n = d.D, act = activeDD(), xa = [], ya = [], xs = [], ys = [], i;
-    for (i = 0; i < n; i++) {
-      if (isNaN(a.lfc[i]) || isNaN(b.lfc[i])) continue;
-      xs.push(a.lfc[i]); ys.push(b.lfc[i]);
-      if (act[i]) { xa.push(a.lfc[i]); ya.push(b.lfc[i]); }
-    }
-    var nAct = 0;
-    for (i = 0; i < n; i++) nAct += act[i];
-    var rA = xa.length >= PAIR_MIN_N ? pearson(xa, ya) : NaN, sA = xa.length >= PAIR_MIN_N ? pearson(ranks(xa),
-      ranks(ya)) : NaN;
-    var rAll = pearson(xs, ys), sAll = pearson(ranks(xs), ranks(ys));
-    sec.appendChild(TM.record([
-      ['Pearson r, active trustworthy drug-doses', isNaN(rA) ? '' : TM.csv.num(rA), 'over the ' + xa.length + ' of ' +
-        nAct + ' active, trustworthy drug-doses (embed active_context) where both have a value (computed)',
-        'fewer than ' + PAIR_MIN_N + ' such drug-doses, or no spread'],
-      ['Spearman r, active trustworthy drug-doses', isNaN(sA) ? '' : TM.csv.num(sA),
-        'rank correlation, same drug-doses',
-        'fewer than ' + PAIR_MIN_N + ' such drug-doses, or no spread'],
-      ['Pearson r, every drug-dose', isNaN(rAll) ? '' : TM.csv.num(rAll),
-        'over the ' + xs.length + ' drug-doses where ' +
-        'both have a value (computed)'],
-      ['Spearman r, every drug-dose', isNaN(sAll) ? '' : TM.csv.num(sAll), 'rank correlation, same drug-doses']]));
-    var flagged = function (k) { return artAt(a, k) || artAt(b, k); };
-    sec.appendChild(TM.note('Each dot is a drug-dose: x = ' + a.symbol + '\u2019s pooled log2 fold change, y = ' +
-      b.symbol + '\u2019s. Red rings: an artifact flag for one or both genes. Dark dots: active, trustworthy ' +
-      'drug-doses.'));
-    var hl = new Set();
-    for (i = 0; i < n; i++) if (act[i]) hl.add(i);
-    sec.appendChild(TM.plot.scatter({x: a.lfc, y: b.lfc, xlab: a.symbol + ' log2 FC', ylab: b.symbol + ' log2 FC',
-      flag: flagged, hl: hl, kind: 'f32', label: function (k) { return d.dd.label[k]; }}));
-    var cols = [
-      {key: 'dd', label: 'Drug-dose', type: 'str', get: function (k) { return d.dd.label[k]; },
-        show: function (k) { return TM.ddLink(k); }},
-      {key: 'prod', label: 'z \u00d7 z', type: 'f64', cls: 'num', computed: true,
-        get: function (k) { return a.z[k] * b.z[k]; }, doc: 'the product of the two z: high = both move the same way',
-        missing: function (k) {
-          return [a, b].filter(function (G) { return isNaN(G.z[k]); }).map(function (G) {
-            return G.symbol + ': ' + TM.pooled.why(k, G.col, G.lfc[k], isNaN(G.lfc[k]) ? 'lfc' : 'z');
-          }).join('; ');
-        }}];
-    [a, b].forEach(function (G, j) {
-      var s = G.symbol, kk = j ? 'b' : 'a';
-      cols.push({key: 'lfc_' + kk, label: s + ' log2 FC', type: 'f32', cls: 'num',
-          get: function (k) { return G.lfc[k]; },
-          missing: function (k) { return TM.pooled.why(k, G.col, G.lfc[k], 'lfc'); }},
-        {key: 'z_' + kk, label: s + ' z', type: 'f32', cls: 'num', get: function (k) { return G.z[k]; },
-          missing: function (k) { return TM.pooled.why(k, G.col, G.lfc[k], 'z'); }},
-        {key: 'flags_' + kk, label: s + ' flags', type: 'str', long: true,
-          get: function (k) { return d.flag.s[G.flag[k]]; },
-          show: function (k) { return TM.flagNode(G.flag[k]); }});
-    });
-    cols.push({key: 'active', label: 'active, trustworthy', type: 'bool', get: function (k) { return act[k] === 1; }});
-    var both = function (k) { return Math.abs(a.z[k]) >= PAIR_Z && Math.abs(b.z[k]) >= PAIR_Z; };
-    var nEmpty = 0;
-    for (i = 0; i < n; i++) if (isNaN(a.lfc[i]) || isNaN(b.lfc[i])) nEmpty++;
-    if (nEmpty) {
-      sec.appendChild(TM.note(TM.fmt.plural(nEmpty, 'drug-dose') + ' of ' + TM.fmt.int(n) + ' have no pooled value ' +
-        'for one or both genes; they are left out of the r values above and stay in the table below with the reason ' +
-        'in each empty cell.'));
-    }
-    var ptb = TM.table({key: 'dd', n: n, id: 'pair-dd', csv: a.label + '_' + b.label + '_drugdoses', cols: cols,
-      title: 'Every drug-dose (' + TM.fmt.int(n) + ')', sort: [['prod', 'desc']],
-      filters: [{key: 'both', label: 'moves both (|z| \u2265 ' + PAIR_Z + ' for each)', test: both},
-        {key: 'same', label: 'both, same direction', test: function (k) { return both(k) && a.z[k] * b.z[k] > 0; }},
-        {key: 'opp', label: 'both, opposite directions', test: function (k) { return both(k) &&
-            a.z[k] * b.z[k] < 0; }}],
-      rowClass: function (k) { return flagged(k) ? 'art-row' : null; }});
-    sec.appendChild(ptb.el);
-    if (nEmpty) TM.pooled.load(true).then(ptb.refresh);
-  }
-  function pairLines(sec, a, b) {
-    var d = D(), L = d.L, n = d.D, act = activeDD();
-    sec.appendChild(TM.p('Pearson r of the two genes\u2019 per-line log2 fold changes in each line, over the active, ' +
-      'trustworthy drug-doses where both have a value (at least ' + PAIR_MIN_N +
-          ', as the look-up "pair"). From both ' +
-      'genes\u2019 per-line files (data volume).'));
-    var st = TM.h('div', {class: 'muted'}, 'Loading ' + TM.ids.x(a.col) + '.js and ' + TM.ids.x(b.col) + '.js\u2026');
-    sec.appendChild(st);
-    return Promise.all([TM.gene.xdata(a), TM.gene.xdata(b)]).then(function (xx) {
-      TM.clear(st);
-      var LA = xx[0].a.lfc.v, LB = xx[1].a.lfc.v, r = new Float64Array(L).fill(NaN), cnt = new Int32Array(L);
-      for (var l = 0; l < L; l++) {
-        var xs = [], ys = [];
-        for (var k = 0; k < n; k++) {
-          if (!act[k]) continue;
-          var u = LA[k * L + l], v = LB[k * L + l];
-          if (!isNaN(u) && !isNaN(v)) { xs.push(u); ys.push(v); }
-        }
-        cnt[l] = xs.length;
-        if (xs.length >= PAIR_MIN_N) r[l] = pearson(xs, ys);
-      }
-      var fin = Array.from(r).filter(function (v2) { return !isNaN(v2); }).sort(function (p, q) { return p - q; });
-      var med = fin.length ? (fin.length % 2 ? fin[(fin.length - 1) / 2] : (fin[fin.length / 2 - 1] +
-        fin[fin.length / 2]) / 2) : NaN;
-      sec.appendChild(TM.h('p', {class: 'answer'}, fin.length ? 'Median r ' + TM.csv.num(med) + ' over ' + fin.length +
-        ' lines; r \u2265 0.3 in ' + fin.filter(function (v2) { return v2 >= 0.3; }).length +
-            ', r \u2264 \u22120.3 in ' +
-        fin.filter(function (v2) { return v2 <= -0.3; }).length + '.' : 'No line has both genes measured in ' +
-        PAIR_MIN_N + ' or more active drug-doses.'));
-      sec.appendChild(TM.table({key: 'lines', n: L, id: 'pair-lines', csv: a.label + '_' + b.label + '_lines',
-        sort: [['r', 'desc']], cols: [
-          {key: 'line', label: 'Line', type: 'str', get: function (l2) { return d.line.name[l2]; },
-            show: function (l2) { return TM.lineLink(l2); }},
-          {key: 'organ', label: 'Organ', type: 'str', get: function (l2) { return d.line.organ[l2]; }},
-          {key: 'r', label: 'r', type: 'f64', cls: 'num', computed: true, get: function (l2) { return r[l2]; },
-            missing: function (l2) { return cnt[l2] < PAIR_MIN_N ? 'only ' + cnt[l2] + ' active drug-doses with both ' +
-              'values (fewer than ' + PAIR_MIN_N + '; a gene not expressed in the line?)' : 'no spread'; }},
-          {key: 'n', label: 'drug-doses', type: 'int', cls: 'num', get: function (l2) { return cnt[l2]; },
-            doc: 'active, trustworthy drug-doses where both genes have a per-line value'},
-          {key: 'in_a', label: a.symbol + ' in this line', type: 'str', csv: false, get: function () { return 'open'; },
-            show: function (l2) { return TM.a(TM.href.gene(a.label, null, 'line', d.line.name[l2]), a.symbol); }},
-          {key: 'in_b', label: b.symbol + ' in this line', type: 'str', csv: false, get: function () { return 'open'; },
-            show: function (l2) { return TM.a(TM.href.gene(b.label, null, 'line', d.line.name[l2]),
-                b.symbol); }}]}).el);
-    }, function (e) {
-      TM.clear(st);
-      sec.appendChild(TM.dataError(e, 'The per-line values of the two genes', 'everything else on this page.'));
-    });
-  }
-  function pairDirection(sec, a, b) {
-    var dir = a.t.dir, rows = TM.rowsWhere(dir, function (i) {
-      var s = dir.c.source_col.get(i), t = dir.c.target_col.get(i);
-      return (s === a.col && t === b.col) || (s === b.col && t === a.col);
-    });
-    return TM.dirGroupHrefs().then(function (by) {
-      sec.appendChild(TM.dirTable(dir, rows, 'dir', 'Arrows between ' + a.symbol + ' and ' + b.symbol + ' (' +
-        rows.length + ')', by, a.label + '_' + b.label).el);
-    });
-  }
-
-  // ------------------------------------------------------------------- Set
-  TM.pages.set = function (ctx) {
-    var main = ctx.main, d = D(), src = ctx.segs[1] || '', name = ctx.segs.slice(2).join('/');
-    main.appendChild(TM.h('h1', null, 'Gene set ' + name + ' (' + src + ')'));
-    return Promise.all([web('sets'), web('val').catch(function () { return null; })]).then(function (r) {
-      if (!ctx.live()) return;
-      var t = r[0].t.sets, val = r[1];
-      var rows = TM.rowsWhere(t, function (i) { return t.c.source.get(i) === src && t.c.set.get(i) === name; });
-      var cs = val && val.t.control_sets, er = val && val.t.module_enrichment;
-      var crows = cs ?
-          TM.rowsWhere(cs, function (i) { return cs.c.source.get(i) === src && cs.c.set.get(i) === name; }) :
-        [];
-      var erows = er ?
-          TM.rowsWhere(er, function (i) { return er.c.source.get(i) === src && er.c.set.get(i) === name; }) :
-        [];
-      if (!rows.length && !crows.length && !erows.length) {
-        main.appendChild(TM.errorBox({title: 'No gene set "' + name + '" from "' + src + '" in this run',
-          message: 'reference/gene_sets, validation/control_sets and validation/module_enrichment do not name it.',
-          get: TM.a(TM.href.search(name), 'search for "' + name + '"')}));
-        TM.ready('set');
+      var st = r[0].t['validation.sets'], lm = r[1].t['xref.effects.list_members'], row = null;
+      for (var i = 0; st && i < st.n; i++) if (st.c.vlist.get(i) === v) row = i;
+      if (row === null) {
+        main.appendChild(TM.h('h1', null, 'Gene lists'));
+        main.appendChild(TM.p('No list ' + seg + ' in validation/sets. The lists of this run:'));
+        main.appendChild(TM.h('ul', null, st ? Array.from({length: st.n}, function (x, j) {
+          return TM.h('li', null, TM.a(TM.href.list(st.c.vlist.get(j)), st.c.list_name.get(j)), ' (' +
+            st.c.source.get(j) + ')'); }) : []));
+        TM.ready('list:candidates');
         return;
       }
-      crows.forEach(function (i) {
-        var s = TM.section('Control set (validation/control_sets): do its genes sit together in the vector space?');
-        s.appendChild(TM.recordOf(cs, i, null,
-            {top_module: function (v) { return v >= 0 ? TM.href.module(v) : null; }}));
-        main.appendChild(s);
+      var src = st.c.source.get(row), suite = /^suite_list:/.test(src), id = +st.c.list_id.get(row);
+      var box = TM.h('div', {class: 'tm-xref' + (suite ? ' tm-suite' : '')});
+      box.appendChild(TM.h('h1', null, (suite ? src + ' ' : 'Cross-reference: ') + st.c.list_name.get(row) +
+        ' (vlist ' + v + ')'));
+      box.appendChild(TM.parts.record(r[0], 'validation.sets', row));
+      var mrows = lm ? (TM.parts.keyRows(lm, 'list_id', id) || []) : [], cols = [], seen = {};
+      mrows.forEach(function (j) {
+        (lm.c.cols.get(j) || []).forEach(function (c) { if (!seen[c]) { seen[c] = 1; cols.push(c); } });
       });
-      var sub = TM.subTable(t, rows);
-      var ms = TM.section('Members in this run (' + sub.n + ')');
-      main.appendChild(ms);
-      if (!sub.n) ms.appendChild(TM.p('reference/gene_sets holds no members for this set in this run (the control ' +
-        'sets are defined in the validation code; their counts are above).'));
-      var p = sub.n ? membersTable(ms, sub, name) : Promise.resolve();
-      if (erows.length) {
-        var es = TM.subTable(er, erows);
-        main.appendChild(TM.table({key: 'enr', n: es.n, id: 'set-enr', csv: 'set_' + name + '_enrichment',
-          title: 'Module enrichment rows naming this set (' + es.n + ')', cols: TM.tableCols(es,
-            docsOf('validation/module_enrichment.csv'), {links: {
-            module: function (v) { return TM.href.module(v); }}})}).el);
-      }
-      return p.then(function () { TM.ready('set'); });
-    }, function (e) { main.appendChild(errLoad('sets.js', e)); TM.ready('set'); });
-  };
-  function membersTable(sec, sub, name) {
-    var d = D();
-    return TM.gene.loadSpace().then(function (sp) { return sp; }, function () { return null; }).then(function (sp) {
-      var cols = sub.c.col, n = sub.n, mean = new Float64Array(n).fill(NaN), mx = new Float64Array(n).fill(NaN);
-      var inSpace = 0;
-      if (sp) {
-        var U = sp.u.a.unit.v, K = sp.K, all = sp.u.meta.rows === 'all';
-        var pos = Array.from({length: n}, function (_, i) { var c = cols.get(i),
-            r = sp.pos[c]; return r >= 0 ? (all ? c : r) :
-          -1; });
-        pos.forEach(function (r) { if (r >= 0) inSpace++; });
-        for (var i = 0; i < n; i++) {
-          if (pos[i] < 0) continue;
-          var s = 0, c = 0, m = -Infinity;
-          for (var j = 0; j < n; j++) {
-            if (j === i || pos[j] < 0) continue;
-            var t = 0;
-            for (var q = 0; q < K; q++) t += U[pos[i] * K + q] * U[pos[j] * K + q];
-            s += t; c++; if (t > m) m = t;
-          }
-          if (c) { mean[i] = s / c; mx[i] = m; }
-        }
-      }
-      sec.appendChild(TM.note(sp ? inSpace + ' of the ' + n + ' members are in the vector space; for each, the mean ' +
-        'and the largest cosine with the other members in the space (computed).' : 'The vector space could not be ' +
-        'loaded: no cosines.'));
-      var base = TM.tableCols(sub, docsOf('reference/gene_sets.parquet'),
-        {links: {symbol: function (v, i) { return TM.href.gene(d.labelOf[cols.get(i)] ||
-        v); }}});
-      base.push({key: 'mean_cos', label: 'mean cos to the others', type: 'f64', cls: 'num', computed: true,
-        get: function (i) { return mean[i]; }, missing: function () { return 'not in the vector space'; }},
-      {key: 'max_cos', label: 'largest cos to another', type: 'f64', cls: 'num', computed: true,
-        get: function (i) { return mx[i]; }, missing: function () { return 'not in the vector space'; }});
-      sec.appendChild(TM.table({key: '', n: n, id: 'set-members', csv: 'set_' + name + '_members', cols: base,
-        sort: [['mean_cos', 'desc']]}).el);
+      box.appendChild(TM.h('h2', null, 'Members (xref/effects/list_members rows of list_id ' + id + ': ' +
+        TM.fmt.int(mrows.length) + ' listed symbols, ' + TM.fmt.int(cols.length) + ' tokens)'));
+      if (lm) box.appendChild(TM.parts.tableView(r[1], 'xref.effects.list_members', mrows, {key: 'lmem'}).el);
+      box.appendChild(TM.h('h2', null, 'Member cosines (computed in this page)'));
+      main.appendChild(box);
+      if (cols.length) TM.memberCosines(cols, box, 'list');
+      TM.ready('list');
+    }, function (e) { main.appendChild(TM.dataError(e, 'validation/sets or xref/effects/list_members')); TM.ready(
+      'list:error'); });
+};
+
+// ----------------------------------------------------------------------------- What is where
+TM.pages.files = function (ctx) {
+  var main = ctx.main;
+  main.appendChild(TM.h('h1', null, 'What is where'));
+  main.appendChild(TM.p('Every file of the run\u2019s source stages (d/files.js): the explorer file kind and part ' +
+    'that show it (column "data file": the file with every part), or why it is listed only (the one accepted ' +
+    'reason: its size above data_volume_max_mb), with its bytes and row counts. The page files of d/: ',
+    ['core', 'flags', 'keys', 'docs', 'embed', 'fdr', 'files'].map(function (n, j) {
+      return [j ? ', ' : '', TM.a('#/file/meta/' + n, 'd/' + n + '.js')]; }), '.'));
+  return TM.filesMeta().then(function (f) {
+    var t = f.t.files, base = TM.parts.cols(t, TM.parts.src(f, 'files'), null, {runFact: ['bytes', 'real_bytes'],
+      flagCols: ['flag_rows']});
+    var open = {key: 'open', label: 'data file', type: 'str', computed: true, csv: false,
+      doc: 'the data file of the explorer that holds the part (the first file of a keyed kind; #/file)',
+      get: function (i) { return TM.fileHref(t.c.kind.get(i), t.c.part.get(i)) || ''; },
+      show: function (i) {
+        var h = TM.fileHref(t.c.kind.get(i), t.c.part.get(i));
+        return h ? TM.a(h, 'open', {dataset: {open: t.c.part.get(i)}}) : '';
+      }};
+    main.appendChild(TM.table({key: 'files', n: t.n, cols: base.concat([open]), csv: 'files'}).el);
+    main.appendChild(TM.h('h2', null, 'Volumes (d/volumes.js)'));
+    var vols = TM.load.rec.volumes || [];
+    main.appendChild(TM.h('ul', null, vols.map(function (v) {
+      return TM.h('li', null, v.name + ': ' + TM.fmt.int(v.files) + ' files, ', TM.h('span', {class: 'tm-runfact'},
+        TM.fmt.bytes(v.bytes)), ', paths ' + v.first + ' to ' + v.last + '; sources: ',
+      TM.load.sources(v.name).map(function (s, j) {
+        return [j ? ' | ' : '', TM.a(s.base + 'MANIFEST.tsv', s.label)]; }));
+    })));
+    TM.ready('files');
+  }, function (e) { main.appendChild(TM.dataError(e, 'd/files.js')); TM.ready('files:error'); });
+};
+
+// ----------------------------------------------------------------------------- About
+TM.pages.about = function (ctx) {
+  var main = ctx.main, D = TM.data, m = D.meta, tab = ctx.segs[1] || 'run';
+  var TABS = [['run', 'Run'], ['counts', 'Rows and caps'], ['flags', 'Flags'], ['validation', 'Validation']];
+  main.appendChild(TM.h('h1', null, 'About this run'));
+  main.appendChild(tabNav(TABS, tab, TM.href.about));
+  if (tab === 'run') {
+    main.appendChild(TM.vehicleLine());
+    var st = m.stages || {}, names = Object.keys(st).sort();
+    main.appendChild(TM.h('h2', null, 'Stages (' + names.length + ')'));
+    main.appendChild(TM.table({key: 'st', n: names.length, rank: false, cols: [
+      {key: 'stage', label: 'stage', type: 'str', get: function (i) { return names[i]; }},
+      {key: 'version', label: 'version', type: 'int', get: function (i) { return st[names[i]].version; }},
+      {key: 'contract', label: 'contract', type: 'str', get: function (i) { return st[names[i]].contract; }},
+      {key: 'options', label: 'options in force', type: 'str', cls: 'tm-option', get: function (i) {
+        return JSON.stringify(st[names[i]].options || {}); },
+        doc: 'the options of the stage stamp (option records: they follow the options given by design)'}]}).el);
+    var prs = [];
+    Object.keys(m.parameters || {}).sort().forEach(function (s) {
+      var p = m.parameters[s];
+      Object.keys(p).sort().forEach(function (k) {
+        if (p[k] && typeof p[k] === 'object' && !Array.isArray(p[k])) {
+          Object.keys(p[k]).sort().forEach(function (k2) { prs.push([s + ' (' + k + ')', k2, p[k][k2]]); });
+        } else prs.push([s, k, p[k]]);
+      });
     });
+    main.appendChild(TM.h('h2', null, 'Parameters of every stage (' + prs.length + ', info.json "parameters")'));
+    main.appendChild(TM.table({key: 'pa', n: prs.length, csv: 'parameters', cols: [
+      {key: 'stage', label: 'stage', type: 'str', get: function (i) { return prs[i][0]; }},
+      {key: 'name', label: 'parameter', type: 'str', get: function (i) { return prs[i][1]; }},
+      {key: 'value', label: 'value', type: 'str', get: function (i) { return JSON.stringify(prs[i][2]); }}]}).el);
+    var lz = m.line_z_threshold;
+    main.appendChild(TM.p('Per-line z cut of tables: ', lz && typeof lz === 'object' ?
+      TM.csv.num(TM.num(lz.value), 'f64') +
+      ' (' + lz.source + ')' : String(lz)));
+    main.appendChild(TM.p('Inputs absent: ' + ((m.inputs_absent || []).length ? m.inputs_absent.join(', ') :
+      'none')));
+    TM.ready('about/run');
+    return null;
   }
-
-  // ------------------------------------------------------------------- Plate
-  TM.pages.plate = function (ctx) {
-    var main = ctx.main, d = D(), p = ctx.segs[1], t = d.core.t.plates;
-    var r = TM.rowsWhere(t, function (i) { return t.c.plate.get(i) === p; })[0];
-    if (r === undefined) {
-      TM.route.go(TM.href.search(p || ''), true, 'No plate "' + p + '" in this run (plates: ' +
-        TM.colValues(t, 'plate').join(', ') + ').');
-      return;
+  if (tab === 'counts') {
+    return TM.filesMeta().then(function (f) {
+      var t = f.t.files, rows = [];
+      for (var i = 0; i < t.n; i++) if (t.c.rows.get(i) >= 0 || t.c.xref_rows.get(i) >= 0) rows.push(i);
+      main.appendChild(TM.p('Every source table with its rows (d/files.js) and the rows the explorer files hold of ' +
+        'it: every stored row is in a part (rows shown of rows in source: all N), except the files listed by size. ' +
+        'The caps the stages applied are below.'));
+      main.appendChild(TM.table({key: 'rc', n: rows.length, csv: 'rows_by_source', cols: [
+        {key: 'path', label: 'source', type: 'str', get: function (k) { return t.c.path.get(rows[k]); }},
+        {key: 'form', label: 'form', type: 'str', get: function (k) { return t.c.form.get(rows[k]); }},
+        {key: 'rows', label: 'rows in source', type: 'int', cls: 'num', get: function (k) {
+          var r = t.c.rows.get(rows[k]); return r >= 0 ? r : t.c.xref_rows.get(rows[k]); }},
+        {key: 'shown', label: 'rows shown', type: 'str', computed: true, get: function (k) {
+          var r = t.c.rows.get(rows[k]), n = r >= 0 ? r : t.c.xref_rows.get(rows[k]);
+          return t.c.form.get(rows[k]) === 'listed' ? '0 of ' + TM.fmt.int(n) + ' (listed: ' +
+            t.c.reason.get(rows[k]) + ')' : TM.kofn(n, n); }}]}).el);
+      main.appendChild(TM.h('h2', null, 'Caps applied by the stages (k of N)'));
+      main.appendChild(TM.p({class: 'small'}, 'Every stored list a stage cuts at a parameter (TM.CAPS: the ' +
+        'parameter, the rows stored of the rows possible and where all of them are); no stage declares its caps ' +
+        'in its records yet (request explorer-app--6), so the list is the one of docs/explorer.md section 5.'));
+      main.appendChild(capsTable(t, D, m));
+      TM.ready('about/counts');
+    }, function (e) { main.appendChild(TM.dataError(e, 'd/files.js')); TM.ready('about/counts'); });
+  }
+  if (tab === 'flags') {
+    var ids = Object.keys(D.flags).sort();
+    main.appendChild(TM.p('The flag registry entries of every id that occurs in this run (d/flags.js), with the ' +
+      'thresholds in effect. A flag marks a value; it never removes, moves or selects a row.'));
+    main.appendChild(TM.h('div', {class: 'tm-flag'}, TM.table({key: 'fl', n: ids.length, csv: 'flags', cols: [
+      {key: 'id', label: 'id', type: 'str', get: function (i) { return ids[i]; }},
+      {key: 'stage', label: 'stage', type: 'str', get: function (i) { return D.flags[ids[i]].stage; }},
+      {key: 'level', label: 'level', type: 'str',
+        get: function (i) { return (D.flags[ids[i]].level || []).join(' x '); }},
+      {key: 'source', label: 'source', type: 'str', get: function (i) { return D.flags[ids[i]].source; }},
+      {key: 'rule', label: 'rule', type: 'str', get: function (i) { return D.flags[ids[i]].rule; }},
+      {key: 'thresholds', label: 'thresholds in effect', type: 'str', get: function (i) {
+        return JSON.stringify(D.flags[ids[i]].thresholds || {}); }},
+      {key: 'template', label: 'template', type: 'str', get: function (i) { return D.flags[ids[i]].template; }}]}).el));
+    TM.ready('about/flags');
+    return null;
+  }
+  // validation tables (xr/v): each with its FileSpec column docs, loaded when opened
+  return TM.filesMeta().then(function (f) {
+    var t = f.t.files, xv = [];
+    for (var i = 0; i < t.n; i++) {
+      var k = t.c.kind.get(i);
+      if (k === 'xv' || k === 'xs') xv.push([t.c.path.get(i), t.c.part.get(i), k]);
     }
-    main.appendChild(TM.h('h1', null, 'Plate ' + p));
-    main.appendChild(TM.p('The 96 wells of the plate: drug, dose and cells of each well, the DMSO wells, the wells ' +
-      'left out and the failed wells. Click a well for its drug-dose.'));
-    var w = d.core.t.wells, fw = d.core.t.failed_wells, at = {};
-    TM.rowsWhere(w,
-      function (i) { return w.c.plate.get(i) === p; }).forEach(function (i) { at[w.c.well.get(i)] = ['w', i]; });
-    if (fw) TM.rowsWhere(fw, function (i) { return fw.c.plate.get(i) === p; }).forEach(function (i) {
-      at[fw.c.well.get(i)] = ['f', i];
+    main.appendChild(TM.h('h2', {class: 'tm-xref'}, 'Cross-reference: validation and reference tables (' + xv.length +
+      ' files, xr/v and, with --with-suite-lists, xr/suite)'));
+    xv.forEach(function (x) {
+      var body = TM.h('div');
+      var d = TM.h('details', {class: 'partbox tm-xref' + (x[2] === 'xs' ? ' tm-suite' : ''), dataset: {src: x[0]}},
+        TM.h('summary', null, (x[2] === 'xs' ? 'suite_list:' + x[1] + ' ' : '') + x[0]), body);
+      d.addEventListener('toggle', function () {
+        if (!d.open || body.dataset.loaded) return;
+        body.dataset.loaded = 1;
+        TM.load.file(x[2], x[1]).then(function (sh) {
+          body.appendChild(TM.parts.fileView(sh, {xref: true, prefix: 'v_', open: function () { return true; }}));
+        }, function (e) { body.appendChild(TM.dataError(e, x[0])); });
+      });
+      main.appendChild(d);
     });
-    main.appendChild(grid96(at));
-    main.appendChild(TM.h('p', {class: 'small'}, TM.h('span', {class: 'pw pw-dmso'}, 'DMSO'), ' control well \u00b7 ',
-      TM.h('span', {class: 'pw pw-out'}, 'left out'), ' well not used in its drug-dose \u00b7 ',
-      TM.h('span', {class: 'pw pw-failed'}, 'failed'), ' too few cells (not in the wells table) \u00b7 ',
-      TM.h('span', {class: 'pw pw-empty'}, 'empty'), ' no sample recorded'));
-    var s1 = TM.section('The plate (tables/plates, every column)');
-    s1.appendChild(TM.recordOf(t, r, docsOf('tables/plates.parquet')));
-    main.appendChild(s1);
-    var sub = TM.subTable(w, TM.rowsWhere(w, function (i) { return w.c.plate.get(i) === p; }));
-    main.appendChild(TM.table({key: '', n: sub.n, id: 'plate-wells', title: 'Wells (' + sub.n + ')',
-      csv: 'plate_' + p + '_wells', cols: TM.tableCols(sub, docsOf('tables/wells.parquet'), {links: {
-        drugdose_row: function (v) { return v >= 0 ? TM.href.dd(v) : null; }, drug: function (v) {
-          return TM.data.drugByName(v) >= 0 ? TM.href.drug(v) : null; }},
-      simple: ['well', 'slot', 'drug', 'dose', 'is_dmso', 'n_cells', 'cells', 'used_in_drugdose', 'cells_log2_vs_plate',
-        'composition_shift_log2', 'position_not_correctable', 'drugdose_row']})}).el);
-    var ps = d.core.t.plate_scale,
-        sp = TM.subTable(ps, TM.rowsWhere(ps, function (i) { return ps.c.plate.get(i) === p; }));
-    main.appendChild(TM.table({key: 'ps', n: sp.n, title: 'Plate factors (atlas plate_scale: ' + sp.n + ' rows)',
-      cols: TM.tableCols(sp, {factor: 'the z divisor of the plate-and-dose group', unreliable_plate: 'the plate is ' +
-        'unreliable'})}).el);
-    if (fw) {
-      var sf = TM.subTable(fw, TM.rowsWhere(fw, function (i) { return fw.c.plate.get(i) === p; }));
-      main.appendChild(TM.table({key: 'fw', n: sf.n, id: 'plate-failed', title: 'Failed wells (' + sf.n + ')',
-        cols: TM.tableCols(sf)}).el);
-    }
-    TM.ready('plate');
-  };
-  function grid96(at) {
-    var d = D(), w = d.core.t.wells, fw = d.core.t.failed_wells, rows = 'ABCDEFGH';
-    var tb = TM.h('table', {class: 'plategrid'});
-    var hr = TM.h('tr', null, TM.h('th'));
-    for (var c = 1; c <= 12; c++) hr.appendChild(TM.h('th', null, String(c)));
-    tb.appendChild(hr);
-    for (var r = 0; r < 8; r++) {
-      var tr = TM.h('tr', null, TM.h('th', null, rows[r]));
-      for (c = 1; c <= 12; c++) {
-        var id = rows[r] + c, x = at[id], td;
-        if (!x) {
-          td = TM.h('td', {class: 'pw-empty', dataset: {well: id}}, TM.h('div', {class: 'wid'}, id), 'empty');
-        } else if (x[0] === 'f') {
-          td = TM.h('td', {class: 'pw-failed', dataset: {well: id, failed: fw.c.sample.get(x[1])}},
-            TM.h('div', {class: 'wid'}, id + ' failed'), TM.h('div', null, fw.c.drug.get(x[1])),
-            TM.h('div', null, TM.csv.num(fw.c.conc.get(x[1])) + ' \u00b5M'), TM.h('div', null,
-              TM.fmt.int(fw.c.n_cells.get(x[1])) + ' cells'), TM.h('div', {class: 'small'}, fw.c.sample.get(x[1])));
-        } else {
-          var i = x[1], k = w.c.drugdose_row.get(i), dm = w.c.is_dmso.get(i), used = w.c.used_in_drugdose.get(i);
-          var cells = w.c.n_cells ? w.c.n_cells.get(i) : null;
-          var inner = [TM.h('div', {class: 'wid'}, id), TM.h('div', null, w.c.drug.get(i)), TM.h('div', null,
-            dm ? 'control' : w.c.dose.get(i) + ' \u00b5M'), TM.h('div', null, TM.fmt.int(cells) + ' cells')];
-          td = TM.h('td', {class: dm ? 'pw-dmso' : !used ? 'pw-out' : null, dataset: {well: id}},
-            k >= 0 ? TM.a(TM.href.dd(k), inner) : inner);
-        }
-        tr.appendChild(td);
-      }
-      tb.appendChild(tr);
-    }
-    return TM.h('div', {class: 'tbl-scroll'}, tb);
+    TM.ready('about/validation');
+  }, function (e) { main.appendChild(TM.dataError(e, 'd/files.js')); TM.ready('about/validation'); });
+};
+
+// The capped lists of the stages: [stage, parameter, source, what is cut, N (from the dims), where all N are]. The
+// stored rows k come from d/files.js; N is the number of rows or items possible.
+TM.CAPS = [
+  ['relations', 'TOP', 'relations/gene_relations.parquet', 'partners per token (col_a), by abs_cos',
+    function (d) { return d.G * (d.G - 1); }, 'not stored (each token page lists its stored partners)'],
+  ['relations', 'FDR_TOP', 'relations/fdr_curve.csv', 'partners per token in half A used by the FDR curve',
+    null, 'not stored'],
+  ['graph', 'K_EDGES', 'graph/edges.parquet', 'edges per node (ties at the cut kept; abs_cos >= MIN_EDGE)',
+    function (d) { return d.G * (d.G - 1) / 2; }, 'not stored'],
+  ['tables', 'TOP_CELLS', 'tables/drug_line_top.parquet', '(drug-dose, line) cells per token and direction',
+    function (d) { return d.G * d.D * d.L; }, 'the token files x (gene tab Lines)'],
+  ['tables', 'TOP_GENES', 'tables/drugdoses.parquet', 'top_up_cols / top_down_cols tokens per drug-dose (k of N ' +
+    'with N = n_genes_up / n_genes_down of the row)', null, 'the drug-dose files p (drug-dose tab Tokens)'],
+  ['graph', 'N_MOD_DRUGS', 'graph/modules.parquet', 'top_dd drug-doses per module', function (d) { return d.D; },
+    'the module files m (module_pooled_z of every drug-dose)'],
+  ['graph', 'N_SPREAD_DD', 'graph/modules.parquet', 'drug-doses by abs module_pooled_z entering module_line_spread',
+    function (d) { return d.D; }, 'the module files m (module_line_z of every drug-dose)'],
+  ['comparisons', 'REF_MAX', 'comparisons/drugdoses.parquet', 'reference members per drug-dose', null,
+    'not stored'],
+  ['embed', 'COMPONENT_TOP_GENES', 'embed/components.parquet', 'tokens in the legacy label lists per component',
+    function (d) { return d.G; }, 'embed/gene_vectors in the token files x'],
+  ['embed', 'COMPONENT_TOP_DD', 'embed/components.parquet', 'drug-doses in the legacy label lists per component',
+    function (d) { return d.D; }, 'embed/dd_vectors in the drug-dose files p'],
+  ['embed', 'COMPONENT_TOP_LINES', 'embed/components.parquet', 'lines in the legacy label list per component',
+    function (d) { return d.L; }, 'embed/line_vectors in the line files l']];
+function capsTable(t, D, m) {
+  var stored = {};
+  for (var j = 0; j < t.n; j++) stored[t.c.path.get(j)] = t.c.rows.get(j);
+  var caps = TM.CAPS;
+  return TM.table({key: 'caps', n: caps.length, csv: 'caps', rank: false, cols: [
+    {key: 'stage', label: 'stage', type: 'str', get: function (i) { return caps[i][0]; }},
+    {key: 'parameter', label: 'parameter', type: 'str', get: function (i) { return caps[i][1]; }},
+    {key: 'value', label: 'value in this run', type: 'str', get: function (i) {
+      var p = (m.parameters || {})[caps[i][0]] || {};
+      return p[caps[i][1]] === undefined ? '(not in d/core.js)' : JSON.stringify(p[caps[i][1]]); }},
+    {key: 'what', label: 'what it cuts', type: 'str', get: function (i) { return caps[i][3]; }},
+    {key: 'source', label: 'source', type: 'str', get: function (i) { return caps[i][2]; }},
+    {key: 'kofn', label: 'rows stored of rows possible', type: 'str', computed: true, get: function (i) {
+      var k = stored[caps[i][2]], N = caps[i][4] ? caps[i][4](D) : null;
+      if (k === undefined || k === null || k < 0) return '0 of 0 rows: not in this run';
+      return N === null ? TM.fmt.int(k) + ' rows (k of N per row: see the source)' : TM.kofn(k, N); }},
+    {key: 'all', label: 'where all N are', type: 'str', get: function (i) { return caps[i][5]; }}]}).el;
+}
+
+// ----------------------------------------------------------------------------- documents and downloads
+TM.pages.doc = function (ctx) {
+  var main = ctx.main, name = ctx.segs.slice(1).join('/'), texts = TM.data.texts;
+  if (name === 'validation/report.md') {
+    main.appendChild(TM.h('h1', null, name));
+    main.appendChild(TM.p('The validate stage\u2019s report as written (a copy in the web volume): ',
+      TM.a('validation/report.md', 'validation/report.md')));
+    main.appendChild(TM.h('iframe', {class: 'doc', src: 'validation/report.md', title: name}));
+    TM.ready('doc');
+    return null;
   }
-
-  // ------------------------------------------------------------------- Browse
-  var BROWSE = [['genes', 'Genes'], ['drugs', 'Drugs'], ['drugdoses', 'Drug-doses'], ['lines', 'Cell lines'],
-    ['modules', 'Modules'], ['groups', 'Direction groups'], ['arrows', 'Probable-direction arrows']];
-  TM.pages.browse = function (ctx) {
-    var kind = ctx.segs[1] || 'genes', main = ctx.main, d = D(), c = d.core.t, cnt = d.counts;
-    main.appendChild(TM.h('h1', null, 'Browse'));
-    main.appendChild(TM.p('Complete, sortable tables of every gene, drug, drug-dose, cell line, module, direction ' +
-      'group and arrow of the run. Each name opens its page.'));
-    var counts = {genes: cnt.genes, drugs: cnt.drugs, drugdoses: cnt.drugdoses, lines: cnt.lines, modules: cnt.modules,
-      groups: cnt.groups, arrows: cnt.arrows};
-    main.appendChild(TM.h('nav', {class: 'tabs'}, BROWSE.map(function (b) {
-      return TM.a(TM.href.browse(b[0]), b[1] + (counts[b[0]] !== undefined ? ' (' + TM.fmt.int(counts[b[0]]) + ')' :
-          ''),
-        {class: b[0] === kind ? 'on' : null, dataset: {tab: b[0]}});
-    })));
-    var pane = TM.h('div', {class: 'tabpane', dataset: {tab: kind}});
-    main.appendChild(pane);
-    // more: {after: column name, cols: [column]} adds columns after that one (values from another table, labelled)
-    function show(tab, file, links, simple, csv, extra, more) {
-      var cols = TM.tableCols(tab, docsOf(file), {links: links, simple: simple, negNone: true});
-      cols.forEach(function (cc) {
-        if (/flags/.test(cc.key) &&
-          cc.type === 'str') { var g = cc.get; cc.show = function (i) { return TM.gene.flagText(g(i)); }; }
-        if (cc.key === 'moa_fine' || cc.key === 'moa_broad' || cc.key === 'targets') {
-          cc.label = cc.key + ' (Tahoe)';
-          cc.doc = (cc.doc || '') + ' Tahoe\u2019s own annotation, as recorded (never changed); ChEMBL\u2019s is ' +
-            'in chembl_mechanisms and chembl_targets, the disagreement in annotation_alert.';
-        }
-        if (cc.key === 'nb_tier') {
-          var gt = cc.get;
-          cc.show = function (i) {
-            var t = gt(i), m = TM.drug.nbMark(t);
-            return t ? TM.h('span', {class: m.cls}, m.sign + t + (t === 'artifact' ? '' : ' (' + m.word + ')')) : '';
-          };
-        }
-        if (cc.key === 'annotation_alert') {
-          var ga = cc.get;
-          cc.show = function (i) { var a = ga(i); return a ? TM.h('span', {class: 'alert-text'}, '\u26a0 ' + a) : ''; };
-        }
-      });
-      if (more) {
-        // more.move: the table's own columns of these keys go after more.after; more.cols: columns added there
-        var moved = (more.move || []).map(function (k) {
-          var j = cols.findIndex(function (cc) { return cc.key === k; });
-          return j < 0 ? null : cols.splice(j, 1)[0];
-        }).filter(Boolean);
-        if (more.tweak) more.tweak(moved);
-        var at = cols.findIndex(function (cc) { return cc.key === more.after; });
-        Array.prototype.splice.apply(cols, [at < 0 ? cols.length : at + 1, 0].concat(moved, more.cols || []));
-      }
-      var o = Object.assign({key: '', n: tab.n, csv: csv || kind, cols: cols, id: 'browse-' + kind}, extra || {});
-      pane.appendChild(TM.table(o).el);
-      TM.ready('browse/' + kind);
-    }
-    var dd = function (v) { return v >= 0 ? TM.href.dd(v) : null; }, drug = function (v) { return TM.href.drug(v); };
-    if (kind === 'genes') {
-      pane.appendChild(TM.note('Every gene of tables/genes, with its strongest rise and fall (flags written out). ' +
-        'The vector-space columns (embed/genes) are on each gene\u2019s page.'));
-      return web('genes').then(function (sh) {
-        show(sh.t.genes, 'tables/genes.parquet',
-          {symbol: function (v, i) { return TM.href.gene(sh.t.genes.c.label.get(i)); }, best_up_dd: dd,
-            best_down_dd: dd,
-            best_clean_up_dd: dd, best_clean_down_dd: dd, best_up_drug: drug, best_down_drug: drug,
-            best_clean_up_drug: drug, best_clean_down_drug: drug},
-          ['symbol', 'n_lines_expressing', 'n_dd_up', 'n_dd_down', 'best_up_drug', 'best_up_dose', 'best_up_z',
-            'best_up_flags', 'best_down_drug', 'best_down_dose', 'best_down_z', 'best_down_flags'], 'genes',
-          {sortPresets: [{label: 'most drug-doses up', sort: [['n_dd_up', 'desc']]},
-            {label: 'most drug-doses down', sort: [['n_dd_down', 'desc']]}]});
-      }, function (e) { pane.appendChild(errLoad('genes.js', e)); TM.ready('browse/' + kind); });
-    }
-    if (kind === 'drugs') {
-      return show(c.drugs, 'tables/drugs.parquet', {drug: drug, best_dd: dd},
-        ['drug', 'targets', 'moa_fine', 'chembl_mechanisms', 'approved', 'mechanism_classes', 'annotation_alert',
-        'n_doses', 'doses', 'n_sig_by_dose', 'max_sig', 'flags_by_dose'], 'drugs',
-        {filters: c.drugs.c.annotation_alert ? [{key: 'anndis', label: '\u26a0 Tahoe and ChEMBL disagree',
-          test: function (i) { return !!c.drugs.c.annotation_alert.get(i); }}] : []});
-    }
-    if (kind === 'drugdoses') {
-      // the drug's ChEMBL mechanism and the disagreement alert (the same for each dose): tables/drugdoses carries
-      // both itself since tables version 7 (copied from tables/drugs by drug); an older run's are read from
-      // tables/drugs here
-      var dcol = function (name) {
-        var cc = c.drugs.c[name];
-        return function (i) {
-          var k = c.drugdoses.c.dd.get(i), di = d.drugOf ? d.drugOf[k] : d.drugIdx.get(d.dd.drug[k]);
-          return cc && di !== undefined && di >= 0 ? cc.get(di) : null;
-        };
-      };
-      var dds = c.drugdoses, more = [], own = !!(dds.c.chembl_mechanisms && dds.c.annotation_alert);
-      var chemblWhy = function (i) {
-        var k = dds.c.dd.get(i);
-        return TM.drug.chemblText(TM.drug.annOf(d.drugOf ? d.drugOf[k] : d.drugIdx.get(d.dd.drug[k])));
-      };
-      if (!own && c.drugs.c.chembl_mechanisms) {
-        var am = dcol('annotation_alert');
-        more = [{key: 'chembl_mechanisms', label: 'chembl_mechanisms (from tables/drugs)', type: 'str', simple: true,
-          get: dcol('chembl_mechanisms'), missing: chemblWhy, doc: 'ChEMBL\u2019s mechanisms of the drug ' +
-            '(tables/drugs chembl_mechanisms, from reference/drug_annotations); the same for each of its doses'},
-        {key: 'annotation_alert', label: 'annotation_alert (from tables/drugs)', type: 'str', simple: true, long: true,
-          get: am, show: function (i) { var a = am(i); return a ? TM.h('span', {class: 'alert-text'}, '\u26a0 ' +
-            a) : ''; }, doc: 'where Tahoe\u2019s and ChEMBL\u2019s annotations of the drug disagree (tables/drugs ' +
-            'annotation_alert); empty: they do not disagree. Tahoe\u2019s annotation is never changed.'}];
-      }
-      var alertOf = own ? function (i) { return dds.c.annotation_alert.get(i); } : (more.length ? more[1].get : null);
-      return show(dds, 'tables/drugdoses.parquet', {dd: dd, drug: drug, nb_partner_dd: dd}, ['dd', 'drug',
-        'dose', 'moa_fine', 'n_wells', 'n_genes_up', 'n_genes_down', 'replicate_r', 'flags', 'nb_tier',
-        'selective_lines', 'top_up', 'top_down'].concat(own ? ['chembl_mechanisms', 'annotation_alert'] : []),
-      'drugdoses', {filters: alertOf ? [{key: 'anndis', label: '\u26a0 Tahoe and ChEMBL disagree',
-        test: function (i) { return !!alertOf(i); }}] : []},
-      {after: 'moa_fine', cols: more, move: own ? ['chembl_mechanisms', 'annotation_alert'] : [],
-        tweak: function (mv) {
-          mv.forEach(function (cc) {            // the same words as an older run's columns read from tables/drugs
-            cc.label = cc.key + ' (from tables/drugs)';
-            cc.simple = true;
-            if (cc.key === 'chembl_mechanisms') cc.missing = chemblWhy;
-            if (cc.key === 'annotation_alert') cc.long = true;
-          });
-        }});
-    }
-    if (kind === 'lines') {
-      var og = {};
-      for (var i = 0; i < d.L; i++) (og[d.line.organ[i]] = og[d.line.organ[i]] || []).push(i);
-      var ul = TM.h('ul', {class: 'organs'});
-      Object.keys(og).sort().forEach(function (o) {
-        ul.appendChild(TM.h('li', null, TM.h('strong', null, (o || 'organ not recorded') + ' (' + og[o].length + '): '),
-          og[o].sort(function (a, b) { return d.line.name[a].localeCompare(d.line.name[b]); }).map(function (l, j) {
-            return [j ? ', ' : '', TM.lineLink(l)];
-          })));
-      });
-      pane.appendChild(TM.section('By organ'));
-      pane.appendChild(ul);
-      return show(c.lines, 'tables/lines.parquet', {cell_name: function (v) { return TM.href.line(v); }}, ['cell_name',
-        'Organ', 'tp53_status', 'drivers', 'n_dd_depleted', 'median_response', 'pct_wells_usable'], 'lines',
-      {sort: [['Organ', 'asc'], ['cell_name', 'asc']]});
-    }
-    if (kind === 'modules') {
-      var lab = TM.drug.moduleLabels();
-      var mt = c.modules;
-      pane.appendChild(TM.p('Module 0 (', TM.a(TM.href.module(0), 'its page'),
-          ') lists the genes of the vector space ' +
-        'that no module took. The 3 summed atlas modules: ', ATLAS.map(function (a, j) {
-        return [j ? ', ' : '', TM.a(TM.href.module(a), a)];
-      }), '.'));
-      var cols = [{key: 'label', label: 'label', type: 'str', long: true, simple: true,
-        get: function (r) { return lab[mt.c.module.get(r)] || ''; }, doc: 'validation/module_labels label_display: ' +
-          'the label with its alert tags (\u26a0 read-sharing copies, lineage-restricted, Y-chromosome genes)'}]
-        .concat(TM.tableCols(mt, docsOf('graph/modules.parquet'),
-            {links: {module: function (v) { return TM.href.module(v); }},
-          simple: ['module', 'n_genes', 'n_plus', 'n_minus', 'top_plus', 'top_minus', 'drugs_up', 'drugs_down',
-            'covariate_tag']}));
-      cols.unshift(cols.splice(1, 1)[0]);
-      pane.appendChild(TM.table({key: '', n: mt.n, csv: 'modules', cols: cols, id: 'browse-modules'}).el);
-      TM.ready('browse/modules');
-      return;
-    }
-    if (kind === 'groups' || kind === 'arrows') {
-      return web('groups').then(function (gs) {
-        if (kind === 'groups') {
-          return show(gs.t.groups, 'direction/groups.parquet', {group_id: function (v) { return TM.href.group(v); },
-            gene: function (v,
-              i) { var cc = gs.t.groups.c.gene_col.get(i); return cc >= 0 ? TM.href.gene(d.labelOf[cc] ||
-              v) : null; }}, ['group_id', 'kind', 'gene', 'description', 'n_altered', 'n_intact', 'alerts', 'notes',
-            'n_edges_response', 'n_edges_baseline', 'n_edges_sensitivity'], 'groups',
-          {filters: ['genotype', 'null', 'pseudo'].map(function (k) {
-            return {key: k, label: 'kind ' + k, test: function (i) { return gs.t.groups.c.kind.get(i) === k; }};
-          })});
-        }
-        var g = gs.t.groups, nd = 0;
-        for (var i2 = 0; i2 < g.n; i2++) nd = Math.max(nd, g.c._dg.get(i2) + 1);
-        if (gs.t.cmp) for (i2 = 0; i2 < gs.t.cmp.n; i2++) nd = Math.max(nd, gs.t.cmp.c._dg.get(i2) + 1);
-        var st = TM.h('p', {class: 'muted', dataset: {progress: 'arrows'}}, 'Building the list from the ' + nd +
-          ' direction files (d/dg/)\u2026');
-        pane.appendChild(st);
-        var ids = [], done = 0;
-        for (i2 = 0; i2 < nd; i2++) ids.push(TM.ids.dg(i2));
-        return Promise.all([Promise.all(ids.map(function (id) {
-          return web(id).then(function (s) { done++; st.textContent = 'Loaded ' + done + ' of ' + nd + ' direction ' +
-            'files\u2026'; return s; });
-        })), TM.dirGroupHrefs()]).then(function (r) {
-          st.remove();
-          var all = TM.concatTables(r[0].map(function (s) { return s.t.edges; }));
-          pane.appendChild(TM.p('Every probable-direction arrow of the run (' + TM.fmt.int(all.n) + '), from the ' +
-              nd +
-            ' direction files, with every alert, note, caveat and support reason.'));
-          var tb = TM.dirTable(all, Array.from(TM.range(all.n)), '', 'Every arrow (' + TM.fmt.int(all.n) + ')', r[1],
-            'all');
-          tb.el.id = 'browse-arrows';
-          pane.appendChild(tb.el);
-          TM.ready('browse/arrows');
-        }, function (e) { st.remove(); pane.appendChild(errLoad('A direction file', e)); TM.ready('browse/arrows'); });
-      }, function (e) { pane.appendChild(errLoad('groups.js', e)); TM.ready('browse/' + kind); });
-    }
-    pane.appendChild(TM.errorBox({title: 'No list called "' + kind + '"', message: 'The lists: ' +
-      BROWSE.map(function (b) { return b[0]; }).join(', ') + '.'}));
-    TM.ready('browse');
-  };
-
-  // ------------------------------------------------------------------- What is where
-  TM.pages.files = function (ctx) {
-    var main = ctx.main;
-    main.appendChild(TM.h('h1', null, 'What is where'));
-    main.appendChild(TM.p('Every file pattern of the pipeline\u2019s output folder (', TM.h('code', null, 'OUT'),
-        '), ' +
-      'and where it is in the explorer, or why it is not published. "web d/..." files are part of this site; "data ' +
-      'x/..." and "data p/..." files are in the data volume (the folder data next to web, or the data repository); ' +
-      '"not published" files are explained in the What column. View says which page shows it. Files and bytes are ' +
-      'the counts in this run.'));
-    return web('files').then(function (sh) {
-      if (!ctx.live()) return;
-      var f = sh.t.files, loc = {};
-      for (var i = 0; i < f.n; i++) {
-        var w = String(f.c.where.get(i) || ''), k = /^web /.test(w) ? 'in this site (web volume)' : /^data /.test(w) ?
-          'in the data volume' : /^not /.test(w) ? 'not published or not in the explorer' :
-          'elsewhere (the results branch or the explorer itself; see Where)';
-        loc[k] = (loc[k] || 0) + 1;
-      }
-      main.appendChild(TM.p(Object.keys(loc).sort().map(function (k) { return loc[k] + ' patterns ' + k; }).join('; ') +
-        '.'));
-      main.appendChild(TM.table({key: '', n: f.n, csv: 'files', id: 'files-table', cols: TM.tableCols(f, {
-        pattern: 'path pattern under OUT (* = any name, ** = any depth)', where: 'where it is in the explorer, or ' +
-          '"not published"', view: 'the page or tab that shows it', what: 'what it holds, and why it is not ' +
-          'published when it is not', files: 'files matching the pattern in this run', bytes: 'their bytes'},
-        {long: ['where', 'what']})}).el);
-      main.appendChild(TM.table({key: 'un', n: sh.t.unmapped.n, title: 'Files the inventory does not describe (' +
-        sh.t.unmapped.n + ')', intro: sh.t.unmapped.n ? '' : 'None: every file of the run is described above.',
-      cols: TM.tableCols(sh.t.unmapped)}).el);
-      TM.ready('files');
-    }, function (e) { main.appendChild(errLoad('files.js', e)); TM.ready('files'); });
-  };
-
-  // ------------------------------------------------------------------- About
-  TM.pages.about = function (ctx) {
-    var main = ctx.main, d = D(), m = d.meta, K = m.constants || {};
-    main.appendChild(TM.h('h1', null, 'About this explorer'));
-    main.appendChild(TM.p('The explorer shows every value the pipeline stored for the Tahoe-100M single-cell drug ' +
-      'screen: ' + TM.fmt.int(d.counts.genes) + ' genes, ' + TM.fmt.int(d.counts.drugs) + ' drugs at ' +
-      TM.fmt.int(d.counts.drugdoses) + ' drug-doses, ' + d.counts.lines + ' cell lines. Nothing is capped or ' +
-      'filtered: every list holds every row, and flags stand next to the values.'));
-    var s1 = TM.section('How the numbers were made');
-    s1.appendChild(TM.h('ul', {class: 'method'},
-      TM.h('li', null, TM.h('strong', null, 'Fold change. '), m.baseline_note || ''),
-      TM.h('li', null, TM.h('strong', null, 'Pooled values. '), 'Per well, the median over the cell lines of each ' +
-        'line\u2019s log2 fold change; per drug-dose, the mean over its used wells. z is the robust z of the change ' +
-        '(Stouffer over the wells, divided by the plate factor). q rise and q fall are Benjamini-Hochberg q-values ' +
-        'of a rise and of a fall, per gene over all drug-doses. Stored as float32.'),
-      TM.h('li', null, TM.h('strong', null, 'Per-line values. '), 'The same change in one cell line: the mean over ' +
-        'the drug-dose\u2019s used wells of that line\u2019s log2 fold change, and its z (divided by the line\u2019s ' +
-        'spread and the plate factor). Stored as float16. A line that does not truly express a gene has no value.'),
-      TM.h('li', null, TM.h('strong', null, 'Cells left. '), 'DD_A is the log2 relative number of cells of a line at ' +
-        'a drug-dose against the other lines in the same wells; DD_Az its z (\u2264 ' + K.DEPLETE_Z + ' = depleted).'),
-      TM.h('li', null, TM.h('strong', null, 'Flags. '), 'Plain-word reasons why a value may be an artifact (toxic ' +
-        'dose, transcription drop, cell-cycle shift, plate position...). Artifact flags are red with \u26a0. A flag ' +
-        'never removes a row. Every flag word is listed below.'),
-      TM.h('li', null, TM.h('strong', null, 'Vector space and partners. '), 'Genes, drug-doses and lines are vectors ' +
-        'fitted to the per-line responses; two genes\u2019 cosine says how alike their responses are. Each ' +
-        'gene\u2019s ' +
-        '100 strongest partners are stored with their reproducibility in two random halves of the compounds.'),
-      TM.h('li', null, TM.h('strong', null, 'Probable direction. '), 'Arrows from mutations, natural knockouts, drug ' +
-        'targets and natural levels across the lines, with grades A, B, C and every alert, note and caveat written ' +
-        'out. An arrow is written only when its q is below 0.10. A probable direction, not proof of regulation.')));
-    main.appendChild(s1);
-    var s2 = TM.section('Exactness');
-    s2.appendChild(TM.p('Numbers are shown as the shortest text that reads back to the exact stored value (float32 ' +
-      'or float16). "short numbers" at the top rounds them to 3 digits for reading; the row drawer and every CSV ' +
-      'keep ' +
-      'the exact values. Values computed in the page (fold = 2^log2 FC, cosines, correlations, ratios) are marked ' +
-      '"(computed)". Every empty value says why it is empty.'));
-    main.appendChild(s2);
-    var s3 = TM.section('Cuts and constants of this run');
-    s3.appendChild(TM.record(Object.keys(K).sort().map(function (k) {
-      return [k, Array.isArray(K[k]) ? K[k].join('; ') : String(K[k])];
-    })));
-    main.appendChild(s3);
-    var s4 = TM.section('What each flag means');
-    var W = d.words || {};
-    s4.appendChild(TM.record(Object.keys(W).sort().map(function (k) {
-      return [(K.ARTIFACT_FLAGS || []).indexOf(k) >= 0 ? '\u26a0 ' + k : k, W[k]];
-    })));
-    main.appendChild(s4);
-    var s5 = TM.section('Provenance');
-    s5.appendChild(TM.record([['run', m.run], ['code commit', m.commit],
-          ['explorer version', String(m.explorer_version)],
-      ['stage versions', Object.keys(m.versions || {}).sort().map(function (k) { return k + ' ' + m.versions[k]; })
-        .join(', ')], ['site URL', m.site_url || ''], ['data URL', m.data_url || ''], ['repository', m.repo || ''],
-      ['results branch', m.results_url ? TM.ext(m.results_url, m.results_url) : '']]));
-    main.appendChild(s5);
-    var rinfo = (m.info || {})['relations/info.json'] || {}, ginfo = (m.info || {})['graph/info.json'] || {};
-    var s7 = TM.section('Partners: how many, in both units');
-    s7.dataset.relcounts = 1;
-    if (rinfo.rows_total !== undefined) {
-      s7.appendChild(TM.p('The partner table holds ' + TM.fmt.int(rinfo.rows_total) + ' rows (each gene\u2019s ' +
-        'partners, so a pair of genes that list each other is 2 rows) for ' + TM.fmt.int(rinfo.pairs_total) +
-        ' pairs. With the same sign in both halves of the compounds: ' + TM.fmt.int(rinfo.rows_both_halves) +
-        ' rows, ' + TM.fmt.int(rinfo.pairs_both_halves) + ' pairs. Lineage pairs: ' + TM.fmt.int(rinfo.rows_lineage) +
-        ' rows, ' + TM.fmt.int(rinfo.pairs_lineage) + ' pairs. Read-sharing copies: ' +
-        TM.fmt.int(rinfo.rows_read_sharing) + ' rows, ' + TM.fmt.int(rinfo.pairs_read_sharing) + ' pairs. Novel ' +
-        'candidates: ' + TM.fmt.int(rinfo.rows_novel_candidate) + ' rows, ' + TM.fmt.int(rinfo.pairs_novel_candidate) +
-        ' pairs.'));
-    } else {
-      s7.appendChild(TM.p('This run\u2019s relations stage did not record counts in both units (relations older ' +
-        'than version 5).'));
-    }
-    var pp = ginfo.partner_preservation;
-    if (pp && pp.layouts) {
-      var LN = {'x,y': 'nodal map', 'xs,ys': 'signed map', 'xm,ym': 'nodal map, spread', 'xsm,ysm': 'signed map, ' +
-        'spread'};
-      s7.appendChild(TM.p({dataset: {preservation: 1}}, 'How much a flat map keeps: of each gene\u2019s ' + pp.top +
-        ' strongest partners, the share among its ' + pp.k + ' nearest genes on the map is ' +
-        Object.keys(pp.layouts).map(function (k) {
-          var v = pp.layouts[k];
-          return (LN[k] || k) + ' ' + (typeof v === 'number' ? TM.fmt.pct(v) : v && typeof v.share === 'number' ?
-            TM.fmt.pct(v.share) : '?');
-        }).join(', ') + ' (chance ' + (typeof pp.chance === 'number' ? (100 * pp.chance).toFixed(2) + '%' : '?') +
-        '). Near on the map usually means related, but most partners sit elsewhere: read the partner lists.'));
-    }
-    main.appendChild(s7);
-    main.appendChild(TM.citeSection());
-    var s6 = TM.section('Documents');
-    s6.appendChild(TM.h('ul', {class: 'links'}, ['tables/README.md', 'direction/README.md', 'validation/README.md',
-      'validation/report.md', 'docs/explorer.md', 'docs/explorer-data.md'].map(function (p) {
-      return TM.h('li', null, TM.a(TM.href.doc(p), p));
-    })));
-    main.appendChild(s6);
-    TM.ready('about');
-  };
-
-  // ------------------------------------------------------------------- Downloads
-  var RESULT_DIRS = ['tables', 'validation', 'direction', 'graph', 'relations', 'embed', 'reference', 'stages', 'map',
-    'vault'];
-  TM.pages.downloads = function (ctx) {
-    var main = ctx.main, d = D(), m = d.meta, h = TM.load.getHosts() || {};
-    main.appendChild(TM.h('h1', null, 'Downloads'));
-    main.appendChild(TM.p('Every value of the explorer is in its data files, and every table can be saved as an ' +
-      'exact ' +
-      'CSV from its page. This page says where the files are and how to read them.'));
-    var s1 = TM.section('The data files and how to read them');
-    s1.appendChild(TM.h('ul', {class: 'links'},
-      TM.h('li', null, 'Format: every data file is one line, ', TM.h('code', null, 'TAHOE_SHARD("<id>","<base64 of ' +
-        'zlib>");'), '. The container (TSF1) is described in ', TM.a(TM.href.doc('docs/explorer-data.md'),
-        'the explorer data format'), '.'),
-      TM.h('li', null, TM.a('tsf_reader.py', 'tsf_reader.py'), ': reads any data file in Python (numpy only): ',
-        TM.h('code', null, 'python tsf_reader.py d/core.js'), '.'),
-      TM.h('li', null, TM.a('MANIFEST.tsv', 'MANIFEST.tsv'), ': every file of this site with its bytes and sha256; ',
-        TM.a('README.md', 'README.md'), '.'),
-      TM.h('li', {dataset: {schema: 1}}, TM.a('schema.json', 'schema.json'), ': every column of every table the ' +
-        'explorer shows, with its meaning (table, column, meaning).'),
-      Object.keys(m.gmt || {}).length ? TM.h('li', {dataset: {gmt: 1}}, 'Gene sets (GMT, for enrichment tools): ',
-        Object.keys(m.gmt).map(function (src, j) {
-          return [j ? ', ' : '', TM.a(m.gmt[src], m.gmt[src].replace(/^gmt\//, '')), ' (' + src + ')'];
-        }), '.') : TM.h('li', null, 'Gene sets (GMT): not in this run (tables 5 and graph 6 write them).')));
-    main.appendChild(s1);
-    var s2 = TM.section('Where the volumes are');
-    s2.appendChild(TM.record([['web volume (this site)', 'd/ (pooled values of every gene, every record, the ' +
-      'vector space)'],
-    ['data volume (per-line and per-well values)', (h.data || []).length ? TM.h('span', null,
-        h.data.map(function (u, j) {
-      return [j ? ' ; ' : '', TM.ext(u, u)];
-    }), ' and the local folder ../data/') : 'the local folder data next to web (no online copy listed in d/hosts.js)'],
-    ['data_dd volume (every gene in every line, per drug-dose)', m.line_dd ? ((h.data_dd || []).length ?
-      h.data_dd.join(' ; ') : 'the local folder data_dd next to web') : 'not made in this run (optional: ' +
-      '--with-line-dd)'],
-    ['release assets', (h.release || []).length ? TM.h('span', null, h.release.map(function (u, j) {
-      return [j ? ' ; ' : '', TM.ext(u, u)];
-    })) : 'none listed in d/hosts.js'],
-    ['results branch', m.results_url ? TM.ext(m.results_url, m.results_url) : 'not recorded']]));
-    main.appendChild(s2);
-    var s3 = TM.section('Find the file of a gene, drug, drug-dose, line or module');
-    var inp = TM.h('input', {type: 'search', placeholder: 'a gene, drug, drug-dose number, line or module',
-      'aria-label': 'find a data file', dataset: {finder: 1}});
-    var out = TM.h('ul', {class: 'links', dataset: {finderOut: 1}});
-    function find() {
-      TM.clear(out);
-      var q = inp.value.trim();
-      if (!q) return;
-      var g = TM.search.resolveGene(q);
-      if (g) {
-        out.appendChild(TM.h('li', null, 'Gene ', TM.geneLink(g.e.col), ': ', TM.fileLinks('web', TM.ids.g(g.e.col)),
-          ' (pooled values, records); ', TM.fileLinks('data', TM.ids.x(g.e.col)), ' (per-line and per-well values)'));
-      }
-      var di = d.drugByName(q);
-      if (di >= 0) {
-        out.appendChild(TM.h('li', null, 'Drug ', TM.drugLink(d.drugs[di]), ': ', TM.fileLinks('web', TM.ids.dr(di))));
-        d.dosesOf[di].forEach(function (k) {
-          out.appendChild(TM.h('li', null, 'Drug-dose ', TM.ddLink(k), ': ', TM.fileLinks('data', TM.ids.p(k))));
-        });
-      }
-      if (/^\d+$/.test(q) && +q < d.D) {
-        out.appendChild(TM.h('li', null, 'Drug-dose ', TM.ddLink(+q), ': ', TM.fileLinks('data', TM.ids.p(+q))));
-      }
-      var l = d.lineByName(q);
-      if (l >= 0) out.appendChild(TM.h('li', null, 'Line ', TM.lineLink(l), ': ', TM.fileLinks('web', TM.ids.l(l))));
-      var mm = /^(?:module\s*)?(\d+)$/i.exec(q);
-      if (mm) out.appendChild(TM.h('li', null, 'Module ', TM.a(TM.href.module(+mm[1]), mm[1]), ': ',
-        TM.fileLinks('web', TM.ids.m(+mm[1]))));
-      if (!out.firstChild) out.appendChild(TM.h('li', null, 'Nothing of that name; ', TM.a(TM.href.search(q),
-        'search for it')));
-    }
-    inp.addEventListener('input', TM.debounce(find, 200));
-    s3.appendChild(TM.h('div', {class: 'tbl-ctl'}, inp));
-    s3.appendChild(out);
-    s3.appendChild(TM.p('Paths: gene bucket ', TM.h('code', null, 'd/g/NN/BBBB.js'), ' (16 genes; BBBB = column // ' +
-      '16), per-line file ', TM.h('code', null, 'x/NN/CCCCC.js'), ' (NN = column // 1000), drug-dose file ',
-      TM.h('code', null, 'p/NN/DDDD.js'), ', drug ', TM.h('code', null, 'd/dr/III.js'), ', line ',
-      TM.h('code', null, 'd/l/LL.js'), ', module ', TM.h('code', null, 'd/m/MMM.js'), ', direction ',
-      TM.h('code', null, 'd/dg/KKK.js'), '.'));
-    main.appendChild(s3);
-    var s4 = TM.section('The pipeline\u2019s own files on the results branch');
-    main.appendChild(s4);
-    if (!m.repo) {
-      s4.appendChild(TM.p('No GitHub repository is recorded for this run, so the results branch has no address.'));
-      TM.ready('downloads');
-      return;
-    }
-    s4.appendChild(TM.p('The results branch (made by "export") holds the tables, the vector space, the relations, ' +
-      'the ' +
-      'direction files, the validation, the map and the vault. Each link below opens the file\u2019s raw bytes (a ' +
-      'pattern opens its folder). atlas/effects and tensor are on it only when exported with --with-effects; every ' +
-      'value of them is in this explorer.'));
-    return web('files').then(function (sh) {
-      var f = sh.t.files, rows = [];
-      for (var i = 0; i < f.n; i++) {
-        var pt = String(f.c.pattern.get(i));
-        if (RESULT_DIRS.indexOf(pt.split('/')[0]) >= 0 || pt === 'run_options.json' || pt === 'run.log' ||
-          /^atlas\/effects\//.test(pt)) rows.push(i);
-      }
-      var raw = 'https://raw.githubusercontent.com/' + m.repo + '/results/', tree = 'https://github.com/' + m.repo +
-        '/tree/results/';
-      function url(i) {
-        var pt = String(f.c.pattern.get(i));
-        if (/\*/.test(pt)) return tree + pt.split('/').filter(function (s) { return !/\*/.test(s); }).join('/');
-        return raw + pt.split('/').map(encodeURIComponent).join('/');
-      }
-      s4.appendChild(TM.table({key: '', n: rows.length, id: 'downloads-results', csv: 'results_files', cols: [
-        {key: 'pattern', label: 'File', type: 'str', get: function (r) { return f.c.pattern.get(rows[r]); }},
-        {key: 'url', label: 'Raw URL', type: 'str', long: true, get: function (r) { return url(rows[r]); },
-          show: function (r) { return TM.ext(url(rows[r]), url(rows[r])); }},
-        {key: 'files', label: 'files', type: 'int', cls: 'num', get: function (r) { return f.c.files.get(rows[r]); }},
-        {key: 'bytes', label: 'bytes', type: 'f64', cls: 'num', get: function (r) { return f.c.bytes.get(rows[r]); }},
-        {key: 'what', label: 'What', type: 'str', long: true, get: function (r) { return f.c.what.get(rows[r]); }},
-        {key: 'where', label: 'In the explorer', type: 'str', long: true,
-          get: function (r) { return f.c.where.get(rows[r]); }}]}).el);
-      TM.ready('downloads');
-    }, function (e) { s4.appendChild(errLoad('files.js', e)); TM.ready('downloads'); });
-  };
-
-  // ------------------------------------------------------------------- Documents
-  TM.pages.doc = function (ctx) {
-    var main = ctx.main, path = ctx.segs.slice(1).join('/');
-    main.appendChild(TM.h('h1', null, path));
-    var src = path === 'validation/report.md' ? web('val').then(function (v) { var o = {}; o[path] = v.meta.report;
-      return o; }) : web('docs').then(function (sh) { return sh.meta.docs || {}; });
-    return src.then(function (docs) {
-      if (!ctx.live()) return;
-      if (docs[path] === undefined || docs[path] === null) {
-        main.appendChild(TM.errorBox({title: 'This document is not in this run',
-          message: 'Documents here: ' + Object.keys(docs).sort().join(', ')}));
-      } else {
-        main.appendChild(TM.h('pre', {class: 'doctext'}, docs[path]));
-      }
-      TM.ready('doc');
-    }, function (e) { main.appendChild(errLoad('The documents file', e)); TM.ready('doc'); });
-  };
-})();
+  if (!texts[name]) {
+    main.appendChild(TM.h('h1', null, 'Documents'));
+    main.appendChild(TM.h('ul', null, Object.keys(texts).sort().concat(['validation/report.md']).map(function (n) {
+      return TM.h('li', null, TM.a(TM.href.doc(n), n)); })));
+    TM.ready('doc:list');
+    return null;
+  }
+  main.appendChild(TM.h('h1', null, 'docs/' + name));
+  main.appendChild(TM.h('pre', {class: 'doctext'}, texts[name]));
+  TM.ready('doc');
+  return null;
+};
+TM.pages.downloads = function (ctx) {
+  var main = ctx.main;
+  main.appendChild(TM.h('h1', null, 'Downloads'));
+  main.appendChild(TM.p('Every data file is one line TAHOE_SHARD("<id>","<base64 of zlib-compressed TSF1>"); the ' +
+    'format is in docs/explorer-data.md. In Python: python tahoemap/tsf_reader.py --root OUT/explorer KIND KEY ' +
+    '[PART] prints a file or one part; read_path / read_part return numpy arrays and columns with the stored ' +
+    'bytes. Every table on these pages has CSV buttons with the exact stored values (float32 and float16 as the ' +
+    'shortest text that reads back to the same bits).'));
+  main.appendChild(TM.h('h2', null, 'Volumes'));
+  main.appendChild(TM.h('ul', null, (TM.load.rec.volumes || []).map(function (v) {
+    return TM.h('li', null, v.name + ' (' + TM.fmt.int(v.files) + ' files, ', TM.h('span', {class: 'tm-runfact'},
+      TM.fmt.bytes(v.bytes)), '): ',
+      TM.load.sources(v.name).map(function (s, j) { return [j ? ' | ' : '', TM.a(s.base + 'MANIFEST.tsv',
+        'MANIFEST.tsv at ' + s.label)]; }));
+  })));
+  main.appendChild(TM.h('h2', null, 'The path scheme (d/paths.js)'));
+  var P = TM.load.rec.paths || {kinds: {}};
+  main.appendChild(TM.h('table', {class: 'grid small'}, TM.h('tr', null, ['kind', 'pattern', 'key', 'volume']
+    .map(function (h) { return TM.h('th', null, h); })), Object.keys(P.kinds).sort().map(function (k) {
+    return TM.h('tr', null, [k].concat(P.kinds[k]).map(function (x) { return TM.h('td', {class: 'mono'}, x); }));
+  })));
+  TM.ready('downloads');
+  return null;
+};

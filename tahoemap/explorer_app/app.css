@@ -2,7 +2,7 @@
 :root {
   --bg: #f9f9f7; --surface: #ffffff; --ink: #0b0b0b; --ink2: #52514e; --muted: #6b6a65; --line: #e1e0d9;
   --line2: #c3c2b7; --link: #1c5cab; --link-v: #5a3fa0; --accent: #2a78d6; --warn-bg: #fff6d6; --warn-line: #e9c95a;
-  --art: #b42318; --amber: #8a5a00; --cav: #5c5b57; --err-bg: #fdeceb; --err-line: #e5a39f; --ok: #006300;
+  --amber: #8a5a00; --err-bg: #fdeceb; --err-line: #e5a39f; --ok: #006300;
   --notice-bg: #eaf2fc; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
@@ -115,9 +115,7 @@ details { margin: 0.4rem 0; }
 .badges { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.4rem 0; }
 .badge { background: #f1f0ec; border: 1px solid var(--line); border-radius: 4px; padding: 0.05rem 0.5rem;
   font-size: 0.85rem; }
-.badge.warnb { background: #fdeceb; border-color: var(--err-line); color: #7a1a12; }
-.badge.warnb a { color: #7a1a12; font-weight: 600; }
-.badge.topb { background: #fdf6e3; border-color: #e3c98a; color: var(--amber); }
+.badge.badge.badge.topb { background: #fdf6e3; border-color: #e3c98a; color: var(--amber); }
 .extlinks { font-size: 0.88rem; display: flex; flex-wrap: wrap; gap: 0.2rem 0.9rem; }
 .aliases { font-size: 0.9rem; color: var(--ink2); }
 .sticky { position: sticky; top: 0; z-index: 15; background: var(--bg); padding: 0.35rem 0 0;
@@ -154,8 +152,6 @@ table.grid td.num { text-align: right; font-variant-numeric: tabular-nums; white
   font-size: 0.84rem; }
 table.grid tbody tr:hover { background: #f7f6f2; }
 table.grid tbody tr[data-i] { cursor: pointer; }
-table.grid tr.art-row { background: #fff7f6; }
-table.grid tr.art-row:hover { background: #fdeeed; }
 table.grid tr.drawer > td { background: #fbfaf7; border-left: 3px solid var(--accent); padding: 0.6rem 0.9rem;
   max-width: none; cursor: auto; }
 .drawer-head { display: flex; gap: 1rem; align-items: baseline; margin-bottom: 0.4rem; }
@@ -195,10 +191,6 @@ dl.fields .doc { color: var(--muted); font-size: 0.8rem; }
 
 /* flags */
 .flags { line-height: 1.35; }
-.warn { color: var(--art); font-weight: 700; }
-.tok-art { color: var(--art); font-weight: 600; }
-.tok-cc { color: var(--amber); font-weight: 600; }
-.tok-cav { color: var(--cav); }
 .flaglegend dt { font-weight: 600; }
 .alert-text { color: #7a1a12; }
 .notes-text { color: var(--muted); }
@@ -334,8 +326,7 @@ span.pw { padding: 0 0.35rem; border: 1px solid var(--line); border-radius: 3px;
 .qcgrid .sec h2 { font-size: 1.05rem; }
 @media (max-width: 760px) { .qcgrid { grid-template-columns: 1fr; } }
 /* second wave: neighbouring wells, annotations, selective lines, q = 0 */
-.callout.warnbox { border-left-color: var(--art); background: #fff3f1; }
-.nbblock { margin: 0.4rem 0 0.8rem; }
+.callout.nbblock { margin: 0.4rem 0 0.8rem; }
 table.grid tr.sel-row { background: #f1f7ee; }
 table.grid tr.sel-row:hover { background: #e6f1e0; }
 .selmark { color: var(--ok); }
@@ -345,3 +336,50 @@ table.annside td.long { max-width: 32rem; }
 ul.classlines li { margin: 0.2rem 0; }
 hr.thin { border: 0; border-top: 1px solid var(--line2); margin: 0.6rem 0; }
 .sametest { font-size: 0.92em; }
+
+/* flags (R5): ids in elements of class tm-flag; one neutral row marker; no colour depends on the id */
+.tm-flag .flagid { font-family: var(--mono); font-size: 0.85em; background: #f1f0ec; border: 1px solid var(--line);
+  border-radius: 3px; padding: 0 0.25rem; }
+.flaglegend { border-top: 1px dashed var(--line2); margin-top: 0.4rem; padding-top: 0.3rem; font-size: 0.86rem; }
+.flaglegend dt { font-family: var(--mono); }
+tr.tm-flagged > td:first-child, td.tm-flagged { box-shadow: inset 3px 0 0 #8a8984; }
+td.tm-vehicle { outline: 2px solid #6b6a65; outline-offset: -3px; }
+/* cross-references (R1) and suite lists (R2) */
+.tm-xref > h2, h2.tm-xref, h1.tm-xref { border-left: 4px solid var(--line2); padding-left: 0.5rem; }
+.partbox.tm-suite > summary { font-style: italic; }
+.tm-option { color: var(--ink2); }
+/* tabs */
+nav.tabs { display: flex; flex-wrap: wrap; gap: 0.2rem; border-bottom: 1px solid var(--line); margin: 0.6rem 0; }
+nav.tabs a { padding: 0.3rem 0.7rem; border: 1px solid transparent; border-bottom: 0; border-radius: 5px 5px 0 0; }
+nav.tabs a.on { border-color: var(--line); background: var(--surface); font-weight: 600; }
+/* parts */
+.partbox { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 0.3rem 0.7rem;
+  margin: 0.35rem 0; }
+.partbox > summary { color: var(--ink); }
+.rankcol { color: var(--ink2); white-space: nowrap; }
+.kofn { color: var(--ink2); }
+/* plates */
+.plates { display: flex; flex-wrap: wrap; gap: 1rem; }
+.plategrid h4 { margin: 0.3rem 0; }
+table.grid96 { border-collapse: collapse; font-size: 0.72rem; }
+table.grid96 td { border: 1px solid var(--line); width: 3.1rem; height: 1.6rem; text-align: center; padding: 0 2px; }
+table.grid96.big td { width: 6.5rem; height: 2.6rem; }
+table.grid96 td.empty { background: #f4f3ef; }
+/* heatmaps and plots */
+.heat-scroll { overflow-x: auto; white-space: nowrap; border: 1px solid var(--line); background: #fff; }
+.heat-canvas { display: inline-block; vertical-align: top; cursor: crosshair; image-rendering: pixelated; }
+.heat-legend, .heat-detail, .heat-tools { font-size: 0.86rem; margin: 0.3rem 0; }
+svg.scatter { width: 100%; max-width: 46rem; background: #fff; border: 1px solid var(--line); }
+svg.scatter .axis { stroke: #6b6a65; }
+svg.scatter .zero { stroke: #c3c2b7; stroke-dasharray: 3 3; }
+svg.scatter .tick, svg.scatter .axlabel { font-size: 10px; fill: #52514e; }
+svg.scatter circle { fill: #2a78d6; fill-opacity: 0.6; }
+svg.scatter circle.link { cursor: pointer; }
+pre.doctext { white-space: pre-wrap; background: var(--surface); border: 1px solid var(--line); padding: 0.8rem;
+  max-width: 80rem; }
+iframe.doc { width: 100%; height: 70vh; border: 1px solid var(--line); background: #fff; }
+/* wide content scrolls inside its box, never the page (layout at 390 px) */
+.card, .partbox, .tabpane, .ghead, .parts, .heat, .plot, .plategrid, dl.fields dd { min-width: 0; max-width: 100%;
+  overflow-x: auto; }
+.cards { grid-template-columns: repeat(auto-fit, minmax(min(34rem, 100%), 1fr)); }
+dl.fields dd { overflow-wrap: anywhere; }

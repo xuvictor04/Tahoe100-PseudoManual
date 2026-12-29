@@ -1,10 +1,13 @@
 // TSF1 decoder: base64 -> zlib inflate (DecompressionStream) -> header + blobs -> typed arrays and table columns.
-// Format: docs/explorer-data.md section 2. float16 is decoded through a 65,536-entry table (no Float16Array needed);
-// the raw float16 bits are kept (col.raw) so that downloads can write the shortest exact text.
+// Format: docs/explorer-data.md (tahoemap/tsf_reader.py reads the same files in Python). float16 is decoded through a
+// 65,536-entry table (no Float16Array needed); the raw float16 bits are kept (col.raw) so that downloads can write
+// the shortest exact text. Column types: numbers (with 'na' the value that marks a missing integer), 'str', 'dict'
+// (distinct values and codes) and 'json' (one JSON value per row: list cells). int64 / uint64 arrays are read as
+// JavaScript numbers (exact below 2^53).
 TM.tsf = (function () {
-  var SIZE = {f32: 4, f16: 2, f64: 8, i8: 1, u8: 1, i16: 2, u16: 2, i32: 4, u32: 4};
+  var SIZE = {f32: 4, f16: 2, f64: 8, i8: 1, u8: 1, i16: 2, u16: 2, i32: 4, u32: 4, i64: 8, u64: 8};
   var CTOR = {f32: Float32Array, f64: Float64Array, i8: Int8Array, u8: Uint8Array, i16: Int16Array,
-    u16: Uint16Array, i32: Int32Array, u32: Uint32Array, f16: Uint16Array};
+    u16: Uint16Array, i32: Int32Array, u32: Uint32Array, f16: Uint16Array, i64: BigInt64Array, u64: BigUint64Array};
   var F16 = null;
   function f16table() {
     if (F16) return F16;
@@ -60,7 +63,13 @@ TM.tsf = (function () {
     } else {
       buf.set(raw);
     }
-    return new CTOR[t](buf.buffer, 0, cnt);
+    var a = new CTOR[t](buf.buffer, 0, cnt);
+    if (t === 'i64' || t === 'u64') {         // 64-bit integers as numbers (Float64Array)
+      var f = new Float64Array(cnt);
+      for (var q = 0; q < cnt; q++) f[q] = Number(a[q]);
+      return f;
+    }
+    return a;
   }
   function f16decode(raw) {
     var L = f16table(), n = raw.length, f = new Float32Array(n);
@@ -75,6 +84,10 @@ TM.tsf = (function () {
       col.v = c.v;
       col.kind = 'str';
       col.get = function (i) { return col.v[i]; };
+    } else if (c.t === 'json') {
+      col.v = c.v;
+      col.kind = 'json';
+      col.get = function (i) { return col.v[i]; };
     } else if (c.t === 'dict') {
       col.d = c.d;
       col.c = blob(u, base, c.c, c.c.t);
@@ -88,7 +101,7 @@ TM.tsf = (function () {
       if (BOOL_PD[col.pd] && c.t === 'u8') {
         col.kind = 'bool';
         col.get = function (i) { var x = v[i]; return x === 255 ? null : x === 1; };
-      } else if (c.t === 'f32' || c.t === 'f64' || c.t === 'f16') {
+      } else if (c.t === 'f32' || c.t === 'f64' || c.t === 'f16' || c.t === 'i64' || c.t === 'u64') {
         col.kind = /int/i.test(col.pd) ? 'int' : 'num';
         col.get = function (i) { return v[i]; };
       } else {
@@ -107,7 +120,8 @@ TM.tsf = (function () {
     var head = JSON.parse(new TextDecoder().decode(u.subarray(8, 8 + hl)));
     var base = 8 + hl;
     base += (8 - base % 8) % 8;
-    var sh = {id: head.id, run: head.run, kind: head.kind, meta: head.meta || {}, head: head, a: {}, t: {}, bytes: 0};
+    var sh = {id: head.id, run: head.run, kind: head.kind, meta: head.meta || {}, head: head, a: {}, t: {}, bytes: 0,
+      part: head.part || null};
     Object.keys(head.arrays || {}).forEach(function (name) {
       var spec = head.arrays[name], v = blob(u, base, spec, spec.t), arr = {name: name, t: spec.t,
         shape: spec.shape || [v.length]};
@@ -122,7 +136,7 @@ TM.tsf = (function () {
         var col = column(u, base, c, spec.n);
         tab.cols.push(col);
         tab.c[col.name] = col;
-        sh.bytes += col.v ? (col.v.byteLength || col.v.length * 16) : col.c.byteLength;
+        sh.bytes += col.v ? (col.v.byteLength || col.v.length * 16) : col.c.byteLength + col.d.length * 16;
       });
       sh.t[name] = tab;
     });
