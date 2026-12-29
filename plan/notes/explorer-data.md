@@ -125,3 +125,17 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
   rerun on a hard-linked copy of the seed-0 fixture W/out0: exit 0, 0.6 min, peak RSS 657 MB (need 0.64 GB).
   602 sources: 366 arrays, 136 tables read whole per kind pass, 14 partitioned, 86 whole files. A G=5,000
   fixture pipeline is running (review/explorer-data/out5k) for the two-size memory/disk measurement. Findings so far: none confirmed.
+- 03:36: rules test rerun on the review copy: 38/38 PASS. Own decoder (review/explorer-data/dec.py): x, p, g, xr/g parts
+  of sample keys equal their sources bit for bit; results export split parts (59) join to the source sha256.
+  Findings so far (to be written to review.md):
+  F1 major: d/flags.js 'thresholds' None for the 14 xref flag ids (write_flags reads xref/info.json, the thresholds
+  are in xref/<part>/info.json); d/core.js 'parameters' has no xref entry for the same reason (explorer.py
+  write_flags ~1067, write_core ~977).
+  F2 major: atlas/pseudobulk/group*.npy listed unconditionally (schema_parts/explorer_data.py routes(): any '*'
+  npy -> listed) with real_bytes = NP x G x 4 (16.86 GB) per file; each group file at REAL_DIMS is ~4,800 x 62,713
+  x 4 B = 1.20 GB < 4,500 MiB, so R19 requires them routed. The listed reason text of R.npy, R_W0.npy, group*.npy
+  says "in the release assets of export --with-effects": false (RELEASE_FILES = atlas/effects/*.npy, RELEASE_TENSORS
+  = DDL_lfc, DDL_z); the results README says tensor/ is "in the explorer's data volumes per token": false for R, R_W0.
+  F3 major: disk_need not within 10 % + 1 MB on the fixture (est 475.8 MB, actual 292.2 MB; 9 of 22 keys outside);
+  RATIO 0.95 never measured (test_scale deferred).
+  F4 minor: console/CLI cuts without k of N: tsf_reader.py:264 and :274 (2000 characters, silent), export.py:798.
