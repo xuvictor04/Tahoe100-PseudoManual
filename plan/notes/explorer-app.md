@@ -50,6 +50,15 @@ Work folder W: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-app (fixtur
   /tmp/claude-0/s/755430931814/scratchpad/tools/ledger.txt; delivery generator scratchpad/tools/delivery.py
   (items.py, delivery_head.md, delivery_tail.md, results.md).
 
+- 11:40 run_tests_1 done: 539 PASS, 14 FAIL, 6 SKIP, 12 LEGACY, 78 RETIRED. FAILs not of this package's code: browser
+  setup (request --4; the 17 retired blocks are then not emitted at all), deprecated_unused, lists_off_on (explorer-
+  data--4), compare_memory (explorer-data--3), tables phase_memory x2, test_docs generated_current (land step),
+  xref_genotype planted_genotype, test_export::publish_ps1_end_to_end (SKIP replacement: request --3); caused by my
+  edits during the run: explorer_paths (fixed), export_lists / release_assets and their 3 test_export blocks (the
+  export refuses app files changed after the explorer ran). Final run_tests_2 started from frozen worktree
+  /tmp/claude-0/s/755430931814/scratchpad/wt/explorer-app-frozen2 (ba86298a), workdir W/rt2, log W/logs/run_tests_2.log.
+- Invariance R, N, K PASS; inert blank, random:1, extreme PASS; page texts R, N, K, blank, random:1, extreme PASS.
+
 ## Design as built (pages)
 - 20_load: d/paths.js (TM.path formats EXPLORER_PATHS patterns; Python // and 0Nd with sign), d/volumes.js (binary
   search on first paths per family), d/hosts.js (local ../<volume>/ by script, then the host by fetch); split files
