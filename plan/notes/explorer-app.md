@@ -66,6 +66,7 @@ Work folder W: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-app (fixtur
   stage options were marked tm-option). test_inert::min_cells FAIL only on stages/explorer.json info.run
   (request explorer-data--5, as in explorer-data's delivery).
 
+- 14:15 inert extreme:options rerun PASS (10,863 changed, SAME 278,250); its page texts PASS (24). Delivery complete and committed. DONE except the structured result.
 - 14:00 STATE: every item done (110, table in the delivery); delivery committed (78a61b52 on finalized via wip_save)
   with results, requests, limits. Final test_explorer_app with --options-out W/inv/base_options: 30 PASS, 1 SKIP
   (browser_peak). Invariance 10/10 PASS; page texts PASS in every required variant/mode. LEFT: inert
@@ -118,5 +119,5 @@ Work folder W: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-app (fixtur
 - invariance chunks:7 PASS (SAME 295779)
 - invariance K:options PASS (SAME 320452, RULE 10439, 1195 s); all 10 variants PASS
 - page_texts K:options (base_options vs K_options): PASS 0 DIFF, 53 SAME, cross-reference blocks 3 SAME, 5 RULE; first run had 1 DIFF: the About stage options hold the --exclude-plates plate label (plate1 vs its permuted plate4), now label-mapped like the page text; D rechecked: PASS 7 OPTION
-- final run_tests_2 (frozen ba86298a): 542 PASS, 8 FAIL, 6 SKIP, 12 LEGACY, 81 RETIRED (FAILs: browser setup --4, deprecated_unused, lists_off_on explorer-data--4, compare_memory explorer-data--3, phase_memory x2, generated_current land-step (README/quick-start gen:test-commands +1 line), planted_genotype, test_export::publish_ps1 --3)
-- running: inert extreme:options rerun (log W/logs/inert_extreme_options.log); then delivery results + commit + save
+- page_texts inert extreme:options: PASS 0 DIFF, 53 SAME, 24 pages flag text changed
+- inert: 7 PASS (blank, random:1, extreme and the three :options), min_cells FAIL only info.run (explorer-data--5)
