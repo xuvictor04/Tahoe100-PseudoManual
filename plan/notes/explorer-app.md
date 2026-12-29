@@ -284,3 +284,9 @@ Work folder W: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-app (fixtur
   browser_caps, set_page, browser_retained (all PASS on W/out_seed0), browser_suite (+ list pages) PASS on base_options.
   LEFT: requests explorer-app--5 (explorer-data: m members, whole line_sets/units files, p cmp) and --6 (declared
   caps), docs/explorer.md, review answers, delivery update, full test_explorer_app, test_contract --static, page texts.
+- fix step: full test_explorer_app (head 4ad88bad + runfact fix): 36 PASS, 1 SKIP (browser_peak; its dry run with
+  --scale-out W/out_seed0 PASS: cache peak 120 MiB). test_contract --static: PASS 23, FAIL 1 (deprecated_unused,
+  standing), LEGACY 7. Page texts after the fixes: R, K, D, P PASS; inert blank/random:1/extreme FAILed on the unmarked
+  source bytes of the new read buttons (fixed: tm-runfact), rerun running (log W/logs/pt_fix2.log). Reviewed-code
+  reproduction: tools/repro.py on W/site_rev (worktree wt/ea-reviewed at d3d4ec29); tools/retain_probe.py (50 of 77
+  buckets kept by the reviewed pattern). LEFT: review answers, delivery section 11, final save.
