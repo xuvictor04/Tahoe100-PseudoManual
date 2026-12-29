@@ -52,3 +52,8 @@ map, lookups): deferred to round 9 (contract 8.3). Not landed owners: comparison
   (run_tests --seed 0 --workdir amend-r8-work/land_rt) and land_inv1 (R,N,K,P, own base, workdir land_inv1) started;
   to start when the worktree runs end: land_inv2 X,D,S; land_inv3 K:options,chunks:min,chunks:7; land_inert (7 modes).
   wip_save commits only notes/bundle paths: the staged merge stays staged.
+- 19:25 worktree: inv R, N, X, D, K:options PASS; inert blank, random:1 PASS; rt1: lists_off_on:with_suite_lists PASS,
+  schema_complete PASS (4,178 files), explorer_paths PASS; FAIL compare_memory: case 3 764.9 s wall at load ~17 (bound
+  605). Changed (branch 3f.., staged in main): case 3 bounded by the child's CPU time (resource RUSAGE_CHILDREN;
+  wall where not measurable); standalone check on the dev OUT running (th4.log). land_rt will import the new
+  test_harness (its pipeline still running at 19:10).
