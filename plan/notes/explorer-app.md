@@ -121,3 +121,9 @@ Work folder W: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-app (fixtur
 - page_texts K:options (base_options vs K_options): PASS 0 DIFF, 53 SAME, cross-reference blocks 3 SAME, 5 RULE; first run had 1 DIFF: the About stage options hold the --exclude-plates plate label (plate1 vs its permuted plate4), now label-mapped like the page text; D rechecked: PASS 7 OPTION
 - page_texts inert extreme:options: PASS 0 DIFF, 53 SAME, 24 pages flag text changed
 - inert: 7 PASS (blank, random:1, extreme and the three :options), min_cells FAIL only info.run (explorer-data--5)
+
+## Independent review
+- 14:30 started (head d3d4ec29). Scratch: <scratch>/review/explorer-app. test_explorer_app rerun on W/out_seed0 with
+  --options-out W/inv/base_options: 30 PASS, 1 SKIP (browser_peak), 121 s. no_words, one_definition_js PASS.
+- Candidate findings (being checked): default 'Simple columns' presets show corrected values without their twins
+  (81_drug.js:51 z/lfc without z_unscaled/lfc_W0; 82_dd.js:36 call without call_unscaled).
