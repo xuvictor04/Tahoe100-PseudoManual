@@ -278,3 +278,9 @@ Work folder W: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-app (fixtur
 - 14:30 UTC started. Review copied to plan/reviews/explorer-app.md (worktree). Plan: R2 (twins) and R7 (one min n)
   first (small), R5/R6 (tie note, k of N, caps), R1 (generic #/file route, gene 'Every part' section,
   browser_reachable), R3/R4 (memory: copy rows, no whole-file caches, requests to explorer-data), R8 (suite set pages).
+- fix step progress: R1-R8 code done and committed (route #/file, gene downloads parts, twins (TM.twinOrder,
+  presets), top-k ties/ranks, k of N caps (TM.CAPS), TM.R_MIN_N = 5, TM.blockRows/rowCopy (no whole-file caches),
+  module members copied, #/list pages with member cosines). New checks: top_k, browser_twins, browser_reachable,
+  browser_caps, set_page, browser_retained (all PASS on W/out_seed0), browser_suite (+ list pages) PASS on base_options.
+  LEFT: requests explorer-app--5 (explorer-data: m members, whole line_sets/units files, p cmp) and --6 (declared
+  caps), docs/explorer.md, review answers, delivery update, full test_explorer_app, test_contract --static, page texts.
