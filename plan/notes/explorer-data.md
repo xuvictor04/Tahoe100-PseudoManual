@@ -385,3 +385,8 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
 - 04:08: ED-R6 (explorer.unrouted_reason: forms text 19 / legacy 34 / run_fact 12 on the fixture; inventory checks form
   and reason per FileSpec) and ED-R8 (links.data_repo / data_repo_suffix / data_volume_url shared with export; hosts.js
   default <repo>-data-1; links and volumes checks compare with export.DATA_REPO) fixed; 5 checks PASS on x1.
+- 04:20: ED-R7 fixed: tsf_reader prints a part whole (_plain: numpy arrays as lists; --max-chars N with '... (N of M
+  characters; --max-chars 0 prints all)'), meta values the same; export error lists print every path, the WARN_MB list
+  'k of N (all: README.md of the export)' + README section, README check command prints count and every path; explorer
+  error lists complete; schema part dup list and t/ definition uncut. New rules check text_cuts (static scan of
+  [:n] and '...' in owned sources + tsf_reader run): PASS.
