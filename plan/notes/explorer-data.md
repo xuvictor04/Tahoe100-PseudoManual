@@ -395,3 +395,11 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
   of 'explorer/<path>: <Error>'), mark_incomplete sets manifest complete false + swap_fallback_errors; checks
   inventory (copy equal byte for byte) and swap_fallback (monkeypatched rename/replace/remove) PASS; schema_complete
   PASS (4,163 files). comparisons_view: deviation to write in the delivery (generic routes; CV is a display reader).
+- 04:48: ED-R2 + ED-R5 fixed: group*.npy routed whole to t/atlas.pseudobulk/group<k>.js (ED.file_real_bytes: NP / P
+  x G x 4 = 1.2 GB < 4,500 MiB; streamed through a memory map by write_shard: parts cut up front at PART_RATIO 1.40,
+  each encoded alone; FileSpec t/atlas.pseudobulk/group*.js covers parts); listed now only R, R_W0 with their own
+  real bytes and ED.listed_reason (release files); RELEASE_TENSORS (in ED, export uses it) = DDL_* x5 + R + R_W0, cut
+  along axis 1; LINE_DD 5 arrays (y twins), need() step F / y disk x5; t/ parts FileSpecs for non-pattern names;
+  tsf_reader.read_path finds each part's volume. Checks: rows_complete (whole parts joined), split_large (streamed
+  group array 13 parts at 1 MiB), release_assets (7 tensors join bit for bit), line_dd (5 arrays), inventory,
+  units_reachable (listed 2), schema_complete, schema: PASS.
