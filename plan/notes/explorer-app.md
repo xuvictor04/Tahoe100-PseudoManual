@@ -140,3 +140,9 @@ Work folder W: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-app (fixtur
   arrays ~134 B per set x dd) give ~27 MB per real cs file, ~5.4 GB decoded and ~3 GB downloaded, all retained.
   Explorer-data has no p 'cmp' part and no m 'members' part (spec 6.3); explorer-app filed no request for them.
   Running: page texts K and inert random:1 rerun (review/pt_K.log, pt_rnd.log).
+- 14:30 (clock; earlier entries' times were estimates) F1 widened: the gene page draws no generic view of its x/g
+  files: x parts embed.gene_vectors(+_unscaled, _with_broad), gene_unit(+halves, _with_broad), broad_gene_loading,
+  component_gene_rank and the g flag record tables appear on no gene tab (review/tools/reach.py over the 10 tabs).
+  Page texts rerun: K PASS (53 SAME, 5 RULE), inert random:1 PASS. Minor so far: top-k lists without the R4 tie note
+  ('+t tied with row k'); capped stored tables without k of N (drug_line_top 'rows stored', graph edges); pooled r
+  n >= 3 (corr tab) vs n >= 5 (pair page); control-set pages absent with --with-suite-lists (-210/-211).
