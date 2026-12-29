@@ -62,6 +62,10 @@ Work folder W: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-app (fixtur
 - 12:00 final code test_explorer_app: 29 PASS, 2 SKIP. Page texts (final code) R, N, K, P, blank, random:1,
   extreme PASS. Invariance P PASS. Waiting: D, S, X, K:options, chunks; inert min_cells and the options modes.
 
+- 12:05 invariance D PASS (OPTION 52); page texts D PASS (7 OPTION), min_cells PASS (1 OPTION after the About
+  stage options were marked tm-option). test_inert::min_cells FAIL only on stages/explorer.json info.run
+  (request explorer-data--5, as in explorer-data's delivery).
+
 ## Design as built (pages)
 - 20_load: d/paths.js (TM.path formats EXPLORER_PATHS patterns; Python // and 0Nd with sign), d/volumes.js (binary
   search on first paths per family), d/hosts.js (local ../<volume>/ by script, then the host by fetch); split files
