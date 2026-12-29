@@ -150,3 +150,8 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
   beyond spec 10 (publish e2e blocks; no test runs publish.sh now: my manual e2e with bare repos passed);
   F10 minor: validation/report.md not shown (6.1); swap fallback errors counted only, not per path (R14).
   Peaks: fixture default 657 MB, chunks min 469 MB (need 0.64 GB). G=5,000 fixture pipeline at vault.
+- 03:5x: G=5,000 fixture (review/explorer-data/out5k, pipeline 17.4 min) explorer: default chunks peak RSS 1,536 MB, chunks min
+  976 MB, need 0.680 GB (bound 1.10 x need + 0.10 = 0.85 GB: FAIL). Anonymous RSS per pass (chunks min), increment
+  over the pass's start: xg +116 MB (G 1,222) / +288 MB (G 5,000) -> ~2.9 GB at G 62,713; cs +157 / +537 MB ->
+  ~6.3 GB (random sets have G rows each in set_tests_response/baseline; all in one cs block); g +210 / +310; x, p flat.
+  need(REAL_DIMS) 1.62 GB. Disk: est/actual 475.8/292.2 MB (G 1,222), 2,003.9/1,153.5 MB (G 5,000): 1.6-1.7x over.
