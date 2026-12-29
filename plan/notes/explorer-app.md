@@ -146,3 +146,130 @@ Work folder W: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-app (fixtur
   Page texts rerun: K PASS (53 SAME, 5 RULE), inert random:1 PASS. Minor so far: top-k lists without the R4 tie note
   ('+t tied with row k'); capped stored tables without k of N (drug_line_top 'rows stored', graph edges); pooled r
   n >= 3 (corr tab) vs n >= 5 (pair page); control-set pages absent with --with-suite-lists (-210/-211).
+
+### Findings (final, 14:27 UTC; full text: <scratch>/review/explorer-app/review.md, copied to plan/reviews/explorer-app.md by the fix step)
+#### EA-R1: blocker: some data the explorer files hold is shown on no page
+- Files and lines: `tahoemap/explorer_app/js/84_misc.js:411-430` (the files page), `js/80_gene.js` (the gene tabs),
+  `js/20_load.js` (`TM.load.file` is never called with kind `t`; `TM.load.meta('fdr')` is never called).
+- Rule: brief 1 ("An HTML explorer linking all information ... DO NOT HIDE INFO"); A4; 70-surfaces R19 as the page
+  side of it; docs/explorer.md section 3 says "Every page draws the parts of the data files of its entity".
+- Problem: the pages cannot show this data:
+  (a) the 69 whole files of kind `t` (`data_1/t/*.js`: atlas build_info, the 21 atlas/pseudobulk group files,
+  comparisons controls and 12 flag tables, the info.json files, embed components, context_vectors (+ twins),
+  singular values, graph communities, relations fdr_curve, the *_parts.json, ...). The files page lists them with
+  kind `t` and their part ("the explorer kind and part that show it") but gives no way to open them.
+  (b) `d/fdr.js` (relations/fdr_curve) is never read.
+  (c) `d/embed.js` parts `embed.components`, `embed.contexts`, `embed.broad_components`: only `embed.drugdoses` is drawn.
+  (d) on the gene page, the token's x-file parts `embed.gene_vectors`, `_unscaled`, `_with_broad`, `embed.gene_unit`,
+  `_half1`, `_half2`, `_with_broad`, `embed.broad_gene_loading`, `embed.component_gene_rank` and the g-file flag record
+  tables (`*_record`) are on none of the 10 tabs. The dd, line, plate and module pages have an "Every part of this file"
+  section; the gene page has none.
+- Check: `grep -n "file('t'\|meta('fdr')\|embed.components\|gene_vectors\|gene_unit" tahoemap/explorer_app/js/*.js`
+  finds nothing. `ls OUT/explorer/data_1/t | wc -l` gives 69. `tools/reach.py` opens the 10 gene tabs of col:0 and looks
+  for every part name of `x/00/00000.js` and `g/00/0000.js`: 24 of 73 x parts and 8 of 21 g parts are not found. The
+  plate page covers `plate_ratio_gene*`, `plate_scale_gene`, `slot_median`, and the token header covers the flag ids,
+  which leaves (d).
+- Fix: add one generic route `#/file/<kind>/<key or name>` that loads `TM.load.file(kind, key)` (or `TM.load.meta(name)`
+  for `d/` names) and draws `TM.parts.fileView(sh, {open: () => true})`. Link every `d/files.js` row that has a kind to
+  it from the files page. Add to the gene page (tab `downloads`, or a closed "Every part of this token's files" section
+  in the overview) `TM.parts.fileView(x, {pos: <token slice>})` and `TM.parts.fileView(g, {key: col, keyCols: ['col',
+  'col_a', 'col_b']})`, as the other entity pages do. Add a browser check `browser_reachable`: for every `d/files.js` row
+  with a kind, open its route and find `[data-part="<part>"]`. FAIL when one is missing; print the counts by status.
+
+#### EA-R2: major: default views show corrected values without their twins
+- Files and lines: `js/82_dd.js:36` (the Tokens tab's Simple preset `['lfc', 'lfc_W0', 'z', 'z_unscaled', 'call']`:
+  `call` without `call_unscaled`); `js/81_drug.js:51` (the Tokens by dose tab's Simple preset shows `z` and `lfc` of the
+  highest dose without `z_unscaled` and `lfc_W0`); `js/80_gene.js:93-108` (the overview lists print q from
+  `log10_q_up/down` without `log10_q_up/down_unscaled`); `js/82_dd.js:48-66` (the overview lists show q and `call`
+  without `log10_q*_unscaled` and `call_unscaled`).
+- Rule: D1; 70-surfaces R9 ("A corrected value is shown with its twin in the next column or after it in parentheses");
+  docs/explorer.md ("a corrected value is shown with its uncorrected twin beside it"; drug `genes`: "z and lfc with twins").
+- Check: `tools/peek.py "#/dd/dd:5/genes" "#/drug/drug:3/genes"` shows the header rows `rank col lfc lfc_W0 z z_unscaled
+  call` ("15 of 21 columns hidden") and `rank col z 5 (dd:9) lfc 5 (dd:9)` ("10 of 13 columns hidden"). In the fixture,
+  `tables/gene_dd.parquet` holds `log10_q_up_unscaled` and `log10_q_down_unscaled`, so the gene overview can show them.
+- Fix: put the twins in the presets: `82_dd.js:36` add `'call_unscaled'`; `81_drug.js:51` `simple: top && ['z',
+  'z_unscaled', 'lfc', 'lfc_W0'].indexOf(n) >= 0`. Add a column "q unscaled (from log10_q)" to `gddList` (from
+  `log10_q_up_unscaled` / `log10_q_down_unscaled`) and to the dd `topList` (from `DD_log10_q{up,dn}_unscaled`), and add
+  `call_unscaled` to `topList`. Add a check (node or browser): in every default column set, each shown column with a
+  twin (schema `Col.twin_of`, or the R9 pairs) has its twin shown next to it.
+
+#### EA-R3: major (scale): the module member list keeps every decoded gene bucket it reads
+- File and lines: `js/84_misc.js:113-131` (`rows.push([g, i])`, then `rows[i][0].t.node...`).
+- Rule: brief 2 (real size); 6.4 / LOOKUPS-EXPLORER-133 (the 300 MiB page cache budget); spec 6.3 (`m` file:
+  "members (every token of the module by member_order)").
+- Problem: every bucket that holds a member stays referenced by `rows`, outside the LRU cache. A module has up to
+  `MAX_MODULE` = 300 members (graph info), so up to 300 buckets. The fixture bucket `g/00/0000.js` decodes to 1.14 MB:
+  gdd 684 KB for 4,528 rows, level_pairs 130 KB, rel/relb 276 KB. At REAL_DIMS (D 1,132 against 283; about 293
+  level pairs per token against 123) that is about 3.4 MB per bucket, so up to about 1.0 GB held beyond the 300 MiB
+  budget. The `m` files hold no members part (tables `module` and one flag record only), so the page reads all
+  G / 16 = 3,920 buckets for one module. explorer-app filed no request for the part.
+- Check: `tools/gbytes.py` (decoded bytes by part in the browser); `tsf_reader.read_path(OUT/explorer, 'm', 1)` holds
+  the tables `['graph.flags.module_covariate_abs_r_ge_record', 'module']`.
+- Fix: in the batch callback, copy only the node rows of the module (each column value into plain arrays, or keep
+  `g.t.node`, whose columns are separate buffers, never `g`). File a request to explorer-data for the `m` part
+  `members` of spec 6.3 (graph/nodes rows of the module by member_order) and read it when present. Add the module
+  page with "list every member" to `browser_peak`.
+
+#### EA-R4: major (scale): line-set and genotype-unit pages load and keep every cs and xu file
+- Files and lines: `js/84_misc.js:51-66` (`TM.sets.all`, `TM.units.all`: `Promise.all` of every file, cached in
+  `TM.sets._p` / `TM.units._p` for the life of the page), used by `js/82_dd.js:203` (dd tab Comparisons),
+  `js/83_line.js:111` (line tab Comparisons), `js/83_line.js:196` (line tab Cross-reference, units) and
+  `js/84_misc.js:382` (browse sets). Each keeps `[cs, i]` references.
+- Rule: brief 2 (real size); LOOKUPS-EXPLORER-133 / -195 (the cache budget, browser_peak).
+- Problem: at REAL_DIMS, 40-comparisons 3.1 gives S0 = 20,000 low-count sets plus 60 random sets, which is 201 cs
+  files, and R1 = 9.82 M set_tests_response rows. The fixture `cs/000.js` (86 sets) decodes to 22.97 MB:
+  set_tests_response 12.75 MB for 84,449 rows (151 B a row), set_tests_baseline 6.92 MB (82 B a row), arrays 3.26 MB
+  (about 134 B per set x dd). A real cs file of 100 sets (about 49 k rows of each table, 100 x 1,132 array cells) is
+  then about 27 MB decoded. One click on the dd or line Comparisons tab, or on browse sets, loads all 201 files:
+  about 5.4 GB decoded (about 3 GB of compressed text online), all kept. The tabs need only `comparisons/line_sets`
+  rows (S rows) or the values at one dd. `browser_peak` opens none of these tabs (`tests/test_explorer_app.py:1310`
+  covers the gene lines and wells tabs, dd genes and line drugs only).
+- Check: `tools/gbytes.py` (cs/000.js: bytes and parts); `python3 -c "from tahoemap import tsf_reader as R; ..."`
+  (`comparisons.set_tests_response` 84,449 rows and 42 columns in cs/000.js); 40-comparisons 3.1 (S0, R1).
+- Fix: (1) request explorer-data for a small whole file of `comparisons/line_sets` rows (and of
+  `xref/genotype/units` rows) and for the `p` part `cmp` of spec 6.3 (the cells and selectivity values at the dd);
+  (2) until they exist, read cs and xu files with `TM.load.batch` behind a button that prints the file count and
+  size, as the corr tab does; copy only the needed rows and values in the callback; keep no file reference and drop
+  `TM.sets._p` / `TM.units._p` caching of whole files; (3) add the dd Comparisons, line Comparisons, line
+  Cross-reference and browse sets routes to `browser_peak`.
+
+#### EA-R5: minor: the top-k lists carry no tie note and no rank
+- Files and lines: `js/80_gene.js:87-108` (`gddList`), `js/82_dd.js:48-66` (`topList`).
+- Rule: 70-surfaces R4 ("Top-k selections ... print `(+t tied with row k)` when n_tied_beyond > 0. Rows equal on
+  value share a rank ... printed `2=`").
+- Problem: the 10-row lists cut at row 10 with no count of the rows tied with row 10, and print no rank. Tokens of a
+  gene_key tie group (identical data) have equal z at every dd, so such a group can straddle row 10 of a dd list.
+- Fix: after the cut, count the rows beyond k whose sort value equals row k's and print `(+t tied with row k)` in the
+  k of N line; add the competition rank column (`2=`) as the tables do.
+
+#### EA-R6: minor: stored capped tables shown without "k of N"; About caps picked by a name regex
+- Files and lines: `js/80_gene.js:139-146` ("121 rows stored for this token" for tables/drug_line_top, a top-cells
+  table of D x L cells); `js/80_gene.js:228-233` (graph edges, `K_EDGES` per node, "Graph edges (gedge, 301 rows)");
+  `js/84_misc.js:497-503` (caps listed as `<stage> <name> = <value>` for parameters matching `/top|cap/i`).
+- Rule: R3; LOOKUPS-EXPLORER-149 ("every remaining upstream cap (e.g. relations_top) as k of N").
+- Problem: only relations is given as k of N. Caps whose names lack "top" or "cap" (graph `K_EDGES` = 15,
+  `N_MOD_DRUGS`, `N_SPREAD_DD`) are not listed. A name pattern decides which caps are listed.
+- Fix: print drug_line_top as `k of D x L cells (all: tab Lines)` and graph edges as `k of G - 1 (stored: K_EDGES
+  per token)`. Build the About caps list from the stages' declared caps (FileSpec `rows` rules or a declared parameter
+  kind), not from the parameter names, each as k of N with where all N are.
+
+#### EA-R7: minor: one statistic, two minimum n
+- Files and lines: `js/80_gene.js:325` (corr tab: r when n >= 3), `js/84_misc.js:258` (pair page: r when n >= 5).
+- Rule: brief 1 ("mathematical (and done uniformly)").
+- Problem: the pooled r of the same two tokens is a number in the corr list and NaN on the pair page when 3 <= n < 5.
+  Both are page literals, not parameters from `d/core.js`.
+- Fix: one constant for both (in 00_util, or a recorded display parameter), used by both pages and stated once in
+  docs/explorer.md section 5.
+
+#### EA-R8: minor: control-set pages are missing with --with-suite-lists, for a reason that does not hold
+- Files: `js/84_misc.js` (no control-set page); delivery items LOOKUPS-EXPLORER-210, -211 and deviation 3.
+- Rule: spec items LOOKUPS-EXPLORER-210 ("Control set pages exist only with `--with-suite-lists`") and -211 (member
+  cosines in blocks, checked against numpy, a 500-member set timed).
+- Problem: with the option, the suite tables appear only as tables in About and Validation; no set page lists
+  members with their cosines. The delivery says the cosines need an all-token vector file. Member cosines need only
+  the members' vectors, and each token's `embed.gene_unit` is in its x file (`tsf_reader.read_path(..., 'x', 0)`
+  holds `embed.gene_unit`).
+- Fix: with `with_suite_lists`, add a set page per suite gene list whose members are in the explorer data
+  (`validation/sets`, kind xv). It reads the members' x files in blocks (count and size printed first) and computes
+  member cosines from `embed.gene_unit`; add the numpy check of -211. If the member lists are not in the explorer
+  data, record a deviation with that reason and file a request to explorer-data.
