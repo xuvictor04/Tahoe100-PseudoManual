@@ -85,3 +85,8 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
   21, DIFF 0. Requests explorer-data--3 (harness compare_memory) and --4 (xref suite-list source labels) filed.
   Delivery: section 7 table, sections 9 and 10 (deviations 8-11) written. Waiting: A (K, P), B (X), C (chunks:min,
   chunks:7), inert (6 modes after blank).
+- 00:25: inert random:1 and extreme (frozen4) stopped at the explorer's A4 check: graph's covariate flag records name
+  module 0, which graph/modules.parquet does not list (rows lost). Fixed (2ecb4c3c): every keyed kind with tables has a
+  rest file (file key -1, e.g. m/-1/-001.js) written in every run, holding rows whose key no key table lists (inert:
+  the inventory does not follow the rows); rules check rest_files added. Rules test on x1 (W/logs/rules9.log) and
+  rechecks of random:1 and extreme (W/recheck/*.log) running. Final S DIFF 2 fixed earlier (recheck PASS).
