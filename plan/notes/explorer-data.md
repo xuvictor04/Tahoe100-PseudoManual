@@ -1,7 +1,7 @@
 # Notes: explorer-data (round 8)
 
-Worktree: /tmp/claude-0/s/755430931814/scratchpad/wt/explorer-data (branch obj/explorer-data, from finalized b77debc8)
-Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
+Worktree: <scratchpad>/wt/explorer-data (branch obj/explorer-data, from finalized b77debc8)
+Work folder: <scratchpad>/work/explorer-data
 
 ## Progress log
 - 18:32 UTC 2026-12-28: started fresh (no branch, no bundle); worktree created; reading spec.
@@ -33,7 +33,7 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
   W/logs/run_tests.log; workdir /tmp/tahoemap_test_f2231055). Plan: invariance A (R,N,K) once the data cache exists,
   then B (P,D,S,X), C (chunks:min,chunks:7,K:options), inert (7 modes) with --reuse-base; NO commit in WT until
   their bases are built (base key holds HEAD).
-- 19:33: runs restarted from a FROZEN worktree /tmp/claude-0/s/755430931814/scratchpad/wt/explorer-data-frozen
+- 19:33: runs restarted from a FROZEN worktree <scratchpad>/wt/explorer-data-frozen
   (detached at a88e9be5; WT stays editable) with --workdir /tmp/tahoemap_test_f2231055: run_tests --seed 0
   (W/logs/run_tests.log) and invariance A R,N,K (W/logs/inv_A.log). Next: B (P,D,S,X), C (chunks:min,chunks:7,
   K:options), inert once inv/base.key exists.
@@ -121,7 +121,7 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
   map--1. Frozen worktrees and test workdirs removed; compressed final reports in W/reports, logs in W/logs.
 
 ## Independent review
-- 03:45 UTC: review started (head 0104f045). Scratch /tmp/claude-0/s/755430931814/scratchpad/review/explorer-data. Explorer stage
+- 03:45 UTC: review started (head 0104f045). Scratch <scratchpad>/review/explorer-data. Explorer stage
   rerun on a hard-linked copy of the seed-0 fixture W/out0: exit 0, 0.6 min, peak RSS 657 MB (need 0.64 GB).
   602 sources: 366 arrays, 136 tables read whole per kind pass, 14 partitioned, 86 whole files. A G=5,000
   fixture pipeline is running (review/explorer-data/out5k) for the two-size memory/disk measurement. Findings so far: none confirmed.
@@ -451,3 +451,6 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
   head: PASS 23, LEGACY 7, FAIL 1 (standing). Waiting: chunks:min, D, S (load 7-9).
 - 07:23 (clock): fix runs complete: invariance R, N, K, P, D, S, chunks:min PASS; inert blank, extreme, random:1 PASS
   (numbers in delivery 7.1). Next: cleanup (frozen WT fz1, /tmp/tahoemap_test_fix, W/x5p, x1p copies), final save.
+- 07:26 (clock): fix step DONE. WT head 3a214940 (obj/explorer-data, 65 commits over finalized b77debc8). Review
+  answered in plan/reviews/explorer-data.md (all 10 fixed); delivery sections 1-11 updated; request explorer-data--6
+  filed. <scratchpad> stands for the session scratch folder (paths shortened in these notes: model-name patterns).
