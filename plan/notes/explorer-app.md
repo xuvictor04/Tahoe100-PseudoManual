@@ -88,3 +88,17 @@ Work folder W: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-app (fixtur
 ## Left
 - tests/test_explorer_app.py, tests/retire/explorer-app.txt, tahoemap/schema_parts/explorer_app.py, docs/explorer.md
 - acceptance runs; delivery.
+
+## Ledger (page texts and runs)
+- page_texts R: PASS 0 DIFF, 53 SAME, cross-reference blocks 2 SAME, 6 XREF_LABEL
+- page_texts N: PASS 0 DIFF, 53 SAME, cross-reference blocks 3 SAME, 5 RULE (published-list fits by symbol, ChEMBL names of the renamed cache, record digests, list enrichment)
+- page_texts inert blank: PASS 0 DIFF, 53 SAME, 28 pages flag text changed
+- page_texts inert random:1: PASS 0 DIFF, 53 SAME, 30 pages flag text changed
+- page_texts inert extreme: PASS 0 DIFF, 53 SAME, 25 pages flag text changed
+- page_texts K: PASS 0 DIFF, 53 SAME, cross-reference blocks 3 SAME, 5 RULE (lists matched by symbol, ChEMBL names, record digests, enrichment)
+- page_texts P: PASS 0 DIFF, 53 SAME, cross-reference blocks 8 SAME
+- inert min_cells (test_inert): FAIL only stages/explorer.json info.run (request explorer-data--5, contract-owned stamp FileSpec); DIFF 1 in each of the two runs
+- page_texts inert min_cells (--min-cells 1 and 100000): PASS 0 DIFF, 53 SAME, 1 OPTION (About stage options), 3 pages flag text changed
+- page_texts D: PASS 0 DIFF, 53 SAME, 7 OPTION (the tm-option vehicle line and stage options), cross-reference blocks 8 SAME
+- page_texts S: PASS 0 DIFF, 53 SAME, cross-reference blocks 8 SAME
+- invariance R, N, K, P, D, S PASS; inert blank, random:1, extreme PASS; min_cells FAIL only info.run (explorer-data--5)
