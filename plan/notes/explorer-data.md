@@ -425,3 +425,7 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
   (child, chunks min): peak 0.330 / 0.489 GB, need 0.707 / 0.757 GB (rule PASS both). need(REAL): 2.29 GB, 74-75 GB
   disk (16 volumes; 61 GB without OUT), --with-line-dd 3.95 GB / 113 GB. Checks size_projection, memory_need
   (TAHOEMAP_EXPLORER_BIG_OUT=W/x5 for the G 5,000 fixture). NEXT: R9 publish e2e test; full rules run; invariance.
+- 06:25: ED-R9 fixed (commit): rules checks publish_end_to_end (publish.sh twice vs local bare repos, 2 data volumes:
+  PASS), publish_ps1_end_to_end (SKIP: no PowerShell), explorer_command_line (CLI export + --pin-data data_2=SHA: PASS);
+  retire entries point at them; request explorer-data--6 (harness: convert the five test_export.py blocks).
+  NEXT: full rules run (bg), docs section memory/disk, delivery + review answers, invariance R/P/chunks:min + inert blank.
