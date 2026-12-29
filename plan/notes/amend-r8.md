@@ -57,3 +57,11 @@ map, lookups): deferred to round 9 (contract 8.3). Not landed owners: comparison
   605). Changed (branch 3f.., staged in main): case 3 bounded by the child's CPU time (resource RUSAGE_CHILDREN;
   wall where not measurable); standalone check on the dev OUT running (th4.log). land_rt will import the new
   test_harness (its pipeline still running at 19:10).
+- 19:55 compare_memory with the CPU bound (dev OUT, load 20): 366.8 s CPU (830.4 s wall), bound 605: PASS.
+  Worktree: inv S PASS (SAME 309,564); page texts R, N, D, K:options PASS (53 SAME each; R 6 XREF_LABEL, N/K:options
+  5 RULE, D 7 OPTION). rt1 FAILs so far: deprecated_unused (standing), compare_memory (wall, old code),
+  test_tables_rules::phase_memory x2 (known, tables trace bounds), test_docs::generated_current: order-dependent,
+  cause found: checks.py's assets-refresh block runs the converted explorer in process (since round 8) and
+  flags.configure keeps --min-cells 10, so docs/files.md regenerated in process shows min_cells 10 (block line 2161);
+  reproduced on frozen code with flags.configure(min_cells=10). Fixed: tests/test_docs.py normal_flag_modes clears and
+  restores flags._OPTIONS (committed, staged in main: 41 files). land_rt imports the fixed test_docs and test_harness.
