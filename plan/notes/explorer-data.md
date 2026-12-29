@@ -446,3 +446,6 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
   each at load 4-6). test_contract --out x1f running (W/logs/contract_outF.log).
 - 06:46 (clock): inert extreme PASS (SAME 246,967, EXCLUDED_FLAG 49,521, changed 10,439). Waiting: P, chunks:min; K,
   D, S; random:1; test_contract --out x1f (lists_off_on LEGACY, lookups_write_nothing PASS so far).
+- 07:08 (clock): P PASS (SAME 295,654), K PASS (SAME 290,850, RULE 6,271), inert random:1 PASS (SAME 243,793,
+  EXCLUDED_FLAG 52,636, changed 31,008). test_contract --out x1f: PASS 31, LEGACY 12, FAIL 2 (standing, --4), --static
+  head: PASS 23, LEGACY 7, FAIL 1 (standing). Waiting: chunks:min, D, S (load 7-9).
