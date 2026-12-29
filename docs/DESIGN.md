@@ -26,9 +26,8 @@ Status of the review layer's last files and the seed notes of the vault (decisio
 <!-- /gen:stages -->
 
 <!-- gen:stages suite-lists -->
-Status of the suite-list rule: in force in packages space, comparisons, xref, validate-genotype, vault, map, lookups;
-the e1e107c modules of packages explorer-data read `tahoemap/data/control_sets.json` or
-`tahoemap/data/drug_classes.json` with or without `--with-suite-lists` until their package lands.
+Status of the suite-list rule: in force (every package whose e1e107c modules read the suite lists has landed: space,
+comparisons, xref, validate-genotype, vault, map, lookups, explorer-data).
 <!-- /gen:stages -->
 
 Numbers are compared with one tolerance (contract 1.1): integers, strings, keys, labels and flag ids exactly; float64
@@ -101,7 +100,7 @@ part marks the package as landed.
     `validation/`, `vault/`; reads from the Tahoe source: none; status: converted (package map, contract 2.0.0).
 14. `explorer`: the explorer: a static site and its data volumes. Writes `explorer/`; reads `atlas/`, `atlas/effects/`,
     `tensor/`, `tables/`, `embed/`, `relations/`, `graph/`, `comparisons/`, `reference/`, `xref/`, `validation/`,
-    `vault/`, `map/`; reads from the Tahoe source: none; status: e1e107c behaviour until package explorer-data lands.
+    `vault/`, `map/`; reads from the Tahoe source: none; status: converted (package explorer-data, contract 2.0.0).
 
 Order a run uses at this commit (`common.active_stages()`): build, effects, tensor, tables, embed, relations, graph,
 comparisons, reference, xref, validate, vault, map, explorer.
@@ -203,9 +202,8 @@ Status of `xref`: converted (package xref, contract 2.0.0).
 <!-- /gen:stages -->
 
 <!-- gen:stages suite-lists -->
-Status of the suite-list rule: in force in packages space, comparisons, xref, validate-genotype, vault, map, lookups;
-the e1e107c modules of packages explorer-data read `tahoemap/data/control_sets.json` or
-`tahoemap/data/drug_classes.json` with or without `--with-suite-lists` until their package lands.
+Status of the suite-list rule: in force (every package whose e1e107c modules read the suite lists has landed: space,
+comparisons, xref, validate-genotype, vault, map, lookups, explorer-data).
 <!-- /gen:stages -->
 
 ## 8. Surfaces
@@ -262,8 +260,7 @@ Status of `comparisons`: converted (package comparisons, contract 2.0.0).
 <!-- /gen:stages -->
 
 <!-- gen:stages direction-modules -->
-Status of the e1e107c modules of the direction stage: `tahoemap/direction.py`, `tahoemap/direction_view.py` are in the
-repository until package explorer-data lands and deletes them; until then e1e107c surfaces import them.
+Status of the e1e107c modules of the direction stage: deleted (package explorer-data).
 <!-- /gen:stages -->
 
 ## 9. What was removed and why
@@ -289,12 +286,10 @@ Status of `comparisons`: converted (package comparisons, contract 2.0.0).
 <!-- /gen:stages -->
 
 <!-- gen:stages direction-modules -->
-Status of the e1e107c modules of the direction stage: `tahoemap/direction.py`, `tahoemap/direction_view.py` are in the
-repository until package explorer-data lands and deletes them; until then e1e107c surfaces import them.
+Status of the e1e107c modules of the direction stage: deleted (package explorer-data).
 <!-- /gen:stages -->
 
 <!-- gen:stages suite-lists -->
-Status of the suite-list rule: in force in packages space, comparisons, xref, validate-genotype, vault, map, lookups;
-the e1e107c modules of packages explorer-data read `tahoemap/data/control_sets.json` or
-`tahoemap/data/drug_classes.json` with or without `--with-suite-lists` until their package lands.
+Status of the suite-list rule: in force (every package whose e1e107c modules read the suite lists has landed: space,
+comparisons, xref, validate-genotype, vault, map, lookups, explorer-data).
 <!-- /gen:stages -->

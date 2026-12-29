@@ -1,7 +1,7 @@
 FROM: map
 TARGET FILE: tahoemap/explorer.py, tahoemap/export.py
 OWNER PACKAGE: explorer-data
-STATUS: open
+STATUS: applied in obj/explorer-data
 ROUND: 7
 ITEM: SURFACES-N03, MAP-135 (map data parts), 70-surfaces 4.2 and 6.5 (the map page copy in the web volume), R1
 CHANGE: the converted map (stage map, VERSION 12) writes OUT/map/gene_map.html and beside it the folder
@@ -20,4 +20,12 @@ CHANGE: the converted map (stage map, VERSION 12) writes OUT/map/gene_map.html a
 TEST: test_explorer_rules (explorer-data): the web copy of the map holds gene_map_data/ with every file of
   index.json; the copied page opened from file:// loads with no script error (test_map.browser's probe on the copy)
   and its stamp.explorer_base is "../".
-ANSWER:
+ANSWER: applied in obj/explorer-data: explorer.Builder.copy_map copies map/gene_map.html and every file of
+  map/gene_map_data/ into web/map/ (same relative paths) and sets D["stamp"]["explorer_base"] = "../" through the
+  data object (json.loads of the tm-data block, or of the part file whose index.json keys hold "stamp"; re-encoded
+  as the map writes it), then rewrites gene_map_data/index.json with the bytes and sha256 of the copies. FileSpecs
+  explorer/web/map/gene_map.html (inner map_data), gene_map_data/part_*.js (map_data), xref.js (map_xref),
+  index.json. tahoemap/export.py copies map/ with its gene_map_data folder (walk of the whole folder) and its README
+  calls the map "gene_map.html with its gene_map_data folder". TEST: test_explorer_rules::map_copy (explorer_base
+  '../', every file of index.json present, index.json sha256 equal to the copies) PASS; the browser probe on the
+  copy belongs to explorer-app's browser checks (test_explorer_app; this package's acceptance runs no browser).

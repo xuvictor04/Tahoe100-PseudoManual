@@ -59,9 +59,8 @@ appear only with `--with-suite-lists`, once the rule is in force (status below).
 [testing.md](testing.md#1-commands-and-times).
 
 <!-- gen:stages suite-lists -->
-Status of the suite-list rule: in force in packages space, comparisons, xref, validate-genotype, vault, map, lookups;
-the e1e107c modules of packages explorer-data read `tahoemap/data/control_sets.json` or
-`tahoemap/data/drug_classes.json` with or without `--with-suite-lists` until their package lands.
+Status of the suite-list rule: in force (every package whose e1e107c modules read the suite lists has landed: space,
+comparisons, xref, validate-genotype, vault, map, lookups, explorer-data).
 <!-- /gen:stages -->
 
 <!-- gen:test-commands -->
@@ -83,6 +82,7 @@ the e1e107c modules of packages explorer-data read `tahoemap/data/control_sets.j
 - `python3 tests/test_xref_genotype.py`: package validate-genotype, kind unit, required land
 - `python3 tests/test_lookups.py`: package lookups, kind unit, required land
 - `python3 tests/test_map.py`: package map, kind unit, required land
+- `python3 tests/test_explorer_rules.py`: package explorer-data, kind unit, required land
 
 Legacy scripts without a TEST dict, run by `tests/run_tests.py` as one block each: `tests/test_export.py`,
 `tests/test_windows.py`.
@@ -231,13 +231,15 @@ changes and every stage after it.
 | `--pin-data` | none | - | - | export DEST --explorer --pin-data SHA: point DEST/site at this commit of the data repository (rewrites site/d/hosts.js and its MANIFEST.tsv line; publish.ps1 does it) |
 | `--pin-data-dd` | none | - | - | export DEST --explorer --pin-data-dd SHA: the same for the optional data_dd repository |
 | `--site-url` | none | validate, vault, map, explorer | - | the explorer's web address, which the validation report, the vault, the map, the look-ups and the explorer link to (default: the GitHub Pages address of this code's repository, https://OWNER.github.io/REPO/, read from `git remote get-url origin`; 'none': no site, the links name the local files) |
-| `--data-url` | none | explorer | - | explorer: where the pages read the data repository from (default: https://raw.githubusercontent.com/OWNER/REPO-data/main/ of the same repository) |
-| `--with-line-dd` / `--no-line-dd` | off | explorer | - | explorer: also the optional volume data_dd (per drug-dose, every gene's value in every cell line; about 4.3 GB on the real data); export --explorer: publish it too |
 | `--with-pooled-r` / `--no-pooled-r` | off | explorer | - | explorer: also d/pooledr.js, a helper that ranks every gene by pooled-profile correlation (about 40 MB on the real data) |
 | `--pages-max-mb` | none | - | explorer | explorer: the most the web volume may hold, in MiB of 1,048,576 bytes (default 905 MiB = 0.949 GB: GitHub Pages publishes sites up to 1 GB, so the default leaves about 50 MB to spare). Above it, parts move to the data volume; nothing is dropped. If moving is not enough, the stage stops and says what is too large |
 | `--response-drugdoses` | 10 | comparisons | comparisons | comparisons: drug-doses selected per gene for its responses (a number 1..D, or 'all' = D) |
 | `--plate-factor-min-cpm` | 0.0 | effects | - | effects: tokens whose pooled CPM is below X are left out of the median ratio that gives each plate-dose group's factor (default 0: every token; the e1e107c method used 2) |
 | `--allow-token-overflow` | off | build | - | build: drop list entries whose token id is outside the gene metadata's range and record their count (default: stop) |
+| `--with-line-dd` / `--line-dd` / `--no-line-dd` | off | explorer | - | explorer: also the y/ files (per drug-dose, every token's lfc and z in every line with their twins lfc_W0, lfc_raw, z_unscaled, float16) in the volumes data_dd_<k>; export --explorer: publish them too |
+| `--data-url` | none | explorer | - | explorer: the base URL of the data volumes, with {volume} for the volume name (default: https://raw.githubusercontent.com/OWNER/REPO-data-<k>/main/ for volume data_<k> of this code's repository: the repositories export --explorer names) |
+| `--no-split` | off | - | - | export: list files above --max-file-mb as left out (with bytes and reason) instead of splitting them into <name>.part<k> files (commands: export) |
+| `--hash` | off | - | - | export: compare unchanged files by sha256 too (not only size and time) and hash the release assets (commands: export) |
 | `--wide` | off | - | - | look-ups: every column and every character (no column left out for the terminal width, no text cut); the default when the output is not a terminal (commands: gene, drug, line, pair, module, similar, signature) |
 | `--single-lines` | off | - | - | gene: also the single (drug-dose, line) cells of tables/drug_line_top.parquet by stored rank, first --top rows (commands: gene) |
 | `--list` | off | - | - | sources: print only the include patterns of the Tahoe files to download, one per line (commands: sources) |
@@ -371,8 +373,8 @@ at once, and chunk sizes grow with `--memory-gb`; the notes of each estimate bel
 | validate | 1.05 | 1.36 (bound 5.48) | 0.68 | not measured | need() estimate |
 | vault | 0.97 | 2.81 | 0.00 | not measured | need() estimate |
 | map | 1.02 | 0.27 | 0.00 | not measured | need() estimate |
-| explorer | - | - | - | - | not estimated (legacy module) |
-| 13 estimated stages | 2.42 (largest) | 157.28 (sum; bound 190.73) | - | - | sum of the rows above |
+| explorer | 2.29 | 61.25 (bound 132.11) | 0.00 | not measured | need() estimate |
+| 14 estimated stages | 2.42 (largest) | 218.54 (sum; bound 322.83) | - | - | sum of the rows above |
 
 Notes of the estimates (each stage's `need()` notes; counts that depend on the machine are evaluated for 4 CPUs and 15
 GB of physical memory, `--memory-gb` default 12; "here" in a note means that machine):
@@ -438,4 +440,9 @@ GB of physical memory, `--memory-gb` default 12; "here" in a note means that mac
   (estimate)
 - vault: 62713 gene notes, 0 tie-group notes, 235 modules
 - map: 235 modules, 600000 graph edges, 0 record flag positions
+- explorer: data volumes of at most DATA_VOLUME_MAX_MB MiB; bytes from the routed sources
+- explorer: passes (GB): step B, pass g: a block of tokens (0 B per token) x 3: 0.000; step B, pass x: a block of tokens
+  (1,431,893 B per token) x 3: 1.100; step B, pass xg: a block of tokens (396,662 B per token) x 3: 0.750; step C: 16
+  drug-doses of every dd-first array and table x 3: 0.461; one part written from rows read lazily (32 MiB x 10): 0.336;
+  the map data parsed for the copy (at most 20 MiB x 9): 0.189; the cross-reference search terms (G x 20 x 200 B): 0.251
 <!-- /gen:sizes -->

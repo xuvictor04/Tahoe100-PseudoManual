@@ -13,7 +13,7 @@ Status of `map`: converted (package map, contract 2.0.0).
 <!-- /gen:stages -->
 
 <!-- gen:stages explorer -->
-Status of `explorer`: e1e107c behaviour until package explorer-data lands.
+Status of `explorer`: converted (package explorer-data, contract 2.0.0).
 <!-- /gen:stages -->
 
 <!-- gen:stages lookups -->

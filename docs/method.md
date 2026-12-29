@@ -846,7 +846,7 @@ Status of `map`: converted (package map, contract 2.0.0).
 <!-- /gen:stages -->
 
 <!-- gen:stages explorer -->
-Status of `explorer`: e1e107c behaviour until package explorer-data lands.
+Status of `explorer`: converted (package explorer-data, contract 2.0.0).
 <!-- /gen:stages -->
 
 <!-- gen:stages lookups -->
@@ -898,7 +898,19 @@ Parameters of stage `map`: none registered.
 <!-- /gen:params -->
 
 <!-- gen:params explorer -->
-Parameters of stage `explorer`: no Param record yet (package explorer-data has not landed).
+Parameters of stage `explorer` (`schema.param`; 9 records):
+
+| name | value | unit | definition |
+|---|---|---|---|
+| `explorer_bucket` | 16 | tokens | tokens per gene bucket file (g/, xr/g/) |
+| `explorer_data_volume_max_mb` | 4500 | MiB | the most one data volume holds (a GitHub repository stays below 5 GB); a source above it is listed in d/files.js |
+| `explorer_file_max_mb` | 95 | MiB | a file above this size is split by rows into parts |
+| `explorer_file_warn_mb` | 50 | MiB | a file above this size is reported |
+| `explorer_max_entries` | 1000 | entries | entries per folder at most |
+| `explorer_max_path` | 80 | characters | characters of a path inside its volume at most |
+| `explorer_pages_max_mb` | 905 | MiB | the most the web volume holds before the size guard moves parts to data_1 |
+| `explorer_self_check_every` | 97 | files | the self-check decodes every n-th data file |
+| `explorer_zlib_level` | 6 | level | zlib level of the TSF1 shards |
 <!-- /gen:params -->
 
 #### Parameters of the surfaces
@@ -1092,5 +1104,5 @@ id, and `plan/deliveries/<package>.md` gives its tests and their counts. Sizes m
 | validate | `tahoemap/validate.py` | 10 | 2.0.0 |
 | vault | `tahoemap/vault.py` | 10 | 2.0.0 |
 | map | `tahoemap/html_map.py` | 12 | 2.0.0 |
-| explorer | `tahoemap/explorer.py` | 4 | e1e107c (legacy) |
+| explorer | `tahoemap/explorer.py` | 5 | 2.0.0 |
 <!-- /gen:versions -->

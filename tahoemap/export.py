@@ -1,46 +1,46 @@
 """export - the shareable results of a finished output folder, copied into a folder that is ready to be committed and
-pushed to a GitHub branch.
+pushed to a GitHub branch; and the explorer, ready to publish (export DEST --explorer).
 
     python -m tahoemap export DEST [--out OUT] [--with-effects] [--include FILE ...] [--force] [--max-file-mb 95]
+        [--no-split] [--hash]
 
 What is copied from OUT to DEST (same relative paths):
     vault/        the Obsidian vault (every note, its .obsidian settings, the vault's own manifest)
-    map/          gene_map.html, the self-contained interactive map
-    tables/ validation/ direction/ graph/ relations/ embed/ stages/        every file
-    reference/    the derived tables and the record of the sources: the files directly in reference/ (annotations,
-                  gene sets, STRING pairs, gene coordinates, paralogues, the drugs' ChEMBL annotations, mechanisms
-                  and mechanism classes, sources.json); not reference/downloads/ (the raw downloaded sources)
-    review/       the literature reviews, when there are any: reviews/, notes/, history/, ledger.jsonl, the queue and
-                  the connection / finding tables, review.log; never cache/, dry_run/, keys_state.json,
-                  ledger.unwritten.jsonl, .run.lock or .stop
+    map/          gene_map.html with its gene_map_data folder (xref.js, the part files, index.json)
+    tables/ validation/ comparisons/ graph/ relations/ embed/ xref/ stages/        every file
+    reference/    every file except reference/downloads/ (the raw downloaded sources; reference/sources.json names
+                  where each came from)
     run_options.json, run.log
-    --with-effects   also atlas/effects (the pooled gene x drug-dose matrices DD_*.npy and the atlas's CSV tables)
+    --with-effects   also atlas/effects (the pooled gene x drug-dose arrays DD_*.npy and the atlas's tables)
                      and atlas/reports
     --include FILE   these files (or folders) too, at the top of DEST under their own names (e.g. a RUN_REPORT.md)
-Never: atlas/pseudobulk (the build), tensor/ (the per-line arrays), hf/ (streamed input), temporary files (*.tmp,
-*.part), lock and job files. Links to folders are not followed.
+Not copied (listed in README.md with the reason): atlas/pseudobulk (the build), tensor/ (the per-line arrays; in the
+explorer and in its release assets), hf/ (streamed input), the explorer (export DEST --explorer). Temporary files
+(*.tmp, *.part), lock and job files and system files are skipped and counted. Links to folders are not followed.
 
-GitHub refuses files over 100 MB, so a file over --max-file-mb (95 MiB) is not copied; the command's output and
-DEST/README.md list every such file. DEST also gets:
-    README.md        what each folder holds, the provenance (tahoemap version, code commit, date, stage stamps), the
-                     sizes, what was left out and why, how to open the vault and the map, how to cite the dataset
-                     (Tahoe-100M, licence CC0-1.0, doi:10.1101/2025.02.20.639398); the output folder is named
-                     `<out>`, never by its path on this computer
+GitHub refuses files over 100 MB, so a file over --max-file-mb (95 MiB) is split into <name>.part1, <name>.part2, ...
+(each at most that size) with <name>.join.txt naming the parts and the sha256 of the whole file; MANIFEST.tsv has a
+row per part (CORE-130). With --no-split such a file is not copied and README.md lists it with its bytes and the
+reason. DEST also gets:
+    README.md        what each folder holds (its files and the definitions of the stage's files), the provenance
+                     (tahoemap version, code commit, date, stage stamps), the sizes, what was left out and why, how to
+                     open the vault and the map, how to cite the dataset; the output folder is named `<out>`, never by
+                     its path on this computer
     MANIFEST.tsv     one line per copied file (and README.md, .gitattributes): path (relative, '/'), bytes, sha256
     .gitattributes   '* -text': git stores every file byte for byte (no line-ending conversion, e.g. on Windows)
 
 Local folder names: a few text files of OUT name the folders of the computer that made the run (stages/*.json,
-reference/sources.json, direction/info.json, run.log, vault/Home.md). Their copies in DEST say `<out>` (the output
-folder), `<data>` (the Tahoe-100M data folder, stages/build.json) and `<cache>` (the reference cache,
-stages/reference.json) instead (local_roots); every other byte is the same, the files in OUT are not changed, and
-README.md lists every file so changed. MANIFEST.tsv holds the copy's size and sha256.
+reference/sources.json, run.log, vault/Home.md). Their copies in DEST say `<out>` (the output folder), `<data>` (the
+Tahoe-100M data folder, stages/build.json) and `<cache>` (the reference cache, stages/reference.json) instead
+(local_roots); larger text files are scrubbed line by line (streaming). Every other byte is the same, the files in
+OUT are not changed, and README.md lists every file so changed. MANIFEST.tsv holds the copy's size and sha256.
 
 Safety: DEST must lie outside OUT and must not contain it (compared as the file system does: case-insensitive on
 Windows, links resolved). A DEST that is not empty needs --force, and --force replaces and removes only files that
 DEST/MANIFEST.tsv of an earlier export lists: any other file in the way stops the export before anything is copied
-(a .git folder and other files of the user's are left alone). The export refuses while a pipeline command or a
-literature-review run works on OUT, since files would change while they are copied. Re-exporting with --force copies
-only the files that changed (same size and modification time as the earlier copy: kept).
+(a .git folder and other files of the user's are left alone). The export refuses while a pipeline command works on
+OUT, since files would change while they are copied. Re-exporting with --force copies only the files that changed
+(same size and modification time as the earlier copy, and with --hash the same sha256: kept).
 """
 
 import hashlib
@@ -53,14 +53,17 @@ import sys
 import time
 
 from . import __version__
-from . import links as LK
-from .common import (STAGES, PIPELINE_LOCK, find_git, git_out, is_link, lock_state, log, printable, read_stamp,
-                     remove_file, replace_file)
+from . import links as _links
+from .schema_parts import explorer_data as _ED
+from .common import (STAGES, PIPELINE_LOCK, find_git, git_out, is_link, k_of_n, lock_state, log, printable,
+                     read_stamp, remove_file, replace_file)
 
+CONTRACT = "2.0.0"
 MAX_MB = 95.0                      # MiB: GitHub refuses files over 100 MB
 WARN_MB = 50.0                     # MiB: GitHub accepts these but warns
 PUSH_GB = 1.9                      # GB: GitHub refuses one push over 2 GB
-FOLDERS = ("vault", "map", "tables", "validation", "direction", "graph", "relations", "embed", "stages")
+FOLDERS = ("vault", "map", "tables", "validation", "comparisons", "graph", "relations", "embed", "reference", "xref",
+           "stages")
 TOP_FILES = ("run_options.json", "run.log")
 EFFECTS = (("atlas", "effects"), ("atlas", "reports"))
 WRITTEN = ("README.md", "MANIFEST.tsv", ".gitattributes")     # written by the export itself, at the top of DEST
@@ -71,24 +74,24 @@ GITATTRIBUTES = ("# written by tahoemap export: git stores every file byte for b
 SKIP_NAMES = {".pipeline.lock", ".job.pid", ".run.lock", ".stop", "keys_state.json", "ledger.unwritten.jsonl",
               "desktop.ini", "Thumbs.db", ".DS_Store"}
 SKIP_SUFFIX = (".tmp", ".part")
-REVIEW_SKIP_DIRS = {"cache": "the literature cache (PubMed / Europe PMC answers, re-fetched when needed)",
-                    "dry_run": "dry-run files (what a run would send; no results)"}
-REVIEW_SKIP_FILES = {"keys_state.json": "which API keys a review run used up (key ids; not a result)",
-                     "ledger.unwritten.jsonl": "ledger lines a run could not write yet (the next review run moves "
-                                               "them into ledger.jsonl)",
-                     ".run.lock": "the lock of a running review", ".stop": "a stop request to a review run"}
+FOLDER_SKIP = {"reference": {"downloads": "the raw downloaded sources (public files: HGNC, the Ensembl GTF, UniProt, "
+                                           "NCBI, STRING, the ChEMBL records of the drugs, Ensembl Compara; "
+                                           "reference/sources.json says where each came from and when)"}}
 LEFT_OUT = {
-    "atlas/pseudobulk": "the build: per-well pseudobulk counts (tens of GB at full scale); the build stage makes it "
-                        "again from Tahoe-100M",
-    "atlas/effects": "the pooled drug-dose x gene matrices (DD_*.npy, about 75 MB each at full scale) and the per-well "
-                     "values (W1, W2, Z: about 89 MB each): only with --with-effects. Every value is also in the "
-                     "explorer (export DEST --explorer)",
+    "atlas/pseudobulk": "the build: per-well pseudobulk counts (tens of GB at full scale): every group file whole in "
+                        "the explorer's data volumes (t/atlas.pseudobulk/group<k>.js, split by rows into parts); the "
+                        "build stage makes it again from Tahoe-100M",
+    "atlas/effects": "the files of stage effects (the pooled drug-dose x gene arrays DD_*.npy and the per-well "
+                     "arrays): only with --with-effects; every value is also in the explorer (export DEST --explorer)",
     "atlas/reports": "the atlas's reports: only with --with-effects",
     "atlas": "the atlas's index and build records (stages/build.json and stages/effects.json record the build)",
-    "tensor": "the per-cell-line arrays (several GB at full scale): published per gene in the explorer's data "
-              "repository (export DEST --explorer); the tensor stage computes them again from atlas/effects",
-    "explorer": "the explorer (searchable pages with every value, exact): published separately, to GitHub Pages and "
-                "a data repository, with export DEST --explorer",
+    "tensor": "the per-cell-line arrays (several GB at full scale): DDL_* (lfc and z with every twin), well_counts, "
+              "the line centres and scales per token in the explorer's data volumes (x files; DDL_* as float16); "
+              "DDL_* exact and the well tensors R and R_W0 (about 16.9 GB each at full scale; in no explorer file) "
+              "as release files of export DEST --explorer --with-effects (RELEASE_ASSETS.txt); the tensor stage "
+              "computes them again from atlas/effects",
+    "explorer": "the explorer (pages and data volumes): published separately, to GitHub Pages and data "
+                "repositories, with export DEST --explorer",
     "explorer.tmp": "an explorer build in progress, or one the size guard stopped (not published)",
     "explorer.old": "an explorer being replaced (not published)",
     "hf": "streamed input files (Tahoe-100M itself, from Hugging Face)",
@@ -101,37 +104,23 @@ LEFT_OUT = {
     ".pipeline.lock": "the lock of a running pipeline command", ".job.pid": "the background job's process id",
 }
 DESCRIBE = {
-    "vault": "the Obsidian vault: a note per gene, drug, cell line, module, plate and concept, and indexes (start at "
-             "vault/Home.md)",
-    "map": "gene_map.html: the interactive gene map, one self-contained HTML file (works offline)",
-    "tables": "the fold-change tables: which drug-doses raise / lower each gene, pooled and line by line, with "
-              "flags and alerts (neighbouring wells, translation inhibitors); each drug-dose in each line (growth, "
-              "response strength, line selectivity: drug_line_response.parquet); the drugs with Tahoe's and ChEMBL's "
-              "annotations side by side; every drug-dose's up / down gene sets (drugdose_signatures.gmt) (parquet; "
-              "tables/README.md documents every column)",
-    "validation": "does the vector space recover known biology, and what in it is new: control programmes, the "
-                  "drug check by Tahoe's and ChEMBL's classes, neighbouring wells, module labels with their alerts, "
-                  "novel candidate relations, line-selective positive controls, the direction stage's controls (start "
-                  "at validation/report.md; README.md there documents the columns)",
-    "direction": "probable direction between genes, from the cell lines (which gene acts on which, or on the "
-                 "cells' growth under a drug): edges with p, q, an evidence grade A / B / C and their alerts, the "
-                 "groups compared and the controls, the line-selectivity table (selectivity.parquet) and every "
-                 "gene's tests (gene_tests.parquet) (direction/README.md documents every column; a probable "
-                 "direction, not proof of direct regulation)",
-    "graph": "the nodal map: nodes (map coordinates, module, arm), edges and modules with their covariates "
-             "(parquet), the module gene sets (modules.gmt)",
-    "relations": "gene x gene: each gene's 100 strongest partners, whether they have the same sign in both halves "
-                 "of the compounds, known or new, lineage pairs and read-sharing copies marked (parquet)",
-    "embed": "the vector space: gene, drug-dose, drug and cell-line vectors (numpy .npy) and their tables; each "
-             "drug-dose's 50 most similar drug-doses (drug_similarity.parquet)",
-    "reference": "public annotation reduced to Tahoe's genes (annotations, gene sets, STRING pairs, gene "
-                 "coordinates, paralogues), the drugs' ChEMBL annotations, mechanisms and mechanism classes "
-                 "(parquet), and sources.json (where each source came from)",
-    "stages": "one stamp per finished stage: its method version, when it finished, its counts and options",
-    "review": "the literature reviews by AI agents: reviews/, notes/, the histories, ledger.jsonl, the connection and "
-              "finding tables",
-    "atlas/effects": "the pooled drug-dose x gene matrices (DD_*.npy) and the atlas's CSV tables (drugdose.csv, "
-                     "genes.csv, lines.csv, ...)",
+    "vault": "the Obsidian vault of stage vault: a note per gene token, tie group, drug, cell line, plate and module, "
+             "and the indexes (start at vault/Home.md)",
+    "map": "the gene map of stage map: gene_map.html with its gene_map_data folder (open the page from that folder)",
+    "tables": "the files of stage tables; tables/README.md lists every file and column with its definition",
+    "validation": "the files of stage validate; validation/README.md lists every file and column with its definition",
+    "comparisons": "the files of stage comparisons; comparisons/README.md lists every file and column with its "
+                   "definition",
+    "graph": "the files of stage graph; graph/README.md lists every file and column with its definition",
+    "relations": "the files of stage relations; relations/README.md lists every file and column with its definition",
+    "embed": "the files of stage embed; embed/README.md lists every file and column with its definition",
+    "reference": "the files of stage reference (without reference/downloads); reference/README.md lists every file "
+                 "and column with its definition, reference/sources.json the sources",
+    "xref": "the files of stage xref (cross-references after the numbers); xref/README.md lists every file and column "
+            "with its definition",
+    "stages": "one stamp per finished stage: its method version, contract, options, inputs and counts",
+    "atlas/effects": "the files of stage effects; atlas/effects/README.md lists every file and column with its "
+                     "definition",
     "atlas/reports": "the atlas's reports",
     "run_options.json": "the options that change results, as given to the runs on this output",
     "run.log": "the log of every pipeline command run on this output",
@@ -158,11 +147,15 @@ def _mb(n):
 
 
 # ----------------------------------------------------------------------------- what to copy
-def plan(out, with_effects=False, include=(), max_bytes=None):
+def plan(out, with_effects=False, include=(), max_bytes=None, no_split=False):
     """What an export of `out` copies. Returns {"files": [(source path, relative destination '/'-path, bytes)],
-    "too_large": [(relative path, bytes)], "left_out": [(relative path, why)], "folders": [top folders/files]}."""
+    "split": [(source path, relative path, bytes)] (files above max_bytes, copied in parts), "too_large": [(relative
+    path, bytes)] (above max_bytes with no_split: not copied), "left_out": [(relative path, why)], "skipped": count
+    of temporary, lock and system files, "unreadable": count, "folders": [top folders/files]}."""
     max_bytes = int(MAX_MB * 2 ** 20) if max_bytes is None else int(max_bytes)
-    files, too_large, left_out, seen = [], [], [], set()
+    files, split, too_large, left_out, seen = [], [], [], [], set()
+    skipped = [0]
+    unreadable = [0]
 
     def add(src, rel):
         if "\t" in rel or "\n" in rel or "\r" in rel:
@@ -171,15 +164,19 @@ def plan(out, with_effects=False, include=(), max_bytes=None):
         try:
             n = os.path.getsize(_lp(src))
         except OSError as e:
+            unreadable[0] += 1
             left_out.append((rel, f"cannot be read ({type(e).__name__}: {e})"))
-            return
-        if n > max_bytes:
-            too_large.append((rel, n))
             return
         if _key(rel) in seen:
             left_out.append((rel, "a file of the same name (as this system compares names) is already copied"))
             return
         seen.add(_key(rel))
+        if n > max_bytes:
+            if no_split:
+                too_large.append((rel, n))
+            else:
+                split.append((src, rel, n))
+            return
         files.append((src, rel, n))
 
     def walk(top_rel, skip_dirs=None, skip_files=None):
@@ -204,30 +201,15 @@ def plan(out, with_effects=False, include=(), max_bytes=None):
                 if rel_root == "." and f in skip_files:
                     left_out.append((f"{rr}/{f}", skip_files[f]))
                 elif f in SKIP_NAMES or f.endswith(SKIP_SUFFIX):
-                    continue                                   # temporary, lock and job files: not worth a note
+                    skipped[0] += 1                            # temporary, lock and system files: counted
                 else:
                     add(os.path.join(root, f), f"{rr}/{f}")
 
     folders = []
     for d in FOLDERS:
         if os.path.isdir(os.path.join(out, d)):
-            walk(d)
+            walk(d, FOLDER_SKIP.get(d))
             folders.append(d)
-    rd = os.path.join(out, "reference")
-    if os.path.isdir(rd):
-        folders.append("reference")
-        for f in sorted(os.listdir(rd)):
-            p = os.path.join(rd, f)
-            if os.path.isfile(p) and not (f in SKIP_NAMES or f.endswith(SKIP_SUFFIX)):
-                add(p, f"reference/{f}")
-            elif os.path.isdir(p):
-                left_out.append((f"reference/{f}", LEFT_OUT.get(f"reference/{f}", "not a derived table")))
-    vd = os.path.join(out, "review")
-    if os.path.isdir(vd):
-        n0 = len(files)
-        walk("review", REVIEW_SKIP_DIRS, REVIEW_SKIP_FILES)
-        if len(files) > n0:
-            folders.append("review")
     for f in TOP_FILES:
         if os.path.isfile(os.path.join(out, f)):
             add(os.path.join(out, f), f)
@@ -245,7 +227,7 @@ def plan(out, with_effects=False, include=(), max_bytes=None):
         name = os.path.basename(src.rstrip("/\\"))
         if not os.path.exists(src):
             sys.exit(f"export --include: {inc} does not exist")
-        if name in WRITTEN or name in FOLDERS or name in TOP_FILES or name in ("reference", "review", "atlas"):
+        if name in WRITTEN or name in FOLDERS or name in TOP_FILES or name == "atlas":
             sys.exit(f"export --include: '{name}' is a name the export itself writes at the top of DEST; rename "
                      "the file first")
         if os.path.isdir(src):
@@ -259,23 +241,23 @@ def plan(out, with_effects=False, include=(), max_bytes=None):
             add(src, name)
         folders.append(name)
     # what else OUT holds, and why it stays out
-    known = set(FOLDERS) | set(TOP_FILES) | {"reference", "review", "atlas"}
+    known = set(FOLDERS) | set(TOP_FILES) | {"atlas"}
     for f in sorted(os.listdir(out)):
         if f in known:
             continue
-        rel = f
-        why = LEFT_OUT.get(f) or ("a temporary file" if f.endswith(SKIP_SUFFIX) else
-                                  "not part of the shareable results")
-        left_out.append((rel, why))
+        if f in SKIP_NAMES or f.endswith(SKIP_SUFFIX):
+            skipped[0] += 1
+            continue
+        why = LEFT_OUT.get(f) or "not part of the shareable results"
+        left_out.append((f, why))
     ad = os.path.join(out, "atlas")
     if os.path.isdir(ad):
         if os.path.lexists(os.path.join(ad, "pseudobulk")):
             left_out.append(("atlas/pseudobulk", LEFT_OUT["atlas/pseudobulk"]))
-        rest = [f for f in os.listdir(ad) if f not in ("pseudobulk", "effects", "reports")]
-        if rest:
-            left_out.append(("atlas/" + ", atlas/".join(sorted(rest)[:6]) + (", ..." if len(rest) > 6 else ""),
-                             LEFT_OUT["atlas"]))
-    return {"files": files, "too_large": too_large, "left_out": left_out, "folders": folders}
+        for f in sorted(x for x in os.listdir(ad) if x not in ("pseudobulk", "effects", "reports")):
+            left_out.append((f"atlas/{f}", LEFT_OUT["atlas"]))         # every file named (LOOKUPS-EXPLORER-225)
+    return {"files": files, "split": split, "too_large": too_large, "left_out": left_out, "folders": folders,
+            "skipped": skipped[0], "unreadable": unreadable[0]}
 
 
 # ----------------------------------------------------------------------------- the copy
@@ -344,9 +326,40 @@ def local_roots(out, stamps):
     return sorted(pairs, key=lambda x: (-len(x[0]), x[0]))
 
 
+def _scrub_text(t, roots):
+    for v, ph in roots:
+        if v in t:                                         # the whole folder name only (not '/a/out' in '/a/out2')
+            t = re.sub(re.escape(v) + r"(?=[\\/\"'`\s,;:)\]}]|\.(?:\s|$)|$)", lambda _m, ph=ph: ph, t)
+    return t
+
+
+def _scrub_stream(src, dst, roots):
+    """A text file above SCRUB_MAX_BYTES scrubbed line by line into dst through dst.tmp (LOOKUPS-EXPLORER-227).
+    Returns (bytes, sha256, changed) or None when the file is not UTF-8."""
+    h, n, changed = hashlib.sha256(), 0, False
+    tmp = dst + ".tmp"
+    try:
+        with open(_lp(src), encoding="utf-8", newline="") as fi, open(_lp(tmp), "wb") as fo:
+            for line in fi:
+                s = _scrub_text(line, roots)
+                changed |= s != line
+                b = s.encode("utf-8")
+                h.update(b)
+                n += len(b)
+                fo.write(b)
+    except UnicodeDecodeError:
+        os.remove(_lp(tmp))
+        return None
+    st = os.stat(_lp(src))
+    os.utime(_lp(tmp), ns=(st.st_atime_ns, st.st_mtime_ns))
+    replace_file(_lp(tmp), _lp(dst))
+    return n, h.hexdigest(), changed
+
+
 def _scrubbed(src, rel, roots):
     """The bytes of a text file's copy with the local folders replaced (local_roots); None when the file is not one
-    of SCRUB_SUFFIX, is larger than SCRUB_MAX_BYTES, is not UTF-8 or names none of them (then it is copied as it is)."""
+    of SCRUB_SUFFIX, is larger than SCRUB_MAX_BYTES (scrubbed by _scrub_stream), is not UTF-8 or names none of them
+    (then it is copied as it is)."""
     if not roots or not rel.lower().endswith(SCRUB_SUFFIX) or os.path.getsize(_lp(src)) > SCRUB_MAX_BYTES:
         return None
     try:
@@ -354,10 +367,7 @@ def _scrubbed(src, rel, roots):
             t = fh.read().decode("utf-8")
     except (OSError, UnicodeDecodeError):
         return None
-    t2 = t
-    for v, ph in roots:
-        if v in t2:                                        # the whole folder name only (not '/a/out' in '/a/out2')
-            t2 = re.sub(re.escape(v) + r"(?=[\\/\"'`\s,;:)\]}]|\.(?:\s|$)|$)", lambda _m, ph=ph: ph, t2)
+    t2 = _scrub_text(t, roots)
     return t2.encode("utf-8") if t2 != t else None
 
 
@@ -403,8 +413,7 @@ def _free_bytes(path):
 
 def _busy(out):
     """Why OUT cannot be exported now ('' when nothing works on it)."""
-    for p, what in ((os.path.join(out, PIPELINE_LOCK), "a pipeline command"),
-                    (os.path.join(out, "review", ".run.lock"), "a literature-review run")):
+    for p, what in ((os.path.join(out, PIPELINE_LOCK), "a pipeline command"),):
         if os.path.exists(p):
             alive, who = lock_state(p)
             if alive:
@@ -423,7 +432,8 @@ def _provenance(out):
             "uncommitted_changes": None if status is None else bool(status), "git": git is not None}
 
 
-def export(out, dest, with_effects=False, include=(), force=False, max_mb=MAX_MB, site_url=None, github=None):
+def export(out, dest, with_effects=False, include=(), force=False, max_mb=MAX_MB, site_url=None, github=None,
+           no_split=False, hash_check=False):
     """Copy the shareable results of `out` into `dest` (module docstring). Returns the record of what it did.
     site_url / github: where the explorer is (or will be) published, for README.md (default: this code's GitHub
     repository, links.py)."""
@@ -448,14 +458,18 @@ def export(out, dest, with_effects=False, include=(), force=False, max_mb=MAX_MB
                  "export there (only the files its MANIFEST.tsv lists are replaced or removed)")
     owned = read_manifest(dest) if nonempty else {}
     max_bytes = int(float(max_mb) * 2 ** 20)
-    pl = plan(out, with_effects, include, max_bytes)
+    pl = plan(out, with_effects, include, max_bytes, no_split=no_split)
     files = pl["files"]
+    parts_of = {rel: _part_names(rel, n, max_bytes) for _src, rel, n in pl["split"]}
     want = {_key(rel) for _, rel, _ in files} | {_key(w) for w in WRITTEN}
+    for rel, names in parts_of.items():
+        want |= {_key(x) for x in names} | {_key(rel + ".join.txt")}
 
     # nothing in the way that an earlier export did not write (checked before anything is copied)
     if nonempty:
         clash = []
-        for rel in sorted({rel for _, rel, _ in files} | set(WRITTEN)):
+        for rel in sorted({rel for _, rel, _ in files} | set(WRITTEN) | {x for v in parts_of.values() for x in v}
+                          | {r + ".join.txt" for r in parts_of}):
             parts = rel.split("/")
             for i in range(1, len(parts) + 1):
                 sub = "/".join(parts[:i])
@@ -468,17 +482,20 @@ def export(out, dest, with_effects=False, include=(), force=False, max_mb=MAX_MB
                     clash.append(sub)
         if clash:
             sys.exit(f"export --force: {len(clash)} path(s) in {dest} are in the way and were not written by an "
-                     f"earlier export (its MANIFEST.tsv does not list them): " + ", ".join(clash[:10])
-                     + (", ..." if len(clash) > 10 else "") + ". Nothing was copied: move them, or use a new folder.")
-    total = sum(n for _, _, n in files)
+                     f"earlier export (its MANIFEST.tsv does not list them). Nothing was copied: move them, or use a "
+                     f"new folder. All {len(clash):,}:\n" + _all_lines(clash))
+    total = sum(n for _, _, n in files) + sum(n for _, _, n in pl["split"])
     # room for the files no earlier export copied, and for one replaced file at a time (its .tmp copy)
-    need = sum(n for _, rel, n in files if _key(rel) not in owned) + max((n for _, _, n in files), default=0)
+    need = sum(n for _, rel, n in files + pl["split"] if _key(rel) not in owned) + max((n for _, _, n in files),
+                                                                                      default=0)
     free = _free_bytes(dest)
     if free is not None and free < need * 1.02 + 50 * 2 ** 20:
         sys.exit(f"export: {_mb(need)} to copy, but only {_mb(free)} free where {dest} is")
 
-    log(f"Exporting {out} -> {dest}: {len(files):,} files, {_mb(total)}"
-        + (f"; {len(pl['too_large'])} file(s) over {max_mb:g} MiB not copied" if pl["too_large"] else ""))
+    log(f"Exporting {out} -> {dest}: {len(files) + len(pl['split']):,} files, {_mb(total)}"
+        + (f"; {len(pl['split'])} file(s) over {max_mb:g} MiB copied in parts" if pl["split"] else "")
+        + (f"; {len(pl['too_large'])} file(s) over {max_mb:g} MiB not copied (--no-split)" if pl["too_large"] else "")
+        + (f"; {pl['skipped']} file(s) skipped (temporary or system files)" if pl["skipped"] else ""))
     os.makedirs(_lp(dest), exist_ok=True)
     rows, copied, kept, scrubbed = [], 0, 0, []
     roots = local_roots(out, stamps)
@@ -493,14 +510,22 @@ def export(out, dest, with_effects=False, include=(), force=False, max_mb=MAX_MB
                 pass
         new = _scrubbed(src, rel, roots)                   # the local folder names replaced (module docstring)
         want_n = n if new is None else len(new)
-        if old and ds is not None and old[1] == want_n == ds.st_size and ds.st_mtime_ns == st.st_mtime_ns and old[2]:
+        if old and ds is not None and old[1] == want_n == ds.st_size and ds.st_mtime_ns == st.st_mtime_ns and old[2] \
+                and (not hash_check or _sha256(dst) == old[2] == (_sha256(src) if new is None else
+                                                                  hashlib.sha256(new).hexdigest())):
             rows.append((rel, want_n, old[2]))             # unchanged since the earlier export
             kept += 1
             if new is not None:
                 scrubbed.append(rel)
             continue
         os.makedirs(_lp(os.path.dirname(dst)), exist_ok=True)
-        if new is None:
+        big_text = new is None and roots and rel.lower().endswith(SCRUB_SUFFIX) and n > SCRUB_MAX_BYTES
+        got = _scrub_stream(src, dst, roots) if big_text else None
+        if got is not None:
+            rows.append((rel, got[0], got[1]))
+            if got[2]:
+                scrubbed.append(rel)
+        elif new is None:
             rows.append((rel, n, _copy(src, dst)))
         else:                                              # the local folders replaced (module docstring)
             rows.append((rel, len(new), _write_copy(src, dst, new)))
@@ -508,6 +533,11 @@ def export(out, dest, with_effects=False, include=(), force=False, max_mb=MAX_MB
         copied += 1
         if (k + 1) % 5000 == 0:
             log(f"  {k + 1:,} of {len(files):,} files ...")
+
+    for src, rel, n in pl["split"]:                    # files above max_mb: parts and a join record (CORE-130)
+        os.makedirs(_lp(os.path.dirname(os.path.join(dest, *rel.split("/")))), exist_ok=True)
+        rows += _write_parts(src, os.path.join(dest, *rel.split("/")), rel, parts_of[rel], max_bytes)
+        copied += 1
 
     # files an earlier export wrote that this one does not: removed (then their folders, if empty)
     removed = []
@@ -526,11 +556,13 @@ def export(out, dest, with_effects=False, include=(), force=False, max_mb=MAX_MB
     rec = {"source": out, "destination": dest, "date": time.strftime("%Y-%m-%d %H:%M:%S"), "code": _provenance(out),
            "stages": {s: v for s, v in stamps.items() if v}, "files": len(rows), "bytes": total,
            "copied": copied, "unchanged": kept, "removed": removed, "too_large": pl["too_large"],
+           "split": [(rel, n, len(parts_of[rel])) for _s, rel, n in pl["split"]], "skipped": pl["skipped"],
+           "unreadable": pl["unreadable"], "hash_check": bool(hash_check),
            "left_out": pl["left_out"], "folders": pl["folders"], "with_effects": bool(with_effects),
            "include": [os.path.abspath(i) for i in include or ()], "max_mb": float(max_mb),
            "explorer": _explorer_where(out, site_url, github), "local_names_replaced": scrubbed}
     rec["sizes"] = _sizes(rows, pl["folders"])
-    rec["stage_state"], rec["stale"] = _stage_states(stamps, pl["folders"])
+    rec["stage_state"], rec["stale"], rec["version_unchecked"] = _stage_states(stamps, pl["folders"])
     rec["large_warn"] = [(r, n) for r, n, _ in rows if n > WARN_MB * 2 ** 20]
     rec["long_paths"] = os.name == "nt" and any(len(os.path.join(dest, r)) >= 250 for r, _, _ in rows)
     _write_text(os.path.join(dest, ".gitattributes"), GITATTRIBUTES)
@@ -546,17 +578,51 @@ def export(out, dest, with_effects=False, include=(), force=False, max_mb=MAX_MB
     return rec
 
 
+def _part_names(rel, n, max_bytes):
+    """The part names of a file above max_bytes: <rel>.part1 .. <rel>.part<k>, each at most max_bytes."""
+    k = max(1, -(-int(n) // int(max_bytes)))
+    return [f"{rel}.part{i}" for i in range(1, k + 1)]
+
+
+def _write_parts(src, dst, rel, names, max_bytes):
+    """src copied as the parts `names` (each at most max_bytes, through .tmp files) and <rel>.join.txt naming the
+    parts and the sha256 of the whole (CORE-130); returns the MANIFEST rows."""
+    rows, whole = [], hashlib.sha256()
+    folder = os.path.dirname(dst)
+    with open(_lp(src), "rb") as fi:
+        for name in names:
+            p = os.path.join(folder, name.rsplit("/", 1)[-1])
+            h, n = hashlib.sha256(), 0
+            with open(_lp(p + ".tmp"), "wb") as fo:
+                while n < max_bytes:
+                    b = fi.read(min(1 << 20, max_bytes - n))
+                    if not b:
+                        break
+                    fo.write(b)
+                    h.update(b)
+                    whole.update(b)
+                    n += len(b)
+            replace_file(_lp(p + ".tmp"), _lp(p))
+            rows.append((name, n, h.hexdigest()))
+    jp = dst + ".join.txt"
+    _write_text(jp, f"# {rel}: {len(names)} parts, joined in this order (cat / copy /b); sha256 of the whole file\n"
+                + "".join(f"{nm.rsplit('/', 1)[-1]}\n" for nm in names) + f"sha256 {whole.hexdigest()}\n")
+    rows.append((rel + ".join.txt", os.path.getsize(_lp(jp)), _sha256(jp)))
+    return rows
+
+
 # the stage that writes each exported folder (a folder whose stage is not current may be out of date)
 FOLDER_STAGE = {"tables": "tables", "embed": "embed", "reference": "reference", "relations": "relations",
-                "graph": "graph", "direction": "direction", "validation": "validate", "vault": "vault", "map": "map",
-                "atlas/effects": "effects"}
+                "graph": "graph", "comparisons": "comparisons", "validation": "validate", "vault": "vault",
+                "map": "map", "xref": "xref", "atlas/effects": "effects"}
 
 
 def _stage_states(stamps, folders):
-    """({stage: '' when its stamp is current, else why not}, {exported folder: its alert when its stage is not
-    current}). Current = finished, with this code's method version."""
+    """({stage: '' when its stamp is current, else why not}, {exported folder: the note when its stage is not
+    current}, {stage: the import error when the stage's version could not be read: its stamp is marked
+    version_unchecked}). Current = finished, with this code's method version (LOOKUPS-EXPLORER-229)."""
     from .cli import stage_version
-    state = {}
+    state, unchecked = {}, {}
     for s in STAGES:
         st = stamps.get(s)
         if st is None:
@@ -564,16 +630,18 @@ def _stage_states(stamps, folders):
             continue
         try:
             v = stage_version(s)
-        except Exception:  # noqa: BLE001  (a stage module that cannot be imported: take the stamp as it is)
-            v = st.get("version")
+        except Exception as e:  # noqa: BLE001 - recorded: the stamp's version is not checked
+            unchecked[s] = f"{type(e).__name__}: {e}"
+            state[s] = "version_unchecked (the stage module could not be imported: " + unchecked[s] + ")"
+            continue
         state[s] = "" if st.get("version") == v else f"out of date (its method is now version {v})"
     stale = {}
     for f in folders:
         s = FOLDER_STAGE.get(f)
         if s and state.get(s):
-            stale[f] = (f"the {s} stage is {state[s]}, so these files are from an earlier run and may not match the "
-                        "others ('tahoe run' brings every stage up to date)")
-    return state, stale
+            stale[f] = (f"the {s} stage is {state[s]}: these files are from an earlier run ('tahoe run' brings "
+                        "every stage up to date)")
+    return state, stale, unchecked
 
 
 def _sizes(rows, folders):
@@ -601,7 +669,7 @@ def readme(rec):
     for f, n, b in rec["sizes"]:
         st = rec["stale"].get(f)
         L.append(f"| `{f}` | {n:,} | {_mb(b)} | {DESCRIBE.get(f, 'included with --include')}"
-                 + (f" **⚠ {st}**" if st else "") + " |")
+                 + (f" (note: {st})" if st else "") + " |")
     L += ["", f"In all: {rec['files']:,} files, {_mb(rec['bytes'])}. `MANIFEST.tsv` lists every file with its size "
           "and sha256 (README.md and .gitattributes included; the manifest itself not); `.gitattributes` (`* -text`) "
           "makes git store every file byte for byte."]
@@ -615,18 +683,20 @@ def readme(rec):
           "## How to open them", "",
           "- **The vault**: get the files (clone the repository, or GitHub's *Code - Download ZIP*), then in "
           "[Obsidian](https://obsidian.md) choose *Open folder as vault* and pick the `vault` folder. Start at "
-          "`Home.md`; `How to read this vault.md` explains the notes. On GitHub itself the notes read as plain "
+          "`Home.md`; `How to read this vault.md` describes the notes. On GitHub itself the notes read as plain "
           "Markdown, but the [[links]] between them do not work there.",
-          "- **The map**: `map/gene_map.html` is one self-contained file. GitHub shows HTML as source code: download "
-          "the file (*Download raw file*, or clone), then open it in any current browser (Chrome, Edge, Firefox, "
-          "Safari); it needs no network.",
-          "- **The tables**: parquet files, e.g. `pandas.read_parquet(\"tables/drug_effects.parquet\")` in Python or "
+          "- **The map**: `map/gene_map.html` with its `map/gene_map_data` folder (the page reads the files of that "
+          "folder). GitHub shows HTML as source code: download both (clone, or *Code - Download ZIP*), then open the "
+          "page in any current browser (Chrome, Edge, Firefox, Safari); it needs no network.",
+          "- **The tables**: parquet files, e.g. `pandas.read_parquet(\"tables/gene_dd.parquet\")` in Python or "
           "`arrow::read_parquet()` in R; each folder's README.md documents the columns.",
-          "- **The validation**: `validation/report.md` reads well on GitHub."]
+          "- **The validation**: `validation/report.md` reads on GitHub.",
+          "- **Split files**: a file listed with `.part1`, `.part2`, ... is joined in that order (`cat` on Linux and "
+          "macOS, `copy /b` on Windows); its `.join.txt` names the parts and the sha256 of the joined file."]
     L += _explorer_lines(rec.get("explorer") or {})
     L += ["",
-          "Flags: nothing is left out of a table for a flag; an item with a reason for doubt keeps its ranked place "
-          "and carries an alert (⚠ and the reason in plain words).", ""]
+          "Flags: no row of a table is left out, moved or added because of a flag; flags are ids in their own "
+          "columns, with the rule and the thresholds in effect in each stage's README.md and in docs/flags.md.", ""]
     L += cite_lines()
     L += ["## Provenance", "",
           f"- tahoemap version {c['version']}; code commit `{c['commit'] or 'unknown (git not found)'}`"
@@ -641,12 +711,28 @@ def readme(rec):
         st = rec["stages"].get(s)
         state = rec["stage_state"].get(s, "")
         L.append((f"| {s} | {st.get('version', '?')} | {st.get('finished', '?')} |" if st else f"| {s} | - | - |")
-                 + (f" ⚠ {state} |" if state else " done |"))
+                 + (f" {state} |" if state else " done |"))
     L += ["", "## What was left out, and why", ""]
+    if rec.get("split"):
+        L += [f"**Copied in parts** (over {rec['max_mb']:g} MiB; GitHub refuses files over 100 MB): "
+              f"{len(rec['split'])} file(s), each as `<name>.part<k>` with `<name>.join.txt`:", ""]
+        L += [f"- `{r}` ({_mb(n)}, {k} parts)" for r, n, k in rec["split"]] + [""]
     if rec["too_large"]:
-        L += [f"**Too large for GitHub** (over {rec['max_mb']:g} MiB; GitHub refuses files over 100 MB): not copied. "
-              "To share them, use Git LFS, or attach them to a GitHub release (up to 2 GB a file):", ""]
-        L += [f"- `{r}` ({_mb(n)})" for r, n in rec["too_large"]] + [""]
+        L += [f"**Not copied: over {rec['max_mb']:g} MiB with --no-split** ({len(rec['too_large'])} of "
+              f"{len(rec['too_large']) + rec['files']} files left out; GitHub refuses files over 100 MB). To share "
+              "them, export without --no-split, use Git LFS, or attach them to a GitHub release (up to 2 GB a "
+              "file):", ""]
+        L += [f"- `{r}` ({_mb(n)}, reason: above --max-file-mb with --no-split)" for r, n in rec["too_large"]] + [""]
+    if rec.get("large_warn"):
+        L += [f"**Copied, over {WARN_MB:g} MiB** (GitHub accepts them with a warning): {len(rec['large_warn'])} "
+              "file(s):", ""]
+        L += [f"- `{r}` ({_mb(n)})" for r, n in rec["large_warn"]] + [""]
+    if rec.get("skipped"):
+        L += [f"- {rec['skipped']} files skipped (temporary or system files: *.tmp, *.part, locks, job files)"]
+    if rec.get("unreadable"):
+        L += [f"- {rec['unreadable']} files could not be read (listed below)"]
+    for s, e in sorted((rec.get("version_unchecked") or {}).items()):
+        L += [f"- stage {s}: version_unchecked (its module could not be imported: {e})"]
     L += [f"- `{r}`: {why}" for r, why in rec["left_out"]]
     if not rec["left_out"]:
         L.append("- nothing")
@@ -654,7 +740,8 @@ def readme(rec):
           "From this folder, every file against MANIFEST.tsv:", "", "```",
           "python -c \"import hashlib; rows = [l.rstrip('\\n').split('\\t') for l in open('MANIFEST.tsv', "
           "encoding='utf-8')][1:]; bad = [p for p, n, h in rows if hashlib.sha256(open(p, 'rb').read())"
-          ".hexdigest() != h]; print(len(rows), 'files,', len(bad), 'differ:', bad[:10])\"", "```", ""]
+          ".hexdigest() != h]; print(len(rows), 'files,', len(bad), 'differ'); print(chr(10).join(bad))\"", "```",
+          ""]
     return "\n".join(L)
 
 
@@ -673,7 +760,7 @@ def cite_lines():
     read, else CITE: the same words)."""
     c = CITE
     try:
-        from .explorer import CITATION
+        from .common import CITATION
         c = {**CITE, **CITATION}
     except Exception:  # noqa: BLE001  (the explorer module cannot be imported here: the copy above)
         pass
@@ -708,15 +795,20 @@ def next_steps(dest, total, long_paths=False):
 
 def _report(rec):
     if rec["too_large"]:
-        log(f"  NOT copied, over {rec['max_mb']:g} MiB (GitHub refuses files over 100 MB; listed in README.md):")
+        log(f"  NOT copied, over {rec['max_mb']:g} MiB with --no-split (listed in README.md):")
         for r, n in rec["too_large"]:
             log(f"    {r} ({_mb(n)})")
+    for r, n, k in rec.get("split") or []:
+        log(f"  {r} ({_mb(n)}) copied in {k} parts with {r}.join.txt")
+    if rec.get("skipped"):
+        log(f"  {rec['skipped']} files skipped (temporary or system files)")
     warn = [r for r, _ in rec["large_warn"]]
     if warn:
+        k = min(len(warn), 5)
         log(f"  {len(warn)} file(s) over {WARN_MB:g} MiB (GitHub accepts them, with a warning): "
-            + ", ".join(warn[:5]) + (", ..." if len(warn) > 5 else ""))
+            + ", ".join(warn[:k]) + f" ({k_of_n(k, len(warn), 'README.md of the export')})")
     for f, why in rec["stale"].items():
-        log(printable(f"  ⚠ {f}/: {why}"))             # '!' on a console that cannot show the sign (cp1252)
+        log(printable(f"  note {f}/: {why}"))
     if rec["removed"]:
         log(f"  {len(rec['removed']):,} file(s) of the earlier export that this one no longer has were removed")
     log(f"Export done in {rec['seconds']:.0f} s: {rec['files']:,} files, {_mb(rec['bytes'])} in {rec['destination']} "
@@ -731,17 +823,17 @@ def _repo_of(github=None):
     when there is neither."""
     if github:
         g = str(github).strip()
-        got = LK.parse_remote(g) or (LK.parse_remote("https://github.com/" + g) if g.count("/") == 1 else None)
+        got = _links.parse_remote(g) or (_links.parse_remote("https://github.com/" + g) if g.count("/") == 1 else None)
         if not got:
             sys.exit(f"export --github: '{github}' is not OWNER/REPO (letters, digits, '.', '-', '_')")
         return got
-    return LK.github_repo()
+    return _links.github_repo()
 
 
 def _explorer_where(out, site_url=None, github=None):
     """For the results README: the explorer's web address, its data repository, and whether this output has one."""
-    r = _repo_of(github) if github else LK.github_repo()
-    site = LK.site_url(site_url) if not github else (f"https://{r[0]}.github.io/{r[1]}/" if r else None)
+    r = _repo_of(github) if github else _links.github_repo()
+    site = _links.site_url(site_url) if not github else (f"https://{r[0]}.github.io/{r[1]}/" if r else None)
     st = read_stamp(out, "explorer") or {}
     return {"site_url": site, "data_repo": f"https://github.com/{r[0]}/{r[1]}-data" if r else None,
             "built": bool(st), "run": (st.get("info") or {}).get("run")}
@@ -773,13 +865,44 @@ GIT_STORE = 0.8               # the upload's git copies (DEST/<folder>/.git, loo
 #                               measured 0.77 for the data and 0.74 for the pages
 ASSET_MAX = 2 ** 31           # bytes: a GitHub release asset must be smaller than 2 GiB
 RECORD = "EXPLORER_EXPORT.json"
-FOLDER = {"web": "site", "data": "data", "data_dd": "data_dd"}       # OUT/explorer/<volume> -> DEST/<folder>
-DATA_REPO = {"data": "-data", "data_dd": "-data-dd"}                 # data repositories: <repo><suffix>
 FIRST = (".gitattributes", "README.md")    # first in the first upload list (git reads .gitattributes as it adds)
-LAST = ("probe.js", "MANIFEST.tsv")        # in the last list: a data repository whose probe.js names the run is whole
+LAST = ("MANIFEST.tsv",)                   # in the last list: a data repository whose manifest is there is whole
 SHA_RE = re.compile(r"^[0-9a-f]{7,40}$")
 HOSTS_RE = re.compile(r"^TAHOE_HOSTS\((.*)\);\s*$", re.S)
-RELEASE_FILES = ("atlas/effects/*.npy", "tensor/DDL_lfc.npy", "tensor/DDL_z.npy")
+RELEASE_FILES = ("atlas/effects/*.npy",)
+# the per-line tensor with every twin (D1) and the well tensors R, R_W0 (no explorer part holds them: R19), cut along
+# axis 1 (drug-doses, wells) into assets below 2 GiB
+RELEASE_TENSORS = _ED.RELEASE_TENSORS
+
+
+def _all_lines(items):
+    """Every item of a list, one per line (error texts name every path: nothing is cut; A4, R3)."""
+    return "\n".join(f"  {x}" for x in items)
+
+
+def folder_of(volume):
+    """DEST folder of an explorer volume: web -> site; data_<k>, data_dd_<k> keep their names."""
+    return "site" if volume == "web" else volume
+
+
+def repo_suffix(volume):
+    """The data repository of a volume: <repo>-data-<k> for data_<k>, <repo>-data-dd-<k> for data_dd_<k>
+    (links.data_repo_suffix: the naming the explorer stage's d/hosts.js uses too)."""
+    return _links.data_repo_suffix(volume)
+
+
+class _Folders(dict):
+    def __missing__(self, v):
+        return folder_of(v)
+
+
+class _Repos(dict):
+    def __missing__(self, v):
+        return repo_suffix(v)
+
+
+FOLDER = _Folders()      # OUT/explorer/<volume> -> DEST/<folder> (generated: web -> site, data_<k> -> data_<k>)
+DATA_REPO = _Repos()     # data repositories: <repo><suffix> (generated from the volume names of d/volumes.js)
 
 
 def _vol_rows(root):
@@ -803,8 +926,9 @@ def _vol_rows(root):
 
 
 def _explorer_ready(out, line_dd):
-    """The explorer of OUT, checked: it finished, it is current (the stages it was made from, its page files), its
-    row counts and self-check passed. Returns (stamp info, {volume: its folder})."""
+    """The explorer of OUT, checked: it finished, it is current (the stages it was made from, its page files), it is
+    complete and its self-check passed (LOOKUPS-EXPLORER-232). Returns (stamp info, {volume: its folder}) with the
+    volumes of manifest.json (web, data_<k>, and data_dd_<k> with line_dd)."""
     from . import explorer as X
     st = read_stamp(out, "explorer")
     root = os.path.join(out, "explorer")
@@ -822,18 +946,23 @@ def _explorer_ready(out, line_dd):
     if (info.get("assets_sha") or None) != X.assets_sha():
         sys.exit("export --explorer: the explorer's page files (tahoemap/explorer_app) changed since it ran: "
                  f"{again} (only the page files are copied again, in seconds)")
-    if not info.get("complete_ok", False):
-        sys.exit("export --explorer: the explorer's row counts did not match its sources (stages/explorer.json "
-                 "'complete'): run it again; if that repeats, report it")
-    sc = (info.get("checks") or {}).get("self_check") or {}
-    if sc.get("n_problems"):
-        sys.exit(f"export --explorer: the explorer's self-check found {sc['n_problems']} difference(s): run it again")
-    vols = {"web": os.path.join(root, "web"), "data": os.path.join(root, "data")}
-    if line_dd:
-        if not os.path.isdir(os.path.join(root, "data_dd")):
-            sys.exit("export --explorer --with-line-dd: this explorer has no data_dd volume: run the explorer stage "
-                     "with --with-line-dd first (python -m tahoemap explorer --with-line-dd)")
-        vols["data_dd"] = os.path.join(root, "data_dd")
+    try:
+        with open(_lp(os.path.join(root, "manifest.json")), encoding="utf-8") as fh:
+            man = json.load(fh)
+    except (OSError, ValueError):
+        man = {}
+    if not man.get("complete"):
+        sys.exit("export --explorer: the explorer is not complete (explorer/manifest.json 'complete' is not true): "
+                 "run it again")
+    if info.get("self_check_problems") or info.get("rows_short"):
+        sys.exit(f"export --explorer: the explorer's self-check found {info.get('self_check_problems')} difference(s) "
+                 f"and {info.get('rows_short')} part(s) short of rows: run it again")
+    names = sorted(man.get("volumes") or {}, key=lambda v: (v != "web", v.startswith("data_dd_"),
+                                                           int(v.rsplit("_", 1)[1]) if v != "web" else 0))
+    if line_dd and not any(v.startswith("data_dd_") for v in names):
+        sys.exit("export --explorer --with-line-dd: this explorer has no data_dd volume: run the explorer stage "
+                 "with --with-line-dd first (python -m tahoemap explorer --with-line-dd)")
+    vols = {v: os.path.join(root, v) for v in names if line_dd or not v.startswith("data_dd_")}
     for v, p in vols.items():
         if not os.path.isdir(p):
             sys.exit(f"export --explorer: {p} is missing: run the explorer stage again")
@@ -841,16 +970,17 @@ def _explorer_ready(out, line_dd):
 
 
 def _hosts_read(path):
+    """{volume: base URL} of d/hosts.js (TAHOE_HOSTS({"hosts": {...}}))."""
     with open(_lp(path), encoding="utf-8") as fh:
         m = HOSTS_RE.match(fh.read())
     if not m:
         sys.exit(f"export --explorer: {path} is not the explorer's hosts file (TAHOE_HOSTS(...);)")
-    return json.loads(m.group(1))
+    return json.loads(m.group(1)).get("hosts") or {}
 
 
 def _hosts_text(h):
-    """The hosts file as the explorer stage writes it (tahoemap/explorer.py _hosts_text)."""
-    return "TAHOE_HOSTS(" + json.dumps(h, sort_keys=True, separators=(",", ":")) + ");\n"
+    """The hosts file as the explorer stage writes it (tahoemap/explorer.py Builder.finish)."""
+    return "TAHOE_HOSTS(" + json.dumps({"hosts": h}, sort_keys=True) + ");\n"
 
 
 def _manifest_set(vol_dir, rel, path):
@@ -926,50 +1056,92 @@ def _batches(rows, limit):
     return lists, sizes
 
 
-def _release_assets(out, dest, owner, repo, run):
-    """RELEASE_ASSETS.txt: the exact arrays behind the explorer (atlas/effects/*.npy, tensor/DDL_*.npy) with bytes and
-    sha256 (kept in batches/release_sha.json while a file's size and time are unchanged), and how to attach them to
-    a GitHub release of the data repository. Returns the text."""
-    import glob
-    cache_p = os.path.join(dest, "batches", "release_sha.json")
+def _tensor_parts(src, dest_dir, rel, write):
+    """A tensor (axes gene, dd or well, line) cut along axis 1 into parts below ASSET_MAX: <name>.part<k>.npy holding
+    [:, d0:d1, :] and <name>.parts.json (shape, dtype, the axis-1 range of each part: dd_lo, dd_hi for the per-line
+    tensor, well_lo, well_hi for R and R_W0). The parts are written (in blocks of tokens, through a memory map that is
+    closed after) only when `write`. Returns [(relative path, path, bytes)] of the parts and the record."""
+    import numpy as np
+    a = np.load(_lp(src), mmap_mode="r")
     try:
-        with open(_lp(cache_p), encoding="utf-8") as fh:
-            cache = json.load(fh)
-    except (OSError, ValueError):
-        cache = {}
-    rows, new = [], {}
+        G, D = int(a.shape[0]), int(a.shape[1])
+        per_dd = max(1, a.nbytes // max(1, D))
+        k = max(1, -(-a.nbytes // int(ASSET_MAX * 0.95)))
+        edges = [round(i * D / k) for i in range(k + 1)]
+        stem = rel[:-4]
+        rows, rec = [], {"source": rel, "shape": list(a.shape), "dtype": str(a.dtype), "parts": []}
+        for i in range(k):
+            d0, d1 = edges[i], edges[i + 1]
+            name = f"{stem}.part{i + 1}.npy"
+            p = os.path.join(dest_dir, *name.split("/"))
+            if write:
+                os.makedirs(_lp(os.path.dirname(p)), exist_ok=True)
+                out_ = np.lib.format.open_memmap(_lp(p + ".tmp.npy"), mode="w+", dtype=a.dtype,
+                                                 shape=(G, d1 - d0) + tuple(a.shape[2:]))
+                for c0 in range(0, G, 1024):
+                    out_[c0:c0 + 1024] = a[c0:c0 + 1024, d0:d1]
+                out_.flush()
+                del out_
+                replace_file(_lp(p + ".tmp.npy"), _lp(p))
+            n = os.path.getsize(_lp(p)) if os.path.exists(_lp(p)) else per_dd * (d1 - d0)
+            rows.append((name, p, n))
+            ax1 = "well" if os.path.basename(rel).startswith("R") else "dd"
+            rec["parts"].append({"file": name.rsplit("/", 1)[-1], f"{ax1}_lo": d0, f"{ax1}_hi": d1 - 1})
+    finally:
+        del a
+    return rows, rec
+
+
+def _release_assets(out, dest, owner, repo, run, with_effects=False, hash_check=False):
+    """RELEASE_ASSETS.txt: the exact arrays behind the explorer as GitHub release files: atlas/effects/*.npy below
+    ASSET_MAX, the per-line tensors tensor/DDL_*.npy (every twin) cut per drug-dose block and the well tensors
+    tensor/R.npy, R_W0.npy cut per well block into parts below 2 GiB (written into DEST/release/ with --with-effects;
+    LOOKUPS-EXPLORER-221, -234); sha256 only with --hash. Returns the text."""
+    import glob
+    rows, notes = [], []
     for pat in RELEASE_FILES:
         for p in sorted(glob.glob(os.path.join(out, *pat.split("/")))):
-            st = os.stat(_lp(p))
             rel = os.path.relpath(p, out).replace(os.sep, "/")
-            key = f"{rel}|{st.st_size}|{st.st_mtime_ns}"
-            h = cache.get(key) or _sha256(p)
-            new[key] = h
-            rows.append((rel, p, st.st_size, h))
-    _write_text(cache_p, json.dumps(new, indent=1, sort_keys=True) + "\n")
-    data = f"{owner}/{repo}-data" if owner else "OWNER/REPO-data"
+            rows.append((rel, p, os.path.getsize(_lp(p))))
+    rdir = os.path.join(dest, "release")
+    for rel in RELEASE_TENSORS:
+        p = os.path.join(out, *rel.split("/"))
+        if not os.path.exists(p):
+            continue
+        try:
+            parts, rec = _tensor_parts(p, rdir, rel, with_effects)
+        except (ValueError, OSError) as e:          # not a numeric array (a stand-in, a damaged file): named
+            notes.append(f"# {rel}: not cut into release parts ({type(e).__name__}: {e})")
+            continue
+        if with_effects:
+            _write_text(os.path.join(rdir, *(rel[:-4] + ".parts.json").split("/")),
+                        json.dumps(rec, indent=1, sort_keys=True) + "\n")
+            rows += [(f"release/{n}", q, b) for n, q, b in parts]
+        else:
+            notes.append(f"# {rel}: {len(parts)} part(s) below 2 GiB per drug-dose block; export again with "
+                         "--with-effects to write them into DEST/release/")
+    data = f"{owner}/{repo}{DATA_REPO['data_1']}" if owner else "OWNER/REPO-data-1"
     tag = f"explorer-{run}"
     ok = [r for r in rows if r[2] < ASSET_MAX]
     big = [r for r in rows if r[2] >= ASSET_MAX]
     L = ["# Release assets (optional): the exact arrays behind the explorer",
          "#",
-         f"# Written by `python -m tahoemap export ... --explorer` on {time.strftime('%Y-%m-%d %H:%M:%S')} (explorer "
-         f"run {run}).",
-         "# The explorer already holds every value of these arrays (per gene, per drug-dose). These are the same",
-         "# numbers as whole numpy files, for anyone who wants the full matrices. Publishing them is optional.",
-         "# A GitHub release file must be smaller than 2 GiB; each file below says whether it fits.",
-         "",
-         "path\tbytes\tsha256\tfits in one release file"]
-    L += [f"{rel}\t{n}\t{h}\t{'yes' if n < ASSET_MAX else 'no (2 GiB or more)'}" for rel, _p, n, h in rows]
-    L += ["", "# To attach them to a release of the data repository with the GitHub command line tool (gh):", ""]
+         f"# Written by `python -m tahoemap export ... --explorer` (explorer run {run}).",
+         "# The explorer holds every value of atlas/effects and of the per-line tensor DDL_* (per token, per",
+         "# drug-dose; DDL_* as float16); these files hold the same numbers exact, as whole numpy files. The well",
+         "# tensors tensor/R.npy and R_W0.npy are in no explorer file (each above data_volume_max_mb): these release",
+         "# files are where they are published. A GitHub release file must be smaller than 2 GiB.",
+         "", "path\tbytes\tsha256\tfits in one release file"]
+    L += [f"{rel}\t{n}\t{_sha256(p) if hash_check else '(--hash)'}\t{'yes' if n < ASSET_MAX else 'no (2 GiB or more)'}"
+          for rel, p, n in rows]
+    L += notes
+    L += ["", "# To attach them to a release of the first data repository with the GitHub command line tool (gh):", ""]
     if ok:
         L.append(f"gh release create {tag} --repo {data} --title \"Explorer arrays, run {run}\" --notes "
                  "\"The exact numpy arrays behind the explorer (see RELEASE_ASSETS.txt).\" "
-                 + " ".join(_qq(p) for _rel, p, _n, _h in ok))
+                 + " ".join(_qq(p) for _rel, p, _n in ok))
     else:
         L.append("# (no file of these arrays was found in the output)")
-    L += ["", "# Or on github.com: open the data repository, click Releases, then 'Draft a new release'.",
-          f"# Choose the tag {tag}, then drag the files above into the box. Click 'Publish release'."]
     if big:
         L += ["", "# Too large for one release file (2 GiB or more): " + ", ".join(r[0] for r in big)]
     return "\n".join(L) + "\n"
@@ -986,13 +1158,14 @@ def _ps(s):
 
 
 def explorer_export(out, dest, force=False, line_dd=False, github=None, site_max_mb=SITE_MAX_MB, max_mb=MAX_MB,
-                    batch_bytes=BATCH_BYTES, link=True):
+                    batch_bytes=BATCH_BYTES, link=True, with_effects=False, hash_check=False):
     """Make DEST ready to publish the explorer of OUT (docs/explorer.md; PUBLISH.md, written here, says how):
 
         DEST/site/        the web volume (GitHub Pages, branch 'site' of OWNER/REPO): every file of
                           OUT/explorer/web, with its .nojekyll, README.md, MANIFEST.tsv and .gitattributes
-        DEST/data/        the data volume (repository OWNER/REPO-data, branch main); DEST/data_dd/ with line_dd
-        DEST/batches/     the upload lists: data_N.txt (at most batch_bytes each; one push each), site.txt
+        DEST/data_<k>/    each data volume (repository OWNER/REPO-data-<k>, branch main: links.data_repo); with
+                          line_dd DEST/data_dd_<k>/ (OWNER/REPO-data-dd-<k>)
+        DEST/batches/     the upload lists (at most batch_bytes each; one push each), per volume
         DEST/publish.ps1, DEST/publish.sh   the upload (never run here: the export never pushes)
         DEST/PUBLISH.md   the one-time GitHub steps and the upload, in plain words
         DEST/RELEASE_ASSETS.txt   optional: the exact arrays as release files
@@ -1037,13 +1210,14 @@ def explorer_export(out, dest, force=False, line_dd=False, github=None, site_max
                  "lower --pages-max-mb: it moves parts to the data repository (nothing is dropped)")
     big = [(f"{FOLDER[v]}/{rel}", n) for v in rows for rel, n, _h in rows[v] if n > max_mb * 2 ** 20]
     if big:
-        sys.exit(f"export --explorer: {len(big)} file(s) over {max_mb:g} MiB (GitHub refuses files over 100 MB): "
-                 + ", ".join(f"{p} ({_mb(n)})" for p, n in big[:5]) + ". Nothing was written.")
+        sys.exit(f"export --explorer: {len(big)} file(s) over {max_mb:g} MiB (GitHub refuses files over 100 MB). "
+                 f"Nothing was written. All {len(big):,}:\n" + _all_lines(f"{p} ({_mb(n)})" for p, n in big))
     plans = {v: _batches(rows[v], batch_bytes if v != "web" else max(batch_bytes, web_bytes + 1))
              for v in rows}
     over = [(v, k + 1, b) for v in plans for k, b in enumerate(plans[v][1]) if b > batch_bytes and v != "web"]
     if over:
-        sys.exit(f"export --explorer: an upload list would hold more than {_mb(batch_bytes)}: {over[:3]}")
+        sys.exit(f"export --explorer: {len(over)} upload list(s) would hold more than {_mb(batch_bytes)}. All "
+                 f"{len(over):,} (volume, list, bytes):\n" + _all_lines(f"{v} list {k}: {_mb(b)}" for v, k, b in over))
     nonempty = os.path.isdir(dest) and bool(os.listdir(dest))
     earlier = {}
     if nonempty:
@@ -1058,7 +1232,9 @@ def explorer_export(out, dest, force=False, line_dd=False, github=None, site_max
         if not force:
             sys.exit(f"export --explorer: {dest} holds an earlier explorer export. Give --force to update it (only "
                      "what changed is replaced), or a new folder.")
-    owned = {v: (read_manifest(os.path.join(dest, FOLDER[v])) if nonempty else {}) for v in FOLDER}
+    earlier_vols = list((earlier.get("volumes") or {}).keys()) if earlier else []
+    names = sorted(set(rows) | {("web" if f == "site" else f) for f in earlier_vols})
+    owned = {v: (read_manifest(os.path.join(dest, FOLDER[v])) if nonempty else {}) for v in names}
     clash = []
     for v in rows:
         for rel, _n, _h in rows[v]:
@@ -1067,11 +1243,14 @@ def explorer_export(out, dest, force=False, line_dd=False, github=None, site_max
                 clash.append(f"{FOLDER[v]}/{rel}")
     if clash:
         sys.exit(f"export --explorer --force: {len(clash)} path(s) in {dest} are in the way and were not written by "
-                 "the earlier export (its MANIFEST.tsv does not list them): " + ", ".join(clash[:10])
-                 + ". Nothing was copied: move them, or use a new folder.")
+                 "the earlier export (its MANIFEST.tsv does not list them). Nothing was copied: move them, or use a "
+                 f"new folder. All {len(clash):,}:\n" + _all_lines(clash))
     made = not os.path.isdir(dest)
     os.makedirs(_lp(dest), exist_ok=True)
-    use_link = bool(link) and _can_link(os.path.join(vols["data"], rows["data"][0][0]), dest)
+    first_data = next((v for v in rows if v != "web" and rows[v]), None)
+    use_link = bool(link) and first_data is not None and _can_link(os.path.join(vols[first_data],
+                                                                                *rows[first_data][0][0].split("/")),
+                                                                   dest)
     todo = [(v, rel, n) for v in rows for rel, n, _h in rows[v]
             if not _same(os.path.join(dest, FOLDER[v], *rel.split("/")), os.path.join(vols[v], rel))]
     need = sum(n for v, _r, n in todo if v == "web" or not use_link) + 50 * 2 ** 20
@@ -1130,27 +1309,29 @@ def explorer_export(out, dest, force=False, line_dd=False, github=None, site_max
                     os.rmdir(_lp(dd_))
                     dd_ = os.path.dirname(dd_)
         counts[FOLDER[v]] = c
-    for v in FOLDER:                                 # a volume the earlier export had and this one has not
+    for v in sorted(owned):                          # a volume the earlier export had and this one has not
         if v not in rows and owned[v]:
             droot = os.path.join(dest, FOLDER[v])
             n_rm = 0
             for key, (rel, _n, _h) in sorted(owned[v].items()):
                 p = os.path.join(droot, *rel.split("/"))
-                if os.path.isfile(_lp(p)):
+                if os.path.isfile(_lp(p)) or os.path.islink(_lp(p)):
                     remove_file(_lp(p))
                     n_rm += 1
+            _remove_empty_dirs(droot)                # the folders of a dropped volume go too (-235)
             counts[FOLDER[v]] = {"files": 0, "removed": n_rm}
 
     # the hosts file: the data repositories this export publishes to (branch URLs; publish pins the commit)
     site = os.path.join(dest, "site")
     hp = os.path.join(site, "d", "hosts.js")
     h = _hosts_read(hp)
-    want_h = dict(h, data=[_raw(owner, repo + DATA_REPO["data"], "main")],
-                  data_dd=[_raw(owner, repo + DATA_REPO["data_dd"], "main")] if "data_dd" in rows else [])
+    want_h = dict(h, web=f"https://{owner}.github.io/{repo}/")
+    for v in rows:
+        if v != "web":
+            want_h[v] = _raw(owner, repo + DATA_REPO[v], "main")
     hosts_note = ""
     if want_h != h:
-        hosts_note = (f"d/hosts.js rewritten for the repositories of {owner}/{repo} (the stage wrote "
-                      f"{', '.join(h.get('data') or []) or 'no data address'})")
+        hosts_note = f"d/hosts.js rewritten for the repositories of {owner}/{repo} (one per data volume)"
         _write_text(hp, _hosts_text(want_h))
         _manifest_set(site, "d/hosts.js", hp)
 
@@ -1180,9 +1361,9 @@ def explorer_export(out, dest, force=False, line_dd=False, github=None, site_max
            "code": _provenance(out), "python": sys.executable, "repo_dir": os.path.dirname(os.path.dirname(
                os.path.abspath(__file__))), "git": find_git(), "batch_bytes": batch_bytes,
            "data_folder": _run_data_folder(out), "git_store_bytes": int(git_need + git_old),
-           "long_paths": os.name == "nt" and len(dest) + 1 + max(len(r_) for v in rows for r_, _n, _h in rows[v])
-           >= 250}
-    if info.get("site_url") and LK.norm_url(info["site_url"]) != site_url:
+           "long_paths": os.name == "nt" and len(dest) + 1 + max((len(r_) for v in rows for r_, _n, _h in rows[v]),
+                                                                 default=0) >= 250}
+    if info.get("site_url") and _links.norm_url(info["site_url"]) != site_url:
         rec["note_site"] = (f"the explorer was built for {info['site_url']}; this export publishes it at {site_url}. "
                             f"Its own links still name the first: run the explorer stage with --site-url {site_url} "
                             "to change them.")
@@ -1193,22 +1374,36 @@ def explorer_export(out, dest, force=False, line_dd=False, github=None, site_max
     except OSError:
         pass
     _write_text(os.path.join(dest, "PUBLISH.md"), publish_md(rec))
-    _write_text(os.path.join(dest, "RELEASE_ASSETS.txt"), _release_assets(out, dest, owner, repo, run))
+    _write_text(os.path.join(dest, "RELEASE_ASSETS.txt"), _release_assets(out, dest, owner, repo, run, with_effects,
+                                                                        hash_check))
     rec["seconds"] = round(time.time() - t0, 1)
     _write_text(os.path.join(dest, RECORD), json.dumps(rec, indent=1, sort_keys=True) + "\n")
     _explorer_report(rec)
     return rec
 
 
+def _remove_empty_dirs(root):
+    for r, ds, fs in os.walk(_lp(root), topdown=False):
+        if not os.listdir(r):
+            try:
+                os.rmdir(r)
+            except OSError:
+                pass
+
+
 def _dir_bytes(path):
-    """Bytes of the files under path (0 when it does not exist)."""
-    n = 0
+    """Bytes of the files under path (0 when it does not exist); a file that cannot be read stops the export, so the
+    free-space check never passes on an undercount (LOOKUPS-EXPLORER-237)."""
+    n, bad = 0, []
     for root, _dirs, files in os.walk(_lp(path)):
         for f in files:
             try:
                 n += os.path.getsize(os.path.join(root, f))
             except OSError:
-                pass
+                bad.append(os.path.join(root, f))
+    if bad:
+        sys.exit(f"export --explorer: {len(bad)} file(s) under {path} cannot be read, so the free space cannot be "
+                 f"checked. All {len(bad):,}:\n" + _all_lines(bad))
     return n
 
 
@@ -1240,7 +1435,10 @@ def pin(dest, sha, volume="data"):
     .tmp files, so the output's own copies are never written into). publish.ps1 / publish.sh call it after the data
     upload. Returns the new address list."""
     dest = os.path.abspath(os.path.expanduser(dest))
-    sha = str(sha or "").strip().lower()
+    sha = str(sha or "").strip()
+    if "=" in sha:                                   # VOLUME=SHA (publish.ps1 / publish.sh, one call per volume)
+        volume, sha = sha.split("=", 1)
+    sha = sha.lower()
     if not SHA_RE.match(sha):
         sys.exit(f"export --pin-data: '{sha}' is not a git commit id (7 to 40 hexadecimal characters)")
     try:
@@ -1248,13 +1446,20 @@ def pin(dest, sha, volume="data"):
             rec = json.load(fh)
     except (OSError, ValueError):
         sys.exit(f"export --pin-data: {dest} holds no explorer export ({RECORD}); run export DEST --explorer first")
-    if volume not in rec.get("data_repos", {}):
-        sys.exit(f"export --pin-{volume.replace('_', '-')}: this export has no {volume} volume")
+    repos = rec.get("data_repos", {})
+    if volume in ("data", "data_dd"):                # the one volume of that family, when there is one
+        fam = [v for v in repos if v.startswith(volume + "_") and (volume == "data_dd" or not v.startswith("data_dd"))]
+        if len(fam) != 1:
+            sys.exit(f"export --pin-data: this export has {len(fam)} {volume} volumes ({', '.join(fam)}): give "
+                     "--pin-data VOLUME=SHA")
+        volume = fam[0]
+    if volume not in repos:
+        sys.exit(f"export --pin-data: this export has no {volume} volume")
     site = os.path.join(dest, "site")
     hp = os.path.join(site, "d", "hosts.js")
     h = _hosts_read(hp)
     name = rec["repo"] + DATA_REPO[volume]
-    h[volume] = [_raw(rec["owner"], name, sha), _raw(rec["owner"], name, "main")]
+    h[volume] = _raw(rec["owner"], name, sha)
     _write_text(hp, _hosts_text(h))
     _manifest_set(site, "d/hosts.js", hp)
     rec.setdefault("pinned", {})[volume] = sha
@@ -1266,7 +1471,7 @@ def pin(dest, sha, volume="data"):
 # ----------------------------------------------------------------------------- the upload scripts and PUBLISH.md
 def _script_facts(rec):
     o, r = rec["owner"], rec["repo"]
-    vols = [v for v in ("data", "data_dd") if v in rec["data_repos"]]
+    vols = sorted(rec["data_repos"], key=lambda v: (v.startswith("data_dd_"), int(v.rsplit("_", 1)[1])))
     return o, r, vols
 
 
@@ -1288,17 +1493,18 @@ def publish_ps1(rec):
         L.append(f"#   {v}/  -> https://github.com/{o}/{r}{DATA_REPO[v]}.git, branch main, in {n} part(s)")
         L.append("#           (one commit and one push each; the first push replaces the branch, so the branch")
         L.append("#           holds one snapshot: the newest. GitHub keeps the replaced data until its own")
-        L.append("#           clean-up, so the repository's stored size can grow: PUBLISH.md says what to do)")
-    L += ["#   then the pages are pinned to that data commit (python -m tahoemap export ... --pin-data <commit>)",
+        L.append("#           housekeeping, so the repository's stored size can grow: PUBLISH.md says what to do)")
+    L += ["#   then the pages are pinned to those data commits",
+          "#   (python -m tahoemap export ... --pin-data VOLUME=<commit>)",
           f"#   site/  -> https://github.com/{o}/{r}.git, branch site (replaced: one snapshot).",
           "#           GitHub Pages then publishes it within about 10 minutes.",
-          "# If an upload stops (network, sign-in), run the script again with -FromPart K, K the data part that",
-          "# failed (-FromPart " + str(rec["parts"]["data"]["lists"] + 1) + " skips the data, for the pages only)."
-          + (" -FromDdPart K does the same for data_dd." if "data_dd" in vols else ""),
-          "# The git copies of the uploaded files stay in data\\.git and site\\.git (about "
+          "# If an upload stops (network, sign-in), run the script again with -FromVolume NAME -FromPart K, NAME",
+          "# and K the data volume and part that failed (-FromVolume site skips the data, for the pages only).",
+          "# The git copies of the uploaded files stay in <volume>\\.git and site\\.git (about "
           + _mb(rec.get("git_store_bytes") or 0) + "). A pages-only retry",
-          "# needs data\\.git; once the pages are live, both can be deleted (the next upload makes them again).",
-          "param([int]$FromPart = 1, [int]$FromDdPart = 1)",
+          "# needs the volumes' .git folders; once the pages are live, they can be deleted (the next upload makes "
+          "them again).",
+          "param([string]$FromVolume = '', [int]$FromPart = 1)",
           '$ErrorActionPreference = "Stop"',
           "$Dest = $PSScriptRoot",
           f"$Repo = {_ps(rec['repo_dir'])}",
@@ -1361,29 +1567,41 @@ def publish_ps1(rec):
           "  throw (\"'site' is the default branch of $SiteRemote : this script replaces the branch site, so it \" +",
           "    \"stops. Choose another default branch on github.com first.\")",
           "}"]
-    for v in vols:
+    order = ", ".join(f"{_ps(v)} = {i}" for i, v in enumerate(vols + ["site"]))
+    L.append(f"$Order = @{{ {order} }}")
+    L.append("if ($FromVolume -ne '' -and -not $Order.ContainsKey($FromVolume)) { throw \"unknown -FromVolume "
+             "$FromVolume\" }")
+    L.append("$Start = if ($FromVolume -eq '') { 0 } else { $Order[$FromVolume] }")
+    L.append("$Shas = @{}")
+    for i, v in enumerate(vols):
         n = rec["parts"][v]["lists"]
-        frm = "$FromPart" if v == "data" else "$FromDdPart"
-        var = "$DataSha" if v == "data" else "$DdSha"
-        L.append(f"{var} = Push-Data {_ps(v)} {_ps(f'https://github.com/{o}/{r}{DATA_REPO[v]}.git')} {n} {frm}")
+        remote = _ps(f"https://github.com/{o}/{r}{DATA_REPO[v]}.git")
+        L += [f"if ($Start -le {i}) {{",
+              f"  $from = if ($FromVolume -eq {_ps(v)}) {{ $FromPart }} else {{ 1 }}",
+              f"  $Shas[{_ps(v)}] = Push-Data {_ps(v)} {remote} {n} $from",
+              "} else {",
+              f"  $Shas[{_ps(v)}] = (& $Git -C (Join-Path $Dest {_ps(v)}) rev-parse HEAD).Trim()",
+              f"  if ($LASTEXITCODE -ne 0) {{ throw \"no earlier upload in {v}: run without -FromVolume\" }}",
+              "}"]
     L += ["Push-Location $Repo",
           "try {",
-          "  & $Python -m tahoemap export $Dest --explorer --pin-data $DataSha"
-          + (" --pin-data-dd $DdSha" if "data_dd" in vols else ""),
-          "  if ($LASTEXITCODE -ne 0) { throw \"pinning the pages to the data commit failed\" }",
+          "  foreach ($v in $Shas.Keys) {",
+          "    & $Python -m tahoemap export $Dest --explorer --pin-data \"$v=$($Shas[$v])\"",
+          "    if ($LASTEXITCODE -ne 0) { throw \"pinning the pages to the data commit of $v failed\" }",
+          "  }",
           "} finally { Pop-Location }",
           "Set-Location (Join-Path $Dest 'site')",
           "New-Repo $SiteRemote 'site'",
           "Git-Do --literal-pathspecs add '--pathspec-from-file=../batches/site.txt'",
-          "Git-Do commit -q -m \"explorer site $Run (data $DataSha)\"",
+          "Git-Do commit -q -m \"explorer site $Run\"",
           "Git-Do push --force origin 'HEAD:refs/heads/site'",
           "Set-Location $Dest",
           f"Write-Host \"Done. The pages are on the branch site of {o}/{r}.\"",
           f"Write-Host \"GitHub Pages publishes them at {rec['site_url']} within about 10 minutes\"",
           "Write-Host \"(the Actions tab of the repository shows pages-build-deployment).\"",
-          "Write-Host (\"The git copies of the uploaded files are in \" + (Join-Path $Dest 'data\\.git') + \" and \" +",
-          "  (Join-Path $Dest 'site\\.git') + \" (about " + _mb(rec.get("git_store_bytes") or 0)
-          + "). Once the pages are live you can delete them \" +",
+          "Write-Host (\"The git copies of the uploaded files are in the .git folders of the volumes and of \" +",
+          "  \"site (about "
+          + _mb(rec.get("git_store_bytes") or 0) + "). Once the pages are live you can delete them \" +",
           "  \"to free the space; the next upload makes them again.\")",
           ""]
     return "\n".join(L)
@@ -1398,23 +1616,23 @@ def publish_sh(rec):
          f"# Written by `python -m tahoemap export ... --explorer` on {rec['date']}. Read PUBLISH.md first: two",
          "# settings on github.com are needed once.",
          "#",
-         "#   bash publish.sh [--from-part K] [--from-dd-part K]",
+         "#   bash publish.sh [--from-volume NAME] [--from-part K]",
          "#",
          "# The same steps as publish.ps1, and only to these branches (it never pushes anything else):"]
     for v in vols:
         L.append(f"#   {v}/  -> https://github.com/{o}/{r}{DATA_REPO[v]}.git, branch main (the branch holds one "
                  "snapshot, in parts;")
-        L.append("#           GitHub keeps replaced data until its own clean-up: PUBLISH.md)")
+        L.append("#           GitHub keeps replaced data until its own housekeeping: PUBLISH.md)")
     L += [f"#   site/  -> https://github.com/{o}/{r}.git, branch site (one snapshot),",
-          "#           pinned to the data commit",
+          "#           pinned to the data commits",
           "set -euo pipefail",
+          "FROM_VOLUME=\"\"",
           "FROM_PART=1",
-          "FROM_DD_PART=1",
           "while [ $# -gt 0 ]; do",
           "  case \"$1\" in",
+          "    --from-volume) FROM_VOLUME=\"$2\"; shift 2 ;;",
           "    --from-part) FROM_PART=\"$2\"; shift 2 ;;",
-          "    --from-dd-part) FROM_DD_PART=\"$2\"; shift 2 ;;",
-          "    *) echo \"publish.sh: unknown option $1 (--from-part K, --from-dd-part K)\" >&2; exit 2 ;;",
+          "    *) echo \"publish.sh: unknown option $1 (--from-volume NAME, --from-part K)\" >&2; exit 2 ;;",
           "  esac",
           "done",
           "DEST=\"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")\" && pwd)\"",
@@ -1450,8 +1668,15 @@ def publish_sh(rec):
           "  for ((k = from < 1 ? 1 : from; k <= parts; k++)); do",
           "    echo \"$vol part $k of $parts ...\"",
           "    \"$GIT\" --literal-pathspecs add --pathspec-from-file=\"../batches/${vol}_$k.txt\"",
-          "    if ! \"$GIT\" diff --cached --quiet; then",
+          "    set +e",
+          "    \"$GIT\" diff --cached --quiet",
+          "    rc=$?",
+          "    set -e",
+          "    if [ \"$rc\" -eq 1 ]; then",
           "      \"$GIT\" commit -q -m \"explorer $vol $RUN part $k/$parts\"",
+          "    elif [ \"$rc\" -ne 0 ]; then",
+          "      echo \"git diff failed (exit code $rc)\" >&2",
+          "      exit 1",
           "    fi",
           "    if [ \"$k\" -eq 1 ]; then",
           "      \"$GIT\" push -q --force origin HEAD:refs/heads/main",
@@ -1480,23 +1705,36 @@ def publish_sh(rec):
           "      \"stops. Choose another default branch on github.com first.\" >&2",
           "    exit 1 ;;",
           "esac"]
-    for v in vols:
+    names = vols + ["site"]
+    L.append("START=0")
+    L.append("case \"$FROM_VOLUME\" in")
+    L.append("  \"\") START=0 ;;")
+    for i, v in enumerate(names):
+        L.append(f"  {v}) START={i} ;;")
+    L.append("  *) echo \"publish.sh: unknown --from-volume $FROM_VOLUME\" >&2; exit 2 ;;")
+    L.append("esac")
+    L.append("PINS=()")
+    for i, v in enumerate(vols):
         n = rec["parts"][v]["lists"]
-        frm = "$FROM_PART" if v == "data" else "$FROM_DD_PART"
-        var = "DATA_SHA" if v == "data" else "DD_SHA"
-        L.append(f"push_data {v} {shlex.quote(f'https://github.com/{o}/{r}{DATA_REPO[v]}.git')} {n} \"{frm}\"")
-        L.append(f"{var}=\"$LAST_SHA\"")
-    L += ["(cd \"$REPO\" && \"$PYTHON\" -m tahoemap export \"$DEST\" --explorer --pin-data \"$DATA_SHA\""
-          + (" --pin-data-dd \"$DD_SHA\"" if "data_dd" in vols else "") + ")",
+        L += [f"if [ \"$START\" -le {i} ]; then",
+              f"  FROM=1; [ \"$FROM_VOLUME\" = {v} ] && FROM=\"$FROM_PART\"",
+              f"  push_data {v} {shlex.quote(f'https://github.com/{o}/{r}{DATA_REPO[v]}.git')} {n} \"$FROM\"",
+              "else",
+              f"  LAST_SHA=\"$(\"$GIT\" -C \"$DEST/{v}\" rev-parse HEAD)\"",
+              "fi",
+              f"PINS+=(\"{v}=$LAST_SHA\")"]
+    L += ["for P in \"${PINS[@]}\"; do",
+          "  (cd \"$REPO\" && \"$PYTHON\" -m tahoemap export \"$DEST\" --explorer --pin-data \"$P\")",
+          "done",
           "cd \"$DEST/site\"",
           "new_repo \"$SITE_REMOTE\" site",
           "\"$GIT\" --literal-pathspecs add --pathspec-from-file=../batches/site.txt",
-          "\"$GIT\" commit -q -m \"explorer site $RUN (data $DATA_SHA)\"",
+          "\"$GIT\" commit -q -m \"explorer site $RUN\"",
           "\"$GIT\" push -q --force origin HEAD:refs/heads/site",
           "cd \"$DEST\"",
           f"echo \"Done. The pages are on the branch site of {o}/{r}.\"",
           f"echo \"GitHub Pages publishes them at {rec['site_url']} within about 10 minutes.\"",
-          "echo \"The git copies of the uploaded files are in $DEST/data/.git and $DEST/site/.git (about "
+          "echo \"The git copies of the uploaded files are in the .git folders of the volumes and of site (about "
           + _mb(rec.get("git_store_bytes") or 0) + ").\"",
           "echo \"Once the pages are live you can delete them to free the space; the next upload makes them again.\"",
           ""]
@@ -1512,7 +1750,7 @@ def publish_md(rec):
     py = rec["python"]
     vb = rec["volumes"]
     git = rec.get("git") or "git"
-    n_parts = rec["parts"]["data"]["lists"] if "data" in rec["parts"] else 0
+    n_parts = sum(rec["parts"][v]["lists"] for v in vols if v in rec["parts"])
     ps1, sh = os.path.join(dest, "publish.ps1"), os.path.join(dest, "publish.sh")
     run_ps = f"powershell -ExecutionPolicy Bypass -File \"{ps1}\""
     run_sh = f"bash {shlex.quote(sh)}"
@@ -1544,9 +1782,11 @@ def publish_md(rec):
               "file too. The export and the pin step replace files instead of writing into them. The `site` folder "
               "holds copies.", ""]
     L += ["## Once: two settings on github.com", "",
-          f"1. **Create the data repository.** On github.com, click **New repository**. Name it `{r}-data`. Choose "
-          "**Public**. Do not add a README, a license or a .gitignore. Click **Create repository**."
-          + (f" Do the same for `{r}-data-dd`." if "data_dd" in vols else ""),
+          f"1. **Create the data repositories.** On github.com, click **New repository**. Name it "
+          f"`{r}{DATA_REPO[vols[0]] if vols else '-data-1'}`. Choose **Public**. Do not add a README, a license or a "
+          "**.gitignore**. Click **Create repository**." + (" Do the same for " + ", ".join(
+              f"`{r}{DATA_REPO[v]}`" for v in vols[1:]) + " (one repository per data volume: a repository stays "
+              "below 5 GB)." if len(vols) > 1 else ""),
           "2. **Upload** (next section). The first upload creates the branch `site`.",
           f"3. **Turn on GitHub Pages.** Open https://github.com/{o}/{r}. Click the **Settings** tab (or the \"...\" "
           "menu, then Settings). In the left sidebar, under \"Code and automation\", click **Pages**. Under \"Build "
@@ -1569,8 +1809,9 @@ def publish_md(rec):
                  "branch `main`, so the branch holds one snapshot: the newest. (The repository can still grow: see "
                  "\"Size of the data repository\" below.)")
         k += 1
-    L += [f"{k}. It pins the pages to that data commit (`python -m tahoemap export ... --pin-data <commit>`). The "
-          "pages then read exactly the data of this run, even while a later upload is under way.",
+    L += [f"{k}. It pins the pages to those data commits (`python -m tahoemap export ... --pin-data VOLUME=<commit>`, "
+          "one call per volume). The pages then read exactly the data of this run, even while a later upload is "
+          "under way.",
           f"{k + 1}. It uploads `site` to the branch `site` of `{o}/{r}` (one snapshot). GitHub Pages publishes it "
           "within about 10 minutes.", "",
           f"The scripts push only to the branch `main` of the data repositories and to the branch `site` of "
@@ -1582,30 +1823,35 @@ def publish_md(rec):
           f"\"Your Name\"` and `{git_ps} config --global user.email \"you@example.com\"`"
           + (" (in PowerShell; with git on PATH, `git config ...` works too)." if win else "."),
           f"- **If an upload stops** (network, sign-in), run the script again from the part that failed. The script "
-          f"prints each part as it is uploaded. For example, when part 2 failed: `{run_ps} -FromPart 2` (bash: "
-          f"`{run_sh} --from-part 2`). The data has {n_parts} part(s); `-FromPart {n_parts + 1}` (bash: `--from-part "
-          f"{n_parts + 1}`) skips the data and uploads only the pages: use it when only the pages failed.",
+          f"prints each volume and part as it is uploaded. For example, when part 2 of {vols[0] if vols else 'data_1'} "
+          f"failed: `{run_ps} -FromVolume {vols[0] if vols else 'data_1'} -FromPart 2` (bash: `{run_sh} --from-volume "
+          f"{vols[0] if vols else 'data_1'} --from-part 2`). The data have {n_parts} part(s) in {len(vols)} "
+          "volume(s); `-FromVolume site` (bash: `--from-volume site`) skips the data and uploads only the pages: use "
+          "it when only the pages failed.",
           f"- **Programs used.** Python: `{py}`. Git: `{rec.get('git') or 'git on PATH'}` (git on PATH is used "
           "first). To use others, set `$env:TAHOE_PYTHON` or `$env:TAHOE_GIT` (bash: `TAHOE_PYTHON`, `TAHOE_GIT`) "
           "before running the script. A portable MinGit that is not on PATH works when TAHOE_GIT names its "
           "`cmd\\git.exe`.", ""]
     git_b = rec.get("git_store_bytes") or 0
     L += ["## Disk space", "",
-          f"- **The upload's git copies.** The script adds every file it uploads to a git folder: `data{sep}.git` and "
-          f"`site{sep}.git`, about {_mb(git_b)} together. They stay after the upload. A pages-only retry "
-          f"(`-FromPart {n_parts + 1}`) needs `data{sep}.git`. Once the pages are live, you can delete both folders "
+          f"- **The upload's git copies.** The script adds every file it uploads to a git folder: `<volume>{sep}.git` "
+          f"and `site{sep}.git`, about {_mb(git_b)} together. They stay after the upload. A pages-only retry "
+          "(`-FromVolume site`) needs the volumes' `.git` folders. Once the pages are live, you can delete them "
           "to free the space; the next upload makes them again. `export --explorer` checked that this space was free "
           "when it ran.",
-          f"- **The previous run's data.** The files in `data{sep}` are hard links to the output's files. When the "
+          f"- **The previous run's data.** The files in the data volume folders are hard links to the output's files "
+          "(until `--force` replaces them, PUBLISH.md keeps this note). When the "
           f"next `run` rebuilds the explorer, the output gets new files, but the old ones stay on disk through "
           f"these links (about {_mb(data_mb)}) until `export --explorer --force` replaces the links. So between "
           "those two commands, the disk holds the data of both runs.", "",
           "## Size of the data repository on GitHub", "",
           f"- Each upload sends the whole data again (about {_mb(data_mb)}): the script starts a new git history "
           "every time, so nothing is shared with the previous upload.",
-          f"- GitHub keeps the replaced data until its own clean-up. The stored size of `{o}/{r}-data` can "
-          "therefore grow over several uploads. GitHub recommends staying under 5 GB.",
-          f"- If GitHub warns about the size, delete `{o}/{r}-data` on github.com (its Settings tab, at the bottom: "
+          "- GitHub keeps the replaced data until its own housekeeping. The stored size of each data repository can "
+          "therefore grow over several uploads. GitHub recommends staying under 5 GB (a volume holds at most "
+          "4,500 MiB).",
+          "- If GitHub warns about the size, delete that data repository on github.com (its Settings tab, at the "
+          "bottom: "
           "Delete this repository), create it again as in step 1, then run the upload. From the moment it is deleted "
           "until the new pages are live, the pages online cannot load the data files (one per gene and one per "
           "drug-dose); everything else on the pages keeps working.",
@@ -1657,7 +1903,8 @@ def _explorer_report(rec):
     log(f"Explorer export done in {rec['seconds']:.0f} s ({parts}). Nothing was uploaded.")
     d = rec["destination"]
     for ln in ["Next steps (PUBLISH.md says the same, with the one-time GitHub settings):",
-               f"  1. once: create the public repository {rec['owner']}/{rec['repo']}-data on github.com "
+               "  1. once: create the public repositories " + ", ".join(
+                   f"{rec['owner']}/{rec['repo']}{DATA_REPO[v]}" for v in _script_facts(rec)[2]) + " on github.com "
                "(no README)",
                f"  2. upload: powershell -ExecutionPolicy Bypass -File \"{os.path.join(d, 'publish.ps1')}\"   "
                f"(Linux / macOS: bash {shlex.quote(os.path.join(d, 'publish.sh'))})",
@@ -1677,13 +1924,15 @@ def cli(a):
             if pin_d:
                 pin(a.names[0], pin_d, "data")
             if pin_dd:
-                pin(a.names[0], pin_dd, "data_dd")
+                pin(a.names[0], pin_dd, "data_dd")    # the one data_dd volume, or VOLUME=SHA
             return None
         return explorer_export(a.out, a.names[0], force=a.force, line_dd=getattr(a, "line_dd", False),
-                               github=getattr(a, "github", None), max_mb=a.max_file_mb)
+                               github=getattr(a, "github", None), max_mb=a.max_file_mb,
+                               with_effects=getattr(a, "with_effects", False), hash_check=getattr(a, "hash", False))
     if len(a.names or []) != 1:
         sys.exit("usage: python -m tahoemap export DEST [--out OUTPUT] [--with-effects] [--include FILE ...] "
                  "[--force] [--max-file-mb 95]")
     inc = [x for grp in (a.include or []) for x in (grp if isinstance(grp, list) else [grp])]
     return export(a.out, a.names[0], with_effects=a.with_effects, include=inc, force=a.force,
-                  max_mb=a.max_file_mb, site_url=getattr(a, "site_url", None), github=getattr(a, "github", None))
+                  max_mb=a.max_file_mb, site_url=getattr(a, "site_url", None), github=getattr(a, "github", None),
+                  no_split=getattr(a, "no_split", False), hash_check=getattr(a, "hash", False))

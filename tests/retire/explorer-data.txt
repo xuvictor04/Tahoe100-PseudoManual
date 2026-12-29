@@ -1,0 +1,31 @@
+# Retired legacy test blocks of package explorer-data (70-surfaces 10; contract 8.6). Format: block id, replacement,
+# until, reasons (tab separated). The replacements are checks of tests/test_explorer_rules.py.
+test_explorer::setup	test_explorer_rules::pipeline_links	-	TESTS-82 TESTS-173: the explorer test OUT is a hard-linked copy; removal per file, errors counted
+test_explorer::t_exact_pooled	test_explorer_rules::exact_pooled	-	TESTS-154 TESTS-155: pooled parts compared per file with mmap reads
+test_explorer::t_exact_lines	test_explorer_rules::x_part_units	-	COMPLETENESS-1: per-line and per-well parts of x
+test_explorer::t_flags	test_explorer_rules::flags	-	TESTS-156 TESTS-157 CORE-61: flag ids by registry entry, no flag strings
+test_explorer::t_drug_effects	test_explorer_rules::rows_complete	-	TESTS-158 TESTS-160: every (gene, drug-dose) row of gene_dd in gdd
+test_explorer::t_nl_counts	test_explorer_rules::rows_complete	-	TESTS-158: line_effects rows in le parts
+test_explorer::t_records	test_explorer_rules::rows_complete	-	TESTS-161 TESTS-164: records are the source rows; no direction views
+test_explorer::t_drug_pages	test_explorer_rules::xref_parts	-	TESTS-162 DIRECTION-117: drug cross-references in xr/dr by key; no arrows
+test_explorer::t_new_tables	test_explorer_rules::rows_complete	-	TESTS-164 TESTS-165: every source table routed, rows counted
+test_explorer::t_docs	test_explorer_rules::docs	-	LOOKUPS-EXPLORER-120: column docs are the FileSpec definitions
+test_explorer::t_complete	test_explorer_rules::inventory	-	TESTS-165: every source file in d/files.js
+test_explorer::t_inventory	test_explorer_rules::inventory	-	LOOKUPS-EXPLORER-80 -81: INVENTORY replaced by the routes
+test_explorer::t_planted	test_explorer_rules::planted	-	TESTS-166 TESTS-169 CORE-86: planted numbers and ids, no flag words
+test_explorer::t_determinism	test_explorer_rules::determinism	-	TESTS-170: two runs, equal manifests
+test_explorer::t_sizes	test_explorer_rules::sizes	-	TESTS-171: limits per file, folder and path
+test_explorer::t_memory	test_explorer_rules::no_mmaps_open	-	LOOKUPS-EXPLORER-97 -99: arrays read per block inside open_maps
+test_explorer::t_guard	test_explorer_rules::guard	-	LOOKUPS-EXPLORER-77: the size guard moves, never drops
+test_explorer::t_options	test_explorer_rules::line_dd	-	LOOKUPS-EXPLORER-100 -113: y files with --with-line-dd; no pooled-r helper
+test_surfaces::links_checks	test_explorer_rules::links	-	CORE-135 CORE-136 CORE-137: key routes, no group route
+test_windows::explorer	test_explorer_rules::ids_real_width	-	TESTS-214: ids at REAL_DIMS, no direction group ids
+test_windows::second_wave	-	-	TESTS-215: the cp1252 sample of an arrow with a grade tests a deleted feature (direction)
+test_export::review_copy	-	-	D3 REVIEW-DATA-DOCS-377: the review folder is deleted
+test_export::basic	test_explorer_rules::export_lists	-	TESTS-200 TESTS-202 LOOKUPS-EXPLORER-219 -220: comparisons/ and xref/ exported, no direction README text
+test_export::too_large	test_explorer_rules::export_lists	-	CORE-130 SURFACES-N06: files above --max-file-mb are split into parts (export_lists runs the export and joins every split file to its source); the block's checks of the e1e107c single data folder are converted by request explorer-data--6
+test_export::explorer_export	test_explorer_rules::export_lists	-	SURFACES-N04 LOOKUPS-EXPLORER-232 -235 -242: volumes data_<k> (export_lists and release_assets run explorer_export); request explorer-data--6 converts the block (TESTS-206, -207 KEEP lines)
+test_export::explorer_command_line	test_explorer_rules::explorer_command_line	-	SURFACES-N04: volumes data_<k>; the command line with two data volumes and --pin-data VOLUME=SHA; request explorer-data--6
+test_export::publish_end_to_end	test_explorer_rules::publish_end_to_end	-	SURFACES-N04 LOOKUPS-EXPLORER-238 -239: publish.sh run twice against local bare repositories on two data volumes, the refs checked; request explorer-data--6
+test_export::publish_ps1_end_to_end	test_explorer_rules::publish_ps1_end_to_end	-	SURFACES-N04 LOOKUPS-EXPLORER-238: publish.ps1 the same way (SKIP where PowerShell is missing); request explorer-data--6
+checks::registered after map: when only its page files (tahoemap/explorer_app) change, run copies only them (the data files are not touched); status shows its volumes, row counts and checks	test_explorer_rules::assets_refresh	-	LOOKUPS-EXPLORER-112 SURFACES-N04: the data volumes data_<k>

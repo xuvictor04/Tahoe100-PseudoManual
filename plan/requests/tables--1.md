@@ -1,7 +1,7 @@
 FROM: tables
 TARGET FILE: tahoemap/explorer.py (`Builder.d_verify`, `lfc_vs_dmso`)
 OWNER PACKAGE: explorer-data
-STATUS: open
+STATUS: applied in obj/explorer-data
 ROUND: 3
 ITEM: contract 7.2 (legacy readers keep working until they land) and 7.2 exception (a) (a unit that would break
   A1/A2/A5 is written with the neutral value); 20-tables 2.2 (gene_dd `fold` = 2 ** lfc, `lfc_vs_dmso` = lfc + the
@@ -26,4 +26,10 @@ CHANGE: With the converted tables stage, `python3 tests/run_tests.py --seed 0` s
   explorer's business until explorer-export lands.
 TEST: `python3 tests/run_tests.py --seed 0` with the converted tables stage: the explorer stage finishes; the d_verify
   record `checks["drug_effects"]["different"]` holds 0 for every compared column.
-ANSWER:
+ANSWER: applied in obj/explorer-data by the conversion of the stage: d_verify and the explorer's own
+  lfc_vs_dmso / PAT arrays are deleted with the e1e107c explorer. The converted stage writes the stored rows of
+  tables/gene_dd.parquet (fold, lfc_vs_dmso and every column as tables computed them) into the gdd parts and checks
+  every part against its source (step G row counts; self-check of every 97th data file bit for bit;
+  test_explorer_rules::rows_complete compares every decoded part with its source table or array). The legacy
+  tables/drug_effects.parquet is not read (12.2: explorer-data stops reading the legacy units in round 8). TEST: the
+  explorer stage finishes on the converted tables output; rows_complete PASS (numbers in the delivery).

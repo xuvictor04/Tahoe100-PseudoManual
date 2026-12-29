@@ -1,449 +1,85 @@
-"""explorer - the Explorer: static web pages over every result of a run, with complete and exact data.
+"""explorer - pipeline stage `explorer`: the static explorer site over every result of a run (OUT/explorer).
 
-Stage `explorer` (after `map`). It writes OUT/explorer/:
+What it writes (70-surfaces 6.2, 6.3; docs/explorer-data.md):
+- the web volume OUT/explorer/web: the pages copied from tahoemap/explorer_app (index.html, app.css, app.js joined
+  from js/*.js in name order), the d/ meta files (core, flags, files, embed, fdr, docs, keys, paths, volumes, hosts),
+  the search shards d/search/<k>.js (label, symbol, token_id, ensembl_id per token: numeric entities only) and a copy
+  of the gene map (map/gene_map.html and map/gene_map_data/ with stamp.explorer_base set to '../');
+- the data volumes OUT/explorer/data_<k> (and data_dd_<k> with --with-line-dd): TSF1 shards addressed by keys
+  (EXPLORER_PATHS of tahoemap/schema_parts/explorer_data.py; links.data_path formats them). Every file of a
+  converted stage of the run is routed to the shards of its entity (schema_parts/explorer_data.routes): the rows of
+  a table keyed by col go to the gene buckets g/ (16 tokens per file), the slices of an array with a gene axis to the
+  token files x/, the rows of the arrays whose first axis is dd to the drug-dose files p/, and so on for lines,
+  modules, drugs, plates, sets and genotype units; cross-references (reference/, xref/, validation/) to the xr/ files
+  after the numbers; files without an entity key whole to t/ (numeric) or xr/v/ (cross-reference); suite lists
+  (--with-suite-lists) to xr/suite/. Every part holds every row of its source for the file's keys (D5, A4): nothing
+  is capped, nothing is chosen by a flag (A3). A source above data_volume_max_mb at REAL_DIMS (the well tensors
+  tensor/R.npy, R_W0.npy, the build's group arrays) is listed in d/files.js with its bytes and that reason (R19).
+- OUT/explorer/manifest.json (every file with its volume, bytes, sha256; the run id; the size-guard moves) and per
+  volume MANIFEST.tsv and README.md.
 
-    web/        the pages and their data, published as the GitHub Pages branch 'site': the app (index.html, app.js,
-                app.css from tahoemap/explorer_app/), d/ (the data files: core, flags, hosts, search, below, ddarr,
-                genes, space/, linecpm, sets, groups, val, docs, files, the gene buckets g/, the lines l/, the modules
-                m/, the direction groups dg/, the drugs dr/), map/ (a copy of the gene map), gmt/ (copies of the run's
-                gene-set files) and schema.json (every shown column with its meaning)
-    data/       the large files, published as a separate repository: x/ one file per gene (per-line lfc and z,
-                per-well values and raw counts, plate baselines) and p/ one file per drug-dose (every gene's pooled
-                values)
-    data_dd/    optional (--with-line-dd): y/ one file per drug-dose with every gene's per-line lfc and z
-    manifest.json   every file with its volume and bytes, the run id and the moves of the size guard
+Steps: A keys, sources and routes; B gene blocks (g/, x/, xr/g/; arrays read per block of tokens by file reads of
+the block's slice, NpyFile);
+C drug-dose blocks (p/); D the other keyed files (l/, m/, dr/, pl/, cs/, xr/dr/, xr/l, xr/m, xr/u/) and whole files
+(t/, xr/v/, xr/suite/); E the web meta files and the map copy; F (--with-line-dd) y/ in blocks of drug-doses; G checks
+(rows per part equal the source rows, limits, self-check of every SELF_CHECK_EVERY-th data file and every web meta
+file), volumes, manifests, and the swap of explorer.tmp/ into explorer/ (R14).
 
-Every data file is one line `TAHOE_SHARD("<id>","<base64 of zlib(TSF1 container)>");` (docs/explorer-data.md has
-the format and the full list of files, arrays, tables and columns; tahoemap/tsf_reader.py reads them with numpy).
-
-Rules this module keeps (the "do not hide" rules of the design):
-- nothing is capped or filtered: every list holds every source row (the stage counts the rows of each source table
-  over its files and writes the counts to the stamp; it stops when a count differs);
-- a flag never removes anything: flags are stored next to the values, as the exact strings the tables stage writes
-  (tables.flag_strings; the stage stops unless they equal tables/drug_effects.parquet on every row);
-- values are the stored bytes: pooled values float32 as in atlas/effects, per-line values float16 as in tensor/;
-- text is never shortened;
-- a size limit moves data from the web volume to the data volume and never drops it; when moving is not enough the
-  stage stops and leaves its files in OUT/explorer.tmp.
-
-Memory and time on the real data (16,643 genes x 1,132 drug-doses x 50 lines): about 3 GB at the peak and 15 to 25
-minutes; the stamp records the bytes per volume, the row counts, each step's time and the peak memory.
+VERSION history: 5 (objectivity plan): volumes data_<k>, routes from the schema, xr/ files, t/ files, d/volumes.js,
+d/hosts.js per volume, no direction, review, group or below-the-cut files; 4: e1e107c.
 """
 
 import base64
 import concurrent.futures as cf
-import glob
 import hashlib
 import json
 import math
 import os
 import re
-import shutil
 import struct
-import sys
-import threading
-import time
-import warnings
 import zlib
 
 import numpy as np
 import pandas as pd
 
-from . import atlas_core as A
-from . import common as CM
-from . import tables as TB
-from . import tsf_reader as TR
-from .common import (find_git, git_out, log, read_effects_index, read_stamp, remove_file, replace_file,
-                     stamp_stage)
+from . import common, keys, links, schema, surfaces, tsf_reader, xref_registry
+from . import flags as F
+from .schema_parts import explorer_data as ED
 
-VERSION = 4                       # 2: drug pages find drug_target arrows by salt base (direction_view's rule);
-#                                   control sets matched by whole drug name; one driver row per gene
-#                                 3: the flags of record (neighbouring-well and translation-inhibitor tokens, read per
-#                                   gene: tables.gene_flag_inputs nb / rise) and common.ARTIFACT_FLAGS; new tables
-#                                   (drug_line_response, drug_similarity, the drug annotations, mechanisms and classes,
-#                                   direction gene_tests and selectivity, validation line_controls); lfc_vs_dmso
-#                                   (x/ and p/ 'lvd'); every column of a shown table documented (the stage stops on an
-#                                   undocumented one); web/schema.json
-#                                 4: per-line cells' flags checked with the translation-inhibitor token read from the
-#                                   cell's own per-line sign (tables version 6); their flag strings join d/flags
-BUCKET = 16                       # genes per gene bucket d/g/NN/BBBB.js
-DG_PER_SHARD = 32                 # direction comparisons per d/dg/KKK.js
-FLAG_CHUNK = 64                   # drug-doses per call of tables.flag_strings
-LINE_CHUNK = 256                  # genes per block of the per-line pass
+CONTRACT = "2.0.0"
+VERSION = 5
+
+P = ED.EXPLORER_PATHS
+BUCKET = P["bucket"]                       # tokens per gene bucket file
 ZLIB_LEVEL = 6
-PAGES_MAX_MB = 905                # web volume above this (MiB of 2**20 bytes = 0.949 GB, about 50 MB below GitHub
-#                                   Pages' 1 GB): the size guard moves parts to the data volume
-FILE_WARN_MB = 50                 # a file above this (MiB) is reported; GitHub warns above 50 MiB
-FILE_MAX_MB = 95                  # a file above this stops the stage (GitHub refuses files above 100 MiB)
-MAX_ENTRIES = 1000                # entries per folder
-MAX_PATH = 80                     # characters of a path relative to its volume
-SELF_CHECK_EVERY = 97             # step G decodes every 97th data file (and every top-level web data file)
-I32_NA = -2 ** 31                 # the missing-value mark of an integer column stored as i32
-U8_NA = 255                       # ... of a boolean column stored as u8, and of nl for the summed modules
+PAGES_MAX_MB = P["web_max_mb"]             # web volume (MiB) before the size guard moves parts to data_1
+FILE_WARN_MB = P["file_warn_mb"]           # a file above this is reported
+FILE_MAX_MB = P["file_max_mb"]             # a file above this is split by rows into <path>.part<k>.js
+MAX_ENTRIES = P["max_entries"]             # entries per folder
+MAX_PATH = P["max_path"]                   # characters of a path relative to its volume
+SELF_CHECK_EVERY = 97                      # step G decodes every 97th data file (and every web meta file)
+DATA_VOLUME_MAX_MB = P["data_volume_max_mb"]   # a data volume (one GitHub repository) at most
+LINE_CHUNK = 256                           # tokens per block of step B at the floor (6.7)
+DD_CHUNK = 16                              # drug-doses per block of step C (DB)
+SYNC_BYTES = 32 * 2 ** 20                  # a shard of more raw bytes is written at once, outside the writer pool
+MAX_FILTER_SCANS = 32                      # a pass with tables read by row filter: at most this many blocks ...
+FILTER_BLOCK_GB = 0.25                     # ... unless a larger block would hold more than this
+PENDING_BYTES = 96 * 2 ** 20               # raw bytes of the shards queued in the writer pool at most
+Y_BYTES = 8                                # step F: bytes per value and array held (float32 slice, float16 copy, text)
+I32_NA = -2 ** 31                          # the missing-value mark of an integer column stored as i32
+U8_NA = 255                                # ... of a boolean column stored as u8
+ROOT = "explorer"
 APP_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "explorer_app")
 CODE_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
-# The size guard: parts moved, in this order, from the web volume to the data volume until the web volume fits.
-# A moved part of web file d/<id>.js is in data file w/<id>.js (core.js 'where' lists the moves).
-MOVES = (("l.ms", "l/", "array", "ms", "line-major module scores (d/l/LL.js 'ms')"),
-         ("g.rel", "g/", "table", "rel", "each gene's 100 partner rows (d/g/NN/BBBB.js 'rel')"),
-         ("m.ms", "m/", "array", "ms", "module-major module scores (d/m/MMM.js 'ms')"))
-
-# Plain words for every flag token tables.flag_strings writes (shown next to the flags on every page).
-FLAG_WORDS = {
-    "toxic": "The drug killed many cells at this dose: its wells kept far fewer cells than the plate's other drug "
-             "wells, and a higher dose did not undo the loss. Changes here can come from dying cells. Artifact flag.",
-    "low cells (technical?)": "The wells kept fewer cells than the plate's other drug wells, but the loss does not "
-                              "look like killing (one well only, or a higher dose kept its cells). Read with care. "
-                              "Not an artifact flag.",
-    "plate-row cell shift": "The plate row of these wells had other cell counts or RNA per cell than the rest of the "
-                            "plate; the values are compared within the row. Not an artifact flag.",
-    "transcription drop": "The cells made much less RNA (fewer genes or fewer counts per cell) than in the plate's "
-                          "other drug wells, so many genes seem to fall together. Artifact flag.",
-    "cell-cycle shift": "The share of cells in S or G2/M phase moved (the S_PHASE or G2M_PHASE module changed). A gene "
-                        "that goes with the cell cycle then changes for that reason alone. Artifact flag.",
-    "cell-cycle shift (explains ~N% here)": "The drug-dose moved the cell cycle, but for this gene the shift explains "
-                                            "only about N% of the change (from the gene's own cell-cycle slopes, "
-                                            "doubled for safety). So here it is not an artifact flag.",
-    "composition shift": "The make-up of the cells' RNA libraries moved (by 0.2 log2 or more); the values are "
-                         "corrected for it. Not an artifact flag.",
-    "noisy plate (z scaled)": "The plate (or this gene on it) was noisier than comparable plates, so z was divided by "
-                              "the plate factor (more than 1.2). Not an artifact flag.",
-    "unreliable plate only": "Every used well of this drug-dose is on the plate marked unreliable. Artifact flag.",
-    "position not correctable": "A used well could not be corrected for its position on the plate (too few clean "
-                                "wells of other drugs at that position). Artifact flag.",
-    "position correction uncertain": "For this gene, a used well had fewer than 3 clean wells of other drugs at its "
-                                     "position, so its position effect was not removed. Artifact flag.",
-    "position effect removed": "A well-position effect larger than 0.2 log2 was removed for this gene; the values are "
-                               "after the correction (data/x/ files hold the removed part as poseff). Not an "
-                               "artifact flag.",
-    "wells disagree": "The replicate wells disagree (r < 0.1 over the most changed genes, although many genes "
-                      "changed). Artifact flag.",
-    # the tokens the tables stage adds (version 5): their words are common.FLAG_TEXT, the same in every surface
-    CM.NB_FLAG: CM.FLAG_TEXT[CM.NB_FLAG],
-    CM.NB_TOP: CM.FLAG_TEXT[CM.NB_TOP],
-    CM.NB_CLEARED: CM.FLAG_TEXT[CM.NB_CLEARED],
-    CM.TL_DD: CM.FLAG_TEXT[CM.TL_DD],
-    CM.TL_RISE: CM.FLAG_TEXT[CM.TL_RISE],
-}
-CC_CLEARED_RE = re.compile(r"^cell-cycle shift \(explains ~\d+% here\)$")
-
-# What each data-file array holds (core.js meta 'arrays'; the pages show it next to the values).
-ARRAY_DOCS = {
-    "g": {"cols": "gene columns of the bucket (col: row of tables/genes.parquet)",
-          "lfc": "pooled corrected log2 fold change, genes x drug-doses (atlas/effects/DD_lfc.npy, exact float32)",
-          "z": "pooled z, genes x drug-doses (DD_z.npy, exact)", "q_up": "BH q for a rise (DD_qup.npy, exact)",
-          "q_dn": "BH q for a fall (DD_qdn.npy, exact)",
-          "flag": "index into d/flags.js: the gene-level flag string of every (gene, drug-dose), as "
-                  "tables.flag_strings writes it",
-          "nl": "per (gene, drug-dose), counted over the 50 lines: [measured, up2, down2, upT, downT]: lines with a "
-                "value; lines with per-line z >= 2 and fold >= 1.2 (up) or z <= -2 and fold <= 1/1.2 (down; the "
-                "drug_effects n_lines_* rule); lines with |per-line z| >= t (calibrated cut, core.js "
-                "line_z_threshold) and fold >= 1.5 that way (the line_effects rule)",
-          "cc": "cc_share at the cell-cycle-flagged drug-doses (core.js arrays cc_dd, in that order): the share of "
-                "the change the cell-cycle shift would explain; NaN without slopes",
-          "pat": "dose pattern code (core.js PATTERNS) per (gene, drug, [up, down]); drugs in the order of "
-                 "tables/drugs.parquet",
-          "lcen": "line_center (tensor): robust centre of the gene's per-line values in each line",
-          "lsc": "line_scale (tensor): robust spread (1.4826 MAD) used as the per-line z divisor",
-          "gvec": "gene vector in the vector space (embed/gene_vectors.npy); NaN outside the space"},
-    "x": {"lfc": "per-line corrected log2 fold change, drug-doses x lines (tensor/DDL_lfc.npy, exact float16)",
-          "z": "per-line z, drug-doses x lines (tensor/DDL_z.npy, exact float16)",
-          "poseff": "the well-position effect removed, per drug-dose (DD_poseff.npy)",
-          "w1": "per well: effect before the position correction (W1.npy)",
-          "w2": "per well: corrected effect (W2.npy; DD_lfc is the mean over a drug-dose's used wells)",
-          "wz": "per well: robust z of the corrected effect (Z.npy)",
-          "counts": "per well: raw UMI counts of the gene summed over the well's cells (tensor/well_counts.npy); "
-                    "raw CPM = counts / well_umi x 1e6 (computed in the page)",
-          "wpu": "per well: 1 = position correction uncertain for this gene (posunc.npy)",
-          "pbase": "plates x lines: the line's baseline log2 CPM on the plate, the reference of every fold change "
-                   "(tensor/plate_base.npy)",
-          "poff": "per plate: how far the plate's DMSO wells sit below its drug-well median (plate_offset.npy); add "
-                  "it to an lfc for a rough DMSO-referenced value",
-          "slot": "96 plate positions (A1..H12): median shift of all drugs at that position (slot_median.npy)",
-          "psg": "per plate-and-dose group: the gene's z divisor (plate_scale_gene.npy)",
-          "lvd": "per drug-dose: a rough DMSO-referenced log2 fold change, lfc + the mean plate_offset of the "
-                 "drug-dose's used wells (tables/drug_effects lfc_vs_dmso, the same float32 value; a sign check, not "
-                 "a second effect estimate)"},
-    "p": {"lfc": "every column's pooled corrected log2 fold change at this drug-dose (DD_lfc row, exact)",
-          "z": "pooled z (DD_z row)", "q_up": "BH q for a rise", "q_dn": "BH q for a fall",
-          "poseff": "position effect removed (DD_poseff row)", "flag": "index into d/flags.js",
-          "nl": "lines counted as in the gene buckets (255 = no per-line values: a summed module)",
-          "pat": "the drug's dose pattern for each column, [up, down] (-1 = not computed: a summed module)",
-          "cc": "cc_share (only at a cell-cycle-flagged drug-dose)",
-          "lvd": "every gene's rough DMSO-referenced log2 fold change at this drug-dose (drug_effects lfc_vs_dmso; "
-                 "NaN for the 3 summed modules)",
-          "ms": "module scores, modules x lines (graph/module_scores.npy at this drug-dose, exact float16)"},
-    "y": {"lfc": "per-line lfc of every gene at this drug-dose, genes x lines (tensor/DDL_lfc.npy, exact)",
-          "z": "per-line z, genes x lines (tensor/DDL_z.npy, exact)"},
-}
-
-# R11: where every file of OUT is in the explorer (or why it is not). Patterns: '*' within a folder, '**' anything.
-INVENTORY = [
-    ("atlas/effects/DD_lfc.npy", "web d/g/ lfc (per gene); data p/ lfc (per drug-dose)", "gene: Drugs; drug-dose: "
-     "All genes", "pooled corrected log2 fold change (exact float32)"),
-    ("atlas/effects/DD_z.npy", "web d/g/ z; data p/ z", "gene: Drugs; drug-dose: All genes", "pooled z"),
-    ("atlas/effects/DD_qup.npy", "web d/g/ q_up; data p/ q_up", "gene: Drugs", "BH q for a rise"),
-    ("atlas/effects/DD_qdn.npy", "web d/g/ q_dn; data p/ q_dn", "gene: Drugs", "BH q for a fall"),
-    ("atlas/effects/DD_poseff.npy", "data x/ poseff and p/ poseff", "gene: Drugs (with per-line data)",
-     "the position effect removed"),
-    ("atlas/effects/DD_posunc.npy", "in the flag codes (web d/g/ flag, data p/ flag)", "every flags column",
-     "'position correction uncertain' per (drug-dose, gene)"),
-    ("atlas/effects/DD_A.npy", "web d/ddarr.js DD_A", "drug-dose: Lines; line: Sensitivity", "cells left per line"),
-    ("atlas/effects/DD_Az.npy", "web d/ddarr.js DD_Az", "drug-dose: Lines; line: Sensitivity", "its z"),
-    ("atlas/effects/DD_beta.npy", "web d/ddarr.js DD_beta", "drug-dose: Lines", "response strength per line"),
-    ("atlas/effects/DD_rcor.npy", "web d/ddarr.js DD_rcor", "drug-dose: Lines", "its correlation"),
-    ("atlas/effects/DD_r2_modules.npy", "web d/ddarr.js DD_r2_modules", "drug-dose: Lines", "S / G2M / proteasome"),
-    ("atlas/effects/W1.npy", "data x/ w1", "gene: Baseline & wells", "per well, before the position correction"),
-    ("atlas/effects/W2.npy", "data x/ w2", "gene: Baseline & wells", "per well, corrected"),
-    ("atlas/effects/Z.npy", "data x/ wz", "gene: Baseline & wells", "per well z"),
-    ("atlas/effects/posunc.npy", "data x/ wpu", "gene: Baseline & wells", "per well position-uncertain flag"),
-    ("atlas/effects/A2.npy", "web d/ddarr.js A2", "drug-dose: Wells", "per well x line relative abundance"),
-    ("atlas/effects/zA.npy", "web d/ddarr.js zA", "drug-dose: Wells", "its z"),
-    ("atlas/effects/VA.npy", "web d/ddarr.js VA", "drug-dose: Wells", "its counting variance"),
-    ("atlas/effects/beta.npy", "web d/ddarr.js wbeta", "drug-dose: Wells", "per well x line response strength"),
-    ("atlas/effects/rcor.npy", "web d/ddarr.js wrcor", "drug-dose: Wells", "its correlation"),
-    ("atlas/effects/r2_modules.npy", "web d/ddarr.js wr2", "drug-dose: Wells", "per well x line module effects"),
-    ("atlas/effects/line_cpm.npy", "web d/linecpm.js line_cpm", "gene: Baseline; line: Baseline", "baseline CPM"),
-    ("atlas/effects/expr_mask.npy", "web d/linecpm.js expr_mask", "gene: Baseline", "the atlas's expression rule"),
-    ("atlas/effects/slot_median.npy", "data x/ slot", "gene: Baseline & wells", "plate-position landscape"),
-    ("atlas/effects/plate_offset.npy", "data x/ poff", "gene: Baseline & wells", "DMSO offset per plate"),
-    ("atlas/effects/plate_scale_gene.npy", "data x/ psg", "gene: Baseline & wells", "the gene's z divisor"),
-    ("atlas/effects/genes.csv", "web d/genes.js agenes", "Browse genes", "the column index (genes and modules)"),
-    ("atlas/effects/wells.csv", "web d/core.js wells (tables/wells.parquet: the same columns plus w, umi_total)",
-     "drug-dose: Wells; plate", "well index"),
-    ("atlas/effects/drugdose.csv", "web d/core.js drugdoses (tables/drugdoses.parquet: the same columns and more)",
-     "drug-dose: QC", "drug-dose index"),
-    ("atlas/effects/lines.csv", "web d/core.js lines (tables/lines.parquet: the same columns and more)", "line",
-     "line index"),
-    ("atlas/effects/plates.csv", "web d/core.js plates", "plate", "plate order of plate_offset"),
-    ("atlas/effects/plate_scale.csv", "web d/core.js plate_scale", "plate", "plate factors"),
-    ("atlas/effects/failed_wells.csv", "web d/core.js failed_wells", "plate", "wells left out as failed"),
-    ("atlas/effects/composition_shift.parquet", "web d/l/ comp", "line: Wells", "per (well, line) library shift"),
-    ("atlas/effects/modules.json", "web d/core.js meta effects_modules", "About", "members of the summed modules"),
-    ("atlas/effects/info.json", "web d/core.js meta info", "About", "effects settings"),
-    ("atlas/effects/complete.json", "web d/core.js meta info", "About", "effects completion record"),
-    ("atlas/effects/README_effects.md", "web d/docs.js", "About", "documentation"),
-    ("atlas/pseudobulk/*", "not published", "Files", "the build: raw summed counts per (well, line) profile for "
-     "every Tahoe token (about 21 GB on the real data); everything after it is in the explorer"),
-    ("atlas/sample_map.csv", "web d/core.js sample_map", "plate", "every well's Tahoe metadata"),
-    ("atlas/build_info.json", "web d/core.js meta info", "About", "build counts"),
-    ("atlas/file_index.json", "not published", "Files", "paths of the input files on the computer that ran it"),
-    ("atlas/well_position_check.csv", "web d/val.js", "Files", "barcode-field check of the well positions"),
-    ("atlas/reused_from.json", "not published", "Files", "where a reused build came from (a path)"),
-    ("atlas/reports/**", "not in the explorer", "Files", "the atlas's text reports (the results branch has them "
-     "with export --with-effects)"),
-    ("atlas/angles/**", "not published", "Files", "a folder of the old atlas scripts (empty)"),
-    ("hf/**", "not published", "Files", "input files a streamed build fetched (Tahoe-100M itself)"),
-    ("tensor/DDL_lfc.npy", "data x/ lfc (and data_dd y/ when built)", "gene: Cell lines", "per-line lfc (float16)"),
-    ("tensor/DDL_z.npy", "data x/ z (and data_dd y/)", "gene: Cell lines", "per-line z (float16)"),
-    ("tensor/R.npy", "not published", "Files", "per (gene, well, line) values (about 4.4 GB on the real data); "
-     "data x/ holds their means per drug-dose (lfc) and the per-well values pooled over lines (w1, w2, wz)"),
-    ("tensor/line_center.npy", "web d/g/ lcen", "gene: Baseline", "per-line centre"),
-    ("tensor/line_scale.npy", "web d/g/ lsc", "gene: Baseline", "per-line spread"),
-    ("tensor/line_measured.npy", "web d/linecpm.js line_measured", "gene: Baseline", "the line truly expresses it"),
-    ("tensor/plate_base.npy", "data x/ pbase", "gene: Baseline & wells", "baseline of every fold change"),
-    ("tensor/well_counts.npy", "data x/ counts", "gene: Baseline & wells", "raw counts"),
-    ("tensor/well_umi.npy", "web d/core.js well_umi", "drug-dose: Wells", "total UMI per well"),
-    ("tensor/well_line_cells.npy", "web d/ddarr.js well_line_cells", "drug-dose: Wells", "cells per well and line"),
-    ("tensor/well_line_umi.npy", "web d/ddarr.js well_line_umi", "drug-dose: Wells", "UMI per well and line"),
-    ("tensor/info.json", "web d/core.js meta info", "About", "tensor settings and checks"),
-    ("tables/genes.parquet", "web d/genes.js genes; d/g/ genes", "Browse genes; gene", "per-gene summary"),
-    ("tables/drug_effects.parquet", "web d/g/ arrays (every gene x drug-dose, a superset); d/dr/ de", "gene: Drugs",
-     "the stored (gene, drug-dose) rows; the explorer holds all of them and every other pair"),
-    ("tables/line_effects.parquet", "web d/g/ le; d/l/ le", "gene: Cell lines; line: Genes", "gene x line"),
-    ("tables/drug_line_top.parquet", "web d/g/ dlt", "gene: Cell lines", "strongest (drug-dose, line) cells"),
-    ("tables/drugdoses.parquet", "web d/core.js drugdoses", "drug-dose: QC", "per drug-dose"),
-    ("tables/drugs.parquet", "web d/core.js drugs", "drug", "per drug"),
-    ("tables/lines.parquet", "web d/core.js lines", "line", "per line"),
-    ("tables/plates.parquet", "web d/core.js plates", "plate", "per plate"),
-    ("tables/wells.parquet", "web d/core.js wells", "drug-dose: Wells; plate", "per well"),
-    ("tables/drug_line_response.parquet", "web d/dr/ dlr (by drug-dose) and d/l/ dlr (by line)",
-     "drug-dose: Lines: response and growth; line: Response and growth", "per (drug-dose, line): response "
-     "strength, line selectivity (sel_z) and growth"),
-    ("tables/drugdose_signatures.gmt", "web gmt/drugdose_signatures.gmt (a copy)", "Downloads",
-     "every drug-dose's up / down call sets as gene sets (GMT)"),
-    ("tables/README.md", "web d/docs.js", "About", "column documentation"),
-    ("tables/info.json", "web d/core.js meta info", "About", "row counts, per-line cut, cell-cycle rule"),
-    ("embed/gene_vectors.npy", "web d/g/ gvec", "gene: Correlations", "gene vectors"),
-    ("embed/gene_unit.npy", "web d/space/u.js", "gene: Correlations", "unit gene vectors"),
-    ("embed/gene_unit_half1.npy", "web d/space/h1.js", "gene: Correlations", "half-1 unit vectors"),
-    ("embed/gene_unit_half2.npy", "web d/space/h2.js", "gene: Correlations", "half-2 unit vectors"),
-    ("embed/included_cols.npy", "web d/space/u.js included", "gene: Correlations", "genes in the space"),
-    ("embed/gene_row_mean.npy", "web d/space/u.js row_mean", "About", "standardisation"),
-    ("embed/gene_row_scale.npy", "web d/space/u.js row_scale", "About", "standardisation"),
-    ("embed/context_vectors.npy", "web d/space/ctx.js", "drug-dose: Vector space", "context vectors"),
-    ("embed/drugdose_vectors.npy", "web d/ddarr.js drugdose_vectors", "drug-dose: Vector space", "vectors"),
-    ("embed/drug_vectors.npy", "web d/ddarr.js drug_vectors", "drug: Similar drugs", "vectors"),
-    ("embed/line_baseline_vectors.npy", "web d/ddarr.js line_baseline_vectors", "line: Vector space", "vectors"),
-    ("embed/line_response_vectors.npy", "web d/ddarr.js line_response_vectors", "line: Vector space", "vectors"),
-    ("embed/singular_values.npy", "web d/ddarr.js singular_values", "About", "singular values"),
-    ("embed/genes.parquet", "web d/genes.js egenes; d/g/ egenes", "gene", "per gene in the space"),
-    ("embed/contexts.parquet", "web d/ddarr.js contexts", "drug-dose: Vector space", "the contexts"),
-    ("embed/drugdoses.parquet", "web d/core.js edd", "drug-dose", "fit status"),
-    ("embed/drugs.parquet", "web d/core.js edrugs; d/dr/ edrug", "drug", "per drug in the space"),
-    ("embed/drug_similarity.parquet", "web d/dr/ sim", "drug-dose: Similar drug-doses",
-     "each drug-dose's 50 most similar drug-doses"),
-    ("embed/components.parquet", "web d/core.js components", "line: Vector space", "components"),
-    ("embed/broad_components.csv", "web d/core.js broad", "About", "broad components removed"),
-    ("embed/info.json", "web d/core.js meta info", "About", "space settings"),
-    ("relations/gene_relations.parquet", "web d/g/ rel (by gene) and relb (by partner)", "gene: Partners",
-     "the 100 strongest partners of each gene"),
-    ("relations/fdr_curve.csv", "web d/core.js fdr_curve", "gene: Correlations", "fdr of any pair"),
-    ("relations/info.json", "web d/core.js meta info", "About", "counts"),
-    ("graph/nodes.parquet", "web d/g/ node; d/m/ members; d/search.js g module, arm", "gene; module",
-     "map positions, module, arm"),
-    ("graph/edges.parquet", "web d/g/ gedge; d/m/ edges", "gene: Partners; module", "kNN edges"),
-    ("graph/modules.parquet", "web d/core.js modules; d/m/ module", "module", "per module"),
-    ("graph/module_scores.npy", "web d/l/ ms, d/m/ ms; data p/ ms", "module; line; drug-dose", "per line"),
-    ("graph/module_pooled_z.npy", "web d/ddarr.js module_pooled_z; d/m/ pz", "module; drug-dose", "pooled"),
-    ("graph/info.json", "web d/core.js meta info", "About", "module rule"),
-    ("graph/modules.gmt", "web gmt/modules.gmt (a copy)", "Downloads", "every module arm as a gene set (GMT)"),
-    ("direction/edges.parquet", "web d/g/ dir, d/dg/ edges, d/dr/ dir", "gene: Direction; group; drug",
-     "probable direction arrows"),
-    ("direction/groups.parquet", "web d/groups.js; d/dg/ groups; d/g/ dgrp; d/l/ grp", "group; line: Genetics",
-     "the comparisons"),
-    ("direction/controls.json", "web d/val.js meta direction_controls", "About", "controls"),
-    ("direction/info.json", "web d/core.js meta info", "About", "counts per kind and grade"),
-    ("direction/README.md", "web d/docs.js", "About", "column documentation"),
-    ("direction/gene_tests.parquet", "web d/g/ dtest (measured genes); d/groups.js dtestx (sources that are no "
-     "measured gene)", "gene: Direction; group", "how many tests each gene took part in, per kind and role"),
-    ("direction/selectivity.parquet", "web d/dr/ sel", "drug-dose: Lines: response and growth",
-     "per drug-dose: its selective lines and the genotype groups that explain them"),
-    ("reference/annotations.parquet", "web d/g/ ann; d/search.js g", "gene: Annotation", "public annotation"),
-    ("reference/gene_sets.parquet", "web d/sets.js; d/g/ sets", "set; gene: Annotation", "gene-set memberships"),
-    ("reference/string_pairs.parquet", "web d/g/ string", "gene: Partners", "STRING pairs"),
-    ("reference/sources.json", "web d/core.js meta info", "About", "provenance"),
-    ("reference/drug_annotations.parquet", "web d/dr/ ann", "drug: Annotations", "Tahoe's and ChEMBL's "
-     "annotation of each drug, side by side, with the alert where they disagree"),
-    ("reference/drug_mechanisms.parquet", "web d/dr/ mech", "drug: Annotations", "every ChEMBL mechanism row"),
-    ("reference/drug_classes.parquet", "web d/dr/ cls", "drug: Annotations", "the mechanism classes the rules "
-     "use, each with its source"),
-    ("reference/gene_coords.parquet", "not published", "Files", "the position of every gene of the Ensembl GTF "
-     "(the direction stage's same-locus rule reads it); each Tahoe gene's own position is on its page "
-     "(reference/annotations)"),
-    ("reference/paralogues.parquet", "not published", "Files", "Ensembl Compara paralogue pairs of every human "
-     "gene; the pairs among the partners are in the partner rows (read_sharing)"),
-    ("reference/downloads/**", "not published", "Files", "the raw public files (download cache)"),
-    ("validation/control_sets.csv", "web d/val.js", "set", "control sets"),
-    ("validation/drug_moa.csv", "web d/val.js; d/dr/ moa", "drug", "mechanism classes"),
-    ("validation/module_enrichment.csv", "web d/val.js; d/m/ enr", "module", "enrichment"),
-    ("validation/module_labels.csv", "web d/core.js mlabels; d/val.js", "module", "labels"),
-    ("validation/novel_edges.csv", "web d/val.js; d/g/ nedge", "gene: Partners", "novel pairs"),
-    ("validation/novel_members.csv", "web d/val.js; d/g/ nmem; d/m/ nmem", "module", "novel members"),
-    ("validation/opposite_pairs.csv", "web d/val.js", "About", "opposite modules"),
-    ("validation/line_controls.csv", "web d/val.js; d/dr/ lctl", "drug-dose: Lines: response and growth; About",
-     "line-selective positive controls"),
-    ("validation/metrics.json", "web d/val.js meta metrics", "About", "headline numbers"),
-    ("validation/report.md", "web d/val.js meta report", "About", "validation report"),
-    ("validation/README.md", "web d/docs.js", "About", "column documentation"),
-    ("vault/**", "the results branch vault/ (Obsidian notes); every page links to its note", "links",
-     "notes made from the same tables"),
-    ("map/gene_map.html", "web map/gene_map.html (a copy that links back to the explorer)", "Map", "the map"),
-    ("stages/*.json", "web d/core.js meta stamps", "About", "one record per finished stage"),
-    ("explorer/**", "the explorer itself", "Files", "this explorer"),
-    ("explorer.tmp/**", "not published", "Files", "an explorer build in progress or stopped by the size guard"),
-    ("explorer.old/**", "not published", "Files", "an explorer being replaced"),
-    ("review/**", "not in the explorer: the literature reviews are shown in the vault and the map", "Files",
-     "literature reviews"),
-    ("run_options.json", "web d/core.js meta run_options", "About", "options given to earlier runs"),
-    ("run.log", "not published", "Files", "the pipeline log"),
-    ("pipeline_console.log", "not published", "Files", "console output of a background run"),
-    ("console.log", "not published", "Files", "console output of a background job started with the tahoe launcher"),
-    ("console.log.prev", "not published", "Files", "the console output of the job before it (tahoe launcher)"),
-    ("download.log", "not published", "Files", "the log of a download started with the tahoe launcher"),
-    (".not_tahoe_input", "not published", "Files", "marker: this folder is output, not input"),
-    (".pipeline.lock", "not published", "Files", "a run in progress"),
-    (".job.pid", "not published", "Files", "a background run's process id"),
-    ("duplicated_from.json", "not published", "Files", "where a duplicated output came from"),
-    ("README.md", "not published", "Files", "the results branch README (export)"),
-    ("MANIFEST.tsv", "not published", "Files", "the results branch file list (export)"),
-    (".gitattributes", "not published", "Files", "git settings of an export"),
-    ("**.tmp", "not published", "Files", "an unfinished write"),
-    ("**.part", "not published", "Files", "an unfinished download or copy"),
-]
-DOC_FILES = ("tables/README.md", "direction/README.md", "validation/README.md", "atlas/effects/README_effects.md")
-INFO_FILES = ("atlas/build_info.json", "atlas/effects/info.json", "atlas/effects/complete.json",
-              "atlas/effects/modules.json", "tensor/info.json", "tables/info.json", "embed/info.json",
-              "relations/info.json", "graph/info.json", "direction/info.json", "reference/sources.json",
-              "run_options.json")
+DOC_FILES = ("explorer.md", "explorer-data.md", "flags.md", "files.md", "method.md", "surfaces.md", "comparisons.md",
+             "xref.md", "validation.md", "testing.md")
+MOVES = ("d/search/", "d/files")           # web parts the size guard may move to data_1 (search shards beyond 0)
+TEXT_FORMS = ("md", "txt", "gmt", "html", "js", "css", "canvas", "bin")
 
 
-def _glob_re(pattern):
-    out = ""
-    i = 0
-    while i < len(pattern):
-        if pattern.startswith("**", i):
-            out += ".*"
-            i += 2
-        elif pattern[i] == "*":
-            out += "[^/]*"
-            i += 1
-        elif pattern[i] == "?":
-            out += "[^/]"
-            i += 1
-        else:
-            out += re.escape(pattern[i])
-            i += 1
-    return re.compile("^" + out + "$")
-
-
-_INV_RE = [(_glob_re(p), p) for p, *_ in INVENTORY]
-
-
-def inventory_pattern(rel):
-    """The INVENTORY pattern a file of OUT (path relative to OUT, '/'-separated) falls under, or None."""
-    for rx, p in _INV_RE:
-        if rx.match(rel):
-            return p
-    return None
-
-
-# ----------------------------------------------------------------------------- shard paths
-def g_id(b):
-    return f"g/{b // 100:02d}/{b:04d}"
-
-
-def x_id(col):
-    return f"x/{col // 1000:02d}/{col:05d}"
-
-
-def p_id(dd):
-    return f"p/{dd // 100:02d}/{dd:04d}"
-
-
-def y_id(dd):
-    return f"y/{dd // 100:02d}/{dd:04d}"
-
-
-def l_id(line):
-    return f"l/{line:02d}"
-
-
-def m_id(m):
-    return f"m/{m:03d}"
-
-
-def dg_id(k):
-    return f"dg/{k:03d}"
-
-
-def dr_id(i):
-    return f"dr/{i:03d}"
-
-
-PATHS = {"g": "d/g/{b//100:02d}/{b:04d}.js (b = col // 16)", "mod": "d/g/mod.js",
-         "x": "x/{col//1000:02d}/{col:05d}.js (data volume)", "p": "p/{dd//100:02d}/{dd:04d}.js (data volume)",
-         "y": "y/{dd//100:02d}/{dd:04d}.js (data_dd volume)", "l": "d/l/{line:02d}.js", "m": "d/m/{module:03d}.js",
-         "dg": "d/dg/{k:03d}.js (k = comparison index // 32; d/groups.js column _dg)",
-         "dr": "d/dr/{i:03d}.js (i = row of tables/drugs.parquet)",
-         "moved": "a part moved by the size guard from web d/<id>.js is in data w/<id>.js"}
-
-
-# ----------------------------------------------------------------------------- TSF1 container
-MAGIC = TR.MAGIC
+# ----------------------------------------------------------------------------- TSF1 container (writing)
 _TYPE = {"<f4": "f32", "<f2": "f16", "<f8": "f64", "|i1": "i8", "|u1": "u8", "<i2": "i16", "<u2": "u16",
-         "<i4": "i32", "<u4": "u32"}
+         "<i4": "i32", "<u4": "u32", "<i8": "i64", "<u8": "u64"}
 
 
 class _Blobs:
@@ -460,10 +96,11 @@ class _Blobs:
             a = a.astype(np.uint8)
         a = np.ascontiguousarray(a.astype(a.dtype.newbyteorder("<"), copy=False))
         t = _TYPE[a.dtype.str]
-        raw = a.tobytes()
         sh = a.dtype.itemsize > 1
-        if sh:
-            raw = np.frombuffer(raw, np.uint8).reshape(-1, a.dtype.itemsize).T.tobytes()
+        if sh and a.size:          # byte-planar, from a view of the array's bytes (one copy)
+            raw = a.reshape(-1).view(np.uint8).reshape(-1, a.dtype.itemsize).T.tobytes()
+        else:
+            raw = a.tobytes()
         return self.raw(raw, t, int(sh), list(a.shape) if shape else None)
 
     def raw(self, raw, t, sh, shape=None):
@@ -479,21 +116,26 @@ class _Blobs:
         return spec
 
 
-def _jsonable(o):
-    """o with numpy scalars as Python numbers, NaN / infinity as None, tuples as lists (JSON without NaN)."""
+def jsonable(o):
+    """o as JSON values (R15): numpy scalars as Python numbers, NaN as null, +inf / -inf as the strings 'inf' /
+    '-inf', tuples and arrays as lists."""
     if isinstance(o, dict):
-        return {str(k): _jsonable(v) for k, v in o.items()}
+        return {str(k): jsonable(v) for k, v in o.items()}
     if isinstance(o, (list, tuple)):
-        return [_jsonable(v) for v in o]
+        return [jsonable(v) for v in o]
     if isinstance(o, np.ndarray):
-        return _jsonable(o.tolist())
+        return jsonable(o.tolist())
     if isinstance(o, (bool, np.bool_)):
         return bool(o)
-    if isinstance(o, (np.integer,)):
+    if isinstance(o, np.integer):
         return int(o)
     if isinstance(o, (float, np.floating)):
         f = float(o)
-        return f if math.isfinite(f) else None
+        if math.isnan(f):
+            return None
+        if math.isinf(f):
+            return "inf" if f > 0 else "-inf"
+        return f
     if o is None or isinstance(o, (int, str)):
         return o
     if o is pd.NA or o is pd.NaT:
@@ -505,9 +147,14 @@ def _str_values(vals, isna):
     return [None if m else (x if isinstance(x, str) else str(x)) for x, m in zip(vals, isna)]
 
 
+def _is_listlike(x):
+    return isinstance(x, (list, tuple, np.ndarray))
+
+
 def _enc_col(name, s, bl):
-    """Header entry of one table column (values into the blob area). 'pd' keeps the pandas dtype, so that read_shard
-    gives back the column as it was."""
+    """Header entry of one table column (values into the blob area). 'pd' keeps the pandas dtype, so that
+    tsf_reader.restore gives back the column as it was written; int64 columns are stored as int32 when every value
+    fits (LOOKUPS-EXPLORER-83), else as float64."""
     dt = s.dtype
     pdn = str(dt)
     n = len(s)
@@ -541,6 +188,9 @@ def _enc_col(name, s, bl):
     if pd.api.types.is_extension_array_dtype(dt) and pd.api.types.is_float_dtype(dt):
         return {"name": name, "pd": pdn, **bl.add(s.to_numpy(dtype=np.float64, na_value=np.nan), shape=False)}
     vals = s.to_numpy(dtype=object)
+    if n and any(_is_listlike(x) for x in vals):
+        return {"name": name, "pd": pdn, "t": "json",
+                "v": [jsonable(list(x)) if _is_listlike(x) else jsonable(x) for x in vals]}
     isna = np.asarray(pd.isna(vals), dtype=bool) if n else np.zeros(0, dtype=bool)
     nn = vals[~isna]
     if pdn == "object" and nn.size and all(isinstance(x, (bool, np.bool_)) for x in nn):
@@ -563,321 +213,282 @@ def _enc_col(name, s, bl):
     return {"name": name, "pd": pdn, "t": "str", "v": strs}
 
 
-def _enc_table(df, bl):
-    return {"n": int(len(df)), "cols": [_enc_col(str(c), df[c], bl) for c in df.columns]}
-
-
-def encode(sid, run, kind, arrays=None, tables=None, meta=None):
+def encode(sid, run, kind, arrays=None, tables=None, meta=None, part=None):
     """The TSF1 container (bytes, before zlib) of a shard: arrays {name: numpy array}, tables {name: DataFrame},
     meta {name: JSON value}."""
     bl = _Blobs()
-    head = {"fmt": 1, "id": sid, "run": run, "kind": kind, "meta": _jsonable(meta or {}), "arrays": {}, "tables": {}}
+    head = {"fmt": 1, "id": sid, "run": run, "kind": kind, "meta": jsonable(meta or {}), "arrays": {}, "tables": {}}
+    if part is not None:
+        head["part"] = {"k": int(part[0]), "of": int(part[1])}
     for k, a in (arrays or {}).items():
         head["arrays"][k] = bl.add(a)
     for k, df in (tables or {}).items():
-        head["tables"][k] = _enc_table(df, bl)
-    return _container(head, bl.parts)
+        head["tables"][k] = {"n": int(len(df)), "cols": [_enc_col(str(c), df[c], bl) for c in df.columns]}
+    return b"".join(encode_pieces(sid, run, kind, arrays, tables, meta, part))
 
 
-def _container(head, parts):
+def encode_pieces(sid, run, kind, arrays=None, tables=None, meta=None, part=None):
+    """The TSF1 container of a shard as a list of byte strings (header, then the blobs), not joined: write_text
+    compresses them one at a time."""
+    bl = _Blobs()
+    head = {"fmt": 1, "id": sid, "run": run, "kind": kind, "meta": jsonable(meta or {}), "arrays": {}, "tables": {}}
+    if part is not None:
+        head["part"] = {"k": int(part[0]), "of": int(part[1])}
+    for k, a in (arrays or {}).items():
+        head["arrays"][k] = bl.add(a)
+    for k, df in (tables or {}).items():
+        head["tables"][k] = {"n": int(len(df)), "cols": [_enc_col(str(c), df[c], bl) for c in df.columns]}
     h = json.dumps(head, sort_keys=True, ensure_ascii=True, separators=(",", ":"), allow_nan=False).encode("ascii")
-    return MAGIC + struct.pack("<I", len(h)) + h + b" " * ((-len(h)) % 8) + b"".join(parts)
+    return [tsf_reader.MAGIC + struct.pack("<I", len(h)) + h + b" " * ((-len(h)) % 8)] + bl.parts
 
 
-def shard_text(sid, body, level=ZLIB_LEVEL):
-    return f'TAHOE_SHARD("{sid}","' + base64.b64encode(zlib.compress(body, level)).decode("ascii") + '");\n'
+def shard_text(sid, body, level=None):
+    return (f'TAHOE_SHARD("{sid}","' + base64.b64encode(zlib.compress(body, ZLIB_LEVEL if level is None else level))
+            .decode("ascii") + '");\n')
 
 
-def write_shard(path, sid, run, kind, arrays=None, tables=None, meta=None):
-    """Write one shard file (TSF1 in a TAHOE_SHARD line); returns its bytes."""
-    text = shard_text(sid, encode(sid, run, kind, arrays, tables, meta))
-    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    with open(path, "w", encoding="ascii", newline="\n") as fh:
-        fh.write(text)
-    return len(text)
+def write_text(path, sid, pieces):
+    """Writes shard_text(sid, b"".join(pieces)) to path (via path.tmp and common.replace_file) without building it:
+    the pieces are compressed one at a time (one zlib stream, the same bytes as zlib.compress of the whole) and the
+    compressed bytes base64-encoded in blocks of a multiple of 3 bytes. Returns the bytes written."""
+    co = zlib.compressobj(ZLIB_LEVEL)
+    n = 0
+    rest = b""
+    with open(path + ".tmp", "wb") as fh:
+        head = f'TAHOE_SHARD("{sid}","'.encode("ascii")
+        fh.write(head)
+        n += len(head)
 
-
-def _restore(spec, values):
-    """A decoded column as the pandas Series it was written from (dtype from 'pd')."""
-    pdn = spec.get("pd", "")
-    if spec["t"] in ("str", "dict"):
-        return pd.Series(values, dtype=object)
-    v = values
-    if "na" in spec:
-        m = v == spec["na"]
-        if pdn == "boolean":
-            return pd.Series(pd.arrays.BooleanArray(np.where(m, 0, v).astype(bool), m))
-        if pdn == "object:bool":
-            return pd.Series([None if mm else bool(x) for x, mm in zip(v, m)], dtype=object)
-        if pdn[:1] in ("I", "U"):
-            return pd.Series(pd.arrays.IntegerArray(np.where(m, 0, v).astype(np.int64), m)).astype(pdn)
-        return pd.Series(v)
-    if pdn == "bool":
-        return pd.Series(v.astype(bool))
-    if pdn in ("int64", "uint64", "int32", "int16", "int8", "uint8", "uint16", "uint32"):
-        return pd.Series(v.astype(pdn))
-    if pdn[:1] in ("I", "U") and spec["t"] == "f64":
-        return pd.Series(pd.array([None if x != x else int(x) for x in v], dtype=pdn))
-    return pd.Series(v)
-
-
-def read_shard(path):
-    """(header, arrays, tables) of a shard file: arrays {name: numpy array, exact bytes}, tables {name: DataFrame
-    with the dtypes it was written with}."""
-    head, arrays, raw = TR.read_shard(path)
-    tables = {}
-    for name, cols in raw.items():
-        specs = {c["name"]: c for c in head["tables"][name]["cols"]}
-        tables[name] = pd.DataFrame({k: _restore(specs[k], v) for k, v in cols.items()},
-                                    index=pd.RangeIndex(head["tables"][name]["n"]))
-    return head, arrays, tables
-
-
-def split_container(body, take_arrays=(), take_tables=()):
-    """Container surgery for the size guard: (kept, taken) headers and blob lists of a decoded container, the taken
-    entries' bytes copied as they are (no re-encoding: the values stay the stored bytes)."""
-    hl = struct.unpack("<I", body[4:8])[0]
-    head = json.loads(body[8:8 + hl].decode("utf-8"))
-    b0 = 8 + ((hl + 7) // 8) * 8
-    keep, take = _Blobs(), _Blobs()
-    hk = {**head, "arrays": {}, "tables": {}}
-    ht = {**head, "arrays": {}, "tables": {}}
-
-    def copy(spec, bl):
-        raw = body[b0 + spec["off"]: b0 + spec["off"] + spec["n"]]
-        return {**spec, **bl.raw(raw, spec["t"], spec.get("sh", 0), spec.get("shape"))}
-
-    for k, spec in head.get("arrays", {}).items():
-        bl, h = (take, ht) if k in take_arrays else (keep, hk)
-        h["arrays"][k] = copy(spec, bl)
-    for k, t in head.get("tables", {}).items():
-        bl, h = (take, ht) if k in take_tables else (keep, hk)
-        cols = []
-        for c in t["cols"]:
-            if c["t"] == "str":
-                cols.append(c)
-            elif c["t"] == "dict":
-                cols.append({**c, "c": copy(c["c"], bl)})
-            else:
-                cols.append(copy(c, bl))
-        h["tables"][k] = {**t, "cols": cols}
-    return (hk, keep.parts), (ht, take.parts)
-
-
-# ----------------------------------------------------------------------------- volumes (writing)
-class Volume:
-    """One output volume (web, data, data_dd) being written under OUT/explorer.tmp: shards are encoded by the caller,
-    compressed and written by a thread pool (zlib and the file writes release the GIL)."""
-
-    def __init__(self, root, name, prefix, run, pool, sem):
-        self.root, self.name, self.prefix, self.run = root, name, prefix, run
-        self.pool, self.sem = pool, sem
-        self.futures = []
-        self.lock = threading.Lock()
-        self.files = {}                                        # relative path -> bytes
-        os.makedirs(root, exist_ok=True)
-
-    def rel(self, sid):
-        return f"{self.prefix}{sid}.js"
-
-    def shard(self, sid, kind, arrays=None, tables=None, meta=None):
-        body = encode(sid, self.run, kind, arrays, tables, meta)
-        self.submit(self.rel(sid), lambda: shard_text(sid, body))
-
-    def raw_shard(self, sid, body):
-        self.submit(self.rel(sid), lambda: shard_text(sid, body))
-
-    def text(self, rel, text):
-        self.submit(rel, lambda: text)
-
-    def submit(self, rel, make):
-        path = os.path.join(self.root, *rel.split("/"))
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        self.sem.acquire()
-        try:
-            self.futures.append(self.pool.submit(self._job, rel, path, make))
-        except BaseException:
-            self.sem.release()
-            raise
-        if len(self.futures) > 4096:
-            self.wait()
-
-    def _job(self, rel, path, make):
-        try:
-            data = make()
-            b = data.encode("utf-8") if isinstance(data, str) else data
-            with open(path, "wb") as fh:
+        def emit(c, final=False):
+            nonlocal rest, n
+            c = rest + c
+            cut = len(c) if final else len(c) - len(c) % 3
+            if cut:
+                b = base64.b64encode(c[:cut])
                 fh.write(b)
-            with self.lock:
-                self.files[rel] = len(b)
-        finally:
-            self.sem.release()
+                n += len(b)
+            rest = c[cut:]
+        for i in range(len(pieces)):
+            emit(co.compress(pieces[i]))
+            pieces[i] = b""             # each piece released once compressed
+        emit(co.flush(), final=True)
+        tail = b'");\n'
+        fh.write(tail)
+        n += len(tail)
+    common.replace_file(path + ".tmp", path)
+    return n
 
-    def wait(self):
-        fs, self.futures = self.futures, []
-        for f in fs:
-            f.result()
 
-    def copy(self, src, rel, text=None):
-        """A file copied (or text written) to <path>.tmp, then moved over <path> with common.replace_file: a hard
-        link to the old file (an export) keeps its bytes, and on Windows a file held open is named, never left
-        half-written."""
-        path = os.path.join(self.root, *rel.split("/"))
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        tmp = path + ".tmp"
-        if text is None:
-            shutil.copyfile(src, tmp)
+def _split_rows(n, k):
+    edges = np.linspace(0, n, k + 1).round().astype(int)
+    return list(zip(edges[:-1], edges[1:]))
+
+
+SCAN_BATCH = 131072    # rows per record batch of a table scanned with a row filter
+
+
+def scan_rows(path, cols, key, lo, hi):
+    """Yields the rows of a parquet table whose `key` lies in [lo, hi], in file order, as DataFrames: row groups whose
+    key statistics lie outside are skipped; the others are read in record batches of SCAN_BATCH rows, the key column
+    first (a batch without a match decodes no other column). Memory: one batch, whatever the table's size."""
+    import pyarrow.parquet as pq
+    with pq.ParquetFile(path) as pf:            # closed before any rename (Windows)
+        md = pf.metadata
+        ki = pf.schema_arrow.get_field_index(key)
+        for g in range(md.num_row_groups):
+            stt = md.row_group(g).column(ki).statistics if ki >= 0 else None
+            if stt is not None and stt.has_min_max and (stt.max < lo or stt.min > hi):
+                continue
+            for b in pf.iter_batches(batch_size=SCAN_BATCH, row_groups=[g], columns=list(cols)):
+                kv = b.column(b.schema.get_field_index(key)).to_numpy(zero_copy_only=False)
+                m = (kv >= lo) & (kv <= hi)
+                if m.any():
+                    df = b.to_pandas()
+                    yield df[m].reset_index(drop=True) if not m.all() else df
+
+
+class StreamTable:
+    """The rows of a partitioned table for one file of a kind (a cs file: the random sets have G rows each), read
+    part by part when the file is written (write_shard takes the next rows of each part in order), never whole:
+    the rows are counted from the key column first (6.7 memory; review ED-R3)."""
+
+    def __init__(self, path, cols, key, lo, hi, row_bytes):
+        import pyarrow.parquet as pq
+        self.path, self.cols, self.key, self.lo, self.hi = path, list(cols), key, lo, hi
+        n = 0
+        with pq.ParquetFile(path) as pf:
+            md = pf.metadata
+            ki = pf.schema_arrow.get_field_index(key)
+            for g in range(md.num_row_groups):
+                stt = md.row_group(g).column(ki).statistics if ki >= 0 else None
+                if stt is not None and stt.has_min_max and (stt.max < lo or stt.min > hi):
+                    continue
+                kv = pf.read_row_group(g, columns=[key]).column(0).to_numpy(zero_copy_only=False)
+                n += int(np.count_nonzero((kv >= lo) & (kv <= hi)))
+        self.n = n
+        self.nbytes = n * int(row_bytes)
+        self.reset()
+
+    def __len__(self):
+        return self.n
+
+    def reset(self):
+        self._it = scan_rows(self.path, self.cols, self.key, self.lo, self.hi)
+        self._buf = None
+
+    def take(self, k):
+        """The next k rows (a DataFrame with the table's columns)."""
+        got, have = [], 0
+        while have < k:
+            if self._buf is None or not len(self._buf):
+                self._buf = next(self._it, None)
+                if self._buf is None:
+                    break
+            t = self._buf.iloc[:k - have]
+            self._buf = self._buf.iloc[len(t):]
+            got.append(t)
+            have += len(t)
+        if not got:
+            import pyarrow.parquet as pq
+            with pq.ParquetFile(self.path) as pf:
+                return pf.schema_arrow.empty_table().select(self.cols).to_pandas()
+        return pd.concat(got, ignore_index=True) if len(got) > 1 else got[0].reset_index(drop=True)
+
+    def all(self):
+        self.reset()
+        return self.take(self.n)
+
+
+STREAM_PART_BYTES = 32 * 2 ** 20   # raw bytes of one part of a shard read lazily (an NpyFile, a StreamTable)
+PART_RATIO = 1.40      # text bytes per raw byte at most: base64 (4/3) of zlib (at most raw + 0.03 %) and the header
+
+
+def raw_bytes(arrays, tables):
+    """The raw bytes of a shard's parts (arrays' bytes; tables' memory, strings included)."""
+    n = sum(int(np.asarray(a).nbytes) if not hasattr(a, "nbytes") else int(a.nbytes) for a in arrays.values())
+    for df in tables.values():
+        n += int(df.nbytes) if isinstance(df, StreamTable) else int(df.memory_usage(index=False, deep=True).sum())
+    return n
+
+
+def n_parts(raw):
+    """Parts of a shard of `raw` bytes cut up front: 1 when its text fits FILE_MAX_MB at PART_RATIO, else enough parts
+    for 90 % of the limit each."""
+    limit = FILE_MAX_MB * 2 ** 20
+    return 1 if raw * PART_RATIO <= 0.9 * limit else int(math.ceil(raw * PART_RATIO / (0.9 * limit)))
+
+
+def _place(base, r):
+    """The path of volume-relative r under base, its folder made."""
+    p = os.path.join(base, *r.split("/"))
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    return p
+
+
+def write_shard(base, rel, run, kind, arrays, tables, meta):
+    """Writes one shard under `base` and returns [(volume-relative path, bytes)]: one file, or <path>.part<k>.js files
+    (the tables' rows and the arrays' first axis cut evenly; header 'part': {k, of}) when its raw bytes do not fit
+    FILE_MAX_MB at PART_RATIO, or its text turned out larger. Each part is encoded and written before the next, so the
+    text of a large shard is never held whole (R3 of the review: memory)."""
+    sid = rel[:-3]
+    limit = FILE_MAX_MB * 2 ** 20
+    raw = raw_bytes(arrays, tables)
+    k = n_parts(raw)
+    if any(isinstance(x, (NpyFile, StreamTable)) for x in list(arrays.values()) + list(tables.values())):
+        k = max(k, int(math.ceil(raw / STREAM_PART_BYTES)))     # read lazily: parts of at most this raw size
+    if k == 1:
+        arrays = {n: (x[:] if isinstance(x, NpyFile) else x) for n, x in arrays.items()}     # read whole: small
+        tables = {n: (t.all() if isinstance(t, StreamTable) else t) for n, t in tables.items()}
+        p = _place(base, rel)
+        size = write_text(p, sid, encode_pieces(sid, run, kind, arrays, tables, meta))
+        if size <= limit:
+            return [(rel, size)]
+        common.remove_file(p)
+        k = int(math.ceil(size / (0.9 * limit)))
+    while True:
+        res = []
+        for t0 in tables.values():
+            if isinstance(t0, StreamTable):
+                t0.reset()
+        for i in range(k):
+            a = {n: x[slice(*_split_rows(x.shape[0], k)[i])] if x.ndim else x for n, x in arrays.items()}
+            t = {n: (df.take(int(np.diff(_split_rows(len(df), k)[i])[0])) if isinstance(df, StreamTable) else
+                     df.iloc[slice(*_split_rows(len(df), k)[i])]) for n, df in tables.items()}
+            r = f"{sid}.part{i + 1}.js"
+            p = _place(base, r)
+            size = write_text(p, r[:-3], encode_pieces(r[:-3], run, kind, a, t, meta, part=(i + 1, k)))
+            del a, t                        # (an NpyFile is read part by part: a[rows] reads those rows only)
+            res.append((r, size))
+            if size > limit and k <= 4096:
+                break
         else:
-            with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
-                fh.write(text)
-        replace_file(tmp, path)
-        self.files[rel] = os.path.getsize(path)
-
-    def remove(self, rel):
-        remove_file(os.path.join(self.root, *rel.split("/")))
-        self.files.pop(rel, None)
-
-    def bytes(self, prefix=""):
-        return sum(v for k, v in self.files.items() if k.startswith(prefix))
+            return res
+        for r, _n in res:                   # a part above the limit: cut again into twice as many parts
+            common.remove_file(os.path.join(base, *r.split("/")))
+        k *= 2
 
 
-class Acct:
-    """R1: which rows of each source table reached which view (a view = a table in a family of shards). Each record
-    table carries _row (its row in the source), so a view's coverage is the set of rows it holds."""
-
-    def __init__(self):
-        self.n = {}                                            # source -> rows
-        self.want = {}                                         # (source, view) -> rows the view must hold
-        self.cov = {}                                          # (source, view) -> bool array
-
-    def source(self, src, n):
-        self.n[src] = int(n)
-
-    def expect(self, src, view, n):
-        self.want[(src, view)] = int(n)
-        self.cov.setdefault((src, view), np.zeros(self.n[src], dtype=bool))
-
-    def add(self, src, view, rows):
-        c = self.cov.setdefault((src, view), np.zeros(self.n[src], dtype=bool))
-        c[np.asarray(rows, dtype=np.int64)] = True
-
-    def report(self):
-        """{source: {"rows": n, "views": {view: [held, must hold]}}} and the views where they differ."""
-        rep, bad = {}, []
-        for (src, view), want in sorted(self.want.items()):
-            got = int(self.cov[(src, view)].sum())
-            rep.setdefault(src, {"rows": self.n[src], "views": {}})["views"][view] = [got, want]
-            if got != want:
-                bad.append(f"{src} -> {view}: {got:,} of {want:,} rows")
-        for src, n in self.n.items():
-            rep.setdefault(src, {"rows": n, "views": {}})
-            if not any(w == n for (s, _v), w in self.want.items() if s == src):
-                bad.append(f"{src}: no view holds all {n:,} rows")
-        return rep, bad
+def shard_texts(rel, run, kind, arrays, tables, meta):
+    """[(volume-relative path, text)] of one shard (write_shard's files as texts; tests)."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        res = []
+        for r, _n in write_shard(d, rel, run, kind, arrays, tables, meta):
+            with open(os.path.join(d, *r.split("/")), encoding="ascii") as fh:
+                res.append((r, fh.read()))
+        return res
 
 
-# ----------------------------------------------------------------------------- sources (reading)
-class Src:
-    """The run's outputs the explorer reads (OUT/<stage>/...), on demand. A missing optional source gives an empty
-    table and is listed in core.js meta 'missing' (the pages name the file and say it is missing)."""
-
-    def __init__(self, out):
-        self.out = out
-        self.fx = os.path.join(out, "atlas", "effects")
-        self.ix = read_effects_index(self.fx)
-        g = self.ix["genes"]
-        self.gK = int((g["kind"] == "gene").sum())
-        self.C = len(g)
-        self.D = len(self.ix["drugdose"])
-        self.L = len(self.ix["lines"])
-        self.W = len(self.ix["wells"])
-        self.P = len(self.ix["plates"])
-        self.missing = []
-        self._cache = {}
-
-    def path(self, rel):
-        return os.path.join(self.out, *rel.split("/"))
-
-    def has(self, rel):
-        return os.path.exists(self.path(rel))
-
-    def df(self, rel, cache=False):
-        """The table as the pipeline wrote it, with _row (its row number) as the first column."""
-        if rel in self._cache:
-            return self._cache[rel]
-        p = self.path(rel)
-        if not os.path.exists(p):
-            if rel not in self.missing:
-                self.missing.append(rel)
-            df = pd.DataFrame()
-        elif rel.endswith(".parquet"):
-            df = pd.read_parquet(p)
-        else:
-            df = pd.read_csv(p)
-        df = _compact_strings(df.reset_index(drop=True))
-        df.insert(0, "_row", np.arange(len(df), dtype=np.int32))
-        if cache:
-            self._cache[rel] = df
-        return df
-
-    def drop(self, rel):
-        self._cache.pop(rel, None)
-
-    def npy(self, rel, mmap=True):
-        p = self.path(rel)
-        if not os.path.exists(p):
-            if rel not in self.missing:
-                self.missing.append(rel)
-            return None
-        return np.load(p, mmap_mode="r" if mmap else None)
-
-    def json(self, rel):
-        p = self.path(rel)
-        if not os.path.exists(p):
-            return None
-        try:
-            with open(p, encoding="utf-8") as fh:
-                return json.load(fh)
-        except (OSError, ValueError):
-            return None
-
-    def text(self, rel, root=None):
-        p = os.path.join(root, *rel.split("/")) if root else self.path(rel)
-        if not os.path.exists(p):
-            return None
-        with open(p, encoding="utf-8", errors="replace") as fh:
-            return fh.read()
-
-
-def _compact_strings(df):
-    """Columns held as Python objects get a typed dtype, values unchanged: text as pyarrow strings (a fraction of the
-    memory of Python strings under pandas 2; pandas 3 reads them so already), True / False / missing as pandas
-    'boolean' (so that every file stores such a column the same way, whatever rows it holds)."""
-    for c in df.columns:
-        if df[c].dtype != object or not len(df):
-            continue
-        kind = pd.api.types.infer_dtype(df[c], skipna=True)
-        try:
-            if kind == "string":
-                df[c] = df[c].astype("string[pyarrow]")
-            elif kind == "boolean":
-                df[c] = df[c].astype("boolean")
-        except (ImportError, TypeError, ValueError):
-            continue
-    return df
-
-
+# ----------------------------------------------------------------------------- run identity (R13)
 def run_id(out):
-    """The first 12 hex characters of sha256 over the sorted (stage, version, finished) of every other stage's stamp
-    and this module's VERSION: shards of another run are refused by the pages."""
+    """The run id of the explorer files (R13): surfaces.run_id's record - the sorted (stage, version, contract,
+    options) of the stamps and the data_digest columns of the gene and drug-dose key tables, first 16 hex characters
+    - over the stamps of the stages before explorer (its own stamp left out, so the id a finished explorer recorded
+    equals the id of its inputs: cli's stale check), with the plate labels of --exclude-plates replaced by plate keys
+    and the vehicle option by the drug keys the stamp's vehicle record selects (label-free and rule-free: A1, A6,
+    D4)."""
+    d = os.path.join(out, "stages")
     recs = []
-    for p in sorted(glob.glob(os.path.join(out, "stages", "*.json"))):
-        st = read_stamp(out, os.path.basename(p)[:-5])
-        if st and st.get("stage") != "explorer":
-            recs.append([str(st.get("stage")), str(st.get("version")), str(st.get("finished"))])
-    recs.sort()
-    blob = json.dumps({"stamps": recs, "explorer": VERSION}, sort_keys=True).encode("utf-8")
-    return hashlib.sha256(blob).hexdigest()[:12]
+    plate_of = drug_of = None
+    for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+        if not f.endswith(".json") or f == "explorer.json":
+            continue
+        st = surfaces.read_json_strict(os.path.join(d, f))
+        opts = st.get("options")
+        if isinstance(opts, dict) and any(k in opts for k in surfaces.PLATE_OPTIONS):
+            if plate_of is None:
+                try:
+                    pl = keys.read(out, "plate", ["plate", "plate_label"])
+                    plate_of = dict(zip(pl["plate_label"].astype(str), pl["plate"].astype(int)))
+                except keys.KeysMissing:
+                    plate_of = {}
+            opts = surfaces._label_free_options(opts, plate_of)
+        veh = st.get("vehicle") if isinstance(st.get("vehicle"), dict) else None
+        if isinstance(opts, dict) and ("vehicle" in opts or veh is not None):
+            if drug_of is None:
+                try:
+                    dr = keys.read(out, "drug", ["drug_rank", "drug"])
+                    drug_of = dict(zip(dr["drug"].astype(str), dr["drug_rank"].astype(int)))
+                except keys.KeysMissing:
+                    drug_of = {}
+            # the vehicle as the drug keys it selects (the stamp's vehicle record), whatever rule or label named it
+            matched = (veh or {}).get("matched")
+            if isinstance(matched, list):
+                v = sorted(f"drug:{drug_of[m]}" if m in drug_of else str(m) for m in matched)
+            else:
+                v = opts.get("vehicle")
+                v = f"drug:{drug_of[v]}" if isinstance(v, str) and v in drug_of else v
+            opts = dict(opts, vehicle=v)
+        recs.append([st.get("stage"), st.get("version"), st.get("contract"), opts])
+    recs.sort(key=lambda r: json.dumps(r, sort_keys=True, default=str))
+    h = hashlib.sha256(json.dumps(recs, sort_keys=True, default=str).encode("utf-8"))
+    for ent in ("gene", "dd"):
+        try:
+            dig = keys.read(out, ent, ["data_digest"])["data_digest"].astype(str).tolist()
+        except keys.KeysMissing:
+            dig = []
+        h.update(("\n".join(dig)).encode("utf-8"))
+    return h.hexdigest()[:16]
 
 
 def assets_sha(app_dir=APP_DIR):
@@ -895,2365 +506,1805 @@ def assets_sha(app_dir=APP_DIR):
     return h.hexdigest()
 
 
-def _github_repo(code_root=CODE_ROOT):
-    """(owner, repo) of the code checkout's origin on github.com, or None."""
-    url = git_out(find_git(), code_root, "remote", "get-url", "origin", timeout=10) or ""
-    m = re.search(r"github\.com[:/]+([^/]+)/([^/]+?)(?:\.git)?/?$", url.strip())
-    return (m.group(1), m.group(2)) if m else None
+# ----------------------------------------------------------------------------- sources (step A)
+class Source:
+    """One routed source file of the run: its route, FileSpec and OUT-relative path."""
+
+    def __init__(self, route, spec, rel):
+        self.route, self.spec, self.rel = route, spec, rel
+        self.part = ED.part_name(rel) if ("*" in route.src or "{" in route.src) else route.part
+
+    def __repr__(self):
+        return f"Source({self.rel} -> {self.route.kind}:{self.part})"
 
 
-def _peak_rss_mb():
-    """Peak resident memory of this process in MB (None where it cannot be told)."""
-    try:
-        import resource
-        r = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-        return round(r / (1024.0 * 1024.0) if sys.platform == "darwin" else r / 1024.0, 1)
-    except (ImportError, OSError, ValueError):
-        pass
-    try:
-        import psutil
-        mi = psutil.Process().memory_info()
-        return round(getattr(mi, "peak_wset", mi.rss) / 1e6, 1)
-    except Exception:  # noqa: BLE001
-        pass
-    if os.name == "nt":
-        try:
-            import ctypes
-            from ctypes import wintypes
-
-            class PMC(ctypes.Structure):
-                _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD),
-                            ("PeakWorkingSetSize", ctypes.c_size_t), ("WorkingSetSize", ctypes.c_size_t),
-                            ("QuotaPeakPagedPoolUsage", ctypes.c_size_t), ("QuotaPagedPoolUsage", ctypes.c_size_t),
-                            ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
-                            ("QuotaNonPagedPoolUsage", ctypes.c_size_t), ("PagefileUsage", ctypes.c_size_t),
-                            ("PeakPagefileUsage", ctypes.c_size_t)]
-            c = PMC()
-            c.cb = ctypes.sizeof(PMC)
-            h = ctypes.windll.kernel32.GetCurrentProcess()
-            if ctypes.windll.psapi.GetProcessMemoryInfo(h, ctypes.byref(c), c.cb):
-                return round(c.PeakWorkingSetSize / 1e6, 1)
-        except Exception:  # noqa: BLE001
-            return None
-    return None
+def _p(out, rel):
+    return os.path.join(out, *rel.split("/"))
 
 
-def _slices(keys, starts, stops):
-    """Row ranges [a, b) of sorted integer keys for each [start, stop)."""
-    return np.searchsorted(keys, starts, "left"), np.searchsorted(keys, stops, "left")
+def _walk_rel(root):
+    res = []
+    for r, ds, fs in os.walk(root):
+        ds.sort()
+        for f in sorted(fs):
+            res.append(os.path.relpath(os.path.join(r, f), root).replace(os.sep, "/"))
+    return res
 
 
-class Keyed:
-    """A table sorted (stably) by one or two integer key columns, sliced by key range."""
-
-    def __init__(self, df, *keys):
-        self.df = df
-        self.idx = {}
-        for k in keys:
-            if k in df:
-                v = pd.to_numeric(df[k], errors="coerce").fillna(-1).to_numpy(dtype=np.int64)
-            else:
-                v = np.full(len(df), -1, dtype=np.int64)
-            o = np.argsort(v, kind="stable")
-            self.idx[k] = (o, v[o])
-
-    def pos(self, k, lo, hi):
-        """Row positions (into df) whose key k is in [lo, hi)."""
-        o, v = self.idx[k]
-        a, b = np.searchsorted(v, lo, "left"), np.searchsorted(v, hi, "left")
-        return o[a:b]
-
-    def rows(self, lo, hi, *keys):
-        """The rows with any of the keys in [lo, hi), in source order (each once)."""
-        keys = keys or tuple(self.idx)
-        p = np.unique(np.concatenate([self.pos(k, lo, hi) for k in keys])) if keys else np.zeros(0, np.int64)
-        return self.df.iloc[p]
+def _stamped(out, stage):
+    return common.read_stamp(out, stage) is not None
 
 
-# ----------------------------------------------------------------------------- the build
-def _rmtree(path):
-    """Remove a folder tree; on Windows a file in use is retried and named (common.remove_file)."""
-    if not os.path.isdir(path):
-        return
-    for root, dirs, files in os.walk(path, topdown=False):
-        for f in files:
-            p = os.path.join(root, f)
-            try:
-                remove_file(p)
-            except PermissionError:
-                os.chmod(p, 0o666)
-                remove_file(p)
-        for d in dirs:
-            os.rmdir(os.path.join(root, d))
-    os.rmdir(path)
+def stage_infos(out, stage):
+    """{part: info} of a stage's info.json files: {"": <stage folder>/info.json} for a stage of one folder; for a
+    stage with parts (xref: contract 2.2, one folder per part) {part: <stage folder>/<part>/info.json} of every part
+    its info.json lists under 'parts' (the part's record there when its own file is absent). The thresholds in effect
+    and the parameters of a part are in the part's file (R5, 70-surfaces 6.3)."""
+    d = common.STAGE_DIRS.get(stage)
+    if not d:
+        return {}
+    top = common.read_json(_p(out, f"{d}/info.json"))
+    if not isinstance(top, dict):
+        return {}
+    parts = top.get("parts")
+    if not isinstance(parts, dict) or not parts:
+        return {"": top}
+    res = {}
+    for part in sorted(parts):
+        rec = common.read_json(_p(out, f"{d}/{part}/info.json"))
+        if not isinstance(rec, dict):
+            rec = parts[part] if isinstance(parts[part], dict) else {}
+        res[str(part)] = rec
+    return res
 
 
-def _names(df, col):
-    return df[col].fillna("").astype(str).to_numpy(dtype=object) if col in df else np.full(len(df), "", object)
-
-
-class NpyRows:
-    """A C-order .npy file read along its first axis with plain file reads (seek + readinto): rows(a, b) is a new
-    array of rows a..b-1, exact. Unlike np.load(mmap_mode='r'), the pages read do not stay mapped in the process, so
-    its peak memory counts only the blocks in use."""
-
-    def __init__(self, path):
-        self.path = path
-        self.fh = open(path, "rb")
-        version = np.lib.format.read_magic(self.fh)
-        read = {(1, 0): np.lib.format.read_array_header_1_0, (2, 0): np.lib.format.read_array_header_2_0}.get(
-            tuple(version))
-        shape, fortran, dtype = read(self.fh) if read else np.lib.format._read_array_header(self.fh, version)
-        if fortran:
-            self.fh.close()
-            raise SystemExit(f"explorer: {path} is stored in Fortran order; expected C order (the tensor stage's)")
-        self.shape, self.dtype, self.offset = tuple(shape), np.dtype(dtype), self.fh.tell()
-        self.row_bytes = int(np.prod(self.shape[1:], dtype=np.int64)) * self.dtype.itemsize
-
-    def rows(self, a, b):
-        a, b = max(0, int(a)), min(self.shape[0], int(b))
-        arr = np.empty((max(0, b - a),) + self.shape[1:], dtype=self.dtype)
-        if arr.size:
-            self.fh.seek(self.offset + a * self.row_bytes)
-            got = self.fh.readinto(memoryview(arr).cast("B"))
-            if got != arr.nbytes:
-                raise SystemExit(f"explorer: {self.path} ended early (rows {a}-{b}: {got:,} of {arr.nbytes:,} bytes)")
-        return arr
-
-    def close(self):
-        self.fh.close()
-
-
-class Build:
-    """One explorer build: OUT/explorer.tmp/{web,data[,data_dd]} written step by step (A..G), then swapped in."""
-
-    def __init__(self, out, site_url=None, data_url=None, line_dd=False, pages_max_mb=PAGES_MAX_MB, pooled_r=False):
-        self.out = os.path.abspath(out)
-        self.site_url, self.data_url, self.line_dd = site_url, data_url, bool(line_dd)
-        self.pages_max_mb, self.pooled_r = float(pages_max_mb), bool(pooled_r)
-        self.S = S = Src(self.out)
-        self.run = run_id(self.out)
-        self.tmp = os.path.join(self.out, "explorer.tmp")
-        _rmtree(self.tmp)
-        self.workers = max(1, min(8, os.cpu_count() or 1))
-        self.pool = cf.ThreadPoolExecutor(max_workers=self.workers)
-        self.sem = threading.BoundedSemaphore(3 * self.workers)
-        self.web = Volume(os.path.join(self.tmp, "web"), "web", "d/", self.run, self.pool, self.sem)
-        self.data = Volume(os.path.join(self.tmp, "data"), "data", "", self.run, self.pool, self.sem)
-        self.ddv = (Volume(os.path.join(self.tmp, "data_dd"), "data_dd", "", self.run, self.pool, self.sem)
-                    if self.line_dd else None)
-        self.acct = Acct()
-        self.times, self.warnings, self.moves = {}, [], []
-        self.checks = {}
-        self.gK, self.C, self.D, self.L, self.W, self.P = S.gK, S.C, S.D, S.L, S.W, S.P
-        self.genes = self.load("tables/genes.parquet", cache=True)
-        self.sym = _names(S.ix["genes"], "symbol")
-        self.label = _names(S.ix["genes"], "label")
-        self.drugs = self.load("tables/drugs.parquet", cache=True)
-        if not len(self.drugs):
-            names = sorted(dict.fromkeys(_names(S.ix["drugdose"], "drug")))
-            self.drugs = pd.DataFrame({"_row": np.arange(len(names), dtype=np.int32), "drug": names})
-        self.drug_names = _names(self.drugs, "drug")
-        self.drug_i = {d: i for i, d in enumerate(self.drug_names)}
-        self.dd_drug = _names(S.ix["drugdose"], "drug")
-        self.drug_of_dd = np.array([self.drug_i.get(d, -1) for d in self.dd_drug], dtype=np.int32)
-        ln = S.ix["lines"]
-        names = _names(ln, "cell_name") if "cell_name" in ln else _names(ln, "cell_line_id")
-        self.line_name = np.where(names == "", _names(ln, "cell_line_id"), names).astype(object)
-        self.line_id = _names(ln, "cell_line_id")
-        self.tinfo = S.json("tables/info.json") or {}
-        self.t_line = float(self.tinfo.get("line_z_threshold", TB.LINE_Z_FLOOR))
-        self.vault = self._vault_paths()
-
-    # ---- helpers
-    def load(self, rel, cache=False):
-        df = self.S.df(rel, cache=cache)
-        if rel not in self.acct.n:
-            self.acct.source(rel, len(df))
-        return df
-
-    def want(self, rel, view, n=None):
-        self.acct.expect(rel, view, self.acct.n[rel] if n is None else n)
-
-    def got(self, rel, view, df):
-        if len(df):
-            self.acct.add(rel, view, df["_row"].to_numpy())
-
-    def step(self, name, fn):
-        t0 = time.time()
-        log(f"  explorer step {name} ...")
-        fn()
-        for v in self.volumes():
-            v.wait()
-        self.times[name] = round(time.time() - t0, 1)
-        log(f"  explorer step {name} done in {self.times[name]:.1f} s (peak memory {_peak_rss_mb()} MB)")
-
-    def volumes(self):
-        return [v for v in (self.web, self.data, self.ddv) if v is not None]
-
-    def _vault_paths(self):
-        """vault/.tahoemap-paths.json (written by the vault stage): note paths by gene col, drug, line, module, plate;
-        else every link goes to vault/Home.md."""
-        d = self.S.json("vault/.tahoemap-paths.json")
-        if not isinstance(d, dict):
-            return {"available": False, "home": "vault/Home.md"}
-        return {"available": True, "home": "vault/Home.md", **{k: v for k, v in d.items() if isinstance(v, dict)}}
-
-    def vault_path(self, kind, *keys):
-        """The vault note of an entity (the first of keys the paths file knows), 'vault/...'; vault/Home.md without the
-        paths file; None when the paths file has no note for it."""
-        if not self.vault.get("available"):
-            return self.vault["home"]
-        d = self.vault.get(kind) or {}
-        for k in keys:
-            p = d.get(str(k))
-            if p:
-                p = str(p).replace("\\", "/")
-                return p if p.startswith("vault/") else "vault/" + p
-        return None
-
-    # ---------------------------------------------------------------- step A: the small web files
-    def step_a(self):
-        self.a_genes()
-        self.a_search()
-        self.a_below()
-        self.a_ddarr()
-        self.a_space()
-        self.a_linecpm()
-        self.a_sets()
-        self.a_groups()
-        self.a_val()
-        self.a_docs()
-        self.a_files()
-
-    def a_genes(self):
-        S = self.S
-        ag = S.ix["genes"].reset_index(drop=True).copy()
-        ag.insert(0, "_row", np.arange(len(ag), dtype=np.int32))
-        self.acct.source("atlas/effects/genes.csv", len(ag))
-        eg = self.load("embed/genes.parquet")
-        for rel, df in (("tables/genes.parquet", self.genes), ("embed/genes.parquet", eg),
-                        ("atlas/effects/genes.csv", ag)):
-            self.want(rel, "genes.js")
-            self.got(rel, "genes.js", df)
-        self.web.shard("genes", "genes", tables={"genes": self.genes, "egenes": eg, "agenes": ag},
-                       meta={"what": "every column of tables/genes.parquet (genes), embed/genes.parquet (egenes) "
-                                     "and atlas/effects/genes.csv (agenes: also the 3 summed modules)"})
-
-    def a_search(self):
-        g = self.genes
-        keep = [c for c in ("col", "symbol", "label", "ensembl_id", "noise_rna") if c in g]
-        tg = g[["_row"] + keep].copy()
-        ann = self.load("reference/annotations.parquet", cache=True)
-        ac = [c for c in ("hgnc_id", "hgnc_symbol", "name", "aliases", "prev_symbols", "entrez_id", "uniprot",
-                          "location", "chrom", "biotype", "locus_type") if c in ann]
-        if len(ann) and "col" in ann and "col" in tg:
-            tg = tg.merge(ann[["col"] + ac].drop_duplicates("col"), on="col", how="left", sort=False)
-        eg = self.load("embed/genes.parquet")
-        if "included" in eg and "col" in tg:
-            tg = tg.merge(eg[["col", "included"]].drop_duplicates("col"), on="col", how="left", sort=False)
-        nodes = self.load("graph/nodes.parquet", cache=True)
-        if len(nodes) and "col" in tg and {"col", "module"} <= set(nodes.columns):
-            # module (0 = in the space, in no module; empty = not in the vector space) and arm of every gene
-            nd = nodes[["col", "module"] + (["arm"] if "arm" in nodes else [])].drop_duplicates("col")
-            tg = tg.merge(nd, on="col", how="left", sort=False)
-            tg["module"] = tg["module"].astype("Int32")
-        td = self.drugs[[c for c in ("_row", "drug", "salt_base", "targets", "moa_fine", "moa_broad", "approved",
-                                     "chembl_name", "chembl_mechanisms", "chembl_targets", "mechanism_classes",
-                                     "annotation_alert") if c in self.drugs]]
-        ln = self.load("tables/lines.parquet", cache=True)
-        tl = ln[[c for c in ("_row", "line", "cell_name", "cell_line_id", "Cell_ID_DepMap", "Organ", "drivers",
-                             "driver_changes", "tp53_status") if c in ln]]
-        mods = self.load("graph/modules.parquet", cache=True)
-        labs = self.load("validation/module_labels.csv", cache=True)
-        tm = mods[[c for c in ("_row", "module", "n_genes", "top_plus", "top_minus", "covariate_tag")
-                   if c in mods]].copy()
-        if len(labs) and "label" in labs and "module" in tm:
-            lc = [c for c in ("module", "label", "label_display", "label_alert") if c in labs]
-            tm = tm.merge(labs[lc].drop_duplicates("module"), on="module", how="left", sort=False)
-        gs = self.load("reference/gene_sets.parquet", cache=True)
-        sc = [c for c in ("source", "set", "set_id", "set_size", "n_present") if c in gs]
-        ts = gs[sc].drop_duplicates(subset=[c for c in ("source", "set") if c in gs]) if sc else pd.DataFrame()
-        gr = self.load("direction/groups.parquet", cache=True)
-        tq = gr[[c for c in ("_row", "group_id", "kind", "gene", "gene_col", "description") if c in gr]]
-        self.web.shard("search", "search", tables={"g": tg, "d": td, "l": tl, "m": tm, "s": ts.reset_index(drop=True),
-                                                   "q": tq},
-                       meta={"what": "the fields the search box looks in: genes (g), drugs (d: also ChEMBL's name, "
-                                     "mechanisms and targets and the mechanism classes), lines (l), modules (m: also "
-                                     "the label with its alert tags and the covariate tag), gene sets (s), direction "
-                                     "groups (q); genes below the detection cut are in below.js"})
-
-    def a_below(self):
-        from . import tlib as T
-        fi = self.S.json("atlas/file_index.json") or {}
-        files = [f for f in fi.get("gene", []) or [] if os.path.exists(f)]
-        meta = {"what": "Tahoe genes below the atlas's detection cut (pooled level under 2 CPM): they have no column "
-                        "and no effects; listed so that a missing gene is not mistaken for an unknown one"}
-        tab = pd.DataFrame({"symbol": pd.Series([], dtype=object), "ensembl_id": pd.Series([], dtype=object),
-                            "token_id": pd.Series([], dtype=np.int64)})
-        if files:
-            gm = T.read_tables(files, ["token_id", "gene_symbol", "ensembl_id"])
-            tok = set(pd.to_numeric(self.S.ix["genes"]["token"][:self.gK], errors="coerce").dropna().astype(int))
-            gm = gm[~gm["token_id"].isin(tok)]
-            sy = gm["gene_symbol"].fillna(gm["ensembl_id"]).astype(str)
-            tab = pd.DataFrame({"symbol": sy.to_numpy(dtype=object),
-                                "ensembl_id": gm["ensembl_id"].astype(object).to_numpy(),
-                                "token_id": pd.to_numeric(gm["token_id"], errors="coerce").to_numpy()})
-            o = sorted(range(len(tab)), key=lambda i: (tab["symbol"].iat[i].lower(), tab["symbol"].iat[i],
-                                                         str(tab["ensembl_id"].iat[i])))
-            tab = tab.iloc[o].reset_index(drop=True)
-            meta.update(available=True, source="Tahoe gene metadata (atlas/file_index.json 'gene': "
-                                               + ", ".join(os.path.basename(f) for f in files) + ")")
-        else:
-            meta.update(available=False, reason="the Tahoe gene metadata is not reachable from this run "
-                                                "(atlas/file_index.json 'gene' lists no existing file)")
-        self.n_below = len(tab)
-        self.web.shard("below", "below", tables={"b": tab}, meta=meta)
-
-    def a_ddarr(self):
-        S = self.S
-        arrays, missing = {}, []
-        for name, rel in (("DD_A", "atlas/effects/DD_A.npy"), ("DD_Az", "atlas/effects/DD_Az.npy"),
-                          ("DD_beta", "atlas/effects/DD_beta.npy"), ("DD_rcor", "atlas/effects/DD_rcor.npy"),
-                          ("DD_r2_modules", "atlas/effects/DD_r2_modules.npy"),
-                          ("well_line_cells", "tensor/well_line_cells.npy"),
-                          ("well_line_umi", "tensor/well_line_umi.npy"),
-                          ("module_pooled_z", "graph/module_pooled_z.npy"),
-                          ("drugdose_vectors", "embed/drugdose_vectors.npy"),
-                          ("drug_vectors", "embed/drug_vectors.npy"),
-                          ("line_baseline_vectors", "embed/line_baseline_vectors.npy"),
-                          ("line_response_vectors", "embed/line_response_vectors.npy"),
-                          ("singular_values", "embed/singular_values.npy"),
-                          ("A2", "atlas/effects/A2.npy"), ("zA", "atlas/effects/zA.npy"),
-                          ("VA", "atlas/effects/VA.npy"),
-                          ("wbeta", "atlas/effects/beta.npy"), ("wrcor", "atlas/effects/rcor.npy"),
-                          ("wr2", "atlas/effects/r2_modules.npy")):
-            a = S.npy(rel, mmap=False)
-            if a is None:
-                missing.append(rel)
-            else:
-                arrays[name] = a
-        wells = S.ix["wells"]
-        min_cells = int(S.ix["info"].get("min_cells") or 30)
-        usable = np.zeros((self.D, self.L), dtype=np.uint8)
-        if "well_line_cells" in arrays:
-            ddr = wells["drugdose_row"].to_numpy(dtype=np.int64)
-            used = wells["used_in_drugdose"].to_numpy(dtype=bool) & (ddr >= 0)
-            np.add.at(usable, ddr[used], (arrays["well_line_cells"][used] >= min_cells).astype(np.uint8))
-        arrays["usable"] = usable
-        ctx = self.load("embed/contexts.parquet")
-        self.want("embed/contexts.parquet", "ddarr.js")
-        self.got("embed/contexts.parquet", "ddarr.js", ctx)
-        self.web.shard("ddarr", "ddarr", arrays=arrays, tables={"contexts": ctx},
-                       meta={"min_cells": min_cells, "missing": missing,
-                             "usable": "used wells of the drug-dose where the line has at least min_cells cells "
-                                       "(0: the line has no value there for that reason)",
-                             "sources": {"DD_*": "atlas/effects", "wbeta, wrcor, wr2": "atlas/effects/beta.npy, "
-                                         "rcor.npy, r2_modules.npy (per well x line)",
-                                         "module_pooled_z": "graph/module_pooled_z.npy (row m-1 = module m)"}})
-
-    def a_space(self):
-        S = self.S
-        inc = S.npy("embed/included_cols.npy", mmap=False)
-        if inc is None:
-            return
-        inc = np.asarray(inc, dtype=np.int64)
-        for name, rel in (("u", "embed/gene_unit.npy"), ("h1", "embed/gene_unit_half1.npy"),
-                          ("h2", "embed/gene_unit_half2.npy")):
-            U = S.npy(rel, mmap=False)
-            if U is None:
+def source_files(out):
+    """[(rel, FileSpec)] of every file of the source stages under OUT (converted, stamped stages only)."""
+    res = []
+    seen = set()
+    for stage in ED.SOURCE_STAGES:
+        if stage not in common.STAGES or not common.is_converted(stage) or not _stamped(out, stage):
+            continue
+        d = _p(out, common.STAGE_DIRS[stage])
+        if not os.path.isdir(d):
+            continue
+        for r in _walk_rel(d):
+            rel = f"{common.STAGE_DIRS[stage]}/{r}"
+            if rel in seen or rel.endswith((".tmp", ".old")):
                 continue
-            rest = np.ones(len(U), dtype=bool)
-            rest[inc] = False
-            only = bool(np.isnan(U[rest]).all())
-            arrays = {"included": inc.astype(np.int32), "unit": U[inc] if only else U}
-            meta = {"source": rel, "rows": "included" if only else "all",
-                    "what": ("rows of included_cols (every other row of the file is NaN: genes outside the space)"
-                             if only else "every row of the file")}
-            if name == "u":
-                for k, r in (("row_mean", "embed/gene_row_mean.npy"), ("row_scale", "embed/gene_row_scale.npy")):
-                    a = S.npy(r, mmap=False)
-                    if a is not None:
-                        arrays[k] = a
-            self.web.shard(f"space/{name}", "space", arrays=arrays, meta=meta)
-        cv = S.npy("embed/context_vectors.npy", mmap=False)
-        if cv is not None:
-            self.web.shard("space/ctx", "space", arrays={"vectors": cv},
-                           meta={"source": "embed/context_vectors.npy", "rows": "embed/contexts.parquet j"})
+            try:
+                s = schema.spec_for(rel)
+            except schema.SchemaError:
+                s = None
+            if s is None or s.stage != stage:
+                continue
+            seen.add(rel)
+            res.append((rel, s))
+    return res
 
-    def a_linecpm(self):
-        S = self.S
-        arrays = {}
-        for name, rel in (("line_cpm", "atlas/effects/line_cpm.npy"), ("expr_mask", "atlas/effects/expr_mask.npy"),
-                          ("line_measured", "tensor/line_measured.npy")):
-            a = S.npy(rel, mmap=False)
-            if a is not None:
-                arrays[name] = a
-        self.web.shard("linecpm", "linecpm", arrays=arrays,
-                       meta={"what": "lines x columns: baseline CPM (line_cpm), the atlas's expression rule "
-                                     "(expr_mask), lines x genes: the line truly expresses the gene (line_measured)"})
 
-    def a_sets(self):
-        gs = self.load("reference/gene_sets.parquet", cache=True)
-        self.want("reference/gene_sets.parquet", "sets.js")
-        self.got("reference/gene_sets.parquet", "sets.js", gs)
-        self.web.shard("sets", "sets", tables={"sets": gs}, meta={"source": "reference/gene_sets.parquet"})
+ROW_DTYPE_BYTES = {"bool": 1, "int8": 1, "uint8": 1, "int16": 2, "uint16": 2, "float16": 2, "int32": 4,
+                   "uint32": 4, "float32": 4, "int64": 8, "uint64": 8, "float64": 8}
+MEM_STRING_BYTES = 64                      # a string or list cell in pandas (object pointer and a short str)
 
-    def a_groups(self):
-        """groups.js, and the comparison index the dg/ files use: every group (by group_id), then every edge 'group'
-        text that names no group (by text). An edge belongs to the group whose description is its 'group' text."""
-        gr = self.load("direction/groups.parquet", cache=True)
-        ed = self.load("direction/edges.parquet", cache=True)
-        order = (np.argsort(_names(gr, "group_id"), kind="stable") if len(gr) else np.zeros(0, dtype=np.int64))
-        cmp_of_group = np.zeros(len(gr), dtype=np.int32)
-        cmp_of_group[order] = np.arange(len(gr), dtype=np.int32)
-        by_desc = {}
-        desc = _names(gr, "description")
-        for r in order:
-            by_desc.setdefault(desc[r], int(cmp_of_group[r]))
-        etext = _names(ed, "group")
-        extra = sorted(set(etext) - set(by_desc))
-        ex_k = {t: len(gr) + i for i, t in enumerate(extra)}
-        self.edge_cmp = np.array([by_desc[t] if t in by_desc else ex_k[t] for t in etext], dtype=np.int32)
-        self.group_cmp = cmp_of_group
-        self.n_cmp = len(gr) + len(extra)
-        g2 = gr.copy()
-        g2["_cmp"] = cmp_of_group
-        g2["_dg"] = (cmp_of_group // DG_PER_SHARD).astype(np.int32)
-        kinds = {}
-        ek = _names(ed, "kind")
-        for k, kd in zip(self.edge_cmp, ek):
-            kinds.setdefault(int(k), set()).add(kd)
-        cnt = np.bincount(self.edge_cmp, minlength=self.n_cmp) if self.n_cmp else np.zeros(0, np.int64)
-        ks = np.array([ex_k[t] for t in extra], dtype=np.int32)
-        cmp_df = pd.DataFrame({"_cmp": ks, "text": pd.Series(extra, dtype=object),
-                               "kinds": pd.Series([", ".join(sorted(kinds.get(int(k), ()))) for k in ks], dtype=object),
-                               "n_edges": cnt[ks].astype(np.int32) if len(ks) else np.zeros(0, np.int32),
-                               "_dg": (ks // DG_PER_SHARD).astype(np.int32)})
-        g2["_n_edges"] = cnt[cmp_of_group].astype(np.int32) if len(gr) else np.zeros(0, np.int32)
-        self.want("direction/groups.parquet", "groups.js")
-        self.got("direction/groups.parquet", "groups.js", g2)
-        # direction/gene_tests.parquet rows of sources that are no measured gene (col outside the genes; the
-        # gene buckets hold the others): a recorded mutation of a gene the screen does not measure
-        gt = self.load("direction/gene_tests.parquet", cache=True)
-        gcol = pd.to_numeric(gt["col"], errors="coerce").fillna(-1).to_numpy(np.int64) if len(gt) else \
-            np.zeros(0, np.int64)
-        out_g = (gcol < 0) | (gcol >= self.gK)
-        tx = gt.iloc[np.flatnonzero(out_g)]
-        self.want("direction/gene_tests.parquet", "groups.dtestx", int(out_g.sum()))
-        self.got("direction/gene_tests.parquet", "groups.dtestx", tx)
-        self.want("direction/gene_tests.parquet", "g.dtest + groups.dtestx")
-        self.got("direction/gene_tests.parquet", "g.dtest + groups.dtestx", tx)
-        self.web.shard("groups", "groups", tables={"groups": g2, "cmp": cmp_df, "dtestx": tx},
-                       meta={"what": "every direction group (every column), with _cmp (its comparison number), _dg "
-                                     "(its d/dg/ file) and _n_edges (its arrows); cmp lists the comparisons that "
-                                     "only arrows name (drug targets, gene levels); dtestx: the rows of "
-                                     "direction/gene_tests.parquet of sources that are no measured gene (the gene "
-                                     "buckets' dtest tables hold the rest)", "per_shard": DG_PER_SHARD})
 
-    def a_val(self):
-        tabs = {}
-        for name, rel in (("control_sets", "validation/control_sets.csv"), ("drug_moa", "validation/drug_moa.csv"),
-                          ("module_enrichment", "validation/module_enrichment.csv"),
-                          ("module_labels", "validation/module_labels.csv"),
-                          ("novel_edges", "validation/novel_edges.csv"),
-                          ("novel_members", "validation/novel_members.csv"),
-                          ("opposite_pairs", "validation/opposite_pairs.csv"),
-                          ("line_controls", "validation/line_controls.csv"),
-                          ("well_position_check", "atlas/well_position_check.csv")):
-            df = self.load(rel, cache=rel not in ("atlas/well_position_check.csv",))
-            self.want(rel, "val.js")
-            self.got(rel, "val.js", df)
-            tabs[name] = df
-        S = self.S
-        self.web.shard("val", "val", tables=tabs,
-                       meta={"metrics": S.json("validation/metrics.json"), "report": S.text("validation/report.md"),
-                             "direction_controls": S.json("direction/controls.json")})
+def mem_row_bytes(spec):
+    """Bytes of one row of a table FileSpec in pandas: its stored columns (legacy ones left out) by dtype."""
+    n = 0
+    for c in spec.columns:
+        if ED.is_legacy(c) or c.name == "*":
+            continue
+        n += ROW_DTYPE_BYTES.get(c.dtype, MEM_STRING_BYTES)
+    return max(n, 8)
 
-    def a_docs(self):
-        S = self.S
-        docs = {rel: S.text(rel) for rel in DOC_FILES if S.has(rel)}
-        dd = os.path.join(CODE_ROOT, "docs")
-        if os.path.isdir(dd):
-            for f in sorted(os.listdir(dd)):
-                if f.endswith(".md"):
-                    docs["docs/" + f] = S.text(f, root=dd)
-        self.web.shard("docs", "docs", meta={"docs": docs})
 
-    def a_files(self):
-        """files.js: the "What is where" table (INVENTORY) with the files and bytes of each pattern in this OUT."""
-        n, b, unmapped = {}, {}, []
-        skip = {"explorer", "explorer.tmp", "explorer.old"}
-        for root, dirs, files in os.walk(self.out):
-            rel_root = os.path.relpath(root, self.out).replace(os.sep, "/")
-            if rel_root == ".":
-                dirs[:] = sorted(d for d in dirs if d not in skip)
-            else:
-                dirs.sort()
-            for f in sorted(files):
-                rel = f if rel_root == "." else f"{rel_root}/{f}"
-                if rel in ("stages/explorer.json", "stages/explorer.json.tmp"):
-                    continue                                   # this stage's own record (written after the files)
-                p = inventory_pattern(rel)
-                try:
-                    sz = os.path.getsize(os.path.join(root, f))
-                except OSError:
-                    sz = 0
-                if p is None:
-                    unmapped.append((rel, sz))
-                    continue
-                n[p] = n.get(p, 0) + 1
-                b[p] = b.get(p, 0) + sz
-        tab = pd.DataFrame({"pattern": [p for p, *_ in INVENTORY], "where": [w for _, w, _, _ in INVENTORY],
-                            "view": [v for _, _, v, _ in INVENTORY], "what": [x for *_, x in INVENTORY],
-                            "files": np.array([n.get(p, 0) for p, *_ in INVENTORY], dtype=np.int64),
-                            "bytes": np.array([b.get(p, 0) for p, *_ in INVENTORY], dtype=np.float64)})
-        um = pd.DataFrame({"path": pd.Series([u for u, _ in unmapped], dtype=object),
-                           "bytes": np.array([s for _, s in unmapped], np.float64)})
-        self.unmapped = [u for u, _ in unmapped]
-        if unmapped:
-            self.warnings.append(f"{len(unmapped)} file(s) of OUT are not described in explorer.INVENTORY: "
-                                 + ", ".join(self.unmapped[:20]) + (" ..." if len(unmapped) > 20 else ""))
-        self.web.shard("files", "files", tables={"files": tab, "unmapped": um},
-                       meta={"what": "every file pattern of the output folder, where it is in the explorer (or why "
-                                     "not), the view that shows it, and its files and bytes in this run"})
+def _key_col_values(df, col):
+    v = df[col]
+    if v.dtype == object:
+        v = pd.to_numeric(v)
+    return v.to_numpy(dtype=np.int64, na_value=-1) if hasattr(v, "to_numpy") else np.asarray(v, dtype=np.int64)
 
-    # ---------------------------------------------------------------- step B: the per-line pass (data x/, nl)
-    def step_b(self):
-        S = self.S
-        if S.npy("tensor/DDL_lfc.npy") is None or S.npy("tensor/DDL_z.npy") is None:
-            raise SystemExit("explorer: tensor/DDL_lfc.npy or DDL_z.npy is missing; run the 'tensor' stage first")
-        # the per-line tensor is read block by block with plain file reads, not mapped: a mapped file's pages stay
-        # in the process while it runs and would count in its peak memory (2 x 1.9 GB on the real data)
-        DL, DZ = NpyRows(S.path("tensor/DDL_lfc.npy")), NpyRows(S.path("tensor/DDL_z.npy"))
+
+def unrouted_reason(spec):
+    """(form, reason) of a source file that no part shows because it holds no data unit to show (R19, A5): 'text'
+    for the text kinds (README, signatures, notes, pages); 'legacy' when every unit other than run facts and text is
+    a legacy unit (contract 7.2: kept under its old name for the readers its definition names, until they land;
+    integration removes it); 'run_fact' when every unit is a run fact or text."""
+    units = [c for c in spec.columns if c.role not in ("run_fact", "text")]
+    if spec.kind in ED.TEXT_KINDS:
+        return "text", f"text file ({spec.kind}): no data unit"
+    legacy_file = str(spec.definition).lstrip().startswith("legacy:")
+    if legacy_file or (units and all(ED.is_legacy(c) for c in units)):
+        d = str(spec.definition if legacy_file else units[0].definition).lstrip()[len("legacy:"):]
+        readers = re.split(r"[.;]", d, maxsplit=1)[0].strip()
+        return "legacy", (f"legacy units only (contract 7.2): written under their e1e107c names for the legacy "
+                          f"readers {readers or '(not named)'} until those land; integration removes them")
+    if not units:
+        roles = sorted({c.role for c in spec.columns})
+        return "run_fact", f"run facts only (roles {', '.join(roles)}): no data unit"
+    return "unrouted", "no route (a schema without routes for this file)"
+
+
+REST = -1                   # the file key of a kind's rest file (links.data_path(kind, -1 x block))
+REST_KINDS = ("g", "xg", "x", "p", "l", "m", "dr", "cs", "xu")
+REST_TEXT = ("the rows of the kind's tables whose key no key table lists, or that have no key (A4); written in "
+             "every run, empty when every row has a file")
+
+
+# ----------------------------------------------------------------------------- the builder
+class Builder:
+    """The explorer of one run, built in OUT/explorer.tmp/."""
+
+    def __init__(self, out, opts):
+        self.out = out
+        self.opts = opts
+        self.memory_gb = float(getattr(opts, "memory_gb", None) or common.memory_gb_default())
+        self.line_dd = bool(getattr(opts, "line_dd", False))
+        self.site = links.site_url(getattr(opts, "site_url", None))
+        self.data_url = getattr(opts, "data_url", None)
+        self.pages_max_mb = float(getattr(opts, "pages_max_mb", None) or PAGES_MAX_MB)
+        self.tmp = _p(out, ROOT) + ".tmp"
+        self.run = run_id(out)
+        self.dims = common.dims_of(out)
+        self.G, self.D, self.L = int(self.dims.G), int(self.dims.D), int(self.dims.L)
+        self.written = {}            # (family, rel) -> bytes
+        self.counts = {}             # source rel -> [rows or slices written, rows expected]
+        self.have = {}               # kind -> file keys of the key tables (kinds with a rest file)
+        self.key_span = {}           # kind -> (lowest, highest) entity key of its files
+        self.absent = []
+        self.nan_counts = {}
+        self.clipped = {}
+        self.warnings = []
+        self.pool = cf.ThreadPoolExecutor(max_workers=3)
+        self.pending = []
+        self.pending_bytes = 0       # raw bytes of the shards queued in the writer pool
+        self.self_checked = {"files": 0, "of": 0, "problems": []}
+        self.moves = []
+        self.copied = {}             # OUT path of a copied run text -> its web path
+        self._filter_cache = {}
+        self.filter_blocks = {}      # kind -> (files per block, blocks) of passes with tables read with a row filter
+
+    # -- keys and maps
+    def step_a(self):
+        out = self.out
+        kg = keys.read(out, "gene")
+        self.genes = kg
+        self.dds = keys.read(out, "dd")
+        self.drugs = keys.read(out, "drug")
+        self.lines = keys.read(out, "line")
+        self.plates = keys.read(out, "plate")
+        self.wells = keys.read(out, "well")
         try:
-            self._step_b(S, DL, DZ)
-        finally:
-            DL.close()
-            DZ.close()
+            self.vps = keys.read(out, "vp")
+        except keys.KeysMissing:
+            self.vps = pd.DataFrame({"vp": [], "plate": []})
+        try:
+            self.profiles = keys.read(out, "profile", ["profile", "w"])
+        except keys.KeysMissing:
+            self.profiles = pd.DataFrame({"profile": [], "w": []})
+        self.DR, self.P = len(self.drugs), len(self.plates)
+        self.plate_of_w = self.wells.sort_values("w")["plate"].to_numpy(np.int64)
+        self.plate_of_vp = self.vps.sort_values("vp")["plate"].to_numpy(np.int64) if len(self.vps) else \
+            np.zeros(0, np.int64)
+        self.w_of_profile = self.profiles.sort_values("profile")["w"].to_numpy(np.int64) if len(self.profiles) else \
+            np.zeros(0, np.int64)
+        self.drug_of_dd = self.dds.sort_values("dd")["drug_rank"].to_numpy(np.int64)
+        mp = _p(out, "graph/modules.parquet")
+        self.modules = np.sort(pd.read_parquet(mp, columns=["module"])["module"].to_numpy(np.int64)) \
+            if os.path.exists(mp) else np.zeros(0, np.int64)
+        lp = _p(out, "comparisons/line_sets.parquet")
+        self.n_cset = int(pd.read_parquet(lp, columns=["cset"])["cset"].max() + 1) if os.path.exists(lp) else 0
+        up = _p(out, "xref/genotype/units.parquet")
+        self.n_units = int(len(pd.read_parquet(up, columns=["geno_unit"]))) if os.path.exists(up) else 0
+        # routes and the run's source files
+        sch = schema.load()
+        self.routes = ED.route_list()
+        if not self.routes:
+            raise SystemExit(f"explorer: the routes of the explorer files could not be built ({ED.build_error()})")
+        files = source_files(out)
+        self.files = files
+        by_src = {}
+        for r in self.routes:
+            by_src.setdefault(r.src, []).append(r)
+        self.sources = []
+        self.listed = []
+        self.text_files = []
+        for rel, s in files:
+            rts = by_src.get(s.path, [])
+            if not rts:
+                self.text_files.append((rel, s))
+                continue
+            for r in rts:
+                if r.form == "listed":
+                    self.listed.append((rel, s, r))
+                else:
+                    self.sources.append(Source(r, s, rel))
+        present = {rel for rel, _s in files}
+        for s in sch.specs:
+            if s.stage in ED.SOURCE_STAGES and s.required and not s.when and "*" not in s.path \
+                    and "{" not in s.path and common.is_converted(s.stage) and _stamped(out, s.stage) \
+                    and s.path not in present and s.kind not in TEXT_FORMS:
+                self.absent.append(s.path)
+        self.by_kind = {}
+        for src in self.sources:
+            self.by_kind.setdefault(src.route.kind, []).append(src)
+        if os.path.lexists(self.tmp):
+            _rmtree(self.tmp)
+        os.makedirs(os.path.join(self.tmp, "web", "d"))
 
-    def _step_b(self, S, DL, DZ):
-        gK, C, D = self.gK, self.C, self.D
-        self.LVD = lfc_vs_dmso(S)                                          # D x gK float32 (drug_effects' rule)
-        meas = np.asarray(S.npy("tensor/line_measured.npy", mmap=False), dtype=bool)
-        W1, W2, WZ = (S.npy(f"atlas/effects/{n}.npy") for n in ("W1", "W2", "Z"))
-        CNT, PU = S.npy("tensor/well_counts.npy"), S.npy("atlas/effects/posunc.npy")
-        PE = S.npy("atlas/effects/DD_poseff.npy")
-        PB = S.npy("tensor/plate_base.npy")
-        small = {k: S.npy(r, mmap=False) for k, r in (("poff", "atlas/effects/plate_offset.npy"),
-                                                       ("slot", "atlas/effects/slot_median.npy"),
-                                                       ("psg", "atlas/effects/plate_scale_gene.npy"))}
-        small = {k: np.ascontiguousarray(np.asarray(v).T) for k, v in small.items() if v is not None}
-        self.NL = np.full((C, D, 5), U8_NA, dtype=np.uint8)
-        de = self.load("tables/drug_effects.parquet", cache=True)
-        dk = Keyed(de, "col")
-        dcol, ddd = (pd.to_numeric(de[c]).to_numpy(np.int64) for c in ("col", "dd")) if len(de) else (None, None)
-        lu_bad = 0
-        lu_n = 0
+    # -- file keys of each kind
+    def file_keys(self, kind):
+        """[(file key, entity keys)] of a kind: the files and the keys each holds."""
+        G = self.G
+        if kind in ("g", "xg"):
+            nb = (G + BUCKET - 1) // BUCKET
+            return [(b, list(range(b * BUCKET, min(G, b * BUCKET + BUCKET)))) for b in range(nb)]
+        if kind == "x":
+            return [(c, [c]) for c in range(G)]
+        if kind in ("p", "y"):
+            return [(d, [d]) for d in range(self.D)]
+        if kind == "l":
+            return [(i, [i]) for i in range(self.L)]
+        if kind == "xl":
+            return [(0, list(range(self.L)))]
+        if kind == "m":
+            return [(int(m), [int(m)]) for m in self.modules]
+        if kind == "xm":
+            return [(0, [int(m) for m in self.modules])]
+        if kind in ("dr", "xd"):
+            return [(i, [i]) for i in range(self.DR)]
+        if kind == "pl":
+            return [(i, [i]) for i in range(self.P)]
+        if kind == "cs":
+            nb = (self.n_cset + ED.CS_BLOCK - 1) // ED.CS_BLOCK
+            return [(k, list(range(k * ED.CS_BLOCK, min(self.n_cset, k * ED.CS_BLOCK + ED.CS_BLOCK))))
+                    for k in range(nb)]
+        if kind == "xu":
+            nb = (self.n_units + ED.XU_BLOCK - 1) // ED.XU_BLOCK
+            return [(k, list(range(k * ED.XU_BLOCK, min(self.n_units, k * ED.XU_BLOCK + ED.XU_BLOCK))))
+                    for k in range(nb)]
+        raise ValueError(f"explorer: no file keys for kind {kind}")
 
-        def cols_T(M, g0, g1):
-            return None if M is None else np.ascontiguousarray(np.asarray(M[:, g0:g1]).T)
+    def file_of(self, kind, entity, values):
+        """The file key of each entity key (values: numpy int64 array)."""
+        v = np.asarray(values, dtype=np.int64)
+        if entity == "gene":
+            return v // BUCKET if kind in ("g", "xg") else v
+        if entity == "dd":
+            return self.drug_of_dd[v] if kind == "xd" else v
+        if entity in ("drug", "plate", "cset", "geno_unit", "module", "line"):
+            if kind in ("xl", "xm"):
+                return np.zeros(len(v), np.int64)
+            if kind == "cs":
+                return v // ED.CS_BLOCK
+            if kind == "xu":
+                return v // ED.XU_BLOCK
+            return v
+        if entity == "well":
+            return self.plate_of_w[v]
+        if entity == "vp":
+            return self.plate_of_vp[v]
+        if entity == "profile":
+            return self.plate_of_w[self.w_of_profile[v]]
+        raise ValueError(f"explorer: entity {entity} has no file")
 
-        for g0 in range(0, gK, LINE_CHUNK):
-            g1 = min(gK, g0 + LINE_CHUNK)
-            rl, rz = DL.rows(g0, g1), DZ.rows(g0, g1)                        # genes x drug-doses x lines, exact
-            Z, X = rz.astype(np.float32), rl.astype(np.float32)
-            masks = TB.line_counts(Z, X, self.t_line, measured=meas[:, g0:g1], masks=True)
-            self.NL[g0:g1] = np.stack([m.sum(axis=2) for m in masks], axis=-1).astype(np.uint8)
-            pos = dk.pos("col", g0, g1)
-            if pos.size:                                                    # drug_effects lines_up / lines_down
-                gi, di = dcol[pos] - g0, ddd[pos]
-                Zm = np.where(meas[:, g0:g1].T[:, None, :], Z, np.nan)[gi, di]
-                lu = TB._line_lists(self.line_name, Zm, masks[1][gi, di], 1)
-                ld = TB._line_lists(self.line_name, Zm, masks[2][gi, di], -1)
-                lu_bad += int((lu != de["lines_up"].iloc[pos].fillna("").to_numpy(dtype=object)).sum())
-                lu_bad += int((ld != de["lines_down"].iloc[pos].fillna("").to_numpy(dtype=object)).sum())
-                lu_n += 2 * pos.size
-            del Z, X, masks
-            w = {k: cols_T(M, g0, g1) for k, M in (("w1", W1), ("w2", W2), ("wz", WZ), ("counts", CNT),
-                                                     ("wpu", PU), ("poseff", PE))}
-            pb = None if PB is None else np.ascontiguousarray(np.asarray(PB[:, :, g0:g1]).transpose(2, 0, 1))
-            for i, col in enumerate(range(g0, g1)):
-                arrays = {"lfc": rl[i], "z": rz[i]}
-                if self.LVD is not None:
-                    arrays["lvd"] = np.ascontiguousarray(self.LVD[:, col])
-                for k in ("poseff", "w1", "w2", "wz", "counts", "wpu"):
-                    if w[k] is not None:
-                        arrays[k] = w[k][i]
-                if pb is not None:
-                    arrays["pbase"] = pb[i]
-                for k, v in small.items():
-                    arrays[k] = v[col]
-                self.data.shard(x_id(col), "gene-lines", arrays=arrays,
-                                meta={"col": col, "symbol": self.sym[col], "label": self.label[col]})
-            if (g0 // LINE_CHUNK) % 16 == 0 or g1 == gK:
-                log(f"    per-line pass: genes {g0:,}-{g1:,} of {gK:,} (peak memory {_peak_rss_mb()} MB)")
-        for col in range(gK, C):                                            # the summed modules
-            arrays = {}
-            for k, M in (("poseff", PE), ("w1", W1), ("w2", W2), ("wz", WZ), ("wpu", PU)):
-                if M is not None:
-                    arrays[k] = np.asarray(M[:, col])
-            for k, v in small.items():
-                arrays[k] = v[col]
-            self.data.shard(x_id(col), "gene-lines", arrays=arrays,
-                            meta={"col": col, "symbol": self.sym[col], "label": self.label[col], "module": True,
-                                  "absent": "per-line values, raw counts and plate baselines: the tensor holds genes "
-                                            "only (a summed module has no per-line layer)"})
-        self.checks["lines_up_down"] = {"compared": lu_n, "different": lu_bad,
-                                        "rule": "drug_effects lines_up / lines_down (12 names at most) equal the "
-                                                "names computed from the per-line values (tables._line_lists)"}
-        if lu_bad:
-            raise SystemExit(f"explorer: {lu_bad:,} of {lu_n:,} drug_effects lines_up / lines_down differ from the "
-                             "per-line values (tensor and tables do not match: rerun 'tables')")
+    def axis_keys(self, entity, n):
+        """The entity key of each position of an array axis of length n (module axes: the modules in key order)."""
+        if entity == "module" and len(self.modules) == n:
+            return self.modules
+        return np.arange(n, dtype=np.int64)
 
-    # ---------------------------------------------------------------- step C: pooled values, flags, data p/
+    # -- writing
+    @staticmethod
+    def path_of(kind, fk):
+        """The path of the file with file key fk (a gene bucket, a block of sets or units: its first key)."""
+        first = {"g": BUCKET, "xg": BUCKET, "cs": ED.CS_BLOCK, "xu": ED.XU_BLOCK}.get(kind, 1)
+        return links.data_path(kind, int(fk) * first)
+
+    def put(self, family, rel, kind, arrays=None, tables=None, meta=None):
+        """Queue one shard for writing: family 'web', 'data' or 'data_dd' (the staging folder of the volumes)."""
+        arrays, tables = dict(arrays or {}), dict(tables or {})
+        base = os.path.join(self.tmp, "web" if family == "web" else f"_{family}")
+
+        raw = raw_bytes(arrays, tables)
+        if raw > SYNC_BYTES:
+            # a large shard (a cs file of the random sets, a whole table): written here, one at a time, after the
+            # pool is empty (never two large shards in memory at once; 6.7 memory)
+            self.drain()
+            for r, n in write_shard(base, rel, self.run, kind, arrays, tables, meta):
+                self.written[(family, r)] = n
+            return
+
+        def job():
+            return write_shard(base, rel, self.run, kind, arrays, tables, meta)
+        self.pending.append((family, self.pool.submit(job), raw))
+        self.pending_bytes += raw
+        if len(self.pending) > 12 or self.pending_bytes > PENDING_BYTES:
+            self.drain(6)
+
+    def drain(self, keep=0):
+        while len(self.pending) > keep or (self.pending and self.pending_bytes > PENDING_BYTES):
+            fam, fut, raw = self.pending.pop(0)
+            for r, n in fut.result():
+                self.written[(fam, r)] = n
+            self.pending_bytes -= raw
+
+    def put_text(self, family, rel, text):
+        base = os.path.join(self.tmp, "web" if family == "web" else f"_{family}")
+        p = os.path.join(base, *rel.split("/"))
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p + ".tmp", "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(text)
+        common.replace_file(p + ".tmp", p)
+        self.written[(family, rel)] = os.path.getsize(p)
+
+    # -- reading sources
+    def table(self, src, key_range=None):
+        """Rows of a table source (every stored column but legacy ones): partitioned tables by key range, others
+        whole (cached per kind pass)."""
+        cols = [c.name for c in src.spec.columns if not ED.is_legacy(c)]
+        p = _p(self.out, src.rel)
+        if src.spec.kind in ("csv", "tsv"):
+            df = pd.read_csv(p, sep="\t" if src.spec.kind == "tsv" else ",", keep_default_na=True)
+        elif src.route.side == "xref" and src.rel.split("/")[0] in ("reference", "xref"):
+            if xref_registry.covering_use("tahoemap.explorer", src.rel) is None:
+                raise SystemExit(f"explorer: no XrefUse covers {src.rel}")
+            if key_range is not None and common.read_json(common.parts_path(p)) is not None:
+                df = common.read_rows(self.out, src.rel, key_range=key_range)
+            else:
+                df = xref_registry.read(self.out, src.rel, consumer="tahoemap.explorer")
+        elif key_range is not None and common.read_json(common.parts_path(p)) is not None:
+            df = common.read_rows(self.out, src.rel, key_range=key_range)
+        else:
+            df = pd.read_parquet(p)
+        keep = [c for c in df.columns if c in cols or "*" in cols]
+        missing = [c for c in cols if c != "*" and c not in df.columns and not
+                   next(x for x in src.spec.columns if x.name == c).nullable]
+        if missing:
+            raise SystemExit(f"explorer: {src.rel} has no column {missing[0]}: {src.spec.stage} version "
+                             f"{(common.read_stamp(self.out, src.spec.stage) or {}).get('version')}; rerun "
+                             f"{src.spec.stage}")
+        return df[keep].reset_index(drop=True)
+
+    def array(self, maps, src):
+        return maps[src.rel]
+
+    @staticmethod
+    def count_key(src):
+        """The key of a source's row count: its path; a projection or a y part counted on its own."""
+        if src.route.projection or src.route.kind == "y":
+            return f"{src.rel}#{src.route.kind}:{src.part}"
+        return src.rel
+
+    def note_count(self, src, n):
+        c = self.counts.setdefault(self.count_key(src), [0, None])
+        c[0] += int(n)
+
+    # -- a pass over the files of kinds keyed by one entity
+    def keyed_pass(self, kinds, block_units=None):
+        """Writes every file of the kinds: per block of file keys, each source's rows (tables) or slices (arrays)
+        for the block are read once and split per file."""
+        srcs = [s for k in kinds for s in self.by_kind.get(k, [])]
+        if not srcs:
+            for k in kinds:
+                for fk, ks in self.file_keys(k):
+                    self.write_keyed(k, fk, ks, {})
+            return
+        kind0 = kinds[0]
+        fkeys = self.file_keys(kind0)
+        if not fkeys:
+            return
+        nb = len(fkeys)
+        per = block_units or nb
+        if any(self._filtered(src) for src in srcs if src.spec.kind == "parquet"):
+            # tables read with a row filter are scanned once per block: blocks of at least nb / MAX_FILTER_SCANS
+            # files, as large as FILTER_BLOCK_GB of the kind's rows and slices allows (6.7 memory and time)
+            unit = max(1, self.unit_bytes(kinds, srcs) * max(1, len(fkeys[0][1])))
+            per = max(per, min(-(-nb // MAX_FILTER_SCANS), max(1, int(FILTER_BLOCK_GB * 1e9 // unit))))
+            self.filter_blocks[kind0] = (per, -(-nb // per))
+        whole_tables = {}
+        for src in srcs:
+            if src.spec.kind != "npy" and not self._partitioned(src) and not self._filtered(src):
+                df = self.table(src)
+                whole_tables[src.rel] = df
+        if kind0 in REST_KINDS and any(s.spec.kind != "npy" and s.route.key for s in srcs):
+            # every row of a source is in the explorer (A4): rows whose key no key table lists, or that have no
+            # key, go to the kind's rest file, written in every run whatever the rows (inert to flag values)
+            self.have[kind0] = np.array(sorted(int(f) for f, _ks in fkeys), dtype=np.int64)
+            ents = [x for _f, ks in fkeys for x in ks]
+            self.key_span[kind0] = (min(ents), max(ents)) if ents else (0, -1)
+            per_blocks = [fkeys[b0:b0 + per] for b0 in range(0, nb, per)] + [[(REST, [])]]
+        else:
+            per_blocks = [fkeys[b0:b0 + per] for b0 in range(0, nb, per)]
+        for blk in per_blocks:
+            ent_lo = min(min(ks) for _f, ks in blk if ks) if any(ks for _f, ks in blk) else 0
+            ent_hi = max(max(ks) for _f, ks in blk if ks) if any(ks for _f, ks in blk) else -1
+            parts = {(k, fk): {} for k in kinds for fk, _ks in blk}
+            for src in srcs:
+                k = src.route.kind
+                if src.spec.kind == "npy":
+                    self._slices(src, NpyFile(self.out, src.rel), k, blk, parts, ent_lo, ent_hi)
+                else:
+                    df = whole_tables.get(src.rel)
+                    if df is None:
+                        df = self._block_rows(src, blk, k)
+                    self._rows(src, df, k, blk, parts)
+                    del df
+            for k in kinds:
+                for fk, ks in blk:
+                    self.write_keyed(k, fk, ks, parts[(k, fk)])
+            del parts
+            self.drain(6)
+            _trim()
+        self.drain()
+        _trim()
+
+    FILTER_MIN_BYTES = 4 * 2 ** 20       # a table not partitioned on its route key and larger in memory than this is
+    #                                       read per block of keys with a row filter (never whole)
+
+    def _rest_rows(self, src, kind):
+        """The rows of a table read with a row filter whose key no file of the kind's key tables holds: row groups
+        whose key statistics lie inside the kind's (contiguous) key span and hold no missing key are skipped; the
+        others are read in record batches of SCAN_BATCH rows (memory: one batch)."""
+        import pyarrow.parquet as pq
+        cols = self._read_cols(src)
+        lo, hi = self.key_span[kind]
+        got = []
+        with pq.ParquetFile(_p(self.out, src.rel)) as pf:       # closed before any rename (Windows)
+            md = pf.metadata
+            ki = pf.schema_arrow.get_field_index(src.route.key)
+            for g in range(md.num_row_groups):
+                st = md.row_group(g).column(ki).statistics if ki >= 0 else None
+                if kind != "m" and st is not None and st.has_min_max and st.has_null_count and st.null_count == 0 \
+                        and lo <= st.min and st.max <= hi:
+                    continue
+                for b in pf.iter_batches(batch_size=SCAN_BATCH, row_groups=[g], columns=cols):
+                    df = b.to_pandas()
+                    fk = self.file_of(kind, src.route.entity, _key_col_values(df, src.route.key))
+                    keep = ~np.isin(fk, self.have[kind])
+                    if keep.any():
+                        got.append(df[keep])
+            empty = pf.schema_arrow.empty_table().select(cols).to_pandas() if not got else None
+        return pd.concat(got, ignore_index=True) if got else empty
+
+    def _filtered(self, src):
+        """True for a parquet table not partitioned on its route key (a projection, or rows keyed by another column
+        than the partition, e.g. xref/crossref/drug_target_comparisons: test x col rows partitioned by test) whose rows
+        take more than FILTER_MIN_BYTES in memory (rows x mem_row_bytes of its FileSpec): read per block of keys with
+        a pyarrow row filter, so a pass holds the block's rows only (the memory of 6.7)."""
+        if src.spec.kind != "parquet" or self._partitioned(src):
+            return False
+        key = (src.rel, src.route.key)
+        if key not in self._filter_cache:
+            import pyarrow.parquet as pq
+            with pq.ParquetFile(_p(self.out, src.rel)) as pf:
+                n = pf.metadata.num_rows
+            self._filter_cache[key] = n * mem_row_bytes(src.spec) > self.FILTER_MIN_BYTES
+        return self._filter_cache[key]
+
+    def _partitioned(self, src):
+        return src.spec.kind == "parquet" and common.read_json(common.parts_path(_p(self.out, src.rel))) is not None \
+            and src.spec.partition == src.route.key
+
+    def _block_rows(self, src, blk, kind):
+        ks = [x for _f, kk in blk for x in kk]
+        if blk == [(REST, [])] and kind in self.have:
+            lo, hi = self.key_span[kind]
+            if self._filtered(src):
+                return self._rest_rows(src, kind)
+            if src.route.entity == "gene" or kind in ("p", "cs", "xu"):     # partitioned: by row-group key spans
+                below = self.table(src, key_range=(-2 ** 62, lo - 1))
+                above = self.table(src, key_range=(hi + 1, 2 ** 62))
+                return pd.concat([below, above], ignore_index=True)
+            return self.table(src)
+        if not ks:
+            return self.table(src).iloc[0:0]
+        if self._filtered(src):
+            if src.route.side == "xref" and src.rel.split("/")[0] in ("reference", "xref") and \
+                    xref_registry.covering_use("tahoemap.explorer", src.rel) is None:
+                raise SystemExit(f"explorer: no XrefUse covers {src.rel}")
+            cols = self._read_cols(src)
+            got = list(scan_rows(_p(self.out, src.rel), cols, src.route.key, int(min(ks)), int(max(ks))))
+            return pd.concat(got, ignore_index=True) if got else self._empty(src)
+        if kind == "cs" and len(blk) == 1 and self._partitioned(src):
+            # one cs file: its rows streamed part by part when the file is written (StreamTable)
+            return StreamTable(_p(self.out, src.rel), self._read_cols(src), src.route.key, int(min(ks)),
+                               int(max(ks)), mem_row_bytes(src.spec))
+        if src.route.entity == "gene" or kind in ("p", "cs", "xu"):
+            return self.table(src, key_range=(int(min(ks)), int(max(ks))))
+        return self.table(src)
+
+    def unit_bytes(self, kinds, srcs):
+        """Bytes one entity key of the kinds brings into a block: its slice of every array (axis length of the
+        route), its rows of every table read per block (rows x mem_row_bytes / keys of the entity)."""
+        import pyarrow.parquet as pq
+        n_keys = {"gene": self.G, "dd": self.D, "line": self.L}
+        tot = 0
+        for src in srcs:
+            if src.spec.kind == "npy":
+                a = NpyFile(self.out, src.rel)
+                tot += a.nbytes // max(1, a.shape[src.route.axis])
+            elif src.spec.kind == "parquet" and (self._partitioned(src) or self._filtered(src)):
+                with pq.ParquetFile(_p(self.out, src.rel)) as pf:
+                    rows = pf.metadata.num_rows
+                tot += rows * mem_row_bytes(src.spec) // max(1, n_keys.get(src.route.entity, self.G))
+        return int(tot)
+
+    def _read_cols(self, src):
+        """The stored columns of a table source in file order (legacy units left out)."""
+        import pyarrow.parquet as pq
+        want = {c.name for c in src.spec.columns if not ED.is_legacy(c)}
+        with pq.ParquetFile(_p(self.out, src.rel)) as pf:
+            names = pf.schema_arrow.names
+        return [c for c in names if c in want or "*" in want]
+
+    def _empty(self, src):
+        import pyarrow.parquet as pq
+        with pq.ParquetFile(_p(self.out, src.rel)) as pf:
+            return pf.schema_arrow.empty_table().select(self._read_cols(src)).to_pandas()
+
+    def _rows(self, src, df, kind, blk, parts):
+        """The rows of a table for the files of a block, in source order."""
+        if isinstance(df, StreamTable):         # one file: every row of the key range, read when written
+            parts[(kind, blk[0][0])][src.part] = df
+            self.note_count(src, len(df))
+            return
+        key = src.route.key
+        fk = self.file_of(kind, src.route.entity, _key_col_values(df, key)) if len(df) else np.zeros(0, np.int64)
+        if kind in self.have:
+            fk = np.where(np.isin(fk, self.have[kind]), fk, REST)
+        if len(blk) == 1 and len(fk) and bool((fk == blk[0][0]).all()):
+            # one file holds every row read (a block of one file): the rows as read, no copy
+            parts[(kind, blk[0][0])][src.part] = df.reset_index(drop=True)
+            self.note_count(src, len(df))
+            return
+        order = np.argsort(fk, kind="stable")
+        fs = fk[order]
+        for f, _ks in blk:
+            lo, hi = np.searchsorted(fs, f, "left"), np.searchsorted(fs, f, "right")
+            sub = df.iloc[np.sort(order[lo:hi])].reset_index(drop=True)
+            parts[(kind, f)][src.part] = sub
+            self.note_count(src, len(sub))
+
+    def _slices(self, src, a, kind, blk, parts, ent_lo, ent_hi):
+        """The slices of an array for the files of a block: along the route's axis at the files' keys; block kinds
+        keep the axis (BLOCK_AXIS), the others drop it."""
+        ax = src.route.axis
+        n = a.shape[ax]
+        akeys = self.axis_keys(src.route.entity, n)
+        fk = self.file_of(kind, src.route.entity, akeys)
+        want = {f for f, _ks in blk}
+        pos = np.nonzero(np.isin(fk, list(want)))[0]
+        if len(pos):
+            lo, hi = int(pos.min()), int(pos.max()) + 1
+            idx = [slice(None)] * a.ndim
+            idx[ax] = slice(lo, hi)
+            sub = a[tuple(idx)]             # NpyFile: the slice's bytes read into a new array
+            if not isinstance(a, NpyFile):
+                sub = np.array(sub, copy=True)
+        else:
+            lo, sub = 0, None
+        dt = np.dtype(src.route.dtype) if src.route.dtype else None
+        for f, _ks in blk:
+            if f == REST:
+                continue                    # arrays: positions of their key axes only
+            sel = np.nonzero(fk == f)[0]
+            if sub is None or not len(sel):
+                shp = list(a.shape)
+                shp[ax] = 0
+                v = np.zeros(shp, dtype=a.dtype)
+            else:
+                v = np.take(sub, sel - lo, axis=ax)
+            if kind not in ED.BLOCK_KINDS:
+                if v.shape[ax] != 1:
+                    continue
+                v = np.take(v, 0, axis=ax)
+            if dt is not None and v.dtype != dt:
+                with np.errstate(over="ignore", invalid="ignore"):
+                    w = v.astype(dt)
+                fin = np.isfinite(v)
+                nclip = int(np.count_nonzero(fin & ~np.isfinite(w)))
+                if nclip:
+                    self.clipped.setdefault((kind, f), {})[src.part] = nclip
+                v = w
+            parts[(kind, f)][src.part] = np.ascontiguousarray(v)
+            self.note_count(src, len(sel))
+
+    def write_keyed(self, kind, fk, ks, parts):
+        arrays = {k: v for k, v in parts.items() if isinstance(v, np.ndarray)}
+        tables = {k: v for k, v in parts.items() if not isinstance(v, np.ndarray)}
+        meta = {"entity": self.entity_of(kind), "keys": ks,
+                "parts": {s.part: s.rel for s in self.by_kind.get(kind, [])}}
+        if fk == REST:
+            meta["rest"] = REST_TEXT
+            meta["parts"] = {s.part: s.rel for s in self.by_kind.get(kind, []) if s.spec.kind != "npy"}
+        if kind == "pl":
+            meta["wells"] = [int(w) for w in np.nonzero(self.plate_of_w == fk)[0]]
+            meta["vps"] = [int(v) for v in np.nonzero(self.plate_of_vp == fk)[0]]
+            prof = np.nonzero(self.plate_of_w[self.w_of_profile] == fk)[0] if len(self.w_of_profile) else []
+            meta["profiles"] = [int(p) for p in prof]
+        if kind == "xd":
+            meta["dds"] = [int(d) for d in np.nonzero(self.drug_of_dd == fk)[0]]
+        if kind == "x":
+            meta["ddl_value_clipped_float16"] = self.clipped.pop((kind, fk), {})
+        fam = "data_dd" if kind == "y" else "data"
+        self.put(fam, self.path_of(kind, fk), kind, arrays, tables, meta)
+
+    @staticmethod
+    def entity_of(kind):
+        return {"g": "gene", "xg": "gene", "x": "gene", "p": "dd", "y": "dd", "l": "line", "xl": "line",
+                "m": "module", "xm": "module", "dr": "drug", "xd": "drug", "pl": "plate", "cs": "cset",
+                "xu": "geno_unit"}.get(kind, "")
+
+    # -- steps
+    def step_b(self):
+        """Gene blocks: g/, x/, xr/g/ (arrays read per block of tokens; 6.7)."""
+        per_tok = 0
+        for s in self.by_kind.get("x", []):
+            shp = _npy_shape(_p(self.out, s.rel))
+            per_tok += int(np.prod(shp)) // max(1, self.G) * 4
+        cols = common.chunk_size(self.memory_gb, max(1, per_tok * 2), self.G, fixed_gb=0.6, share=0.3,
+                                 floor=LINE_CHUNK)
+        nb_cols = max(BUCKET, (cols // BUCKET) * BUCKET)
+        self.keyed_pass(["g"], max(1, nb_cols // BUCKET))
+        self.keyed_pass(["x"], nb_cols)
+        self.keyed_pass(["xg"], max(1, nb_cols // BUCKET))
+
     def step_c(self):
-        S = self.S
-        gK, C, D = self.gK, self.C, self.D
-        fx = S.fx
-
-        def full(name):
-            return np.array(np.load(os.path.join(fx, f"{name}.npy"), mmap_mode="r"), dtype=np.float32)
-
-        self.LFC, self.Zp, self.QU, self.QD = (full(n) for n in ("DD_lfc", "DD_z", "DD_qup", "DD_qdn"))
-        self.PEp = full("DD_poseff") if S.has("atlas/effects/DD_poseff.npy") else np.zeros((D, C), np.float32)
-        F = TB.gene_flag_inputs(self.out)
-        if F["gK"] != gK:
-            raise SystemExit(f"explorer: tables.gene_flag_inputs gives {F['gK']} genes, the effects {gK}")
-        dd_flags = F["dd_flags"]
-        pu, pe, ps, sh, cl = F["posunc"], F["poseff"], F["pscale"], F["cc_share"], F["cc_cleared"]
-        nb, rise = F.get("nb"), F.get("rise")             # per-gene readings of the drug-dose tokens (tables v5)
-        self.flag_s, self.flag_ix = [""], {"": 0}
-        FL = np.zeros((D, C), dtype=np.uint32)
-        for d0 in range(0, D, FLAG_CHUNK):
-            d1 = min(D, d0 + FLAG_CHUNK)
-            d = np.repeat(np.arange(d0, d1), gK)
-            g = np.tile(np.arange(gK), d1 - d0)
-            s, _ = TB.flag_strings(dd_flags, d, pu[d, g], pe[d, g], ps[d, g], TB.cc_pct(sh[d, g], cl[d, g]),
-                                   None if nb is None else nb[d, g], None if rise is None else rise[d, g])
-            FL[d0:d1, :gK] = self._codes(s).reshape(d1 - d0, gK)
-        # per-line cells (drug_line_top, line_effects best_*) read the translation-inhibitor token from their own
-        # per-line sign (tables version 6): for each drug-dose that carries the token, the codes with every gene
-        # rising and with every gene falling; d_flag_tables picks one per cell
-        self.FL_TL = {}
-        for dv in np.flatnonzero([CM.TL_DD in str(x).split("; ") for x in dd_flags]):
-            d = np.full(gK, int(dv), dtype=np.int64)
-            g = np.arange(gK)
-            args = (dd_flags, d, pu[d, g], pe[d, g], ps[d, g], TB.cc_pct(sh[d, g], cl[d, g]),
-                    None if nb is None else nb[d, g])
-            self.FL_TL[int(dv)] = tuple(self._codes(TB.flag_strings(*args, np.full(gK, up))[0])
-                                        for up in (True, False))
-        if C > gK:                       # the summed modules: the atlas's gene-level rule on the module's column
-            pum = np.asarray(np.load(os.path.join(fx, "DD_posunc.npy"), mmap_mode="r")[:, gK:], dtype=bool) \
-                if S.has("atlas/effects/DD_posunc.npy") else np.zeros((D, C - gK), dtype=bool)
-            psm = TB._dd_gene_scale(S.ix["wells"], fx, D, C)[:, gK:]
-            nbm, risem = module_readings(self.out, self.Zp[:, gK:], self.LFC[:, gK:])
-            d = np.repeat(np.arange(D), C - gK)
-            g = np.tile(np.arange(C - gK), D)
-            s, _ = TB.flag_strings(dd_flags, d, pum[d, g], self.PEp[:, gK:][d, g], psm[d, g], None,
-                                   None if nbm is None else nbm[d, g], None if risem is None else risem[d, g])
-            FL[:, gK:] = self._codes(s).reshape(D, C - gK)
-        n_codes = len(self.flag_s)
-        self.FL = FL.astype(np.uint16) if n_codes <= 65536 else FL
-        self.flag_clean = np.array([not CM.has_artifact(x) for x in self.flag_s], dtype=bool)
-        self.CCS = sh                                                      # D x gK float32 (NaN outside cc rows)
-        self.cc_dd = np.flatnonzero(F["cc_dd"]).astype(np.int32)
-        del F, pu, pe, ps, cl, FL
-        # dose patterns per (gene, drug): tables.dose_patterns over the drugs of drugdose.csv, in tables/drugs order
-        dd = S.ix["drugdose"]
-        dnames, _dod, _rows, grid = TB.drug_grid(_names(dd, "drug"), dd["conc"].to_numpy(dtype=np.float64))
-        Pu, Pd = TB.dose_patterns(np.ascontiguousarray(self.Zp[:, :gK]), grid)
-        pos = {n: i for i, n in enumerate(dnames)}
-        sel = np.array([pos.get(n, -1) for n in self.drug_names], dtype=np.int64)
-        self.PAT = np.full((gK, len(self.drug_names), 2), -1, dtype=np.int8)
-        ok = sel >= 0
-        self.PAT[:, ok, 0] = Pu[sel[ok]].T
-        self.PAT[:, ok, 1] = Pd[sel[ok]].T
-        del Pu, Pd
-        self.c_flags()
-        ms = S.npy("graph/module_scores.npy")
-        cc_set = set(self.cc_dd.tolist())
-        for dd_ in range(D):
-            di = int(self.drug_of_dd[dd_])
-            pat = np.full((C, 2), -1, dtype=np.int8)
-            if di >= 0:
-                pat[:gK] = self.PAT[:, di, :]
-            arrays = {"lfc": self.LFC[dd_], "z": self.Zp[dd_], "q_up": self.QU[dd_], "q_dn": self.QD[dd_],
-                      "poseff": self.PEp[dd_], "flag": self.FL[dd_], "nl": self.NL[:, dd_, :], "pat": pat}
-            if getattr(self, "LVD", None) is not None:
-                lvd = np.full(C, np.nan, dtype=np.float32)
-                lvd[:gK] = self.LVD[dd_]
-                arrays["lvd"] = lvd
-            if dd_ in cc_set:
-                cc = np.full(C, np.nan, dtype=np.float32)
-                cc[:gK] = self.CCS[dd_]
-                arrays["cc"] = cc
-            if ms is not None:
-                arrays["ms"] = np.asarray(ms[:, dd_, :])
-            self.data.shard(p_id(dd_), "drugdose", arrays=arrays,
-                            meta={"dd": dd_, "drug": self.dd_drug[dd_],
-                                  "dose": str(S.ix["drugdose"]["dose"].iloc[dd_])})
-        if self.pooled_r:
-            zq = np.clip(np.rint(self.Zp[:, :gK].T * 100.0), -32767, 32767)
-            zq = np.where(np.isfinite(self.Zp[:, :gK].T), zq, -32768).astype(np.int16)
-            self.web.shard("pooledr", "pooledr", arrays={"zq": zq},
-                           meta={"what": "ranking helper: pooled z x 100 rounded to int16 (genes x drug-doses; -32768 "
-                                         "= NaN), for ranking every gene by pooled-profile r; the exact values are in "
-                                         "the gene buckets", "na": -32768})
-
-    def _codes(self, s):
-        """Codes into the flag dictionary for an object array of flag strings (new strings get the next code)."""
-        codes, uniq = pd.factorize(pd.Series(s, dtype=object), use_na_sentinel=False)
-        m = np.empty(len(uniq), dtype=np.uint32)
-        for i, u in enumerate(uniq):
-            u = "" if u is None or (isinstance(u, float) and u != u) else str(u)
-            k = self.flag_ix.get(u)
-            if k is None:
-                k = self.flag_ix[u] = len(self.flag_s)
-                self.flag_s.append(u)
-            m[i] = k
-        return m[codes]
-
-    def c_flags(self):
-        """d/flags.js: the dictionary of every distinct gene-level flag string, its clean bit and its tokens by kind."""
-        art = set(CM.ARTIFACT_FLAGS)
-        a, c, cc, unknown = [], [], [], set()
-        for s in self.flag_s:
-            toks = [t for t in s.split("; ") if t]
-            a.append("; ".join(t for t in toks if t in art))
-            cc.append("; ".join(t for t in toks if CC_CLEARED_RE.match(t)))
-            c.append("; ".join(t for t in toks if t not in art and not CC_CLEARED_RE.match(t)))
-            unknown |= {t for t in toks if t not in FLAG_WORDS and not CC_CLEARED_RE.match(t)}
-        n = np.bincount(self.FL.ravel().astype(np.int64), minlength=len(self.flag_s)).astype(np.float64)
-        self.flag_words_missing = sorted(unknown)
-        if unknown:
-            self.warnings.append("flag tokens without plain words in explorer.FLAG_WORDS: "
-                                 + ", ".join(sorted(unknown)))
-        tab = pd.DataFrame({"s": pd.Series(self.flag_s, dtype=object), "clean": self.flag_clean,
-                            "art": pd.Series(a, dtype=object), "cav": pd.Series(c, dtype=object),
-                            "ccc": pd.Series(cc, dtype=object), "n": n})
-        self.web.shard("flags", "flags", tables={"flags": tab},
-                       meta={"what": "flag code -> the exact gene-level flags string (tables.flag_strings); clean = no "
-                                     "artifact flag; art = artifact tokens, cav = other (caveat) tokens, ccc = the "
-                                     "cleared cell-cycle token; n = (drug-dose, column) cells with this code",
-                             "words": FLAG_WORDS, "artifact_flags": list(CM.ARTIFACT_FLAGS),
-                             "no_words": self.flag_words_missing, "dtype": "u16" if len(self.flag_s) <= 65536
-                             else "u32"})
-
-    # ---------------------------------------------------------------- step D: drug_effects check, gene buckets
-    def d_verify(self):
-        """Every tables/drug_effects.parquet row is reproduced exactly by the explorer's arrays: lfc, fold, z, q, flags,
-        clean, cc_share, n_lines_*, pattern_*, symbol, drug, dose, conc; and its rows are exactly the notable
-        (gene, drug-dose) pairs (|z| >= KEEP_Z or q < Q_CUT). Stops the stage on any difference."""
-        de = self.load("tables/drug_effects.parquet", cache=True)
-        n = len(de)
-        bad = {}
-        if n:
-            c = pd.to_numeric(de["col"]).to_numpy(np.int64)
-            d = pd.to_numeric(de["dd"]).to_numpy(np.int64)
-
-            def f32(name, ref):
-                v = np.ascontiguousarray(de[name].to_numpy(dtype=np.float32))
-                r = np.ascontiguousarray(ref, dtype=np.float32)
-                bad[name] = int((v.view(np.uint32) != r.view(np.uint32)).sum())
-
-            f32("lfc", self.LFC[d, c])
-            f32("z", self.Zp[d, c])
-            f32("q_up", self.QU[d, c])
-            f32("q_down", self.QD[d, c])
-            f32("fold", (2.0 ** self.LFC[d, c]).astype(np.float32))
-            f32("cc_share", self.CCS[d, c])
-            if "lfc_vs_dmso" in de and getattr(self, "LVD", None) is not None:
-                f32("lfc_vs_dmso", self.LVD[d, c])
-            if "n_wells" in de:
-                nw = pd.to_numeric(self.S.ix["drugdose"]["n_wells"], errors="coerce").fillna(0).to_numpy(np.int64) \
-                    if "n_wells" in self.S.ix["drugdose"] else None
-                bad["n_wells"] = 0 if nw is None else int((nw[d] != de["n_wells"].to_numpy(np.int64)).sum())
-            fs = np.array(self.flag_s, dtype=object)[self.FL[d, c]]
-            bad["flags"] = int((fs != de["flags"].fillna("").to_numpy(dtype=object)).sum())
-            bad["clean"] = int((self.flag_clean[self.FL[d, c]] != de["clean"].to_numpy(dtype=bool)).sum())
-            for k, name in enumerate(("n_lines_measured", "n_lines_up", "n_lines_down")):
-                bad[name] = int((self.NL[c, d, k].astype(np.int64) != de[name].to_numpy(dtype=np.int64)).sum())
-            di = self.drug_of_dd[d]
-            for k, name in enumerate(("pattern_up", "pattern_down")):
-                code = np.where(di >= 0, self.PAT[c, np.maximum(di, 0), k], -1)
-                pat = np.array(list(TB.PATTERNS) + [None], dtype=object)[np.where(code < 0, len(TB.PATTERNS), code)]
-                bad[name] = int((pat != de[name].to_numpy(dtype=object)).sum())
-            bad["symbol"] = int((_names(self.genes, "symbol")[c] != _names(de, "symbol")).sum()) \
-                if "symbol" in self.genes else 0
-            ddt = self.S.ix["drugdose"]
-            bad["drug"] = int((self.dd_drug[d] != _names(de, "drug")).sum())
-            bad["dose"] = int((_names(ddt, "dose")[d] != _names(de, "dose")).sum())
-            bad["conc"] = int((ddt["conc"].to_numpy(dtype=np.float64)[d] != de["conc"].to_numpy(np.float64)).sum())
-            gK = self.gK
-            keep = (np.abs(self.Zp[:, :gK]) >= TB.KEEP_Z) | (self.QU[:, :gK] < TB.Q_CUT) | (self.QD[:, :gK] < TB.Q_CUT)
-            pairs = np.unique(d * gK + c)
-            bad["notable_pairs"] = int(abs(int(keep.sum()) - n) + (pairs.size != n) + int((~keep[d, c]).sum()))
-        self.checks["drug_effects"] = {"rows": n, "different": bad,
-                                       "rule": "every row equals the explorer's arrays (floats bit for bit; flags and "
-                                               "clean from tables.flag_strings with the per-gene readings nb and rise; "
-                                               "lfc_vs_dmso from x/ and p/ 'lvd'; n_wells from tables/drugdoses); the "
-                                               "rows are exactly the pairs with |z| >= 3 or q < 0.10"}
-        wrong = {k: v for k, v in bad.items() if v}
-        if wrong:
-            raise SystemExit("explorer: tables/drug_effects.parquet is not reproduced exactly by the explorer's arrays "
-                             "(rows differing per column: " + ", ".join(f"{k} {v:,}" for k, v in wrong.items())
-                             + "); the explorer is not written")
-        self.want("tables/drug_effects.parquet", "arrays (verified)")
-        self.got("tables/drug_effects.parquet", "arrays (verified)", de)
-        log(f"    drug_effects: all {n:,} rows reproduced exactly (flags, clean, counts, patterns, values)")
-        self.d_flag_tables()
-
-    def d_flag_tables(self):
-        """The gene-level flags of tables/drug_line_top (flags, clean at its (dd, col)) and tables/line_effects
-        (best_up / best_down _flags_all and _clean_all at their drug-dose) equal the explorer's flag strings, and
-        tables/drug_line_response flags equal the drug-dose's flags of record; the stage stops on a difference. A
-        per-line cell reads the translation-inhibitor token from its own per-line lfc (tables version 6: FL_TL)."""
-        names = np.array(self.flag_s, dtype=object)
-        res = {}
-
-        tl = getattr(self, "FL_TL", {})
-
-        def cmp(label, dd, col, flags, clean, lfc=None):
-            dd, col = np.asarray(dd, np.int64), np.asarray(col, np.int64)
-            ok = (dd >= 0) & (dd < self.D) & (col >= 0) & (col < self.gK)
-            code = self.FL[np.where(ok, dd, 0), np.where(ok, col, 0)]
-            if lfc is not None and tl:                 # a per-line cell: the token read from its own per-line sign
-                up = np.asarray(lfc, dtype=np.float64) > 0
-                for dv, (c_up, c_dn) in tl.items():
-                    m = ok & (dd == dv)
-                    code[m] = np.where(up[m], c_up[col[m]], c_dn[col[m]])
-            f = np.asarray(flags, dtype=object)
-            bad = int((~ok).sum() + (names[code][ok] != f[ok]).sum())
-            if clean is not None:
-                bad += int((self.flag_clean[code][ok] != np.asarray(clean, dtype=bool)[ok]).sum())
-            res[label] = {"rows": int(ok.sum()), "different": bad}
-
-        dlt = self.load("tables/drug_line_top.parquet", cache=True)
-        if len(dlt) and {"dd", "col", "flags"} <= set(dlt.columns):
-            cmp("drug_line_top", dlt["dd"], dlt["col"], _names(dlt, "flags"),
-                dlt["clean"].to_numpy(dtype=bool) if "clean" in dlt else None,
-                pd.to_numeric(dlt["lfc"], errors="coerce").to_numpy() if "lfc" in dlt else None)
-        le = self.load("tables/line_effects.parquet", cache=True)
-        for side in ("up", "down"):
-            c_dd, c_f, c_c = f"best_{side}_dd_all", f"best_{side}_flags_all", f"best_{side}_clean_all"
-            if len(le) and {c_dd, c_f, "col"} <= set(le.columns):
-                ddv = pd.to_numeric(le[c_dd], errors="coerce").fillna(-1).to_numpy(np.int64)
-                m = ddv >= 0
-                c_x = f"best_{side}_lfc_all"
-                cmp(f"line_effects {side}", ddv[m], le["col"].to_numpy(np.int64)[m], _names(le, c_f)[m],
-                    le[c_c].to_numpy(dtype=bool)[m] if c_c in le else None,
-                    pd.to_numeric(le[c_x], errors="coerce").to_numpy()[m] if c_x in le else None)
-        dlr = self.load("tables/drug_line_response.parquet", cache=True)
-        if len(dlr) and {"dd", "flags"} <= set(dlr.columns):
-            ddf = _names(self.load("tables/drugdoses.parquet", cache=True), "flags")
-            dv = dlr["dd"].to_numpy(np.int64)
-            ok = (dv >= 0) & (dv < len(ddf))
-            res["drug_line_response"] = {"rows": int(ok.sum()), "different": int(
-                (~ok).sum() + (ddf[np.where(ok, dv, 0)][ok] != _names(dlr, "flags")[ok]).sum())}
-        self.checks["flag_tables"] = {**res, "rule": "drug_line_top and line_effects (best drug-doses, all) carry "
-                                                     "the explorer's gene-level flag strings at their (drug-dose, "
-                                                     "gene), the translation-inhibitor token read from the cell's "
-                                                     "own per-line lfc; drug_line_response carries the drug-dose's "
-                                                     "flags of record (tables/drugdoses)"}
-        wrong = {k: v["different"] for k, v in res.items() if v["different"]}
-        if wrong:
-            raise SystemExit("explorer: flag strings of the tables differ from the explorer's (rows differing: "
-                             + ", ".join(f"{k} {v:,}" for k, v in wrong.items()) + "); the explorer is not written")
-        log("    flags of drug_line_top, line_effects and drug_line_response equal the explorer's: "
-            + ", ".join(f"{k} {v['rows']:,} rows" for k, v in res.items()))
-
-    def bucket_sources(self):
-        """{table name in a gene bucket: (source, Keyed table, key columns)}."""
-        rel = self.load("relations/gene_relations.parquet", cache=True)
-        relb = rel[[c for c in ("_row", "col_a", "col_b", "rank", "cos", "evidence", "alert") if c in rel]]
-        spec = (("genes", "tables/genes.parquet", None, ("col",)),
-                ("egenes", "embed/genes.parquet", None, ("col",)),
-                ("ann", "reference/annotations.parquet", None, ("col",)),
-                ("sets", "reference/gene_sets.parquet", None, ("col",)),
-                ("string", "reference/string_pairs.parquet", None, ("col_a", "col_b")),
-                ("le", "tables/line_effects.parquet", None, ("col",)),
-                ("dlt", "tables/drug_line_top.parquet", None, ("col",)),
-                ("rel", "relations/gene_relations.parquet", rel, ("col_a",)),
-                ("relb", "relations/gene_relations.parquet", relb, ("col_b",)),
-                ("node", "graph/nodes.parquet", None, ("col",)),
-                ("gedge", "graph/edges.parquet", None, ("col_a", "col_b")),
-                ("dir", "direction/edges.parquet", None, ("source_col", "target_col")),
-                ("dgrp", "direction/groups.parquet", None, ("gene_col",)),
-                ("dtest", "direction/gene_tests.parquet", None, ("col",)),
-                ("nmem", "validation/novel_members.csv", None, ("col",)),
-                ("nedge", "validation/novel_edges.csv", None, ("col_a", "col_b")))
-        out = {}
-        for name, src, df, keys in spec:
-            if df is None:
-                df = self.load(src, cache=src in ("tables/line_effects.parquet", "graph/nodes.parquet",
-                                                  "graph/edges.parquet", "direction/edges.parquet",
-                                                  "validation/novel_members.csv", "reference/gene_sets.parquet",
-                                                  "direction/groups.parquet", "reference/annotations.parquet",
-                                                  "direction/gene_tests.parquet"))
-            K = Keyed(df, *keys)
-            self.want(src, f"g.{name}", len(K.rows(0, self.gK)))
-            out[name] = (src, K, keys)
-        return out
+        """Drug-dose files p/ in blocks of DD_CHUNK drug-doses (rows of the dd-first arrays)."""
+        per_dd = 0
+        for s in self.by_kind.get("p", []):
+            if s.spec.kind == "npy":
+                shp = _npy_shape(_p(self.out, s.rel))
+                per_dd += int(np.prod(shp)) // max(1, self.D) * 4
+        db = common.chunk_size(self.memory_gb, max(1, per_dd * 2), self.D, fixed_gb=0.6, share=0.2, floor=DD_CHUNK)
+        self.keyed_pass(["p"], db)
 
     def step_d(self):
-        self.d_verify()
-        S = self.S
-        gK, C = self.gK, self.C
-        srcs = self.bucket_sources()
-        lc = S.npy("tensor/line_center.npy", mmap=False)
-        ls = S.npy("tensor/line_scale.npy", mmap=False)
-        gv = S.npy("embed/gene_vectors.npy", mmap=False)
-        CCc = self.CCS[self.cc_dd] if self.cc_dd.size else None
-        nb = (gK + BUCKET - 1) // BUCKET
-        for b in range(nb):
-            c0, c1 = b * BUCKET, min(gK, (b + 1) * BUCKET)
-            cols = np.arange(c0, c1)
-            arrays = {"cols": cols.astype(np.int32), "lfc": self.LFC[:, c0:c1].T, "z": self.Zp[:, c0:c1].T,
-                      "q_up": self.QU[:, c0:c1].T, "q_dn": self.QD[:, c0:c1].T, "flag": self.FL[:, c0:c1].T,
-                      "nl": self.NL[c0:c1], "pat": self.PAT[c0:c1]}
-            if CCc is not None:
-                arrays["cc"] = CCc[:, c0:c1].T
-            for k, a in (("lcen", lc), ("lsc", ls), ("gvec", gv)):
-                if a is not None:
-                    arrays[k] = a[c0:c1]
-            tables = {}
-            for name, (src, K, keys) in srcs.items():
-                t = K.rows(c0, c1, *keys)
-                if name == "dir" and len(t):
-                    s_in = t["source_col"].between(c0, c1 - 1).to_numpy(dtype=bool)
-                    t_in = t["target_col"].between(c0, c1 - 1).to_numpy(dtype=bool)
-                    t = t.assign(_role=np.where(s_in & t_in, "both", np.where(s_in, "source", "target")).astype(object))
-                tables[name] = t
-                self.got(src, f"g.{name}", t)
-                if name == "dtest":
-                    self.got(src, "g.dtest + groups.dtestx", t)
-            tables["vault"] = pd.DataFrame({"col": cols.astype(np.int32),
-                                            "gene": pd.Series([self.vault_path("gene", c) for c in cols], dtype=object),
-                                            "plates": pd.Series([self.vault_path("plates", c) for c in cols],
-                                                                dtype=object)})
-            self.web.shard(g_id(b), "gene-bucket", arrays=arrays, tables=tables,
-                           meta={"bucket": b, "cols": [c0, c1], "symbols": [self.sym[c] for c in cols]})
-            if b % 200 == 0 or b == nb - 1:
-                log(f"    gene buckets: {b + 1:,} of {nb:,} (peak memory {_peak_rss_mb()} MB)")
-        del srcs
-        for rel in ("relations/gene_relations.parquet", "reference/string_pairs.parquet"):
-            S.drop(rel)
-        if C > gK:
-            ag = S.ix["genes"].reset_index(drop=True)
-            ag.insert(0, "_row", np.arange(len(ag), dtype=np.int32))
-            self.web.shard("g/mod", "gene-modules",
-                           arrays={"cols": np.arange(gK, C, dtype=np.int32), "lfc": self.LFC[:, gK:].T,
-                                   "z": self.Zp[:, gK:].T, "q_up": self.QU[:, gK:].T, "q_dn": self.QD[:, gK:].T,
-                                   "flag": self.FL[:, gK:].T},
-                           tables={"agenes": ag.iloc[gK:C]},
-                           meta={"what": "the summed atlas modules (S_PHASE, G2M_PHASE, PROTEASOME): pooled values and "
-                                         "flags (the atlas's gene-level rule on the module column); they have no "
-                                         "per-line values"})
+        """The other keyed files and the whole files."""
+        for kind in ("l", "m", "dr", "pl", "cs", "xd", "xl", "xm", "xu"):
+            # cs: one file of 100 sets per block (the random sets have G rows each in set_tests_response and
+            # set_tests_baseline: a block holds one file's rows; 6.7 memory)
+            self.keyed_pass([kind], 1 if kind == "cs" else 8)
+        for src in [s for k in ("t", "xv", "xs") for s in self.by_kind.get(k, [])]:
+            self.write_whole(src)
+        self.drain()
 
-    # ---------------------------------------------------------------- step E: lines, modules, groups, drugs, app
-    def step_e(self):
-        self.e_lines()
-        self.S.drop("tables/line_effects.parquet")
-        self.e_modules()
-        self.e_dg()
-        self.e_drugs()
-        self.S.drop("tables/drug_effects.parquet")
-        self.e_map()
-        self.e_gmt()
-        self.e_app()
-
-    def e_lines(self):
-        S = self.S
-        le = self.load("tables/line_effects.parquet", cache=True)
-        K = Keyed(le, "line")
-        self.want("tables/line_effects.parquet", "l.le")
-        comp = self.load("atlas/effects/composition_shift.parquet")
-        cid = _names(comp, "cell_line_id")
-        self.want("atlas/effects/composition_shift.parquet", "l.comp", int(np.isin(cid, self.line_id).sum()))
-        gr = self.load("direction/groups.parquet", cache=True)
-        side = {}
-        for col, sd in (("altered_lines", "altered"), ("intact_lines", "intact")):
-            for r, txt in enumerate(_names(gr, col)):
-                for nm in (x.strip() for x in txt.split(", ")):
-                    if nm:
-                        side.setdefault(nm, []).append((r, sd))
-        gid = _names(gr, "group_id")
-        ms = S.npy("graph/module_scores.npy")
-        dlr = self.load("tables/drug_line_response.parquet", cache=True)
-        Kdlr = Keyed(dlr, "line")
-        self.want("tables/drug_line_response.parquet", "l.dlr", len(Kdlr.rows(0, self.L)))
-        for li in range(self.L):
-            name = self.line_name[li]
-            rows = sorted(side.get(name, []))
-            grp = pd.DataFrame({"_grp": np.array([r for r, _ in rows], dtype=np.int32),
-                                "group_id": pd.Series([gid[r] for r, _ in rows], dtype=object),
-                                "side": pd.Series([sd for _, sd in rows], dtype=object)})
-            t_le = K.rows(li, li + 1)
-            t_comp = comp.iloc[np.flatnonzero(cid == self.line_id[li])]
-            t_dlr = Kdlr.rows(li, li + 1)
-            self.got("tables/drug_line_response.parquet", "l.dlr", t_dlr)
-            self.got("tables/line_effects.parquet", "l.le", t_le)
-            self.got("atlas/effects/composition_shift.parquet", "l.comp", t_comp)
-            arrays = {} if ms is None else {"ms": np.ascontiguousarray(ms[:, :, li])}
-            self.web.shard(l_id(li), "line", arrays=arrays, tables={"le": t_le, "grp": grp, "comp": t_comp,
-                                                                    "dlr": t_dlr},
-                           meta={"line": li, "cell_name": name, "cell_line_id": self.line_id[li],
-                                 "vault": self.vault_path("line", li, name, self.line_id[li])})
-
-    def e_modules(self):
-        S = self.S
-        mods = self.load("graph/modules.parquet", cache=True)
-        labs = self.load("validation/module_labels.csv", cache=True)
-        nodes = self.load("graph/nodes.parquet", cache=True)
-        ged = self.load("graph/edges.parquet", cache=True)
-        enr = self.load("validation/module_enrichment.csv", cache=True)
-        nmem = self.load("validation/novel_members.csv", cache=True)
-        pz, ms = S.npy("graph/module_pooled_z.npy", mmap=False), S.npy("graph/module_scores.npy")
-        mod_of = dict(zip(pd.to_numeric(nodes["col"]).astype(int), pd.to_numeric(nodes["module"]).astype(int))) \
-            if len(nodes) else {}
-        ma = np.array([mod_of.get(int(a), -1) for a in ged["col_a"]], dtype=np.int64) if len(ged) else np.zeros(0)
-        mb = np.array([mod_of.get(int(b), -2) for b in ged["col_b"]], dtype=np.int64) if len(ged) else np.zeros(0)
-        ged_m = ged.assign(_module=np.where(ma == mb, ma, -1))
-        ms_list = sorted(set(pd.to_numeric(mods["module"]).astype(int))) if len(mods) else []
-        if len(nodes) and (pd.to_numeric(nodes["module"]) == 0).any():
-            ms_list = [0] + [m for m in ms_list if m != 0]
-        Kn, Ke, Kr, Km = Keyed(nodes, "module"), Keyed(ged_m, "_module"), Keyed(enr, "module"), Keyed(nmem, "module")
-        Kmod, Klab = Keyed(mods, "module"), Keyed(labs, "module")
-        mset = set(ms_list)
-        for src, df, view in (("graph/nodes.parquet", nodes, "m.members"),
-                              ("validation/module_enrichment.csv", enr, "m.enr"),
-                              ("validation/novel_members.csv", nmem, "m.nmem"),
-                              ("graph/modules.parquet", mods, "m.module"),
-                              ("validation/module_labels.csv", labs, "m.label")):
-            k = pd.to_numeric(df["module"], errors="coerce") if "module" in df else pd.Series([], dtype=float)
-            self.want(src, view, int(k.isin(mset).sum()))
-        self.want("graph/edges.parquet", "m.edges", int(np.isin(ged_m["_module"], list(mset)).sum()))
-        for m in ms_list:
-            t = {"module": Kmod.rows(m, m + 1), "label": Klab.rows(m, m + 1), "members": Kn.rows(m, m + 1),
-                 "enr": Kr.rows(m, m + 1), "nmem": Km.rows(m, m + 1),
-                 "edges": Ke.rows(m, m + 1).drop(columns="_module")}
-            for name, src in (("module", "graph/modules.parquet"), ("label", "validation/module_labels.csv"),
-                              ("members", "graph/nodes.parquet"), ("enr", "validation/module_enrichment.csv"),
-                              ("nmem", "validation/novel_members.csv"), ("edges", "graph/edges.parquet")):
-                self.got(src, {"module": "m.module", "label": "m.label", "members": "m.members", "enr": "m.enr",
-                               "nmem": "m.nmem", "edges": "m.edges"}[name], t[name])
-            arrays = {}
-            if m >= 1 and pz is not None and m - 1 < len(pz):
-                arrays["pz"] = pz[m - 1]
-            if m >= 1 and ms is not None and m - 1 < ms.shape[0]:
-                arrays["ms"] = np.asarray(ms[m - 1])
-            self.web.shard(m_id(m), "module", arrays=arrays, tables=t,
-                           meta={"module": m, "vault": self.vault_path("module", m) if m else None,
-                                 "what": "module 0 = the genes in the space that no module took" if m == 0 else ""})
-
-    def e_dg(self):
-        gr = self.load("direction/groups.parquet", cache=True)
-        ed = self.load("direction/edges.parquet", cache=True)
-        g2 = gr.assign(_cmp=self.group_cmp)
-        e2 = ed.assign(_cmp=self.edge_cmp)
-        Kg, Ke = Keyed(g2, "_cmp"), Keyed(e2, "_cmp")
-        self.want("direction/groups.parquet", "dg.groups")
-        self.want("direction/edges.parquet", "dg.edges")
-        for k in range((self.n_cmp + DG_PER_SHARD - 1) // DG_PER_SHARD):
-            lo, hi = k * DG_PER_SHARD, (k + 1) * DG_PER_SHARD
-            tg, te = Kg.rows(lo, hi), Ke.rows(lo, hi)
-            self.got("direction/groups.parquet", "dg.groups", tg)
-            self.got("direction/edges.parquet", "dg.edges", te)
-            self.web.shard(dg_id(k), "dir-groups", tables={"groups": tg, "edges": te},
-                           meta={"cmp": [lo, min(hi, self.n_cmp)]})
-
-    def e_drugs(self):
-        de = self.load("tables/drug_effects.parquet", cache=True)
-        ed = self.load("direction/edges.parquet", cache=True)
-        edr = self.load("embed/drugs.parquet")
-        moa = self.load("validation/drug_moa.csv", cache=True)
-        ctl = self.load("validation/control_sets.csv", cache=True)
-        Kde = Keyed(de, "dd")
-        Ked = Keyed(ed, "target_dd")
-        # the per-drug-dose tables (rows of the drug's doses) and the per-drug tables (rows naming the drug)
-        by_dd = {}
-        for name, rel in (("dlr", "tables/drug_line_response.parquet"), ("sim", "embed/drug_similarity.parquet"),
-                          ("sel", "direction/selectivity.parquet"), ("lctl", "validation/line_controls.csv")):
-            df = self.load(rel, cache=rel in ("tables/drug_line_response.parquet", "validation/line_controls.csv"))
-            K = Keyed(df, "dd")
-            self.want(rel, f"dr.{name}", len(K.rows(0, self.D)))
-            by_dd[name] = (rel, K)
-        by_drug = {}
-        for name, rel in (("ann", "reference/drug_annotations.parquet"), ("mech", "reference/drug_mechanisms.parquet"),
-                          ("cls", "reference/drug_classes.parquet")):
-            df = self.load(rel)
-            pos = {}
-            for r, dn in enumerate(_names(df, "drug")):
-                pos.setdefault(dn, []).append(r)
-            self.want(rel, f"dr.{name}", int(np.isin(_names(df, "drug"), self.drug_names).sum()))
-            by_drug[name] = (rel, df, pos)
-        dt_index = drug_target_index(_names(ed, "kind"), _names(ed, "compounds"))
-        ctl_lists = [list(row) for row in ctl[[c for c in ("best_dd_up", "best_dd_down") if c in ctl]].fillna("")
-                     .astype(str).itertuples(index=False)]
-        edrug_of = {d: i for i, d in enumerate(_names(edr, "drug"))}
-        # validation/drug_moa.csv: Tahoe's class rows by moa_fine (class_source 'Tahoe'; an older validate stage has
-        # no class_source: every row is Tahoe's), and the mechanism-class rows (ChEMBL / code constants) by the
-        # drug's class labels and ChEMBL mechanism texts (tables/drugs mechanism_classes, chembl_mechanisms)
-        msrc = _names(moa, "class_source") if "class_source" in moa else np.full(len(moa), "Tahoe", dtype=object)
-        moa_of = {m: i for i, (m, so) in enumerate(zip(_names(moa, "moa_fine"), msrc)) if so == "Tahoe" and m}
-        cls_of = {}
-        for i, (c_, so) in enumerate(zip(_names(moa, "class"), msrc)):
-            if so != "Tahoe" and c_:
-                cls_of.setdefault(c_, []).append(i)
-        lab_col, mech_col = _names(self.drugs, "mechanism_classes"), _names(self.drugs, "chembl_mechanisms")
-        dd_of = {}
-        for i, d in enumerate(self.drug_of_dd):
-            dd_of.setdefault(int(d), []).append(i)
-        dose_of_dd = _names(self.S.ix["drugdose"], "dose")
-        self.want("tables/drug_effects.parquet", "dr.de")
-        self.want("embed/drugs.parquet", "dr.edrug", int(np.isin(_names(edr, "drug"), self.drug_names).sum()))
-        tdd = pd.to_numeric(ed["target_dd"], errors="coerce").fillna(-1).to_numpy() if len(ed) else np.zeros(0)
-        # what each drug page must hold, by the rule the vault and the look-ups use (direction_view.Direction:
-        # drug_target rows whose compounds name the drug or its salt base, plus rows at one of its drug-doses);
-        # computed apart from the page's own index, so a page that misses an arrow stops the stage
-        ref = _drug_direction_reference(self.out, self.drug_names, dd_of, tdd)
-        moa_col = _names(self.drugs, "moa_fine")
-        differ, on_pages = [], set()
-        for i, name in enumerate(self.drug_names):
-            dds = dd_of.get(i, [])
-            p = np.concatenate([Kde.pos("dd", d, d + 1) for d in dds]) if dds else np.zeros(0, np.int64)
-            t_de = de.iloc[np.sort(p)]
-            q = drug_target_rows(dt_index, name)
-            for d in dds:
-                q |= set(Ked.pos("target_dd", d, d + 1).tolist())
-            t_dir = ed.iloc[sorted(q)]
-            on_pages |= q
-            if i in ref["rows"]:
-                got = set(t_dir["_row"].tolist()) if len(t_dir) else set()
-                if got != ref["rows"][i]:
-                    differ.append(f"{name}: {len(got)} on the page, {len(ref['rows'][i])} by direction_view")
-            t_ed = edr.iloc[[edrug_of[name]]] if name in edrug_of else edr.iloc[0:0]
-            mrows = [moa_of[moa_col[i]]] if moa_col[i] in moa_of else []
-            for lab in dict.fromkeys([x for x in lab_col[i].split("; ") + mech_col[i].split("; ") if x]):
-                mrows += [r for r in cls_of.get(lab, []) if r not in mrows]
-            t_moa = moa.iloc[mrows]
-            t_ctl = ctl.iloc[control_set_rows(ctl_lists, name, sorted({dose_of_dd[d] for d in dds}))]
-            self.got("tables/drug_effects.parquet", "dr.de", t_de)
-            self.got("direction/edges.parquet", "dr.dir", t_dir)
-            self.got("embed/drugs.parquet", "dr.edrug", t_ed)
-            extra = {}
-            for tn, (rel, K) in by_dd.items():
-                p2 = np.concatenate([K.pos("dd", d, d + 1) for d in dds]) if dds else np.zeros(0, np.int64)
-                extra[tn] = K.df.iloc[np.sort(p2)]
-                self.got(rel, f"dr.{tn}", extra[tn])
-            for tn, (rel, df, pos) in by_drug.items():
-                extra[tn] = df.iloc[pos.get(name, [])]
-                self.got(rel, f"dr.{tn}", extra[tn])
-            self.web.shard(dr_id(i), "drug", tables={"de": t_de, "dir": t_dir, "edrug": t_ed, "moa": t_moa,
-                                                     "ctl": t_ctl, **extra},
-                           meta={"drug": name, "drug_index": i, "dds": dds, "vault": self.vault_path("drug", name)})
-        # the rows the drug pages must hold in all: by direction_view's rule (else, without it, the pages' own)
-        self.want("direction/edges.parquet", "dr.dir",
-                  len(set().union(*ref["rows"].values())) if ref["ok"] else len(on_pages))
-        self.checks["drug_direction"] = {
-            "drugs": len(ref["rows"]), "different": len(differ), "examples": differ[:10],
-            "rule": "each drug page holds exactly the arrows direction_view.Direction gives for the drug (drug_target "
-                    "rows whose compounds name it or its salt base, as the vault and the look-ups list them) plus the "
-                    "rows at one of its drug-doses" + ("" if ref["ok"] else f" (not compared: {ref['why']})")}
-        if differ:
-            raise SystemExit(f"explorer: {len(differ):,} drug page(s) do not hold the arrows direction_view gives "
-                             f"for the drug (" + "; ".join(differ[:5]) + "); the explorer is not written")
-
-    def e_map(self):
-        p = self.S.path("map/gene_map.html")
-        if not os.path.exists(p):
-            self.map_note = "OUT/map/gene_map.html is missing: run the 'map' stage"
+    def write_whole(self, src):
+        name = src.part
+        rel = links.data_path(src.route.kind, ED.whole_name(src.route, name))
+        k = src.spec.kind
+        if ED.streamed_whole(src.route):
+            # one plate group of the build (1.2 GB at REAL_DIMS): through a memory map, cut by rows into parts
+            # encoded one at a time (never loaded or encoded whole); written here, not by the pool
+            self.drain()
+            base = os.path.join(self.tmp, "_data")
+            a = NpyFile(self.out, src.rel)
+            for r, n in write_shard(base, rel, self.run, src.route.kind, {name: a}, {}, {"parts": {name: src.rel}}):
+                self.written[("data", r)] = n
+            self.note_count(src, a.shape[0] if a.ndim else 1)
             return
-        with open(p, encoding="utf-8") as fh:
-            page = fh.read()
-        page, n = re.subn(r'"explorer_base"\s*:\s*(?:"(?:[^"\\]|\\.)*"|null)', '"explorer_base":"../"', page)
-        self.map_note = (f"copied; explorer_base set to '../' ({n} place(s))" if n else
-                         "copied as it is (the map has no explorer_base key yet)")
-        self.web.copy(None, "map/gene_map.html", text=page)
-
-    def e_gmt(self):
-        """Copies of the run's gene-set files (GMT) in web/gmt/, for the Downloads page."""
-        self.gmt = {}
-        for rel in ("tables/drugdose_signatures.gmt", "graph/modules.gmt"):
-            if self.S.has(rel):
-                dst = "gmt/" + os.path.basename(rel)
-                self.web.copy(self.S.path(rel), dst)
-                self.gmt[rel] = dst
-
-    def e_app(self):
-        self.assets = assets_sha()
-        self.app_note = write_app(self.web.copy)
-        self.web.copy(None, ".nojekyll", text="")
-
-
-def lfc_vs_dmso(S):
-    """drug_effects' lfc_vs_dmso for every (drug-dose, gene): DD_lfc + the mean plate_offset over the drug-dose's used
-    wells (tables._dmso_offset, the tables stage's own function), as float32: drug-doses x genes. None when the run has
-    no plate_offset.npy (an atlas without DMSO offsets; the offset is then NaN in the tables too)."""
-    if not S.has("atlas/effects/plate_offset.npy"):
-        return None
-    lfc = np.load(S.path("atlas/effects/DD_lfc.npy"), mmap_mode="r")
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", RuntimeWarning)
-        off, _nw, _pl = TB._dmso_offset(S.fx, S.ix["wells"], S.ix["plates"], S.ix["drugdose"], S.gK)
-    return (np.asarray(lfc[:, :S.gK], dtype=np.float32) + off).astype(np.float32)
-
-
-def module_readings(out, z, lfc):
-    """The per-column readings of the drug-dose tokens for the summed atlas modules (columns gK..C-1), by the rule
-    tables.gene_flag_inputs applies to the genes: nb = tables.nb_gene_mask of the module column's pooled z over the
-    drugdoses.parquet nb_partners (the module moves the same way at the neighbouring well), rise = DD_lfc > 0. An
-    output made before tables version 5 has no such tokens: (None, None), the tokens stay as the drug-dose has them."""
-    D = z.shape[0]
-    t = TB._tables_v5(out, D)
-    if t is None:
-        return None, None
-    partners = TB.parse_partners(t["nb_partners"].fillna("").astype(str).tolist(), D)
-    nbm = TB.nb_gene_mask(np.asarray(z), partners) if partners else np.zeros(z.shape, dtype=bool)
-    with np.errstate(invalid="ignore"):
-        rise = np.asarray(lfc) > 0
-    return nbm, rise
-
-
-def drug_target_index(kinds, compounds):
-    """{drug key: edge rows} of the drug_target edges: each compound of a class ('; '-joined), under each of its names
-    (' / '-joined: one molecule under several names), is indexed by direction_view._drug_keys (its name and its salt
-    base, lower case), the rule the vault and the look-ups use."""
-    from .direction_view import _drug_keys
-    idx = {}
-    for r, (k, comps) in enumerate(zip(kinds, compounds)):
-        if k != "drug_target" or not comps:
-            continue
-        for c in str(comps).split("; "):
-            for nm in c.split(" / "):
-                for key in _drug_keys(nm):
-                    idx.setdefault(key, set()).add(r)
-    return idx
-
-
-def drug_target_rows(index, name):
-    """The drug_target edge rows (a set) whose compounds name the drug or its salt base (drug_target_index)."""
-    from .direction_view import _drug_keys
-    out = set()
-    for key in _drug_keys(name):
-        out |= index.get(key, set())
-    return out
-
-
-def _drug_direction_reference(out, drug_names, dd_of, tdd):
-    """Per drug index, the edges.parquet rows its page must hold, from direction_view.Direction (drug_targets, the
-    vault's and the look-ups' rule) and the rows at its drug-doses. {'ok', 'why', 'rows': {i: set}}."""
-    try:
-        from .direction_view import Direction
-        V = Direction(out)
-    except Exception as e:  # noqa: BLE001  (an output without direction, or an older one: nothing to compare)
-        return {"ok": False, "why": f"direction_view could not read direction/ ({type(e).__name__}: {e})", "rows": {}}
-    rows = {}
-    for i, name in enumerate(drug_names):
-        want = {int(x) for x in V.drug_targets(name, collapse=False)["edge_id"].tolist()}
-        for d in dd_of.get(i, []):
-            want |= {int(x) for x in np.flatnonzero(tdd == d)}
-        rows[i] = want
-    return {"ok": True, "why": "", "rows": rows}
-
-
-def control_set_rows(lists, name, doses):
-    """The rows of validation/control_sets.csv whose best_dd_up or best_dd_down list names one of the drug's
-    drug-doses. lists: per row, its list texts ('; '-joined items '<drug> <dose> uM (<mean z>[, flags])'). An item
-    names the drug when it starts with '<drug> <dose> uM (' for one of the drug's doses: the drug name is compared
-    whole, so 'Irinotecan' does not take the items of 'Irinotecan (hydrochloride)'."""
-    pre = tuple(f"{name} {d} uM (" for d in doses)
-    if not pre:
-        return []
-    rows = []
-    for r, texts in enumerate(lists):
-        if any(t.startswith(pre) or any(f"; {p}" in t for p in pre) for t in texts if t):
-            rows.append(r)
-    return rows
-
-
-def write_app(copy):
-    """The app files from tahoemap/explorer_app/ (index.html, app.css, js/*.js joined in name order as app.js) and
-    tsf_reader.py, through copy(src_path, rel, text=None); without the app folder a short index.html that says the
-    page files are missing. Returns a note for the stamp."""
-    idx, css, jsd = (os.path.join(APP_DIR, f) for f in ("index.html", "app.css", "js"))
-    copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tsf_reader.py"), "tsf_reader.py")
-    if not os.path.isfile(idx):
-        copy(None, "index.html", text=MISSING_APP_HTML)
-        return "tahoemap/explorer_app is missing: index.html says so; every data file is written"
-    copy(idx, "index.html")
-    if os.path.isfile(css):
-        copy(css, "app.css")
-    parts = []
-    for f in sorted(os.listdir(jsd)) if os.path.isdir(jsd) else []:
-        if f.endswith(".js"):
-            with open(os.path.join(jsd, f), encoding="utf-8") as fh:
-                parts.append(f"// ---- {f}\n" + fh.read().rstrip("\n") + "\n")
-    copy(None, "app.js", text="".join(parts))
-    return f"app files copied from tahoemap/explorer_app ({len(parts)} script files joined into app.js)"
-
-
-MISSING_APP_HTML = """<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Tahoe-100M explorer: app files missing</title></head>
-<body style="font-family:sans-serif;max-width:46em;margin:2em auto;line-height:1.5">
-<h1>The explorer's page files are missing</h1>
-<p>This folder holds every data file of the explorer, but not the page itself. The page files (index.html, app.js,
-app.css) come from the folder tahoemap/explorer_app of the code. That folder was not in the code that ran this
-stage.</p>
-<p>What to do: update the code, then run the explorer stage again (python -m tahoemap explorer). Only the page files
-are copied again.</p>
-<p>The data are complete. MANIFEST.tsv lists every file. d/core.js, d/g/ (one file per 16 genes) and the data folder
-next to this one (x/ per gene, p/ per drug-dose) hold every value. tsf_reader.py reads any of these files in Python.
-</p>
-</body></html>
-"""
-
-
-# ----------------------------------------------------------------------------- step F: data_dd (optional)
-def step_f(B):
-    """data_dd y/: per drug-dose, every gene's per-line lfc and z (genes x lines, exact float16), from the tensor
-    read in blocks of 128 drug-doses (about 430 MB of memory on the real data)."""
-    S = B.S
-    DL, DZ = S.npy("tensor/DDL_lfc.npy"), S.npy("tensor/DDL_z.npy")
-    for d0 in range(0, B.D, 128):
-        d1 = min(B.D, d0 + 128)
-        bl, bz = np.asarray(DL[:, d0:d1, :]), np.asarray(DZ[:, d0:d1, :])
-        for j, dd in enumerate(range(d0, d1)):
-            B.ddv.shard(y_id(dd), "drugdose-lines", arrays={"lfc": bl[:, j, :], "z": bz[:, j, :]},
-                        meta={"dd": dd, "drug": B.dd_drug[dd]})
-        B.ddv.wait()
-        del bl, bz
-
-
-# ----------------------------------------------------------------------------- step G: core, guard, checks, swap
-# How to cite the data set (the explorer's home page and About page show it).
-CITATION = {
-    "dataset": "Tahoe-100M (Hugging Face tahoebio/Tahoe-100M)", "licence": "CC0-1.0",
-    "url": "https://huggingface.co/datasets/tahoebio/Tahoe-100M",
-    "paper": "Zhang J, Ubas AA, de Borja R, Svensson V, Thomas N, Thakar N, Lai I, Winters A, Khan U, Jones MG, et al. "
-             "Tahoe-100M: A Giga-Scale Single-Cell Perturbation Atlas for Context-Dependent Gene Function and Cellular "
-             "Modeling. bioRxiv 2025. doi:10.1101/2025.02.20.639398",
-    "doi": "10.1101/2025.02.20.639398"}
-BASELINE_NOTE = ("Fold change = this drug-dose vs the same cell line's median over the plate's drug wells, NOT DMSO; "
-                 "corrected for library-size (composition) shift and well position. The DMSO offset per plate is on "
-                 "the gene's Baseline tab.")
-
-
-# Column definitions of the tables whose stage has no column docs of its own (from those stages' module docstrings).
-# The validation CSVs are read from validation/README.md (VALIDATION_README_RE); tables/ and direction/ from their
-# stages' DOCS dictionaries.
-_REL_DOCS = {
-    "col_a": "gene column of this gene (row of atlas/effects/genes.csv)", "symbol_a": "its symbol",
-    "col_b": "gene column of the partner", "symbol_b": "the partner's symbol",
-    "rank": "rank of the partner among this gene's 100 strongest partners by |cos| (1 = strongest)",
-    "cos": "signed cosine of the two genes' unit vectors = correlation of their denoised response profiles over "
-           "every (drug-dose, cell line) context; + they go up and down together, - they move opposite",
-    "abs_cos": "|cos|",
-    "z_gene": "that cosine as a robust z against all of this gene's cosines (median and 1.4826 x MAD): how "
-              "exceptional this partner is for this gene",
-    "cos_half1": "the same cosine in the space fitted on the first random half of the compounds",
-    "cos_half2": "the same cosine in the space fitted on the second half",
-    "fdr": "sign-concordance false discovery rate, read at t = min(|cos_half1|, |cos_half2|) on "
-           "relations/fdr_curve.csv (1 when the two halves disagree in sign)",
-    "evidence": "'both halves': the same sign in both halves of the compounds (and in the full space), min |half "
-                "cos| >= 0.2 and fdr <= 0.10; 'one half': |cos| >= 0.5 in one half of the compounds only; otherwise "
-                "'not reproduced'",
-    "reproducible": "evidence is 'both halves'", "coords_known": "both genes have genomic coordinates",
-    "same_chrom": "the two genes are on the same chromosome",
-    "distance_bp": "the gap between the two genes in base pairs (same chromosome only)",
-    "same_strand": "the two genes are on the same strand", "locus": "the two genes are 50 kb or less apart",
-    "readthrough_risk": "same strand, 20 kb or less apart, and the 5' gene at least 8x more expressed: "
-                        "transcription running past the 5' gene can make the pair correlate without any regulation",
-    "shared_gene_group": "the two genes share an HGNC gene group (family)",
-    "shared_pathway": "the two genes share a Hallmark set or a Reactome pathway of 300 genes or fewer",
-    "string_score": "STRING combined score of the pair (pairs with 400 or more are kept; empty: no STRING link)",
-    "known": "a known relation: a shared gene group, a shared pathway or a STRING link",
-    "both_annotated": "both genes have an HGNC record and coordinates",
-    "rank_ba": "the rank of this gene in the partner's own list (empty: this gene is not among the partner's 100)",
-    "z_ba": "the z of the pair from the partner's side (empty when rank_ba is empty)",
-    "mutual_rank": "max(rank, rank_ba)",
-    "specificity": "min(|z_gene|, |z_ba|): how exceptional the pair is for both genes",
-    "novel_candidate": "mutual_rank <= 10, specificity >= 4, evidence 'both halves', fdr <= 0.05, |cos| >= 0.5, not "
-                       "known, not the same locus, and both genes annotated (and only when the sources that define "
-                       "'known' loaded)",
-    "alert": "'' or '⚠ ' + every reason to doubt the pair, in plain words; the pair keeps its ranked place"}
-_SPACE = "the vector space (embed stage)"
-EXTRA_DOCS = {
-    "relations/gene_relations.parquet": _REL_DOCS,
-    "relations/fdr_curve.csv": {
-        "t": "a threshold on the other half's |cos|",
-        "pairs_agree": "selected pairs whose sign agrees in the other half, with |other-half cos| >= t",
-        "pairs_disagree": "selected pairs whose sign disagrees, with |other-half cos| >= t",
-        "fdr": "(pairs_disagree + 1) / pairs_agree, made monotone: the false discovery rate of a pair read at t"},
-    "graph/nodes.parquet": {
-        "col": "gene column", "symbol": "gene symbol",
-        "module": "the gene's module: a Louvain community of the kNN graph (0 = in the vector space, in no module)",
-        "arm": "'+' or '-': the side of the module's main direction the gene is on ('-' only when the module has a "
-               "real opposite arm; empty for module 0)",
-        "axis_proj": "the gene's position along its module's main direction (+ arm high, - arm low)",
-        "x": "nodal map x (t-SNE, distance 1 - |cos|: genes moving opposite land together)", "y": "nodal map y",
-        "xs": "signed map x (t-SNE, distance 1 - cos: genes moving opposite land apart)", "ys": "signed map y",
-        "degree": "edges of the kNN graph (graph/edges.parquet) touching the gene",
-        "xm": "nodal map x, spread layout (the modules moved apart as blocks)", "ym": "nodal map y, spread layout",
-        "xsm": "signed map x, spread layout (the module arms moved apart as blocks)", "ysm": "signed map y, spread "
-                                                                                             "layout"},
-    "graph/edges.parquet": {
-        "col_a": "gene column of one gene", "col_b": "gene column of the other",
-        "cos": "their signed cosine in the vector space; an edge links a gene to its 15 strongest partners with "
-               "|cos| >= 0.3 whose relation has the same sign in both halves of the compounds (both halves) or is "
-               "strong in one half (|cos| >= 0.5)",
-        "sign": "+1: they move together; -1: they move opposite"},
-    "graph/modules.parquet": {
-        "module": "module number", "n_genes": "its genes", "n_plus": "genes on its + arm",
-        "n_minus": "genes on its - arm (0: a single-armed module)",
-        "top_plus": "the + arm's genes by |projection| on the module's main direction, cut at 15 with the cap rule "
-                    "(n_plus says how many there are; every member is on the module's page); 'SYMBOL ⚠' = in the "
-                    "space only through drug-doses with an alert",
-        "top_minus": "the same for the - arm (n_minus says how many there are)",
-        "x": "mean nodal-map x of its genes", "y": "mean nodal-map y of its genes",
-        "xs": "mean signed-map x of its genes", "ys": "mean signed-map y of its genes",
-        "drugs_up": "the 8 drug-doses with the highest pooled module z, flagged ones in their ranked place with "
-                    "their flags (every drug-dose is on the module's page)",
-        "drugs_down": "the 8 drug-doses with the lowest pooled module z (same rule)",
-        "responsive_lines": "the 8 lines with the largest mean |module score| over its 8 strongest drug-doses "
-                            "(every line's scores are on the module's page)",
-        "mean_cos_within_plus": "mean cosine between genes of the + arm",
-        "mean_cos_within_minus": "mean cosine between genes of the - arm",
-        "mean_cos_between_arms": "mean cosine between a + gene and a - gene",
-        "arms_opposite": "the module has a real - arm: 5 or more genes on that side and a mean cosine between the "
-                         "arms of -0.2 or less"},
-    "reference/annotations.parquet": {
-        "col": "gene column", "symbol": "Tahoe's gene symbol", "ensembl_id": "Ensembl gene id",
-        "hgnc_id": "HGNC id of the matched record", "hgnc_symbol": "HGNC approved symbol",
-        "name": "HGNC approved name", "locus_group": "HGNC locus group", "locus_type": "HGNC locus type",
-        "location": "cytoband", "chrom": "chromosome", "start": "start (GRCh38, Ensembl r112)",
-        "end": "end (GRCh38)", "strand": "strand", "biotype": "Ensembl biotype",
-        "aliases": "HGNC alias symbols, '|'-joined (aliases are reused across genes: tentative)",
-        "prev_symbols": "HGNC previous symbols, '|'-joined", "gene_groups": "HGNC gene groups (families), "
-                                                                           "'|'-joined",
-        "entrez_id": "NCBI Gene (Entrez) id", "uniprot": "UniProt accession (the reviewed entry)",
-        "protein_name": "UniProt recommended protein name",
-        "function": "UniProt FUNCTION text (evidence tags removed)", "ncbi_summary": "NCBI RefSeq gene summary",
-        "matched_by": "how the gene was matched to its HGNC record: ensembl_id, symbol, prev_symbol, alias_symbol "
-                      "(tentative) or none"},
-    "reference/gene_sets.parquet": {
-        "source": "hallmark, reactome or hgnc_group", "set": "set name", "col": "gene column of the member",
-        "symbol": "member symbol", "set_id": "the source's id of the set",
-        "set_size": "genes in the set at the source", "n_present": "its genes among Tahoe genes"},
-    "reference/string_pairs.parquet": {
-        "col_a": "gene column of one gene (col_a < col_b)", "col_b": "gene column of the other",
-        "score": "STRING v12 combined score (400 or more kept; the best over the genes' proteins)"},
-    "embed/genes.parquet": {
-        "col": "gene column", "symbol": "gene symbol", "label": "unique gene label",
-        "included": f"the gene is in {_SPACE}",
-        "n_responsive_contexts": "contexts (drug-dose x line, of active trustworthy drug-doses) where its per-line "
-                                 "|z| >= 3",
-        "vector_norm": "length of its gene vector (empty: not in the space)",
-        "represented_fraction": "share of its standardised response the space reproduces (empty: not in the space)",
-        "noise_rna": "a noise-class RNA (atlas NOISE_RNA_RE on the symbol: 7SK, snoRNA, snRNA, mitochondrial, "
-                     "ribosomal-protein pseudogenes, replication histones, ENSG-only names): kept out of the space; "
-                     "all its effects are in the other tabs",
-        "n_sig_drugdoses": "drug-doses with a significant pooled change of the gene (q < 0.1 and >= 1.2x), any flags",
-        "n_sig_drugdoses_clean": "... of them without an artifact flag for this gene",
-        "line_evidence": "per-line evidence: |z| >= max(5, the calibrated per-line cut) in >= 2 lines of one "
-                         "trustworthy drug-dose",
-        "line_evidence_clean": "the same at a drug-dose without an alert for this gene",
-        "evidence_flagged_only": "in the space only through drug-doses that carry an alert for it (shown with ⚠)"},
-    "embed/drugs.parquet": {
-        "drug": "drug name", "dose": "the dose whose vector the drug gets (its best trustworthy dose: most "
-                                     "significant genes, ties to the higher dose)",
-        "dd": "that drug-dose's index", "n_sig_genes": "significant genes at that dose",
-        "trusted": "the dose is technically trustworthy (False: the drug has no trustworthy dose)",
-        "flags": "that drug-dose's flags", "moa_fine": "mechanism class", "targets": "listed targets",
-        "alert": "'' or '⚠ ' + why the drug's vector may be weak (an untrusted dose, or an artifact flag)"},
-    "embed/drugdoses.parquet": {
-        "dd": "drug-dose index", "drug": "drug", "dose": "dose", "conc": "concentration (µM)",
-        "n_sig_genes": "significant genes (up + down)", "flags": "the drug-dose's flags",
-        "active_context": "its contexts were used to fit the space",
-        "fit_status": "'in the fit', or why not (technically untrustworthy, or not active)",
-        "half": "the random half of the compounds it belongs to (1 or 2; for the reproducibility check)",
-        "vector_norm": "length of its drug-dose vector (projected also when not in the fit)"},
-    "embed/contexts.parquet": {
-        "j": "context number (row of embed/context_vectors.npy)", "dd": "drug-dose index",
-        "line": "line index", "drug": "drug", "dose": "dose", "cell_line_id": "Cellosaurus id",
-        "cell_name": "cell line name", "half": "the random half of the compounds the drug-dose belongs to"},
-    "embed/components.parquet": {
-        "component": "component number (1 = largest)", "variance_pct_of_space": "its share of the space's variance (%)",
-        "top_pos_genes": "genes at its positive end, cut at 15 with the cap rule ('SYMBOL ⚠' = in the space only "
-                         "through flagged drug-doses)",
-        "top_neg_genes": "genes at its negative end (same rule)",
-        "top_pos_drugdoses": "drug-doses at its positive end, cut at 10 with the cap rule, flagged ones with their "
-                             "flags",
-        "top_neg_drugdoses": "drug-doses at its negative end (same rule)",
-        "most_sensitive_lines": "the 8 lines whose response along it is strongest (every line's value is on the "
-                                "line pages' Vector space tab)"},
-    "embed/broad_components.csv": {
-        "fit": "which fit: the full space or one of the two halves",
-        "component": "component number before removal", "variance_pct": "its share of the variance (%)",
-        "genes_following": "genes with |r| >= 0.3 to it",
-        "removed": "removed as a broad axis (global toxicity or shutdown): among the first 3 components and followed "
-                   "by >= 5% of the genes (and >= 200)"},
-}
-_TAHOE = "Tahoe's own annotation (tables/drugs; never changed)"
-_CHEMBL = "ChEMBL's curated record of the matched molecule (reference stage; empty when ChEMBL is not loaded)"
-EXTRA_DOCS.update({
-    "reference/drug_annotations.parquet": {
-        "drug": "drug name as in Tahoe", "salt_base": "the name without the salt in brackets",
-        "tahoe_targets": f"the targets in {_TAHOE}", "tahoe_moa_fine": f"the fine mechanism in {_TAHOE}",
-        "tahoe_moa_broad": f"the broad mechanism in {_TAHOE}", "pubchem_cid": "PubChem compound id (Tahoe metadata)",
-        "inchikey": "InChIKey of the PubChem compound (used to find the ChEMBL molecule by structure)",
-        "chembl_id": f"ChEMBL molecule id ({_CHEMBL}); ' + '-joined for a combination",
-        "chembl_name": "ChEMBL's preferred name of the molecule", "chembl_max_phase": "ChEMBL's highest clinical "
-        "phase of the molecule (4 = approved)",
-        "chembl_matched_by": "how the Tahoe drug was matched to the ChEMBL molecule (structure, name, or both; "
-                             "'not found' when no molecule matched)",
-        "chembl_n_mechanisms": "ChEMBL mechanism rows of the molecule (each is a row of drug_mechanisms)",
-        "chembl_mechanisms": "ChEMBL's mechanism texts, '; '-joined", "chembl_actions": "ChEMBL's action types "
-        "(INHIBITOR, AGONIST, ...), ', '-joined", "chembl_targets": "the genes of ChEMBL's mechanism targets, "
-        "', '-joined", "chembl_atc": "WHO ATC codes ChEMBL reports for the molecule",
-        "mechanism_classes": "the mechanism classes the rules use (labels, '; '-joined; drug_classes holds each "
-                             "membership with its source)",
-        "annotation_status": "how Tahoe's and ChEMBL's annotations compare ('agree', 'targets overlap', 'targets "
-                             "differ', 'mechanism differs', 'only ChEMBL gives a mechanism', 'ChEMBL not loaded', "
-                             "...; '; '-joined)",
-        "annotation_alert": "'' or why the two annotations disagree, in words (' | '-joined); shown with ⚠ next to "
-                            "both annotations. Tahoe's annotation is never overwritten",
-        "annotation_note": "other notes on the two annotations (' | '-joined): which targets only one source lists, "
-                           "a molecule without a curated mechanism, a drug documented as not a class member"},
-    "reference/drug_mechanisms.parquet": {
-        "drug": "drug name as in Tahoe", "chembl_id": "ChEMBL molecule id",
-        "mechanism_of_action": "ChEMBL's mechanism text", "action_type": "ChEMBL's action type (INHIBITOR, "
-        "AGONIST, ...)", "direction": "what the action does to the target: 'inhibits', 'activates' or '' "
-        "(tahoemap/data/drug_classes.json action_direction)",
-        "target_chembl_id": "ChEMBL target id", "target_name": "ChEMBL target name",
-        "target_type": "ChEMBL target type (SINGLE PROTEIN, PROTEIN FAMILY, ...)",
-        "target_organism": "the target's organism", "target_genes": "the target's genes (HGNC symbols, ', '-joined)",
-        "n_target_genes": "how many genes the target has", "binding_site": "ChEMBL's binding site name",
-        "direct_interaction": "1 = ChEMBL records a direct interaction with the target",
-        "classes": "the mechanism classes this mechanism row puts the drug in (', '-joined keys)",
-        "refs": "ChEMBL's references for the mechanism ('; '-joined)"},
-    "reference/drug_classes.parquet": {
-        "drug": "drug name as in Tahoe", "class": "the class key (tahoemap/data/drug_classes.json)",
-        "label": "the class in words", "effect": "what the class does that a rule must know: 'trap' (the drug traps "
-        "its target, so the sign of the target's own effect is not inferred), 'dna' (acts on DNA directly), "
-        "'translation' (blocks translation), 'none'",
-        "poison": "the class poisons its target (a trap class)", "targets": "the class's target genes ('; '-joined, "
-        "or one regular expression starting with '^')", "verb": "how the reading names the trap ({target} = the "
-        "target)", "source": "why the drug is in the class: a code constant with its citation, a ChEMBL mechanism "
-        "(release, text, id) or a WHO ATC code via ChEMBL ('; '-joined)"},
-})
-_SAMPLE = {
-    "sample": "Tahoe sample id of the well", "plate": "plate", "drug": "drug name as in Tahoe (DMSO for a control "
-    "well)", "n_cells": "cells of the well (every line)", "is_dmso": "a DMSO control well",
-    "plate_num": "the plate's number", "conc": "concentration (0 for DMSO)", "unit": "unit of the concentration",
-    "mean_gene_count": "Tahoe's mean genes per cell of the well", "mean_tscp_count": "Tahoe's mean transcripts (UMI) "
-    "per cell of the well", "mean_pcnt_mito": "Tahoe's mean share of mitochondrial reads per cell (%)",
-    "slot": "well position on the 96-well plate (A1 = 1 ... H12 = 96), from the barcode field the build chose "
-    "(atlas/well_position_check.csv)", "slot_purity": "share of the well's cells whose barcode gives that position",
-    "well": "the well's name (A1 ... H12)"}
-EXTRA_DOCS.update({
-    "atlas/sample_map.csv": dict(_SAMPLE),
-    "atlas/effects/failed_wells.csv": {**_SAMPLE, "cells_log2_vs_plate": "log2 cells of the well against the "
-                                                                         "plate's median drug well (a failed well "
-                                                                         "kept far fewer)"},
-    "atlas/effects/plate_scale.csv": {
-        "plate": "plate", "dose": "dose", "n_wells": "drug wells of the plate at this dose",
-        "factor_raw": "the group's spread over that of the same dose on the other reliable plates (median over "
-                      "genes)", "factor": "the z divisor = max(1, factor_raw)", "conc": "concentration",
-        "group": "the plate-and-dose group it uses (small groups join the plate's largest)",
-        "group_n_wells": "drug wells of that group", "n_peer_groups": "groups of the same dose on other reliable "
-        "plates it is compared with", "factor_raw_pass1": "factor_raw of the first pass", "factor_pass1": "factor "
-        "of the first pass", "unreliable_plate": "the plate is marked unreliable"},
-    "atlas/effects/composition_shift.parquet": {
-        "sample": "Tahoe sample id of the well", "cell_line_id": "Cellosaurus id of the line",
-        "shift_log2": "the profile's composition (library-size) shift: the median residual of the genes the line "
-                      "expresses at 10 CPM or more (subtracted from every gene and module)"},
-    "atlas/well_position_check.csv": {
-        "barcode_field": "barcode field tried as the well position (1-based)", "median_purity": "median share of a "
-        "well's cells that give its most common value", "min_purity": "the lowest such share",
-        "distinct_values": "distinct values of the field", "max_value": "its largest value",
-        "duplicate_positions_within_plate": "wells of one plate that would share a position (0 for the right "
-                                            "field)"},
-})
-VALIDATION_HEAD_RE = re.compile(r"^## (\S+\.csv) - (.*)$")
-VALIDATION_ROW_RE = re.compile(r"^\| (`[^|]+`) \| (.*) \|\s*$")
-
-
-def validation_docs(text):
-    """{validation/<file>.csv: {"intro", "cols"}} from the tables of validation/README.md ('## <file>.csv - <what>'
-    then rows '| `a`, `b` | meaning |')."""
-    out, cur = {}, None
-    for line in (text or "").splitlines():
-        m = VALIDATION_HEAD_RE.match(line)
-        if m:
-            cur = out.setdefault(f"validation/{m.group(1)}", {"intro": m.group(2), "cols": {}})
-            continue
-        if line.startswith("## "):
-            cur = None
-            continue
-        m = VALIDATION_ROW_RE.match(line)
-        if cur is not None and m:
-            for name in re.findall(r"`([^`]+)`", m.group(1)):
-                cur["cols"][name] = m.group(2).strip()
-    return out
-
-
-def _column_docs(S=None):
-    docs = {f"tables/{k}": {"intro": v[0], "cols": v[1]} for k, v in TB.DOCS.items()}
-    docs.update({k: {"intro": "", "cols": dict(v)} for k, v in EXTRA_DOCS.items()})
-    try:
-        from . import validate as VA
-        text = S.text("validation/README.md") if S is not None and S.has("validation/README.md") else None
-        docs.update(validation_docs(text or VA.README))
-    except Exception as e:  # noqa: BLE001  (the docs are optional; the pages say a column has no description)
-        log(f"  explorer: validation column docs not read ({type(e).__name__}: {e})")
-    try:
-        from . import direction as Dm
-        for k, name in (("direction/edges.parquet", "EDGE_DOCS"), ("direction/groups.parquet", "GROUP_DOCS")):
-            d = getattr(Dm, name, None)
-            if isinstance(d, dict):
-                docs[k] = {"intro": "", "cols": {str(c): (v if isinstance(v, str) else str(v)) for c, v in d.items()}}
-        for k, name in (("direction/selectivity.parquet", "SELECTIVITY_DOCS"),
-                        ("direction/gene_tests.parquet", "GENE_TESTS_DOCS")):
-            d = getattr(Dm, name, None)
-            if isinstance(d, dict):
-                docs[k] = {"intro": "", "cols": {str(c): (v if isinstance(v, str) else str(v)) for c, v in d.items()}}
-    except Exception as e:  # noqa: BLE001  (the docs are optional; the pages say a column has no description)
-        log(f"  explorer: direction column docs not read ({type(e).__name__}: {e})")
-    try:                                     # the stages' own words for their columns (relations, embed, graph)
-        from . import embed as EMx, graph as GRx, relations as RLx
-        for mod in (RLx, EMx, GRx):
-            for k, cols in (getattr(mod, "COLUMN_DOCS", None) or {}).items():
-                docs.setdefault(k, {"intro": "", "cols": {}})["cols"].update(
-                    {str(c): (v if isinstance(v, str) else str(v)) for c, v in cols.items()})
-    except Exception as e:  # noqa: BLE001
-        log(f"  explorer: stage column docs not read ({type(e).__name__}: {e})")
-    return docs
-
-
-def undocumented(docs, sources):
-    """{source: [columns without a definition]} for the shown source tables (source -> its column names); the stage
-    stops when one is not empty (every column a page shows has its meaning next to it)."""
-    out = {}
-    for rel, cols in sources.items():
-        have = (docs.get(rel) or {}).get("cols") or {}
-        miss = [c for c in cols if c != "_row" and not c.startswith("_") and c not in have]
-        if miss:
-            out[rel] = miss
-    return out
-
-
-def _drivers(ln):
-    """core.js 'drivers': one row per (line, driver gene), in the order of tables/lines 'drivers'. 'type' holds every
-    variant type recorded for the gene in the line ('; '-joined: 'Frameshift; Missense; Stopgain'), 'change' every
-    protein change of the gene ('driver_changes'; the source does not tie a change to a type, so neither does this
-    row). A gene named only in driver_changes gets a row with no type; nothing is dropped."""
-    rows = []
-    for li, (drv, chg) in enumerate(zip(_names(ln, "drivers"), _names(ln, "driver_changes"))):
-        ch, order, types = {}, [], {}
-        for item in (x.strip() for x in drv.split("; ")):
-            if not item:
-                continue
-            m = re.match(r"^(.+?)\((.*)\)$", item)
-            gene, typ = (m.group(1), m.group(2)) if m else (item, "")
-            if gene not in types:
-                order.append(gene)
-                types[gene] = []
-            if typ and typ not in types[gene]:
-                types[gene].append(typ)
-        for item in (x.strip() for x in chg.split("; ")):
-            if not item:
-                continue
-            parts = item.split(" ", 1)
-            gene, change = (parts[0], parts[1]) if len(parts) == 2 else (item, "")
-            if gene not in types:
-                order.append(gene)
-                types[gene] = []
-            if change:
-                ch.setdefault(gene, []).append(change)
-        for gene in order:
-            rows.append((li, gene, "; ".join(types[gene]), "; ".join(ch.get(gene, []))))
-    return pd.DataFrame({"line": np.array([r[0] for r in rows], dtype=np.int16),
-                         "gene": pd.Series([r[1] for r in rows], dtype=object),
-                         "type": pd.Series([r[2] for r in rows], dtype=object),
-                         "change": pd.Series([r[3] for r in rows], dtype=object)})
-
-
-def shown_columns(B):
-    """{source table: its columns} of every source table the pages show (TABLE_SOURCES)."""
-    out = {}
-    for rel in sorted(set(TABLE_SOURCES.values())):
-        if rel == "tables/drugs.parquet":
-            df = B.drugs
-        elif rel in B.S._cache:
-            df = B.S._cache[rel]
-        elif B.S.has(rel):
-            p = B.S.path(rel)
-            if rel.endswith(".parquet"):
-                import pyarrow.parquet as pq
-                cols = list(pq.read_schema(p).names)
-            else:
-                cols = list(pd.read_csv(p, nrows=0).columns)
-            out[rel] = [c for c in cols if not c.startswith("__index_level")]
-            continue
+        if k == "json":
+            obj = ED.without_legacy(surfaces.read_json_strict(_p(self.out, src.rel)), src.spec)
+            self.put("data", rel, src.route.kind, meta=obj if isinstance(obj, dict) else {"value": obj})
+            self.note_count(src, 1)
+        elif k == "npy":            # read by rows when written (NpyFile): a large file is cut into parts unread
+            a = NpyFile(self.out, src.rel)
+            self.put("data", rel, src.route.kind, arrays={name: a}, meta={"parts": {name: src.rel}})
+            self.note_count(src, a.shape[0] if a.ndim else 1)
+        elif k == "npz":
+            with np.load(_p(self.out, src.rel), allow_pickle=False) as z:
+                arrs = {f"{name}.{m}": np.array(z[m]) for m in z.files}
+            self.put("data", rel, src.route.kind, arrays=arrs, meta={"parts": {name: src.rel}})
+            self.note_count(src, 1)
         else:
-            continue
-        out[rel] = list(df.columns)
-    return out
+            df = self.table(src)
+            self.put("data", rel, src.route.kind, tables={name: df}, meta={"parts": {name: src.rel}})
+            self.note_count(src, len(df))
 
-
-def g_core(B):
-    S = B.S
-    if not hasattr(B, "column_docs"):
-        B.column_docs = _column_docs(S)
-        B.undocumented = undocumented(B.column_docs, shown_columns(B))
-    tabs = {}
-    for name, rel in (("drugdoses", "tables/drugdoses.parquet"), ("edd", "embed/drugdoses.parquet"),
-                      ("drugs", "tables/drugs.parquet"), ("edrugs", "embed/drugs.parquet"),
-                      ("lines", "tables/lines.parquet"), ("plates", "tables/plates.parquet"),
-                      ("wells", "tables/wells.parquet"), ("plate_scale", "atlas/effects/plate_scale.csv"),
-                      ("failed_wells", "atlas/effects/failed_wells.csv"), ("sample_map", "atlas/sample_map.csv"),
-                      ("modules", "graph/modules.parquet"), ("mlabels", "validation/module_labels.csv"),
-                      ("components", "embed/components.parquet"), ("broad", "embed/broad_components.csv"),
-                      ("fdr_curve", "relations/fdr_curve.csv")):
-        df = B.drugs if name == "drugs" else B.load(rel, cache=rel in ("tables/lines.parquet",
-                                                                        "graph/modules.parquet",
-                                                                        "validation/module_labels.csv"))
-        if rel not in B.acct.n:
-            B.acct.source(rel, len(df))
-        B.want(rel, "core.js")
-        B.got(rel, "core.js", df)
-        tabs[name] = df
-    tabs["drivers"] = _drivers(tabs["lines"])
-    arrays = {"cc_dd": B.cc_dd, "drug_of_dd": B.drug_of_dd}
-    wu = S.npy("tensor/well_umi.npy", mmap=False)
-    if wu is not None:
-        arrays["well_umi"] = np.asarray(wu, dtype=np.float64)
-    stamps = {}
-    for p in sorted(glob.glob(os.path.join(B.out, "stages", "*.json"))):
-        st = read_stamp(B.out, os.path.basename(p)[:-5])
-        if st and st.get("stage") != "explorer":
-            stamps[str(st.get("stage"))] = st
-    repo = _github_repo()
-    gr = B.load("direction/groups.parquet", cache=True)
-    ed = B.load("direction/edges.parquet", cache=True)
-    from . import relations as REL
-    inc = S.npy("embed/included_cols.npy", mmap=False)
-    meta = {
-        "run": B.run, "explorer_version": VERSION,
-        "versions": {k: v.get("version") for k, v in stamps.items()},
-        "commit": git_out(find_git(), CODE_ROOT, "rev-parse", "HEAD", timeout=20),
-        "site_url": B.site_url, "data_url": B.data_url, "repo": f"{repo[0]}/{repo[1]}" if repo else None,
-        "results_url": f"https://github.com/{repo[0]}/{repo[1]}/tree/results" if repo else None,
-        "counts": {"genes": B.gK, "columns": B.C, "drugdoses": B.D, "lines": B.L, "wells": B.W, "plates": B.P,
-                   "drugs": len(B.drug_names), "modules": len(tabs["modules"]), "groups": len(gr),
-                   "comparisons": int(B.n_cmp), "arrows": len(ed), "flags": len(B.flag_s), "below": B.n_below,
-                   "buckets": (B.gK + BUCKET - 1) // BUCKET, "cc_drugdoses": int(B.cc_dd.size),
-                   "drug_effects": B.acct.n.get("tables/drug_effects.parquet", 0),
-                   "included": int(np.asarray(inc).size) if inc is not None else None},
-        "constants": {"Q_CUT": TB.Q_CUT, "LFC_MIN": TB.LFC_MIN, "KEEP_Z": TB.KEEP_Z, "LINE_Z": TB.LINE_Z,
-                      "STRONG_LFC": TB.STRONG_LFC, "line_z_threshold": B.t_line,
-                      "min_cells": S.ix["info"].get("min_cells"),
-                      "unreliable_plates": S.ix["info"].get("unreliable_plates", []), "DEPLETE_Z": TB.DEPLETE_Z,
-                      "ABUNDANCE_UNTRUSTED": list(TB.ABUNDANCE_UNTRUSTED),
-                      "ARTIFACT_FLAGS": list(CM.ARTIFACT_FLAGS),
-                      "CC_CLEARED": TB.CC_CLEARED, "PATTERNS": list(TB.PATTERNS),
-                      "MAX_LINES_LISTED": TB.MAX_LINES_LISTED, "TOP_CELLS": TB.TOP_CELLS,
-                      "PLATE_SCALE_FLAG": A.PLATE_SCALE_FLAG, "MIN_LINES": int(A.MIN_LINES),
-                      "MIN_SIG_BETA": int(A.MIN_SIG_BETA), "BUCKET": BUCKET, "DG_PER_SHARD": DG_PER_SHARD,
-                      "REPRO_MIN": REL.REPRO_MIN, "REPRO_FDR": REL.REPRO_FDR, "ONE_HALF": REL.ONE_HALF,
-                      "REL_TOP": REL.TOP, "NB_FLAG": CM.NB_FLAG, "CAVEAT_FLAGS": list(CM.CAVEAT_FLAGS),
-                      "Q_ZERO": CM.Q_ZERO, "Q_ZERO_TEXT": CM.Q_ZERO_TEXT},
-        "FLAG_WORDS": FLAG_WORDS, "column_docs": B.column_docs, "arrays": ARRAY_DOCS, "paths": PATHS,
-        "where": {m["part"]: "data" for m in B.moves}, "moves": B.moves, "missing": S.missing,
-        "stamps": stamps, "info": {rel: S.json(rel) for rel in INFO_FILES if S.has(rel)},
-        "vault": {"available": B.vault.get("available"), "home": B.vault.get("home"),
-                  "plate": {str(k): B.vault_path("plate", k) for k in (B.vault.get("plate") or {})}},
-        "map": getattr(B, "map_note", ""), "app": getattr(B, "app_note", ""), "baseline_note": BASELINE_NOTE,
-        "gmt": getattr(B, "gmt", {}), "citation": CITATION,
-        "line_dd": B.line_dd, "pooled_r": B.pooled_r}
-    B.web.shard("core", "core", arrays=arrays, tables=tabs, meta=meta)
-
-
-def _hosts_text(B):
-    du = B.data_url.rstrip("/") + "/" if B.data_url else None
-    dd = du.replace("-data/", "-data-dd/", 1) if du and B.line_dd and "-data/" in du else None
-    h = {"run": B.run, "data": [du] if du else [], "data_dd": [dd] if dd else [], "release": []}
-    return "TAHOE_HOSTS(" + json.dumps(h, sort_keys=True, separators=(",", ":")) + ");\n"
-
-
-WEB_README = """# Tahoe-100M explorer (web volume)
-
-Open index.html in a browser (or the GitHub Pages site made from this folder).
-
-- d/ holds the data files: one line each, TAHOE_SHARD("<id>","<base64 of zlib>"); tsf_reader.py reads them in Python.
-- The per-line values (x/), every gene at one drug-dose (p/) and parts moved by the size guard (w/) are in the data
-  volume (the folder data next to this one, or the data repository named in d/hosts.js).
-- MANIFEST.tsv lists every file with its bytes and sha256. docs/explorer-data.md (in the code) describes every file.
-"""
-DATA_README = """# Tahoe-100M explorer (data volume)
-
-The large data files of the explorer: x/NN/<col>.js per gene (per-line lfc and z, per-well values, raw counts, plate
-baselines), p/NN/<dd>.js per drug-dose (every gene's pooled values) and w/ (parts the size guard moved here from the
-web volume). Each file is one line, TAHOE_SHARD("<id>","<base64 of zlib>"); tsf_reader.py (in the web volume) reads
-them. MANIFEST.tsv lists every file with its bytes and sha256.
-"""
-
-
-def g_guard(B):
-    """The size guard: above pages_max_mb, MOVES are applied in order (web part -> data w/<id>) until the web volume
-    fits. Returns True when it fits."""
-    limit = B.pages_max_mb * 2 ** 20
-    size = B.web.bytes()
-    B.web_before_moves = size
-    if size <= limit:
-        return True
-    log(f"    web volume {size / 2 ** 20:,.1f} MiB is above --pages-max-mb {B.pages_max_mb:g}: moving parts to the "
-        "data volume (nothing is dropped)")
-    for mid, prefix, what, name, desc in MOVES:
-        freed, n = 0, 0
-        for rel in sorted(r for r in B.web.files if r.startswith("d/" + prefix) and r.endswith(".js")):
-            path = os.path.join(B.web.root, *rel.split("/"))
-            with open(path, encoding="ascii") as fh:
-                sid, body = TR.unwrap(fh.read())
-            hl = struct.unpack("<I", body[4:8])[0]
-            head = json.loads(body[8:8 + hl].decode("utf-8"))
-            if name not in head.get("arrays" if what == "array" else "tables", {}):
-                continue
-            (hk, pk), (ht, pt) = split_container(body, take_arrays=(name,) if what == "array" else (),
-                                                 take_tables=(name,) if what == "table" else ())
-            hk["meta"] = {**hk.get("meta", {}), "moved": {name: "w/" + sid}}
-            ht.update(id="w/" + sid, kind="moved", meta={"from": sid, "part": name, "move": mid})
-            text = shard_text(sid, _container(hk, pk))
-            with open(path, "w", encoding="ascii", newline="\n") as fh:
-                fh.write(text)
-            freed += B.web.files[rel] - len(text)
-            B.web.files[rel] = len(text)
-            B.data.raw_shard("w/" + sid, _container(ht, pt))
-            n += 1
-        B.data.wait()
-        size = B.web.bytes()
-        B.moves.append({"part": mid, "what": desc, "files": n, "bytes_freed": int(freed),
-                        "web_bytes_after": int(size)})
-        log(f"    moved {desc}: {n:,} files, {freed / 2 ** 20:,.1f} MiB; web volume now {size / 2 ** 20:,.1f} MiB")
-        if size <= limit:
-            return True
-    return False
-
-
-def _parts(vol):
-    out = {}
-    for rel, b in vol.files.items():
-        segs = rel.split("/")
-        key = "/".join(segs[:2]) + "/" if len(segs) > 2 else rel
-        out[key] = out.get(key, 0) + b
-    return dict(sorted(out.items(), key=lambda kv: -kv[1]))
-
-
-def g_limits(B):
-    """Files <= FILE_MAX_MB (reported above FILE_WARN_MB), folders <= MAX_ENTRIES entries, paths <= MAX_PATH ASCII
-    characters; returns the list of problems that stop the stage."""
-    bad, warn, rep = [], [], {}
-    for v in B.volumes():
-        entries = {}
-        big = 0
-        for rel, b in v.files.items():
-            if b > FILE_MAX_MB * 2 ** 20:
-                bad.append(f"{v.name}/{rel} is {b / 2 ** 20:,.1f} MiB (limit {FILE_MAX_MB} MiB)")
-            elif b > FILE_WARN_MB * 2 ** 20:
-                warn.append(f"{v.name}/{rel} is {b / 2 ** 20:,.1f} MiB (above {FILE_WARN_MB} MiB)")
-            big = max(big, b)
-            if len(rel) > MAX_PATH or not rel.isascii():
-                bad.append(f"{v.name}/{rel}: path longer than {MAX_PATH} characters or not ASCII")
-            segs = rel.split("/")
-            for i in range(len(segs)):
-                entries.setdefault("/".join(segs[:i]), set()).add(segs[i])
-        most = max(entries.items(), key=lambda kv: len(kv[1])) if entries else ("", set())
-        if len(most[1]) > MAX_ENTRIES:
-            bad.append(f"{v.name}/{most[0]} holds {len(most[1]):,} entries (limit {MAX_ENTRIES:,})")
-        rep[v.name] = {"files": len(v.files), "largest_file_bytes": int(big), "most_entries": len(most[1]),
-                       "most_entries_folder": most[0] or ".", "longest_path": max((len(r) for r in v.files), default=0)}
-    B.warnings += warn
-    B.checks["limits"] = {**rep, "problems": bad, "warnings": warn}
-    return bad
-
-
-def _col_diff(a, b):
-    """Number of values that differ between a source column and a decoded one (floats bit for bit, NaN included)."""
-    a = pd.Series(a).reset_index(drop=True)
-    b = pd.Series(b).reset_index(drop=True)
-    if len(a) != len(b):
-        return max(len(a), len(b))
-    if isinstance(a.dtype, np.dtype) and a.dtype.kind == "f":
-        x = np.ascontiguousarray(a.to_numpy())
-        try:
-            y = np.ascontiguousarray(b.to_numpy(dtype=x.dtype))
-        except (TypeError, ValueError):
-            return len(a)
-        return int((x.view(f"u{x.itemsize}") != y.view(f"u{y.itemsize}")).sum())
-    xa = a.astype(object).where(a.notna(), None).tolist()
-    xb = b.astype(object).where(b.notna(), None).tolist()
-    return sum(1 for u, v in zip(xa, xb) if not (u == v or (u is None and v is None)))
-
-
-def table_diff(src, dec, projection=False):
-    """{column: differing values} between a decoded table (with _row) and its source table (with _row = row number);
-    derived columns (other names starting with '_') are not compared. projection: the decoded table may lack source
-    columns."""
-    out = {}
-    if not len(dec):
-        return out
-    rows = dec["_row"].to_numpy(dtype=np.int64)
-    if rows.size and (rows.min() < 0 or rows.max() >= len(src)):
-        return {"_row": int(rows.size)}
-    ref = src.iloc[rows].reset_index(drop=True)
-    for c in dec.columns:
-        if c.startswith("_") and c != "_row":
-            continue
-        if c not in ref:
-            out[c] = len(dec)
-            continue
-        n = _col_diff(ref[c], dec[c])
-        if n:
-            out[c] = n
-    if not projection:
-        for c in ref.columns:
-            if c not in dec:
-                out[c] = len(dec)
-    return out
-
-
-TABLE_SOURCES = {
-    ("gene-bucket", "genes"): "tables/genes.parquet", ("gene-bucket", "egenes"): "embed/genes.parquet",
-    ("gene-bucket", "ann"): "reference/annotations.parquet", ("gene-bucket", "sets"): "reference/gene_sets.parquet",
-    ("gene-bucket", "string"): "reference/string_pairs.parquet", ("gene-bucket", "le"): "tables/line_effects.parquet",
-    ("gene-bucket", "dlt"): "tables/drug_line_top.parquet", ("gene-bucket", "rel"): "relations/gene_relations.parquet",
-    ("gene-bucket", "relb"): "relations/gene_relations.parquet", ("gene-bucket", "node"): "graph/nodes.parquet",
-    ("gene-bucket", "gedge"): "graph/edges.parquet", ("gene-bucket", "dir"): "direction/edges.parquet",
-    ("gene-bucket", "dgrp"): "direction/groups.parquet", ("gene-bucket", "nmem"): "validation/novel_members.csv",
-    ("gene-bucket", "nedge"): "validation/novel_edges.csv", ("moved", "rel"): "relations/gene_relations.parquet",
-    ("genes", "genes"): "tables/genes.parquet", ("genes", "egenes"): "embed/genes.parquet",
-    ("sets", "sets"): "reference/gene_sets.parquet", ("groups", "groups"): "direction/groups.parquet",
-    ("ddarr", "contexts"): "embed/contexts.parquet",
-    ("val", "control_sets"): "validation/control_sets.csv", ("val", "drug_moa"): "validation/drug_moa.csv",
-    ("val", "module_enrichment"): "validation/module_enrichment.csv",
-    ("val", "module_labels"): "validation/module_labels.csv", ("val", "novel_edges"): "validation/novel_edges.csv",
-    ("val", "novel_members"): "validation/novel_members.csv",
-    ("val", "opposite_pairs"): "validation/opposite_pairs.csv",
-    ("val", "well_position_check"): "atlas/well_position_check.csv",
-    ("core", "drugdoses"): "tables/drugdoses.parquet", ("core", "edd"): "embed/drugdoses.parquet",
-    ("core", "drugs"): "tables/drugs.parquet", ("core", "edrugs"): "embed/drugs.parquet",
-    ("core", "lines"): "tables/lines.parquet", ("core", "plates"): "tables/plates.parquet",
-    ("core", "wells"): "tables/wells.parquet", ("core", "plate_scale"): "atlas/effects/plate_scale.csv",
-    ("core", "failed_wells"): "atlas/effects/failed_wells.csv", ("core", "sample_map"): "atlas/sample_map.csv",
-    ("core", "modules"): "graph/modules.parquet", ("core", "mlabels"): "validation/module_labels.csv",
-    ("core", "components"): "embed/components.parquet", ("core", "broad"): "embed/broad_components.csv",
-    ("core", "fdr_curve"): "relations/fdr_curve.csv",
-    ("line", "le"): "tables/line_effects.parquet", ("line", "comp"): "atlas/effects/composition_shift.parquet",
-    ("module", "module"): "graph/modules.parquet", ("module", "label"): "validation/module_labels.csv",
-    ("module", "members"): "graph/nodes.parquet", ("module", "enr"): "validation/module_enrichment.csv",
-    ("module", "nmem"): "validation/novel_members.csv", ("module", "edges"): "graph/edges.parquet",
-    ("dir-groups", "groups"): "direction/groups.parquet", ("dir-groups", "edges"): "direction/edges.parquet",
-    ("drug", "de"): "tables/drug_effects.parquet", ("drug", "dir"): "direction/edges.parquet",
-    ("drug", "edrug"): "embed/drugs.parquet", ("drug", "moa"): "validation/drug_moa.csv",
-    ("drug", "ctl"): "validation/control_sets.csv",
-    ("drug", "dlr"): "tables/drug_line_response.parquet", ("drug", "sim"): "embed/drug_similarity.parquet",
-    ("drug", "sel"): "direction/selectivity.parquet", ("drug", "lctl"): "validation/line_controls.csv",
-    ("drug", "ann"): "reference/drug_annotations.parquet", ("drug", "mech"): "reference/drug_mechanisms.parquet",
-    ("drug", "cls"): "reference/drug_classes.parquet",
-    ("line", "dlr"): "tables/drug_line_response.parquet", ("gene-bucket", "dtest"): "direction/gene_tests.parquet",
-    ("groups", "dtestx"): "direction/gene_tests.parquet", ("val", "line_controls"): "validation/line_controls.csv",
-}
-PROJECTIONS = {("gene-bucket", "relb")}
-
-
-class Expect:
-    """The values each data file must hold, from the sources (the self-check of step G and the tests): arrays by
-    shard kind, tables by TABLE_SOURCES."""
-
-    def __init__(self, out, B=None):
-        self.out, self.B = out, B
-        self.S = B.S if B is not None else Src(out)
-        self._npy = {}
-        self._df = {}
-        if B is not None:
-            self.LFC, self.Zp, self.QU, self.QD, self.PEp = B.LFC, B.Zp, B.QU, B.QD, B.PEp
-            self.FL, self.NL, self.PAT, self.CCS, self.cc_dd = B.FL, B.NL, B.PAT, B.CCS, B.cc_dd
+    def step_e(self):
+        """Web meta files, search shards, the cross-reference search terms, the app and the map copy."""
+        out = self.out
+        # keys.js
+        tabs = {}
+        for rel, part in ED.KEYS_SOURCES:
+            if os.path.exists(_p(out, rel)):
+                tabs[part] = pd.read_parquet(_p(out, rel))
+        self.put("web", "d/keys.js", "meta", tables=tabs,
+                 meta={"tables": {p: r for r, p in ED.KEYS_SOURCES if p in tabs}})
+        # search shards
+        g = self.genes
+        if os.path.exists(_p(out, "tables/genes.parquet")):
+            lab = pd.read_parquet(_p(out, "tables/genes.parquet"), columns=["col", "label"])
         else:
-            self.LFC = self.Zp = None
+            lab = pd.DataFrame({"col": g["col"], "label": g["symbol"]})
+        lab = lab.set_index("col")["label"]
+        g = g.sort_values("col")
+        nk = (self.G + ED.SEARCH_BLOCK - 1) // ED.SEARCH_BLOCK
+        for k in range(nk):
+            lo, hi = k * ED.SEARCH_BLOCK, min(self.G, (k + 1) * ED.SEARCH_BLOCK)
+            sub = g[(g["col"] >= lo) & (g["col"] < hi)]
+            t = pd.DataFrame({"col": sub["col"].to_numpy(np.int64),
+                              "label": lab.reindex(sub["col"]).astype(object).to_numpy(),
+                              "symbol": sub["symbol"].astype(object).to_numpy(),
+                              "token_id": sub["token_id"].to_numpy(np.int64),
+                              "ensembl_id": sub["ensembl_id"].astype(object).to_numpy(),
+                              "gene_key_tie_group": sub["gene_key_tie_group"].to_numpy(np.int64)})
+            self.put("web", links.data_path("search", k * ED.SEARCH_BLOCK), "search", tables={"tokens": t},
+                     meta={"k": k, "col_lo": lo, "col_hi": hi - 1})
+        self.xref_search()
+        for name, srcs in ED.META_SOURCES.items():
+            tabs = {}
+            for rel in srcs:
+                p = _p(out, rel)
+                if os.path.exists(p):
+                    s = schema.spec_for(rel)
+                    tabs[ED.part_name(rel)] = self.table(Source(ED.Route(rel, s.stage, "meta", ED.part_name(rel),
+                                                                         "whole"), s, rel))
+            if tabs:
+                self.put("web", f"d/{name}.js", "meta", tables=tabs,
+                         meta={"parts": {ED.part_name(r): r for r in srcs if ED.part_name(r) in tabs}})
+        self.write_core()
+        self.write_docs()
+        self.drain()
+        self.write_app()
+        self.copy_map()
+        self.copy_texts()
 
-    def lvd(self):
-        """drug_effects' lfc_vs_dmso of every (drug-dose, gene) (the Build's, else computed once: lfc_vs_dmso)."""
-        if not hasattr(self, "_lvd"):
-            self._lvd = getattr(self.B, "LVD", None) if self.B is not None else lfc_vs_dmso(self.S)
-        return self._lvd
+    def copy_texts(self):
+        """The run texts of ED.COPIED_TEXTS (validation/report.md) copied into the web volume as written (shown as
+        text; 70-surfaces 6.1)."""
+        present = {rel for rel, _s in self.files}
+        for rel, web in ED.COPIED_TEXTS.items():
+            if rel in present:
+                with open(_p(self.out, rel), encoding="utf-8") as fh:
+                    self.put_text("web", web, fh.read())
+                self.copied[rel] = web
 
-    def npy(self, rel):
-        if rel not in self._npy:
-            self._npy[rel] = self.S.npy(rel)
-        return self._npy[rel]
+    def xref_search(self):
+        """xr/search.js: the distinct string cross-reference values of the gene, drug and line rows, one row per
+        (entity, key, field, term) (R1, LOOKUPS-EXPLORER-88). Each source is read by record batches with its key
+        columns and string columns only (memory: the distinct terms and one batch)."""
+        terms = set()
+        for src in self.sources:
+            r = src.route
+            if r.side != "xref" or r.form != "rows" or r.projection or r.entity not in ("gene", "drug", "line"):
+                continue
+            scols = [c.name for c in src.spec.columns if c.role == "xref" and c.dtype in ("string", "list<string>")
+                     and not ED.is_legacy(c) and not c.label_field]     # labels: searched by label (keys.js)
+            if not scols:
+                continue
+            # pair tables (PairRule): a sided column's value is a term of its own side's key, under one field name
+            # for both sides (the order of a pair is not a property of either entity); other columns: both keys
+            sided, both = {}, [r.key]
+            for pr in (src.spec.pairs or ()):
+                if pr.a == r.key:
+                    both.append(pr.b)
+                for ca, cb in pr.sided:
+                    sided[ca] = (pr.a, f"{src.rel}:{ca}|{cb}")
+                    sided[cb] = (pr.b, f"{src.rel}:{ca}|{cb}")
+            want = list(dict.fromkeys(both + [sided[c][0] for c in scols if c in sided] + scols))
+            for df in self._batches(src, want):
+                if r.key not in df.columns:
+                    break
+                for c in scols:
+                    if c not in df.columns:
+                        continue
+                    vals = df[c].to_numpy(dtype=object)
+                    kcols, field = ([sided[c][0]], sided[c][1]) if c in sided else (both, f"{src.rel}:{c}")
+                    for kc in kcols:
+                        if kc not in df.columns:
+                            continue
+                        for k, v in zip(_key_col_values(df, kc), vals):
+                            if v is None or (isinstance(v, float) and math.isnan(v)):
+                                continue
+                            if _is_listlike(v):
+                                v = "; ".join(str(x) for x in v)
+                            v = str(v)
+                            if v:
+                                terms.add((r.entity, int(k), field, v))
+        rows = sorted(terms, key=lambda x: (x[0], x[1], x[2], x[3]))     # one row per distinct term
+        del terms
+        t = pd.DataFrame(rows, columns=["entity", "key", "field", "term"])
+        self.put("data", "xr/search.js", "xsearch", tables={"terms": t}, meta={"n_terms": len(t)})
 
-    def df(self, rel):
-        if rel not in self._df:
-            if self.B is not None and rel in self.B.S._cache:
-                self._df[rel] = self.B.S._cache[rel]
-            elif rel == "tables/drugs.parquet" and self.B is not None:
-                self._df[rel] = self.B.drugs
-            else:
-                self._df[rel] = self.S.df(rel)
-        return self._df[rel]
+    def _batches(self, src, cols):
+        """The rows of a table source with the columns `cols` it has, in record batches (csv and tsv whole)."""
+        p = _p(self.out, src.rel)
+        if src.route.side == "xref" and src.rel.split("/")[0] in ("reference", "xref") and \
+                xref_registry.covering_use("tahoemap.explorer", src.rel) is None:
+            raise SystemExit(f"explorer: no XrefUse covers {src.rel}")
+        if src.spec.kind in ("csv", "tsv"):
+            df = pd.read_csv(p, sep="\t" if src.spec.kind == "tsv" else ",", keep_default_na=True)
+            yield df[[c for c in cols if c in df.columns]]
+            return
+        import pyarrow.parquet as pq
+        with pq.ParquetFile(p) as pf:
+            have = [c for c in cols if c in pf.schema_arrow.names]
+            for b in pf.iter_batches(batch_size=SCAN_BATCH, columns=have):
+                yield b.to_pandas()
 
-    def arrays(self, head):
-        """{array name: expected numpy array} for a decoded header (pooled matrices only when a Build is given)."""
-        k, m, sid = head.get("kind"), head.get("meta") or {}, head.get("id", "")
-        e = {}
-        pooled = self.LFC is not None
+    def write_core(self):
+        out = self.out
+        stages = {}
+        params = {}
+        for st in common.STAGES:
+            s = common.read_stamp(out, st)
+            if s is None or st == "explorer":
+                continue
+            stages[st] = {"version": s.get("version"), "contract": s.get("contract"), "options": s.get("options"),
+                          "vehicle": s.get("vehicle")}
+            infos = stage_infos(out, st)
+            if "" in infos and isinstance(infos[""].get("parameters"), dict):
+                params[st] = infos[""]["parameters"]
+            sub = {p: i["parameters"] for p, i in infos.items() if p and isinstance(i.get("parameters"), dict)}
+            if sub:
+                params[st] = sub          # a stage with parts (xref): {part: its info.json parameters}
+        ti = common.read_json(_p(out, "tables/info.json")) or {}
+        lzt = ti.get("line_z_threshold")
+        rows = {}
+        for src in self.sources:
+            if src.spec.kind in ("parquet", "csv", "tsv") and not src.route.projection and not src.spec.certified_by \
+                    and src.spec.stage in ED.NUMERIC_SOURCES and "/flags/" not in "/" + src.rel:   # numeric tables
+                c = self.counts.get(src.rel)
+                if c is not None:
+                    rows[src.rel] = int(c[0])
+        veh = (common.read_stamp(out, "effects") or {}).get("vehicle") or {}
+        meta = {"dims": {k: int(getattr(self.dims, k)) for k in common.DIM_NAMES if hasattr(self.dims, k)},
+                "run": self.run, "stages": stages, "parameters": params,
+                "line_z_threshold": {"value": lzt, "source": "tables/info.json line_z_threshold"} if lzt is not None
+                else "not recorded",
+                "modules": [int(m) for m in self.modules], "rows": rows, "inputs_absent": sorted(self.absent),
+                "vehicle_rule": f"{veh.get('rule')} {veh.get('value')}", "explorer_version": VERSION}
+        self.put("web", "d/core.js", "meta", meta=meta)
 
-        def f(rel):
-            return self.npy(rel)
-        if k == "gene-bucket" or k == "gene-modules":
-            c0, c1 = (m["cols"][0], m["cols"][1]) if k == "gene-bucket" else (self.S.gK, self.S.C)
-            e["cols"] = np.arange(c0, c1, dtype=np.int32)
-            if pooled:
-                e.update(lfc=self.LFC[:, c0:c1].T, z=self.Zp[:, c0:c1].T, q_up=self.QU[:, c0:c1].T,
-                         q_dn=self.QD[:, c0:c1].T, flag=self.FL[:, c0:c1].T)
-                if k == "gene-bucket":
-                    e.update(nl=self.NL[c0:c1], pat=self.PAT[c0:c1])
-                    if self.cc_dd.size:
-                        e["cc"] = self.CCS[self.cc_dd][:, c0:c1].T
-            else:
-                for n, rel in (("lfc", "DD_lfc"), ("z", "DD_z"), ("q_up", "DD_qup"), ("q_dn", "DD_qdn")):
-                    e[n] = np.asarray(f(f"atlas/effects/{rel}.npy")[:, c0:c1]).T
-            if k == "gene-bucket":
-                for n, rel in (("lcen", "tensor/line_center.npy"), ("lsc", "tensor/line_scale.npy"),
-                               ("gvec", "embed/gene_vectors.npy")):
-                    if f(rel) is not None:
-                        e[n] = f(rel)[c0:c1]
-        elif k == "gene-lines":
-            col = int(m["col"])
-            gK = self.S.gK
-            if col < gK:
-                e["lfc"] = f("tensor/DDL_lfc.npy")[col]
-                e["z"] = f("tensor/DDL_z.npy")[col]
-                e["counts"] = np.asarray(f("tensor/well_counts.npy")[:, col])
-                e["pbase"] = np.asarray(f("tensor/plate_base.npy")[:, :, col])
-            for n, rel in (("poseff", "DD_poseff"), ("w1", "W1"), ("w2", "W2"), ("wz", "Z"), ("poff", "plate_offset"),
-                           ("slot", "slot_median"), ("psg", "plate_scale_gene")):
-                a = f(f"atlas/effects/{rel}.npy")
-                if a is not None:
-                    e[n] = np.asarray(a[:, col])
-            e["wpu"] = np.asarray(f("atlas/effects/posunc.npy")[:, col]).astype(np.uint8)
-            if col < gK and self.lvd() is not None:
-                e["lvd"] = np.ascontiguousarray(self.lvd()[:, col])
-        elif k == "drugdose":
-            dd = int(m["dd"])
-            for n, rel in (("lfc", "DD_lfc"), ("z", "DD_z"), ("q_up", "DD_qup"), ("q_dn", "DD_qdn"),
-                           ("poseff", "DD_poseff")):
-                e[n] = np.asarray(f(f"atlas/effects/{rel}.npy")[dd])
-            if pooled:
-                e.update(flag=self.FL[dd], nl=self.NL[:, dd, :])
-            if self.lvd() is not None:
-                lvd = np.full(self.S.C, np.nan, dtype=np.float32)
-                lvd[:self.S.gK] = self.lvd()[dd]
-                e["lvd"] = lvd
-            if f("graph/module_scores.npy") is not None and "ms" in (head.get("arrays") or {}):
-                e["ms"] = np.asarray(f("graph/module_scores.npy")[:, dd, :])
-        elif k == "drugdose-lines":
-            dd = int(m["dd"])
-            e["lfc"] = np.asarray(f("tensor/DDL_lfc.npy")[:, dd, :])
-            e["z"] = np.asarray(f("tensor/DDL_z.npy")[:, dd, :])
-        elif k == "line" and "ms" in (head.get("arrays") or {}):
-            e["ms"] = np.asarray(f("graph/module_scores.npy")[:, :, int(m["line"])])
-        elif k == "module":
-            mm = int(m["module"])
-            if mm >= 1 and "pz" in (head.get("arrays") or {}):
-                e["pz"] = f("graph/module_pooled_z.npy")[mm - 1]
-            if mm >= 1 and "ms" in (head.get("arrays") or {}):
-                e["ms"] = np.asarray(f("graph/module_scores.npy")[mm - 1])
-        elif k == "moved" and m.get("part") == "ms":
-            src = m.get("from", "")
-            if src.startswith("l/"):
-                e["ms"] = np.asarray(f("graph/module_scores.npy")[:, :, int(src[2:])])
-            elif src.startswith("m/"):
-                e["ms"] = np.asarray(f("graph/module_scores.npy")[int(src[2:]) - 1])
-        elif k == "linecpm":
-            for n, rel in (("line_cpm", "atlas/effects/line_cpm.npy"), ("expr_mask", "atlas/effects/expr_mask.npy"),
-                           ("line_measured", "tensor/line_measured.npy")):
-                if f(rel) is not None:
-                    e[n] = np.asarray(f(rel))
-        elif k == "space" and sid == "space/ctx":
-            e["vectors"] = f("embed/context_vectors.npy")
-        elif k == "space":
-            inc = np.asarray(f("embed/included_cols.npy"))
-            rel = {"space/u": "embed/gene_unit.npy", "space/h1": "embed/gene_unit_half1.npy",
-                   "space/h2": "embed/gene_unit_half2.npy"}[sid]
-            U = np.asarray(f(rel))
-            e["included"] = inc.astype(np.int32)
-            e["unit"] = U[inc] if m.get("rows") == "included" else U
-        elif k == "core" and f("tensor/well_umi.npy") is not None:
-            e["well_umi"] = np.asarray(f("tensor/well_umi.npy"), dtype=np.float64)
-        return e
+    def write_docs(self):
+        sch = schema.load()
+        cols, files = [], []
+        for s in sch.specs:
+            if s.stage not in ED.SOURCE_STAGES and s.package != ED.PACKAGE:
+                continue
+            files.append((s.path, s.stage, s.definition))
+            for c in s.columns:
+                cols.append((s.path, c.name, c.dtype, c.role, c.unit, c.definition))
+        texts = []
+        for f in DOC_FILES:
+            p = os.path.join(CODE_ROOT, "docs", f)
+            if os.path.isfile(p):
+                with open(p, encoding="utf-8") as fh:
+                    texts.append((f, fh.read()))
+        self.put("web", "d/docs.js", "meta",
+                 tables={"cols": pd.DataFrame(cols, columns=["path", "column", "dtype", "role", "unit",
+                                                             "definition"]),
+                         "files": pd.DataFrame(files, columns=["path", "stage", "definition"]),
+                         "texts": pd.DataFrame(texts, columns=["name", "text"])},
+                 meta={"n_cols": len(cols)})
 
-    def check(self, path):
-        """Problems found in one data file (empty when it holds exactly what its sources hold)."""
-        head, arrays, tables = read_shard(path)
+    def write_files(self):
+        """d/files.js: every source file with its route; the listed ones with bytes and reason (R19)."""
+        rows = []
+        dims = common.REAL_DIMS
+        sch = schema.load()
+        for src in self.sources:
+            c = self.counts.get(self.count_key(src), [0])[0]
+            flagged = "/flags/" in "/" + src.rel
+            xside = src.spec.stage in ED.XREF_SOURCES                  # cross-reference rows: matched by rules
+            n = int(c) if src.spec.kind != "json" else -1
+            rows.append((src.rel, src.spec.stage, os.path.getsize(_p(self.out, src.rel)), src.route.kind, src.part,
+                         src.route.form + (" (projection)" if src.route.projection else ""),
+                         -1 if (flagged or xside or src.spec.certified_by) else n, n if flagged and not xside else -1,
+                         n if xside and not flagged else -1, "", -1))
+        for rel, s, r in self.listed:
+            shp = _npy_shape(_p(self.out, rel)) if rel.endswith(".npy") else None
+            rb = ED.file_real_bytes(s, sch.axes, dims, shp) if s.kind == "npy" else None     # this file's own bytes
+            rows.append((rel, s.stage, os.path.getsize(_p(self.out, rel)), "", r.part, "listed", -1, -1, -1,
+                         ED.listed_reason(rel, rb), int(rb or -1)))
+        for rel, s in self.text_files:
+            if rel in self.copied:          # shown as text: a copy in the web volume
+                rows.append((rel, s.stage, os.path.getsize(_p(self.out, rel)), "web", self.copied[rel], "copy", -1,
+                             -1, -1, "", -1))
+                continue
+            form, reason = unrouted_reason(s)
+            rows.append((rel, s.stage, os.path.getsize(_p(self.out, rel)), "", "", form, -1, -1, -1, reason, -1))
+        rows.sort(key=lambda r: r[0])
+        t = pd.DataFrame(rows, columns=["path", "stage", "bytes", "kind", "part", "form", "rows", "flag_rows",
+                                        "xref_rows", "reason", "real_bytes"])
+        self.put("web", "d/files.js", "meta", tables={"files": t},
+                 meta={"n_files": len(t), "n_listed": int((t["form"] == "listed").sum())})
+        self.drain()
+
+    def write_flags(self):
+        """d/flags.js: the registry entry of every flag id that occurs (files present or ids in flag_ids cells),
+        with the thresholds in effect of the producing stage."""
+        reg = F.registry()
+        ids = set()
+        for rel, _s in self.files:
+            if "/flags/" in "/" + rel:
+                stem = os.path.basename(rel).rsplit(".", 1)[0]
+                stem = stem[:-7] if stem.endswith("_record") else stem
+                if stem in reg:
+                    ids.add(stem)
+        th = {}
+        for st in common.STAGES:
+            for _part, info in sorted(stage_infos(self.out, st).items()):
+                if isinstance(info.get("flag_thresholds"), dict):
+                    th.update({k: v for k, v in info["flag_thresholds"].items()})
+        ent = {}
+        for i in sorted(ids):
+            e = reg[i]
+            ent[i] = {"level": list(e.level), "stage": e.stage, "rule": e.rule, "template": getattr(e, "template", ""),
+                      "source": getattr(e, "source", ""), "thresholds": th.get(i)}
+        self.put("web", "d/flags.js", "meta", meta={"ids": ent})
+        self.drain()
+
+    def write_app(self):
+        """The page files from tahoemap/explorer_app (LOOKUPS-EXPLORER-112): index.html, app.css, app.js joined from
+        js/*.js in name order; without the app folder an index.html that says so."""
+        idx, css, jsd = (os.path.join(APP_DIR, f) for f in ("index.html", "app.css", "js"))
+        if not os.path.isfile(idx):
+            self.put_text("web", "index.html", MISSING_APP_HTML)
+            return "tahoemap/explorer_app is missing: index.html says so; every data file is written"
+        with open(idx, encoding="utf-8") as fh:
+            self.put_text("web", "index.html", fh.read())
+        if os.path.isfile(css):
+            with open(css, encoding="utf-8") as fh:
+                self.put_text("web", "app.css", fh.read())
+        parts = []
+        for f in sorted(os.listdir(jsd)) if os.path.isdir(jsd) else []:
+            if f.endswith(".js"):
+                with open(os.path.join(jsd, f), encoding="utf-8") as fh:
+                    parts.append(f"// ---- {f}\n" + fh.read().rstrip("\n") + "\n")
+        self.put_text("web", "app.js", "".join(parts))
+        return f"app files copied from tahoemap/explorer_app ({len(parts)} script files joined into app.js)"
+
+    def copy_map(self):
+        """The map page and its gene_map_data/ folder in web/map/, with D["stamp"]["explorer_base"] = "../" set
+        through the data object (70-surfaces 6.5; request map--1); index.json gets the rewritten file's bytes and
+        sha256."""
+        src = _p(self.out, "map")
+        page = os.path.join(src, "gene_map.html")
+        if not os.path.isfile(page):
+            return
+        from . import html_map
+        dst = os.path.join(self.tmp, "web", "map")
+        os.makedirs(os.path.join(dst, "gene_map_data"), exist_ok=True)
+        idxp = os.path.join(src, "gene_map_data", "index.json")
+        index = surfaces.read_json_strict(idxp) if os.path.isfile(idxp) else None
+        with open(page, encoding="utf-8") as fh:
+            text = fh.read()
+        m = TM_DATA.search(text)
+        if m is not None:
+            obj = json.loads(m.group(2))
+            obj.setdefault("stamp", {})["explorer_base"] = "../"
+            block = _map_json(html_map, obj).replace("<", "\\u003c")
+            text = text[:m.start(2)] + block + text[m.end(2):]
+        self.put_text("web", "map/gene_map.html", text)
+        for f in sorted(os.listdir(os.path.join(src, "gene_map_data"))) if os.path.isdir(
+                os.path.join(src, "gene_map_data")) else []:
+            if f == "index.json":
+                continue
+            with open(os.path.join(src, "gene_map_data", f), encoding="utf-8") as fh:
+                t = fh.read()
+            if f.startswith("part_") and index is not None and m is None:
+                rec = next((r for r in index.get("parts", []) if r.get("file", "").endswith(f)), None)
+                if rec is not None and "stamp" in (rec.get("keys") or []):
+                    mm = tsf_reader.CALL.match(t)
+                    args = json.loads("[" + mm.group(2) + "]")
+                    args[-1].setdefault("stamp", {})["explorer_base"] = "../"
+                    t = f"{mm.group(1)}({args[0]}, " + _map_json(html_map, args[-1]) + ");\n"
+            self.put_text("web", f"map/gene_map_data/{f}", t)
+        if index is not None:
+            for key in ["page", "xref"] + [None]:
+                recs = [index.get(key)] if key else index.get("parts", [])
+                for r in recs:
+                    if not r:
+                        continue
+                    rel = r["file"] if r["file"].startswith("gene_map_data/") or r["file"] == "gene_map.html" \
+                        else r["file"]
+                    p = os.path.join(dst, *rel.split("/"))
+                    if os.path.isfile(p):
+                        r["bytes"] = os.path.getsize(p)
+                        r["sha256"] = _sha(p)
+            self.put_text("web", "map/gene_map_data/index.json", json.dumps(index, indent=1, sort_keys=True) + "\n")
+
+    def step_f(self):
+        """--with-line-dd: y/ files, per drug-dose slices of the per-line tensor with every twin (DDL_lfc, _W0, _raw,
+        DDL_z, _unscaled: G x L float16 each; D1) in blocks of drug-doses."""
+        if not self.line_dd:
+            return
+        srcs = []
+        for rel, part in ED.LINE_DD.items():
+            if os.path.exists(_p(self.out, rel)):
+                s = schema.spec_for(rel)
+                srcs.append(Source(ED.Route(rel, s.stage, "y", part, "slice", "dd", axis=1, dtype=ED.DDL_STORED),
+                                   s, rel))
+        if not srcs:
+            return
+        bpu = self.G * self.L * Y_BYTES * len(srcs)
+        ddb = common.chunk_size(self.memory_gb, bpu, self.D, fixed_gb=0.4, share=0.5)
+        self.by_kind["y"] = srcs
+        self.keyed_pass(["y"], max(1, ddb))
+
+    # -- step G
+    def check_counts(self):
+        """Rows per source part equal the source rows; slices along the routed axis equal its length."""
         probs = []
-        run = self.B.run if self.B is not None else run_id(self.out)
-        if head.get("run") != run:
-            probs.append(f"run {head.get('run')} is not {run}")
-        for n, want in self.arrays(head).items():
-            got = arrays.get(n)
-            want = np.asarray(want)
-            if want.dtype == bool:
-                want = want.astype(np.uint8)
-            if got is None:
-                probs.append(f"array {n} missing")
-            elif got.dtype != want.dtype or got.shape != want.shape or \
-                    np.ascontiguousarray(got).tobytes() != np.ascontiguousarray(want).tobytes():
-                probs.append(f"array {n} differs ({got.dtype} {got.shape} vs {want.dtype} {want.shape})")
-        for name, df in tables.items():
-            src = TABLE_SOURCES.get((head.get("kind"), name))
-            if src is None or "_row" not in df:
+        self.complete = {}
+        for src in self.sources:
+            if src.route.kind in ("t", "xv", "xs"):
+                self.complete.setdefault(src.rel, {"views": {}})["views"][f"{src.route.kind}:{src.part}"] = [1, 1]
                 continue
-            d = table_diff(self.df(src), df, projection=(head.get("kind"), name) in PROJECTIONS)
-            if d:
-                probs.append(f"table {name} differs from {src}: {d}")
-        return [f"{os.path.basename(path)} ({head.get('id')}): {p}" for p in probs]
+            c = self.counts.get(self.count_key(src), [0])[0]
+            if src.spec.kind == "npy":
+                want = _npy_shape(_p(self.out, src.rel))[src.route.axis]
+            elif src.spec.kind in ("csv", "tsv"):
+                want = len(pd.read_csv(_p(self.out, src.rel), usecols=[0]))
+            else:
+                import pyarrow.parquet as pq
+                want = pq.ParquetFile(_p(self.out, src.rel)).metadata.num_rows
+            self.complete.setdefault(src.rel, {"views": {}})["views"][f"{src.route.kind}:{src.part}"] = [int(want),
+                                                                                                       int(c)]
+            if int(c) != int(want):
+                probs.append(f"{src.rel} ({src.route.kind}:{src.part}): {c} rows or slices written, {want} in the "
+                             "source")
+        if probs:
+            raise SystemExit(f"explorer: the files do not hold every row of their sources (A4); all {len(probs)}:\n"
+                             + "\n".join(f"  {x}" for x in probs))
+
+    def size_guard(self):
+        web = sum(n for (f, _r), n in self.written.items() if f == "web")
+        lim = self.pages_max_mb * 2 ** 20
+        self.web_bytes_before_moves = web
+        if web <= lim:
+            return
+        for (f, r), n in sorted(self.written.items()):
+            if web <= lim:
+                break
+            if f != "web" or not r.startswith(MOVES) or r == links.data_path("search", 0):
+                continue
+            src = os.path.join(self.tmp, "web", *r.split("/"))
+            dst = os.path.join(self.tmp, "_data", *r.split("/"))
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            os.replace(src, dst)
+            del self.written[(f, r)]
+            self.written[("data", r)] = n
+            self.moves.append({"part": r, "from": "web", "to": "data_1", "bytes_freed": n})
+            web -= n
+        if web > lim:
+            raise SystemExit(f"explorer: the web volume holds {web / 2 ** 20:.1f} MiB after moving every movable part "
+                             f"(limit {self.pages_max_mb:g} MiB)")
+
+    def cut_volumes(self):
+        """The data files sorted by path cut into volumes of at most DATA_VOLUME_MAX_MB MiB (a file never spans
+        two volumes)."""
+        lim = DATA_VOLUME_MAX_MB * 2 ** 20
+        vols = []
+        for fam, prefix in (("data", "data"), ("data_dd", "data_dd")):
+            files = sorted((r, n) for (f, r), n in self.written.items() if f == fam)
+            k, cur, size = 0, [], 0
+            groups = []
+            for r, n in files:
+                if cur and size + n > lim:
+                    groups.append(cur)
+                    cur, size = [], 0
+                cur.append((r, n))
+                size += n
+            if cur:
+                groups.append(cur)
+            if not groups and fam == "data":
+                groups = [[]]
+            for g in groups:
+                k += 1
+                name = f"{prefix}_{k}"
+                for r, n in g:
+                    s = os.path.join(self.tmp, f"_{fam}", *r.split("/"))
+                    d = os.path.join(self.tmp, name, *r.split("/"))
+                    os.makedirs(os.path.dirname(d), exist_ok=True)
+                    os.replace(s, d)
+                os.makedirs(os.path.join(self.tmp, name), exist_ok=True)
+                vols.append({"name": name, "family": fam, "files": [r for r, _n in g]})
+            _rmtree(os.path.join(self.tmp, f"_{fam}"))
+        self.volumes = vols
+        return vols
+
+    def finish(self):
+        """Manifests, d/volumes.js, d/hosts.js, d/paths.js, READMEs, manifest.json."""
+        vols = self.volumes
+        man = {"format": 2, "run": self.run, "version": VERSION, "assets_sha": assets_sha(), "volumes": {},
+               "moves": self.moves, "complete": False}
+        vrecs = []
+        for v in vols:
+            root = os.path.join(self.tmp, v["name"])
+            self._readme(root, v["name"], v["files"])
+            recs, sha = self._manifest(root)
+            man["volumes"][v["name"]] = recs
+            files = sorted(v["files"])
+            vrecs.append({"name": v["name"], "first": files[0] if files else "", "last": files[-1] if files else "",
+                          "files": len(files), "bytes": int(sum(r["bytes"] for r in recs)), "manifest_sha256": sha})
+        hosts = {"web": self.site or ""}
+        rep = links.github_repo()
+        for v in vols:
+            if self.data_url:
+                hosts[v["name"]] = links.data_volume_url(v["name"], self.data_url) or ""
+            elif rep:       # <owner>/<repo>-data-<k>: the repositories export and its publish scripts create
+                hosts[v["name"]] = links.data_volume_url(v["name"], repo=rep)
+            else:
+                hosts[v["name"]] = f"../{v['name']}/"
+        web = os.path.join(self.tmp, "web")
+        self.put_text("web", "d/paths.js", "TAHOE_PATHS(" + json.dumps({"paths": P}, sort_keys=True) + ");\n")
+        self.put_text("web", "d/volumes.js", "TAHOE_VOLUMES(" + json.dumps(vrecs, sort_keys=True) + ");\n")
+        self.put_text("web", "d/hosts.js", "TAHOE_HOSTS(" + json.dumps({"hosts": hosts}, sort_keys=True) + ");\n")
+        self._readme(web, "web", [r for (f, r) in self.written if f == "web"])
+        recs, _sha_w = self._manifest(web)
+        man["volumes"]["web"] = recs
+        self.check_limits(man)
+        man["complete"] = True
+        common.write_json(man, os.path.join(self.tmp, "manifest.json"))
+        return man, vrecs
+
+    def _readme(self, root, name, files):
+        if name == "web":
+            text = WEB_README
+        else:
+            kinds = sorted({f.split("/")[0] if not f.startswith("xr/") else "/".join(f.split("/")[:2])
+                            for f in files})
+            text = DATA_README.format(name=name, n=len(files), kinds=", ".join(kinds) or "none")
+        os.makedirs(root, exist_ok=True)
+        with open(os.path.join(root, "README.md"), "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(text)
+
+    def _manifest(self, root):
+        recs = []
+        for r in _walk_rel(root):
+            if r == "MANIFEST.tsv":
+                continue
+            p = os.path.join(root, *r.split("/"))
+            recs.append({"path": r, "bytes": os.path.getsize(p), "sha256": _sha(p)})
+        lines = ["path\tbytes\tsha256"] + [f"{x['path']}\t{x['bytes']}\t{x['sha256']}" for x in recs]
+        mp = os.path.join(root, "MANIFEST.tsv")
+        with open(mp, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write("\n".join(lines) + "\n")
+        return recs, _sha(mp)
+
+    def check_limits(self, man):
+        probs = []
+        for vol, recs in man["volumes"].items():
+            per_dir = {}
+            for r in recs:
+                if len(r["path"]) > MAX_PATH:
+                    probs.append(f"{vol}/{r['path']}: path of {len(r['path'])} characters (limit {MAX_PATH})")
+                if r["bytes"] > FILE_MAX_MB * 2 ** 20:
+                    probs.append(f"{vol}/{r['path']}: {r['bytes'] / 2 ** 20:.1f} MiB (limit {FILE_MAX_MB} MiB)")
+                elif r["bytes"] > FILE_WARN_MB * 2 ** 20:
+                    self.warnings.append(f"{vol}/{r['path']}: {r['bytes'] / 2 ** 20:.1f} MiB")
+                d = r["path"].rsplit("/", 1)[0] if "/" in r["path"] else ""
+                per_dir[d] = per_dir.get(d, 0) + 1
+            for d, n in per_dir.items():
+                if n > MAX_ENTRIES:
+                    probs.append(f"{vol}/{d}: {n} entries (limit {MAX_ENTRIES})")
+        if probs:
+            raise SystemExit(f"explorer: limits exceeded; all {len(probs)}:\n" + "\n".join(f"  {x}" for x in probs))
+
+    def self_check(self):
+        """Every SELF_CHECK_EVERY-th data file and every web meta file decoded; the parts of the decoded keyed files
+        rebuilt from their sources and compared bit for bit (LOOKUPS-EXPLORER-103, -124)."""
+        probs = []
+        n = 0
+        data = sorted(r for (f, r) in self.written if f == "data" and r.endswith(".js"))
+        pick = data[::SELF_CHECK_EVERY]
+        web = sorted(r for (f, r) in self.written if f == "web" and r.startswith("d/") and r.endswith(".js")
+                     and r not in ("d/paths.js", "d/volumes.js", "d/hosts.js"))
+        loc = {}
+        for v in self.volumes:
+            for r in v["files"]:
+                loc[r] = v["name"]
+        for r in pick:
+            vol = loc.get(r)
+            if vol is None:
+                continue
+            try:
+                head, arrays, tables = tsf_reader.read_shard(os.path.join(self.tmp, vol, *r.split("/")))
+            except Exception as e:  # noqa: BLE001
+                probs.append(f"{vol}/{r}: {type(e).__name__}: {e}")
+                continue
+            n += 1
+            kind = head.get("kind")
+            if kind not in ("g", "x", "p") or head.get("part"):
+                continue
+            ks = (head.get("meta") or {}).get("keys") or []
+            fk = {"g": (ks[0] // BUCKET) if ks else 0, "x": ks[0] if ks else 0, "p": ks[0] if ks else 0}[kind]
+            parts = {(kind, fk): {}}
+            blk = [(fk, ks)]
+            for src in self.by_kind.get(kind, []):
+                if src.spec.kind == "npy":
+                    save = dict(self.counts)
+                    self._slices(src, NpyFile(self.out, src.rel), kind, blk, parts, min(ks), max(ks))
+                    self.counts = save
+            for name, want in parts[(kind, fk)].items():
+                got = arrays.get(name)
+                if got is None or got.shape != want.shape or got.tobytes() != np.ascontiguousarray(want).tobytes():
+                    probs.append(f"{r}: part {name} differs from its source")
+        for r in web:
+            try:
+                tsf_reader.read_shard(os.path.join(self.tmp, "web", *r.split("/")))
+                n += 1
+            except Exception as e:  # noqa: BLE001
+                probs.append(f"web/{r}: {type(e).__name__}: {e}")
+        self.self_checked = {"files": n, "of": len(data) + len(web), "n_problems": len(probs), "problems": probs}
+        if probs:
+            raise SystemExit(f"explorer: self-check failed; all {len(probs)}:\n" + "\n".join(f"  {x}" for x in probs))
+
+    def close(self):
+        self.pool.shutdown(wait=True)
+
+
+TM_DATA = re.compile(r'(<script id="tm-data" type="application/json">)(.*?)(</script>)', re.S)
+
+
+def _map_json(html_map, obj):
+    """The map's data JSON as the map writes it (compact, R15 values already coded, line separators escaped)."""
+    return html_map._js_safe(json.dumps(obj, separators=(",", ":"), ensure_ascii=False, allow_nan=False))
+
+
+def _trim():
+    """glibc (Linux): the free heap returned to the system (malloc_trim). The many small tables and strings of a pass
+    leave their freed memory as heap that is not reused for the next pass (measured: 112 MB of 135 MB free after the
+    g pass of the fixture); trimmed after every block. Memory only; elsewhere nothing changes."""
+    import sys as _sys
+    if not _sys.platform.startswith("linux"):
+        return
+    try:
+        import ctypes
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except (OSError, AttributeError):
+        pass
+
+
+class NpyFile:
+    """An .npy file read by slices along one axis with plain file reads: a[..., lo:hi, ...] reads the bytes of the
+    slice only (one read per index of the axes before it) into a new array. No memory map: no page of the file is
+    mapped into the process (a column slice through a map made the whole file resident: 2.8 GB for the xr/g arrays
+    of xref/genotype at REAL_DIMS; review ED-R3), and nothing stays open to block a rename on Windows (R11). A
+    Fortran-ordered file is read through a memory map that is closed before return (surfaces.array_rows)."""
+
+    def __init__(self, out, rel):
+        self.out, self.rel = out, rel
+        self.path = _p(out, rel)
+        with open(self.path, "rb") as fh:
+            version = np.lib.format.read_magic(fh)
+            hdr = np.lib.format.read_array_header_1_0 if version == (1, 0) else np.lib.format.read_array_header_2_0
+            shape, self.fortran, dt = hdr(fh)
+            self.offset = fh.tell()
+        self.shape, self.dtype = tuple(int(x) for x in shape), np.dtype(dt)
+        self.ndim = len(self.shape)
+        self.nbytes = int(np.prod(self.shape, dtype=np.int64)) * self.dtype.itemsize
+
+    def __getitem__(self, idx):
+        idx = tuple(idx) if isinstance(idx, tuple) else (idx,)
+        idx = idx + (slice(None),) * (self.ndim - len(idx))
+        cut = [i for i, x in enumerate(idx) if x != slice(None)]
+        if self.fortran or len(cut) > 1 or self.dtype.hasobject or not self.ndim or \
+                any(not isinstance(idx[i], slice) for i in cut):
+            return surfaces.array_rows(self.out, self.rel)[idx]
+        k = cut[0] if cut else 0
+        lo, hi, step = idx[k].indices(self.shape[k]) if cut else (0, self.shape[0], 1)
+        if step != 1:
+            return surfaces.array_rows(self.out, self.rel)[idx]
+        n = max(0, hi - lo)
+        inner = int(np.prod(self.shape[k + 1:], dtype=np.int64))
+        outer = int(np.prod(self.shape[:k], dtype=np.int64))
+        item = self.dtype.itemsize
+        res = np.empty((outer, n * inner), dtype=self.dtype)
+        if res.size:
+            stride = self.shape[k] * inner * item
+            with open(self.path, "rb") as fh:
+                for o in range(outer):
+                    fh.seek(self.offset + o * stride + lo * inner * item)
+                    view = memoryview(res[o]).cast("B")
+                    got = fh.readinto(view)
+                    if got != len(view):
+                        raise OSError(f"{self.rel}: short read ({got} of {len(view)} bytes)")
+        return res.reshape(self.shape[:k] + (n,) + self.shape[k + 1:])
+
+
+def _npy_shape(path):
+    with open(path, "rb") as fh:
+        version = np.lib.format.read_magic(fh)
+        if version == (1, 0):
+            shape, _fo, _dt = np.lib.format.read_array_header_1_0(fh)
+        else:
+            shape, _fo, _dt = np.lib.format.read_array_header_2_0(fh)
+    return tuple(shape)
 
 
 def _sha(path):
     h = hashlib.sha256()
     with open(path, "rb") as fh:
-        for blk in iter(lambda: fh.read(1 << 20), b""):
-            h.update(blk)
+        for b in iter(lambda: fh.read(1 << 20), b""):
+            h.update(b)
     return h.hexdigest()
 
 
-def write_manifest(vol):
-    """MANIFEST.tsv of a volume: path, bytes, sha256 of every other file, sorted by path."""
-    rels = sorted(r for r in vol.files if r != "MANIFEST.tsv")
-    shas = list(vol.pool.map(lambda r: _sha(os.path.join(vol.root, *r.split("/"))), rels)) if rels else []
-    text = "path\tbytes\tsha256\n" + "".join(f"{r}\t{vol.files[r]}\t{s}\n" for r, s in zip(rels, shas))
-    vol.copy(None, "MANIFEST.tsv", text=text)
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
-
-
-def step_g(B):
-    g_core(B)
-    B.web.copy(None, "schema.json", text=schema_json(B))      # before the size guard: it counts in the web volume
-    B.web.copy(None, "d/hosts.js", text=_hosts_text(B))
-    B.web.copy(None, "README.md", text=WEB_README)
-    B.data.copy(None, "README.md", text=DATA_README)
-    for v in B.volumes():
-        v.copy(None, ".gitattributes", text="* -text\n")
-        v.wait()
-    t0 = time.time()
-    fits = g_guard(B)
-    if B.moves:
-        g_core(B)                                      # core.js 'where' names the moved parts
-        B.web.wait()
-        fits = B.web.bytes() <= B.pages_max_mb * 2 ** 20
-    B.times["G guard"] = round(time.time() - t0, 1)
-    for v in B.volumes():
-        n = sum(1 for r in v.files if r.endswith(".js") and r not in ("d/hosts.js", "app.js", "probe.js"))
-        probe = {"run": B.run, "volume": v.name, "shards": n, "explorer_version": VERSION,
-                 "counts": {"genes": B.gK, "columns": B.C, "drugdoses": B.D, "lines": B.L}}
-        v.copy(None, "probe.js", text="TAHOE_PROBE(" + json.dumps(probe, sort_keys=True, separators=(",", ":"))
-               + ");\n")
-    rep, bad = B.acct.report()
-    B.complete, B.complete_bad = rep, bad
-    problems = g_limits(B)
-    t0 = time.time()
-    g_selfcheck(B)
-    B.times["G self-check"] = round(time.time() - t0, 1)
-    sums = {v.name: write_manifest(v) for v in B.volumes()}
-    man = {"run": B.run, "explorer_version": VERSION, "manifest_sha256": sums, "moves": B.moves,
-           "fits": bool(fits), "pages_max_mb": B.pages_max_mb,
-           "volumes": {v.name: {"files": len(v.files), "bytes": v.bytes()} for v in B.volumes()},
-           "files": [[v.name, r, v.files[r]] for v in B.volumes() for r in sorted(v.files)]}
-    with open(os.path.join(B.tmp, "manifest.json"), "w", encoding="utf-8", newline="\n") as fh:
-        json.dump(man, fh, separators=(",", ":"), sort_keys=True)
-    if bad:
-        raise SystemExit("explorer: some rows of the sources are missing from the explorer (R1): " + "; ".join(bad)
-                         + f". Nothing was replaced; the files are in {B.tmp}")
-    if B.undocumented:
-        raise SystemExit("explorer: columns without a definition in explorer._column_docs (every column a page shows "
-                         "has its meaning next to it): " + "; ".join(f"{k}: {', '.join(v)}" for k, v in
-                                                                     B.undocumented.items())
-                         + f". Add their words to the stage's column docs. Nothing was replaced; the files are in "
-                           f"{B.tmp}")
-    if problems:
-        raise SystemExit("explorer: file limits exceeded: " + "; ".join(problems[:20])
-                         + f". Nothing was replaced; the files are in {B.tmp}")
-    if not fits:
-        parts = _parts(B.web)
-        raise SystemExit(
-            f"explorer: the web volume is {B.web.bytes() / 2 ** 20:,.1f} MiB after every move, above --pages-max-mb "
-            f"{B.pages_max_mb:g}. Nothing is dropped to fit, so the stage stops. Moved: "
-            + "; ".join(f"{m['what']} ({m['bytes_freed'] / 2 ** 20:,.1f} MiB)" for m in B.moves)
-            + ". Web parts (MiB): " + ", ".join(f"{k} {b / 2 ** 20:,.1f}" for k, b in list(parts.items())[:12])
-            + f". Raise --pages-max-mb, or publish elsewhere. The complete files are in {B.tmp} (manifest.json lists "
-              "the moves).")
-    swap(B.out, B.tmp)
-
-
-def schema_json(B):
-    """web/schema.json: every column of every table the explorer shows, with its meaning (from _column_docs), as
-    {"run", "explorer_version", "tables": [{"table", "intro", "columns": [{"column", "meaning"}]}]}."""
-    shown = shown_columns(B)
-    docs = B.column_docs
-    tabs = []
-    for rel in sorted(set(shown) | set(docs)):
-        d = docs.get(rel) or {}
-        cols = shown.get(rel) or list((d.get("cols") or {}).keys())
-        tabs.append({"table": rel, "intro": d.get("intro", ""), "shown": rel in shown,
-                     "columns": [{"column": c, "meaning": (d.get("cols") or {}).get(c, "")} for c in cols
-                                 if c != "_row"]})
-    return json.dumps({"run": B.run, "explorer_version": VERSION, "tables": tabs}, ensure_ascii=False, indent=1) + "\n"
-
-
-def g_selfcheck(B):
-    """Decode every SELF_CHECK_EVERY-th data file of every volume and every top-level web data file, and compare them
-    with the sources (arrays bit for bit, table rows by _row). Stops the stage on any difference."""
-    shards = []
-    for v in B.volumes():
-        for r in sorted(v.files):
-            if r.endswith(".js") and r not in ("d/hosts.js", "probe.js", "app.js"):
-                shards.append((v, r))
-    pick = [s for i, s in enumerate(shards) if i % SELF_CHECK_EVERY == 0]
-    pick += [(B.web, r) for r in sorted(B.web.files) if re.match(r"^d/(?:space/)?[a-z0-9]+\.js$", r)
-             and r != "d/hosts.js" and (B.web, r) not in pick]
-    E = Expect(B.out, B)
-    probs = []
-    for v, r in pick:
-        probs += E.check(os.path.join(v.root, *r.split("/")))
-    B.checks["self_check"] = {"files": len(pick), "of": len(shards), "problems": probs[:50], "n_problems": len(probs)}
-    if probs:
-        raise SystemExit(f"explorer: the self-check found {len(probs)} difference(s) between the written files and "
-                         "the sources: " + "; ".join(probs[:10]) + f". Nothing was replaced; the files are in {B.tmp}")
-    log(f"    self-check: {len(pick):,} files decoded and compared with the sources: no difference")
-
-
-def swap(out, tmp):
-    """explorer.tmp -> explorer, through explorer.old (common.replace_file names a folder held open on Windows). When
-    the new folder cannot be moved in, the old explorer is moved back, so OUT/explorer is never left missing."""
-    final, old = os.path.join(out, "explorer"), os.path.join(out, "explorer.old")
-    _rmtree(old)
-    moved = False
-    if os.path.isdir(final):
-        replace_file(final, old)
-        moved = True
-    try:
-        replace_file(tmp, final)
-    except BaseException:
-        if moved and not os.path.exists(final):
+def _rmtree(path, failed=None):
+    """A folder removed with common.remove_file per file (read-only files included); errors counted (and each path
+    that could not be removed appended to `failed` when given)."""
+    errors = 0
+    for r, ds, fs in os.walk(path, topdown=False):
+        for f in fs:
             try:
-                replace_file(old, final)
+                common.remove_file(os.path.join(r, f))
             except OSError as e:
-                log(f"  explorer: the previous explorer stays in {old} ({type(e).__name__}: {e})")
+                errors += 1
+                if failed is not None:
+                    failed.append(f"{os.path.join(r, f)}: {type(e).__name__}")
+        for d in ds:
+            try:
+                os.rmdir(os.path.join(r, d))
+            except OSError:
+                errors += 1
+    try:
+        os.rmdir(path)
+    except OSError:
+        if os.path.exists(path):
+            errors += 1
+    return errors
+
+
+def swap_in(tmp, final) -> dict:
+    """R14: final -> final.old, tmp -> final, final.old removed; when the first rename raises OSError (a program
+    holds a handle inside the folder) each file of tmp is moved over its target with common.replace_file and the
+    files of the old folder absent from the new one are removed with common.remove_file (FEASIBILITY-14). Failures
+    are listed per path: errors ('explorer/<path>: <error>' of every file not moved in) and stale_not_removed (every
+    old file left in place)."""
+    old = final + ".old"
+    res = {"how": "swap", "errors": [], "stale_not_removed": []}
+    if os.path.lexists(old):
+        _rmtree(old, res["stale_not_removed"])
+    if not os.path.lexists(final):
+        os.rename(tmp, final)
+        return res
+    try:
+        os.rename(final, old)
+    except OSError:
+        res["how"] = "in place"
+        new = _walk_rel(tmp)
+        for rel in new:
+            try:
+                dst = os.path.join(final, *rel.split("/"))
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                common.replace_file(os.path.join(tmp, *rel.split("/")), dst)
+            except OSError as e:
+                res["errors"].append(f"{ROOT}/{rel}: {type(e).__name__}")
+        for rel in sorted(set(_walk_rel(final)) - set(new)):
+            try:
+                common.remove_file(os.path.join(final, *rel.split("/")))
+            except OSError as e:
+                res["stale_not_removed"].append(f"{ROOT}/{rel}: {type(e).__name__}")
+        _rmtree(tmp)
+        if res["errors"]:
+            mark_incomplete(final, res["errors"])
+        return res
+    try:
+        os.rename(tmp, final)
+    except OSError:
+        os.rename(old, final)
         raise
-    _rmtree(old)
+    _rmtree(old, res["stale_not_removed"])
+    return res
 
 
-def estimate_bytes(S, line_dd=False):
-    """A rough upper estimate of the explorer's bytes on disk (for the free-space check)."""
-    per_col = 0.75 * S.D * S.L * 4 + S.W * 17 + S.D * 4 + S.P * S.L * 4
-    est = 1.34 * (S.C * per_col + S.D * S.C * 25 + 2e8)
-    if line_dd:
-        est += 1.34 * 0.75 * S.D * S.gK * S.L * 4
-    return est
+def mark_incomplete(final, errors):
+    """After an in-place update with failures: manifest.json of the explorer folder says complete false and lists the
+    failed paths (export --explorer refuses an incomplete explorer; LOOKUPS-EXPLORER-232). A manifest that cannot be
+    written stops the stage (the folder may hold files of two runs)."""
+    mp = os.path.join(final, "manifest.json")
+    try:
+        man = surfaces.read_json_strict(mp) if os.path.isfile(mp) else {}
+        man["complete"] = False
+        man["swap_fallback_errors"] = list(errors)
+        common.write_json(man, mp)
+    except (OSError, ValueError) as e:
+        raise SystemExit(f"explorer: the in-place update left {len(errors)} file(s) of the earlier explorer and "
+                         f"manifest.json could not be marked incomplete ({type(e).__name__}: {e}); remove "
+                         f"{final} and run the stage again. Files not updated:\n"
+                         + "\n".join(f"  {x}" for x in errors)) from e
 
 
-def run(out, site_url=None, data_url=None, line_dd=False, pages_max_mb=PAGES_MAX_MB, pooled_r=False):
-    """Build OUT/explorer (see the module docstring). site_url: the published pages (for the links the pages show);
-    data_url: where the data volume is published (raw.githubusercontent.com URL of the data repository, branch);
-    line_dd: also the data_dd volume; pages_max_mb: the size guard's limit for the web volume (MiB); pooled_r: also
-    d/pooledr.js (the ranking helper for pooled-profile r against every gene)."""
-    t0 = time.time()
-    out = os.path.abspath(out)
-    log(f"Explorer: building {os.path.join(out, 'explorer')}")
-    with warnings.catch_warnings(), np.errstate(all="ignore"):
-        warnings.simplefilter("ignore", RuntimeWarning)
-        B = Build(out, site_url, data_url, line_dd, pages_max_mb, pooled_r)
-        est = estimate_bytes(B.S, line_dd)
-        free = shutil.disk_usage(out).free
-        if free < 1.3 * est:
-            raise SystemExit(f"explorer: {free / 1e9:.1f} GB free on the output's disk; the explorer needs about "
-                             f"{est / 1e9:.1f} GB (and 30% to spare). Free some space and run it again.")
+WEB_README = """# Tahoe-100M explorer: web volume
+
+The pages (index.html, app.js, app.css), the meta files d/ (core, flags, files, docs, keys, embed, fdr, paths,
+volumes, hosts), the search shards d/search/, the gene map copy map/ and validation/report.md (a copy of the run's
+validation report). The data files are in the data volumes named in d/volumes.js
+(data_<k>, and data_dd_<k> with --with-line-dd), each published as its own repository; d/hosts.js gives the base URL
+of each. Every file is listed in MANIFEST.tsv with its bytes and sha256. tahoemap/tsf_reader.py reads any TSF1 file
+of the explorer in Python; docs/explorer-data.md describes the format and every part.
+"""
+
+DATA_README = """# Tahoe-100M explorer: data volume {name}
+
+{n} TSF1 files of the explorer (kinds: {kinds}), addressed by keys as d/paths.js of the web volume states. The
+volumes are cut in path order; d/volumes.js of the web volume lists the first and last path of each. Every file is
+listed in MANIFEST.tsv with its bytes and sha256. tahoemap/tsf_reader.py reads them in Python.
+"""
+
+MISSING_APP_HTML = """<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Tahoe-100M explorer: page files missing</title></head>
+<body style="font-family:sans-serif;max-width:46em;margin:2em auto;line-height:1.5">
+<h1>The explorer's page files are missing</h1>
+<p>This folder holds every data file of the explorer, but not the page itself. The page files (index.html, app.js,
+app.css) come from the folder tahoemap/explorer_app of the code. That folder was not in the code that ran this
+stage.</p>
+<p>The data are complete: MANIFEST.tsv lists every file; tahoemap/tsf_reader.py reads any of them in Python.</p>
+</body></html>
+"""
+
+
+# ----------------------------------------------------------------------------- stage interface (contract 2.4)
+def run_stage(out: str, opts) -> dict:
+    """Builds OUT/explorer.tmp/ and swaps it in; returns the stage info. Memory only (no value changes): during the
+    stage Arrow decodes on one thread into the system allocator and glibc returns freed arrays of at least 1 MB to the
+    system (xref.fixed_mmap_threshold), so the memory of one pass is not kept for the next (6.7)."""
+    import pyarrow as pa
+    from .xref import fixed_mmap_threshold
+    fixed_mmap_threshold()
+    pool, cpus = pa.default_memory_pool(), pa.cpu_count()
+    pa.set_memory_pool(pa.system_memory_pool())
+    pa.set_cpu_count(1)
+    try:
+        return _run(out, opts)
+    finally:
+        pa.set_memory_pool(pool)
+        pa.set_cpu_count(cpus)
+
+
+def _run(out, opts):
+    b = Builder(out, opts)
+    try:
+        b.step_a()
+        b.step_b()
+        b.step_c()
+        b.step_d()
+        b.step_f()
+        b.step_e()
+        b.write_flags()
+        b.check_counts()
+        b.write_files()
+        b.drain()
+        b.size_guard()
+        b.cut_volumes()
+        b.self_check()
+        man, vrecs = b.finish()
+    finally:
+        b.close()
+    if surfaces.OPEN_MAPS:
+        raise RuntimeError(f"explorer: {surfaces.OPEN_MAPS} memory maps open at the end of the stage")
+    swap = swap_in(b.tmp, _p(out, ROOT))
+    n_files = sum(len(v) for v in man["volumes"].values())
+    short = sum(1 for r in b.complete.values() for want, got in r["views"].values() if want != got)
+    # the stamp's info holds values the stamp FileSpec declares (info.* and info.*.*: statistics); the bytes of the
+    # files are in manifest.json (run facts)
+    return {"run": b.run, "assets_sha": assets_sha(), "volume_names": sorted(man["volumes"]),
+            "files": n_files, "sources": len(b.files), "parts": len(b.sources), "listed": [r for r, _s, _r in b.listed],
+            "inputs_absent": sorted(b.absent), "nan_counts": b.nan_counts, "n_moves": len(b.moves),
+            "pages_max_mb": b.pages_max_mb, "site_url": b.site, "line_dd": b.line_dd, "n_warnings": len(b.warnings),
+            "self_check_files": b.self_checked["files"], "self_check_of": b.self_checked["of"],
+            "self_check_problems": b.self_checked["n_problems"], "rows_sources": len(b.complete),
+            "rows_short": short, "swap": swap["how"], "swap_fallback_errors": swap["errors"],
+            "stale_not_removed": swap["stale_not_removed"],
+            "parameters": schema.parameters_record("explorer")}
+
+
+# ----------------------------------------------------------------------------- need (70-surfaces 6.7)
+# Disk: the text bytes of a part per raw byte of its source. Arrays: measured on the run's own array when OUT holds it
+# (array_ratio: zlib level ZLIB_LEVEL and base64 of the byte-planar slices at SAMPLE_KEYS keys), else ARRAY_RATIO.
+# Tables: per kind, text bytes per byte of the source file (parquet or csv), measured on the seed-0 fixture (G 1,222)
+# and the G 5,000 fixture (review ED-R4; the two values and their mean in docs/explorer-data.md); bound: the rows in
+# memory (rows x mem_row_bytes) x BOUND.
+ARRAY_RATIO = 0.95
+BOUND = 1.40
+SAMPLE_KEYS = 6
+TABLE_RATIO = {"g": 0.88, "cs": 0.88, "p": 1.0, "l": 0.86, "pl": 0.56, "xg": 0.9, "xm": 0.49, "xv": 0.36, "xl": 0.30,
+               "xu": 0.9, "t": 0.5, "dr": 1.5, "xd": 1.3, "m": 1.0, "xs": 0.5}
+WEB_FIXED_B = 1_000_000       # the web volume: pages, d/ meta files other than keys and search (measured 1.0-1.1 MB)
+WEB_PER_TOKEN = 80            # ... + keys.js and search shard rows per token
+MAP_PER_TOKEN = 4_500         # the map copy per token when OUT has no map yet (4.5 MB at G 1,222; 21.7 MB at 5,000)
+SEARCH_PER_TOKEN = 8          # xr/search.js per token (the fixtures' annotations; the bound allows 1.6 KB per token)
+# Memory (GB; TAHOEMAP_TEST_CHUNKS=min, the smallest blocks), measured on the two fixtures (review ED-R3):
+BASE_GB = 0.20             # libraries, schema, flag registry, routes, the writer pool (0.13-0.14 GB after step A)
+KEPT_GB = 0.075            # memory the allocator keeps after the passes: 0.09 GB at G 1,222, 0.14 GB at G 5,000 ...
+KEPT_PER_TOKEN = 13_000    # ... + 13 KB per token (counted at every width: not shown to stay flat beyond 5,000)
+PART_FACTOR = 10           # a part written from rows read lazily: peak over the pass's start per raw byte (9.4)
+MAP_FACTOR = 9             # the map data parsed to set explorer_base: per byte of the JSON (8.9)
+BLOCK_FACTOR = 3           # a block of keys: its slices and rows, the files' parts, their encoding
+
+
+def array_ratio(out, rel, route):
+    """Text bytes per raw byte of an array's parts: SAMPLE_KEYS slices along the route's axis (whole files: blocks of
+    rows), cast to the stored dtype, byte-planar, compressed and base64-encoded as the files are; None when the array
+    cannot be read."""
+    try:
+        a = NpyFile(out, rel)
+    except (OSError, ValueError):
+        return None
+    if not a.ndim or not a.nbytes:
+        return None
+    ax = route.axis if route.form == "slice" and route.axis >= 0 else 0
+    n = a.shape[ax]
+    per = max(1, a.nbytes // max(1, n))
+    width = 1 if route.form == "slice" else max(1, min(n // SAMPLE_KEYS, (1 << 20) // per))
+    co = zlib.compressobj(ZLIB_LEVEL)
+    raw = comp = 0
+    for i in np.unique(np.linspace(0, max(0, n - width), SAMPLE_KEYS).round().astype(np.int64)):
+        idx = [slice(None)] * a.ndim
+        idx[ax] = slice(int(i), int(i) + width)
+        v = np.ascontiguousarray(a[tuple(idx)])
+        if route.dtype:
+            with np.errstate(over="ignore", invalid="ignore"):
+                v = v.astype(route.dtype)
+        b = v.reshape(-1).view(np.uint8).reshape(-1, v.dtype.itemsize).T.tobytes() if v.dtype.itemsize > 1 \
+            else v.tobytes()
+        raw += len(b)
+        comp += len(co.compress(b))     # one stream, as a file holds many slices
+    comp += len(co.flush())
+    return 4 * -(-comp // 3) / raw if raw else None
+
+
+def _scale_of(spec, dims, run_dims):
+    """Rows at dims per row of the run: the product of dims / run dims of the entities of the table's key columns
+    (gene: G, dd: D, line: L, well: N; each entity once)."""
+    f = 1.0
+    if run_dims is None:
+        return f
+    ents = {c.entity for c in spec.columns if c.role in ("key", "key_ref") and c.entity}
+    for e, d in (("gene", "G"), ("dd", "D"), ("line", "L"), ("well", "N")):
+        if e in ents:
+            f *= getattr(dims, d) / max(1, getattr(run_dims, d))
+    return f
+
+
+def source_bytes(dims, out=None):
+    """{kind: [estimate, bound, raw]} of the routed sources at dims: arrays from their FileSpec axes at dims (one file
+    of a pattern x the run's files of it) x array_ratio (sampled from OUT's array, else ARRAY_RATIO); tables from the
+    run's file bytes x TABLE_RATIO of the kind, scaled to dims by the entities of their key columns (_scale_of); the
+    bound from the raw bytes (arrays at the stored dtype, tables rows x mem_row_bytes) x BOUND."""
+    import glob as _glob
+    sch = schema.load()
+    res = {}
+    run_dims = None
+    if out and os.path.exists(_p(out, "atlas/effects/info.json")):
         try:
-            B.step("A", B.step_a)
-            B.step("B", B.step_b)
-            B.step("C", B.step_c)
-            B.step("D", B.step_d)
-            B.step("E", B.step_e)
-            if line_dd:
-                B.step("F", lambda: step_f(B))
-            B.step("G", lambda: step_g(B))
-        finally:
-            B.pool.shutdown(wait=True)
-    info = {"version": VERSION, "run": B.run, "assets_sha": getattr(B, "assets", None), "site_url": site_url,
-            "data_url": data_url, "line_dd": bool(line_dd), "pooled_r": bool(pooled_r),
-            "pages_max_mb": float(pages_max_mb),
-            "volumes": {v.name: {"files": len(v.files), "bytes": v.bytes(), "mb": round(v.bytes() / 1e6, 1)}
-                        for v in B.volumes()},
-            "web_bytes_before_moves": int(getattr(B, "web_before_moves", B.web.bytes())), "moves": B.moves,
-            "parts": {v.name: _parts(v) for v in B.volumes()},
-            "complete": B.complete, "complete_ok": not B.complete_bad, "checks": B.checks,
-            "warnings": B.warnings, "missing": B.S.missing, "unmapped_files": getattr(B, "unmapped", []),
-            "flag_words_missing": getattr(B, "flag_words_missing", []),
-            "columns_undocumented": getattr(B, "undocumented", {}), "map": getattr(B, "map_note", ""),
-            "app": getattr(B, "app_note", ""), "steps_s": B.times, "peak_rss_mb": _peak_rss_mb(),
-            "minutes": round((time.time() - t0) / 60, 2)}
-    stamp_stage(out, "explorer", VERSION, info)
-    vb = info["volumes"]
-    log(f"Explorer done -> {os.path.join(out, 'explorer')}: web {vb['web']['mb']:,} MB ({vb['web']['files']:,} files), "
-        f"data {vb['data']['mb']:,} MB ({vb['data']['files']:,} files)"
-        + (f", data_dd {vb['data_dd']['mb']:,} MB" if "data_dd" in vb else "")
-        + (f"; moved to the data volume: {', '.join(m['part'] for m in B.moves)}" if B.moves else "")
-        + f" ({info['minutes']} min, peak memory {info['peak_rss_mb']} MB)")
-    for w in B.warnings:
-        log(f"  explorer WARNING: {w}")
-    return info
+            run_dims = common.dims_of(out)
+        except Exception:  # noqa: BLE001
+            run_dims = None
+    for r in ED.route_list():
+        if r.form == "listed" or r.kind in ("y",):
+            continue
+        pat = "*" in r.src or "{" in r.src
+        s = next((x for x in sch.specs if x.path == r.src), None)
+        if s is None:
+            continue
+        if out and pat:
+            files = sorted(_glob.glob(_p(out, re.sub(r"\{[^}]*\}", "*", s.path))))
+        else:
+            files = [_p(out, s.path)] if out and os.path.exists(_p(out, s.path)) else []
+        if pat and not files:
+            continue
+        if not files and (run_dims is not None and _stamped(out, s.stage) or s.when or not s.required):
+            continue        # not written by this run (an option's file), or optional: no part
+        acc = res.setdefault(r.kind, [0.0, 0.0, 0.0])
+        if s.kind == "npy":
+            shp = _npy_shape(files[0]) if files else None
+            one = ED.file_real_bytes(s, sch.axes, dims, shp) or 0
+            n_files = len(files) if pat else 1
+            if pat and run_dims is not None and "build_row" in s.axes:
+                n_files = int(dims.P)           # one plate group per plate
+            b = one * n_files
+            if r.dtype:
+                b = b * np.dtype(r.dtype).itemsize // 4
+            rel = os.path.relpath(files[0], out).replace(os.sep, "/") if files else None
+            ratio = array_ratio(out, rel, r) if rel else None
+            acc[0] += b * (ratio if ratio is not None else ARRAY_RATIO)
+            acc[1] += b * BOUND
+            acc[2] += b
+        else:
+            if not files or run_dims is None:
+                continue
+            import pyarrow.parquet as pq
+            f = _scale_of(s, dims, run_dims)
+            for fp in files:
+                sz = os.path.getsize(fp)
+                if fp.endswith(".parquet"):
+                    with pq.ParquetFile(fp) as pf:
+                        mem = pf.metadata.num_rows * mem_row_bytes(s)
+                else:
+                    mem = sz * 3
+                acc[0] += sz * f * TABLE_RATIO.get(r.kind, 0.9)
+                acc[1] += max(mem, sz) * f * BOUND
+                acc[2] += mem * f
+    return res
+
+
+def _file_count(kind, dims, out, n_sources):
+    G, D = int(dims.G), int(dims.D)
+    return {"g": -(-G // BUCKET) + 1, "xg": -(-G // BUCKET) + 1, "x": G, "p": D + 1, "l": int(dims.L) + 1,
+            "dr": int(dims.DR), "xd": int(dims.DR), "pl": int(dims.P), "xl": 1, "xm": 1, "m": 64,
+            "cs": 4, "xu": 4}.get(kind, n_sources)
+
+
+def unit_bytes_at(dims, kind, out=None):
+    """Bytes one entity key brings into a block of a pass at dims: its slice of every array routed to the kind (from
+    the FileSpec axes) and its rows of every table (the run's rows per key x mem_row_bytes, scaled by _scale_of)."""
+    sch = schema.load()
+    run_dims = None
+    if out and os.path.exists(_p(out, "atlas/effects/info.json")):
+        try:
+            run_dims = common.dims_of(out)
+        except Exception:  # noqa: BLE001
+            run_dims = None
+    n_keys = {"gene": int(dims.G), "dd": int(dims.D)}
+    tot = 0
+    for r in ED.route_list():
+        if r.kind != kind or r.form not in ("rows", "slice"):
+            continue
+        s = next((x for x in sch.specs if x.path == r.src), None)
+        if s is None:
+            continue
+        if s.kind == "npy":
+            b = ED.file_real_bytes(s, sch.axes, dims) or 0
+            tot += b // max(1, n_keys.get(r.entity, int(dims.G)))
+        elif out and run_dims is not None and os.path.exists(_p(out, s.path)) and s.path.endswith(".parquet"):
+            import pyarrow.parquet as pq
+            with pq.ParquetFile(_p(out, s.path)) as pf:
+                rows = pf.metadata.num_rows
+            run_keys = {"gene": int(run_dims.G), "dd": int(run_dims.D)}.get(r.entity, int(run_dims.G))
+            tot += int(rows * _scale_of(s, dims, run_dims) * mem_row_bytes(s) / max(1, n_keys.get(r.entity,
+                                                                                               run_keys)))
+    return int(tot)
+
+
+def need(dims, opts) -> common.Need:
+    """Memory and disk plan (70-surfaces 6.7), measured on the seed-0 fixture (G 1,222) and the G 5,000 fixture with
+    TAHOEMAP_TEST_CHUNKS=min (review ED-R3, -R4). Memory: the base (libraries, key tables, what the allocator keeps
+    after the passes) and the largest pass: a block of step B (LINE_CHUNK tokens, or the block of a pass with tables
+    read by row filter: at most FILTER_BLOCK_GB) x BLOCK_FACTOR, step C's block of DD_CHUNK drug-doses, one part
+    written from rows read lazily (a cs file of the random sets, a build group array: STREAM_PART_BYTES x
+    PART_FACTOR), the map data parsed for the copy, the cross-reference terms; with --with-line-dd step F. Disk:
+    source_bytes per kind, the web volume, the manifests."""
+    G, D, L = int(dims.G), int(dims.D), int(dims.L)
+    out = getattr(opts, "out", None)
+    if out and not os.path.isdir(_p(out, "atlas")):
+        out = None
+    mem_gb = float(getattr(opts, "memory_gb", None) or common.memory_gb_default())
+    holds = {
+        "libraries (numpy, pandas, pyarrow), schema, flag registry, routes, the writer pool": BASE_GB,
+        "key tables and maps (G x 300 B)": G * 300 / 1e9,
+        f"memory the allocator keeps after the passes ({KEPT_GB} GB + {KEPT_PER_TOKEN:,} B per token)":
+            KEPT_GB + G * KEPT_PER_TOKEN / 1e9}
+    passes = {}
+    for kind in ("g", "x", "xg"):
+        unit = unit_bytes_at(dims, kind, out)
+        blk = min(G, LINE_CHUNK)
+        b = blk * unit
+        if kind in ("g", "xg"):     # passes with tables read by row filter: blocks of >= G / MAX_FILTER_SCANS tokens
+            b = max(b, min(-(-G // MAX_FILTER_SCANS) * unit, FILTER_BLOCK_GB * 1e9))
+        passes[f"step B, pass {kind}: a block of tokens ({unit:,} B per token) x {BLOCK_FACTOR}"] = \
+            b * BLOCK_FACTOR / 1e9
+    passes[f"step C: {DD_CHUNK} drug-doses of every dd-first array and table x {BLOCK_FACTOR}"] = \
+        DD_CHUNK * unit_bytes_at(dims, "p", out) * BLOCK_FACTOR / 1e9
+    passes[f"one part written from rows read lazily ({STREAM_PART_BYTES // 2 ** 20} MiB x {PART_FACTOR})"] = \
+        STREAM_PART_BYTES * PART_FACTOR / 1e9
+    page = os.path.getsize(_p(out, "map/gene_map.html")) if out and os.path.isfile(_p(out, "map/gene_map.html")) \
+        else 20 * 2 ** 20
+    passes[f"the map data parsed for the copy (at most 20 MiB x {MAP_FACTOR})"] = \
+        min(page, 20 * 2 ** 20) * MAP_FACTOR / 1e9
+    passes["the cross-reference search terms (G x 20 x 200 B)"] = G * 20 * 200 / 1e9
+    ny = len(ED.LINE_DD)
+    if getattr(opts, "line_dd", False):
+        ddb = common.chunk_size(mem_gb, G * L * Y_BYTES * ny, D, fixed_gb=0.4, share=0.5)
+        passes[f"step F: {ddb} drug-doses x G x L x {Y_BYTES} B x {ny} arrays"] = ddb * G * L * Y_BYTES * ny / 1e9
+    top = max(passes, key=passes.get)
+    holds[f"the largest pass: {top}"] = passes[top]
+    src = source_bytes(dims, out)
+    if out is None:         # a run not made yet (preflight of a whole run): the tables and pattern files by entity
+        for kind, f in FRESH_BYTES.items():
+            b = f(dims)
+            acc = src.setdefault(kind, [0.0, 0.0, 0.0])
+            acc[0] += b
+            acc[1] += b * 4
+    disk, bound = {}, {}
+    for kind, (est, bnd, _raw) in sorted(src.items()):
+        key = kind_glob(kind)
+        head = _file_count(kind, dims, out, 1) * HEAD_BYTES
+        disk[key] = disk.get(key, 0) + int(est + head)
+        bound[key] = bound.get(key, 0) + int(bnd + 4 * head) + 1_000_000
+    web = G * WEB_PER_TOKEN + WEB_FIXED_B
+    if out and os.path.isfile(_p(out, "map/gene_map.html")):
+        web += sum(os.path.getsize(os.path.join(r, f)) for r, _d, fs in os.walk(_p(out, "map")) for f in fs)
+    else:
+        web += G * MAP_PER_TOKEN
+    if out and os.path.isfile(_p(out, "validation/report.md")):
+        web += os.path.getsize(_p(out, "validation/report.md"))
+    n_files = G + D + 400 + sum(1 for r in ED.route_list() if r.kind in ("t", "xv", "xs"))
+    for key, b, bd in ((f"{ROOT}/web/**", web, web * 4 + 2_000_000),
+                       (f"{ROOT}/manifest.json", n_files * 140, n_files * 400 + 2_000_000),
+                       (f"{ROOT}/data_*/README.md", 1_000, 2_000_000),
+                       (f"{ROOT}/data_*/MANIFEST.tsv", n_files * 95, n_files * 400 + 2_000_000),
+                       (f"{ROOT}/data_*/d/**", 0, web + 2_000_000),
+                       (f"{ROOT}/data_*/xr/search.js", G * SEARCH_PER_TOKEN, G * 1_600 + 2_000_000)):
+        disk[key] = int(b)
+        bound[key] = int(bd)
+    if getattr(opts, "line_dd", False):
+        k = f"{ROOT}/data_dd_*/y/**"
+        disk[k] = int(D * G * L * 2 * ny * 1.07)
+        bound[k] = int(D * G * L * 2 * ny * 1.4) + 1_000_000
+    tmp = {f"tmp:{ROOT}.old": _folder_bytes(_p(out, ROOT)) if out else 0}
+    notes = ["data volumes of at most DATA_VOLUME_MAX_MB MiB; bytes from the routed sources",
+             "passes (GB): " + "; ".join(f"{k}: {v:.3f}" for k, v in passes.items())]
+    return common.Need(stage="explorer", mem_holds=holds, disk_bytes=disk, tmp_bytes=tmp, disk_bound=bound,
+                       notes=notes)
+
+
+HEAD_BYTES = 1_500           # header and meta of one data file after zlib and base64 (parts list, keys)
+# without OUT (a run not made yet): the files whose sizes come from the run's rows, per kind, from the two fixtures:
+# g tables 121-129 B per (token, drug-dose); cs 9.2-10.9 KB per token (random sets of G rows); the build's group
+# arrays (t/) 0.24-0.36 of NP x G x 4 B
+FRESH_BYTES = {"g": lambda d: int(d.G) * int(d.D) * 130, "cs": lambda d: int(d.G) * 11_000,
+               "t": lambda d: int(int(d.NP) * int(d.G) * 4 * 0.36)}
+
+
+def kind_glob(kind):
+    """The OUT-relative glob of the files of a kind (need() disk keys, test_scale coverage)."""
+    pat = P["kinds"][kind][0] if kind in P["kinds"] else kind
+    head = pat.split("{")[0].rstrip("/")
+    vol = "data_dd_*" if kind == "y" else "data_*"
+    if "{" not in pat:
+        return f"{ROOT}/{vol}/{pat}"
+    return f"{ROOT}/{vol}/{head}/**"
+
+
+def _folder_bytes(path):
+    tot = 0
+    for r, _d, fs in os.walk(path):
+        for f in fs:
+            try:
+                tot += os.path.getsize(os.path.join(r, f))
+            except OSError:
+                pass
+    return tot
 
 
 def refresh_assets(out):
-    """Copy the app files again into OUT/explorer/web (when only tahoemap/explorer_app changed): MANIFEST.tsv,
-    manifest.json and the stamp's assets_sha are updated; the data files are not touched."""
-    web = os.path.join(out, "explorer", "web")
+    """Copy the app files again into OUT/explorer/web (when only tahoemap/explorer_app changed): the web
+    MANIFEST.tsv, manifest.json and the stamp's assets_sha are updated; the data files are not touched."""
+    web = _p(out, f"{ROOT}/web")
     if not os.path.isdir(web):
         raise SystemExit(f"explorer: {web} does not exist; run the explorer stage first")
-    pool = cf.ThreadPoolExecutor(max_workers=2)
-    try:
-        v = Volume(web, "web", "d/", None, pool, threading.BoundedSemaphore(4))
-        for root, _dirs, files in os.walk(web):
-            for f in files:
-                p = os.path.join(root, f)
-                v.files[os.path.relpath(p, web).replace(os.sep, "/")] = os.path.getsize(p)
-        note = write_app(v.copy)
-        if not os.path.isfile(os.path.join(APP_DIR, "index.html")):
-            for rel in ("app.js", "app.css"):
-                if rel in v.files:
-                    v.remove(rel)
-        sha = write_manifest(v)
-    finally:
-        pool.shutdown(wait=True)
-    p = os.path.join(out, "explorer", "manifest.json")
-    if os.path.exists(p):
-        with open(p, encoding="utf-8") as fh:
-            man = json.load(fh)
-        man["files"] = [f for f in man.get("files", []) if f[0] != "web"] + [["web", r, v.files[r]]
-                                                                             for r in sorted(v.files)]
-        man.setdefault("manifest_sha256", {})["web"] = sha
-        man.setdefault("volumes", {})["web"] = {"files": len(v.files), "bytes": v.bytes()}
-        with open(p, "w", encoding="utf-8", newline="\n") as fh:
-            json.dump(man, fh, separators=(",", ":"), sort_keys=True)
-    st = read_stamp(out, "explorer")
+
+    class _W:
+        def __init__(self):
+            self.tmp = _p(out, ROOT)
+            self.written = {}
+
+        put_text = Builder.put_text
+    w = _W()
+    for rel in ("app.js", "app.css", "index.html"):
+        p = os.path.join(web, rel)
+        if os.path.exists(p):
+            common.remove_file(p)
+    note = Builder.write_app(w)
+    b = Builder.__new__(Builder)
+    recs, _sha_w = Builder._manifest(b, web)
+    mp = _p(out, f"{ROOT}/manifest.json")
+    if os.path.exists(mp):
+        man = surfaces.read_json_strict(mp)
+        man.setdefault("volumes", {})["web"] = recs
+        man["assets_sha"] = assets_sha()
+        common.write_json(man, mp)
+    st = common.read_stamp(out, "explorer")
     if st is not None:
         info = st.get("info") or {}
         info.update(assets_sha=assets_sha(), app=note)
-        info.setdefault("volumes", {})["web"] = {"files": len(v.files), "bytes": v.bytes(),
-                                                 "mb": round(v.bytes() / 1e6, 1)}
-        stamp_stage(out, "explorer", st.get("version", VERSION), info)
-    log(f"Explorer: app files refreshed in {web} ({note})")
+        common.stamp_stage(out, "explorer", st.get("version", VERSION), info, options=st.get("options"),
+                           vehicle=st.get("vehicle"))
+    common.log(f"Explorer: app files refreshed in {web} ({note})")
     return note

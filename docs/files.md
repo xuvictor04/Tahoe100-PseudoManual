@@ -9417,7 +9417,1689 @@ xref, validate, vault.
 | Flags: flag id | threshold | value | option |
 |---|---|---|---|
 
-# explorer
+# explorer (version 5, contract 2.0.0)
 
-legacy (e1e107c files; no FileSpec yet): package explorer-data has not landed.
+Folder `explorer/`. Reads the outputs of: build, effects, tensor, tables, embed, relations, graph, comparisons,
+reference, xref, validate, vault, map.
+
+## explorer/*/MANIFEST.tsv - every file of the volume: path, bytes, sha256
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `path` | path in the volume (built from keys; docs and map copies by name) | string | label |  |
+| `bytes` | digest of a file compared unit by unit elsewhere: its size | int64 | run_fact | bytes |
+| `sha256` | digest of a file compared unit by unit elsewhere: its sha256 | string | run_fact |  |
+
+## explorer/*/README.md - what the volume holds and where the rest is
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | generated text | string | text |  |
+
+## explorer/data_*/cs/*.js - 100 sets of comparisons (cset // 100): the rows and slices of every source keyed by cset
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/d/files*.js - d/files.js or a part of it moved to data_1 by the size guard
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/d/search/*.js - a search shard moved to data_1 by the size guard
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/dr/*.js - one drug: the rows and slices of every source keyed by drug_rank
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/g/*/*.js - a gene bucket of 16 tokens (col // 16): the rows of every source table keyed by col, in col order
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/l/*.js - one line: the rows and slices of every source keyed by line
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/m/*/*.js - one module: the rows and slices of every source keyed by module
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/p/*/*.js - one drug-dose: the rows of every array whose first axis is dd, and of every table keyed by dd
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/pl/*.js - one plate: the rows and slices of every source keyed by plate, by its wells, plate-doses or profiles
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/atlas.build_info.js - the whole of atlas/build_info.json (the build's counts and run facts)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/atlas.build_info.part*.js - a part of the whole of atlas/build_info.json split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/atlas.effects.complete.js - the whole of atlas/effects/complete.json (written last by the effects stage)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/atlas.effects.complete.part*.js - a part of the whole of atlas/effects/complete.json split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/atlas.effects.info.js - the whole of atlas/effects/info.json (the effects stage's dimensions, records and counts)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/atlas.effects.info.part*.js - a part of the whole of atlas/effects/info.json split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/atlas.pseudobulk.group*_barcodes.js - the whole of atlas/pseudobulk/group*_barcodes.csv (cells per (sample, barcode field, value) of the plate group: the evidence of the well positions)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/atlas.pseudobulk.group*_profiles.js - the whole of atlas/pseudobulk/group*_profiles.csv (the rows of the plate group's array)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/atlas.pseudobulk.group*_samples.js - the whole of atlas/pseudobulk/group*_samples.csv (the samples of the plate group)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/atlas.pseudobulk/group*.js - the whole of atlas/pseudobulk/group*.npy (summed counts of one plate group: one row per (sample, cell-line id), one column per token id)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/atlas.sample_map.js - the whole of atlas/sample_map.csv (one row per sample (well) of the expression files)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/atlas.sample_map.part*.js - a part of the whole of atlas/sample_map.csv split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/atlas.well_position_check.js - the whole of atlas/well_position_check.csv (the barcode fields tried as well positions)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/atlas.well_position_check.part*.js - a part of the whole of atlas/well_position_check.csv split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.controls.js - the whole of comparisons/controls.json (null controls: control targets of control sets per overlap bin and random line sets per kind, counted at the low-count family's cut)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.controls.part*.js - a part of the whole of comparisons/controls.json split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.base_test_target_low_share_gt.js - the whole of comparisons/flags/base_test_target_low_share_gt.npy (flag base_test_target_low_share_gt: mask over cmp_base_test (true where the rule n_low_target_low > {share_max} * n_low_used holds))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.base_test_target_low_share_gt.part*.js - a part of the whole of comparisons/flags/base_test_target_low_share_gt.npy split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.base_test_target_low_share_gt_record.js - the whole of comparisons/flags/base_test_target_low_share_gt_record.parquet (flag base_test_target_low_share_gt: one row per set position with its numbers)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.base_test_target_low_share_gt_record.part*.js - a part of the whole of comparisons/flags/base_test_target_low_share_gt_record.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.level_pair_abs_r_gt_swapped_p_lt.js - the whole of comparisons/flags/level_pair_abs_r_gt_swapped_p_lt.npy (flag level_pair_abs_r_gt_swapped_p_lt: mask over cmp_level_pair (true where the rule abs(r) > abs(r_swapped) and log10_p_r_diff < log10({p_max}) holds))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.level_pair_abs_r_gt_swapped_p_lt.part*.js - a part of the whole of comparisons/flags/level_pair_abs_r_gt_swapped_p_lt.npy split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.level_pair_abs_r_gt_swapped_p_lt_record.js - the whole of comparisons/flags/level_pair_abs_r_gt_swapped_p_lt_record.parquet (flag level_pair_abs_r_gt_swapped_p_lt: one row per set position with its numbers)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.level_pair_abs_r_gt_swapped_p_lt_record.part*.js - a part of the whole of comparisons/flags/level_pair_abs_r_gt_swapped_p_lt_record.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.level_pair_n_lt.js - the whole of comparisons/flags/level_pair_n_lt.npy (flag level_pair_n_lt: mask over cmp_level_pair (true where the rule n < {n_min} holds))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.level_pair_n_lt.part*.js - a part of the whole of comparisons/flags/level_pair_n_lt.npy split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.level_pair_n_lt_record.js - the whole of comparisons/flags/level_pair_n_lt_record.parquet (flag level_pair_n_lt: one row per set position with its numbers)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.level_pair_n_lt_record.part*.js - a part of the whole of comparisons/flags/level_pair_n_lt_record.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_base_diff_ge.js - the whole of comparisons/flags/resp_test_base_diff_ge.npy (flag resp_test_base_diff_ge: mask over cmp_resp_test (true where the rule z2_signed_sum > 0 and base_D >= {log2_min} holds))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_base_diff_ge.part*.js - a part of the whole of comparisons/flags/resp_test_base_diff_ge.npy split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_base_diff_ge_record.js - the whole of comparisons/flags/resp_test_base_diff_ge_record.parquet (flag resp_test_base_diff_ge: one row per set position with its numbers)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_base_diff_ge_record.part*.js - a part of the whole of comparisons/flags/resp_test_base_diff_ge_record.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_flagged_dd_share_ge.js - the whole of comparisons/flags/resp_test_flagged_dd_share_ge.npy (flag resp_test_flagged_dd_share_ge: mask over cmp_resp_test (true where the rule flagged_dd_share >= {share_min} holds))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_flagged_dd_share_ge.part*.js - a part of the whole of comparisons/flags/resp_test_flagged_dd_share_ge.npy split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_flagged_dd_share_ge_record.js - the whole of comparisons/flags/resp_test_flagged_dd_share_ge_record.parquet (flag resp_test_flagged_dd_share_ge: one row per set position with its numbers)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_flagged_dd_share_ge_record.part*.js - a part of the whole of comparisons/flags/resp_test_flagged_dd_share_ge_record.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_lines_used_share_lt.js - the whole of comparisons/flags/resp_test_lines_used_share_lt.npy (flag resp_test_lines_used_share_lt: mask over cmp_resp_test (true where the rule n_low_used < {used_frac} * n_low or n_other_used < {used_frac} * n_other holds))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_lines_used_share_lt.part*.js - a part of the whole of comparisons/flags/resp_test_lines_used_share_lt.npy split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_lines_used_share_lt_record.js - the whole of comparisons/flags/resp_test_lines_used_share_lt_record.parquet (flag resp_test_lines_used_share_lt: one row per set position with its numbers)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_lines_used_share_lt_record.part*.js - a part of the whole of comparisons/flags/resp_test_lines_used_share_lt_record.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_linewide_share_ge.js - the whole of comparisons/flags/resp_test_linewide_share_ge.npy (flag resp_test_linewide_share_ge: mask over cmp_resp_test (true where the rule n_carry_line > 0 and sh_line >= {share_min} holds))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_linewide_share_ge.part*.js - a part of the whole of comparisons/flags/resp_test_linewide_share_ge.npy split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_linewide_share_ge_record.js - the whole of comparisons/flags/resp_test_linewide_share_ge_record.parquet (flag resp_test_linewide_share_ge: one row per set position with its numbers)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_linewide_share_ge_record.part*.js - a part of the whole of comparisons/flags/resp_test_linewide_share_ge_record.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_opposite_share_ge.js - the whole of comparisons/flags/resp_test_opposite_share_ge.npy (flag resp_test_opposite_share_ge: mask over cmp_resp_test (true where the rule opp_share >= {share_min} holds))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_opposite_share_ge.part*.js - a part of the whole of comparisons/flags/resp_test_opposite_share_ge.npy split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_opposite_share_ge_record.js - the whole of comparisons/flags/resp_test_opposite_share_ge_record.parquet (flag resp_test_opposite_share_ge: one row per set position with its numbers)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_opposite_share_ge_record.part*.js - a part of the whole of comparisons/flags/resp_test_opposite_share_ge_record.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_raw_share_lt.js - the whole of comparisons/flags/resp_test_raw_share_lt.npy (flag resp_test_raw_share_lt: mask over cmp_resp_test (true where the rule raw_share < {share_max} holds))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_raw_share_lt.part*.js - a part of the whole of comparisons/flags/resp_test_raw_share_lt.npy split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_raw_share_lt_record.js - the whole of comparisons/flags/resp_test_raw_share_lt_record.parquet (flag resp_test_raw_share_lt: one row per set position with its numbers)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_raw_share_lt_record.part*.js - a part of the whole of comparisons/flags/resp_test_raw_share_lt_record.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_ref_ratio_outside.js - the whole of comparisons/flags/resp_test_ref_ratio_outside.npy (flag resp_test_ref_ratio_outside: mask over cmp_resp_test (true where the rule ref_ratio_best < {ratio_low} or ref_ratio_best > {ratio_high} holds))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_ref_ratio_outside.part*.js - a part of the whole of comparisons/flags/resp_test_ref_ratio_outside.npy split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_ref_ratio_outside_record.js - the whole of comparisons/flags/resp_test_ref_ratio_outside_record.parquet (flag resp_test_ref_ratio_outside: one row per set position with its numbers)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_ref_ratio_outside_record.part*.js - a part of the whole of comparisons/flags/resp_test_ref_ratio_outside_record.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_rise_share_between.js - the whole of comparisons/flags/resp_test_rise_share_between.npy (flag resp_test_rise_share_between: mask over cmp_resp_test (true where the rule rise_share >= {mixed} and rise_share <= 1 - {mixed} holds))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_rise_share_between.part*.js - a part of the whole of comparisons/flags/resp_test_rise_share_between.npy split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_rise_share_between_record.js - the whole of comparisons/flags/resp_test_rise_share_between_record.parquet (flag resp_test_rise_share_between: one row per set position with its numbers)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_rise_share_between_record.part*.js - a part of the whole of comparisons/flags/resp_test_rise_share_between_record.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_side_lines_lt.js - the whole of comparisons/flags/resp_test_side_lines_lt.npy (flag resp_test_side_lines_lt: mask over cmp_resp_test (true where the rule n_low_used < {n_min} or n_other_used < {n_min} holds))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_side_lines_lt.part*.js - a part of the whole of comparisons/flags/resp_test_side_lines_lt.npy split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_side_lines_lt_record.js - the whole of comparisons/flags/resp_test_side_lines_lt_record.parquet (flag resp_test_side_lines_lt: one row per set position with its numbers)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_side_lines_lt_record.part*.js - a part of the whole of comparisons/flags/resp_test_side_lines_lt_record.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_uncorrected_share_ge.js - the whole of comparisons/flags/resp_test_uncorrected_share_ge.npy (flag resp_test_uncorrected_share_ge: mask over cmp_resp_test (true where the rule sh_none >= {share_min} holds))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_uncorrected_share_ge.part*.js - a part of the whole of comparisons/flags/resp_test_uncorrected_share_ge.npy split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_uncorrected_share_ge_record.js - the whole of comparisons/flags/resp_test_uncorrected_share_ge_record.parquet (flag resp_test_uncorrected_share_ge: one row per set position with its numbers)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.flags.resp_test_uncorrected_share_ge_record.part*.js - a part of the whole of comparisons/flags/resp_test_uncorrected_share_ge_record.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.info.js - the whole of comparisons/info.json (the comparisons stage's sizes, parameters, inputs, checks, families, level calibration and run facts)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.info.part*.js - a part of the whole of comparisons/info.json split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.level_pairs_parts.js - the whole of comparisons/level_pairs_parts.json (row groups of the partitioned table comparisons/level_pairs.parquet (common.PartWriter))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.level_pairs_parts.part*.js - a part of the whole of comparisons/level_pairs_parts.json split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.set_tests_baseline_parts.js - the whole of comparisons/set_tests_baseline_parts.json (row groups of the partitioned table comparisons/set_tests_baseline.parquet (common.PartWriter))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.set_tests_baseline_parts.part*.js - a part of the whole of comparisons/set_tests_baseline_parts.json split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.set_tests_response_parts.js - the whole of comparisons/set_tests_response_parts.json (row groups of the partitioned table comparisons/set_tests_response.parquet (common.PartWriter))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.set_tests_response_parts.part*.js - a part of the whole of comparisons/set_tests_response_parts.json split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.set_tests_response_slots.z.js - the whole of comparisons/set_tests_response_slots/z.npy (z_k of the contrast (observed labels, on resp_adj) of the row's target at slot k; NaN for a slot without a value)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/comparisons.set_tests_response_slots.z.part*.js - a part of the whole of comparisons/set_tests_response_slots/z.npy split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/embed.broad_components.js - the whole of embed/broad_components.parquet (one row per space and examined component of the broad SVD)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/embed.broad_components.part*.js - a part of the whole of embed/broad_components.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/embed.broad_context_loading.js - the whole of embed/broad_context_loading.npy ((U_b^T t_full(column)) / S_b for every context)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/embed.broad_context_loading.part*.js - a part of the whole of embed/broad_context_loading.npy split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/embed.components.js - the whole of embed/components.parquet (one row per component of the full space)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/embed.components.part*.js - a part of the whole of embed/components.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/embed.context_vectors.js - the whole of embed/context_vectors.npy (cvec_full[j] = (U_full^T t_full(column j)) / S_full for every context (row j = dd * L + line))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/embed.context_vectors.part*.js - a part of the whole of embed/context_vectors.npy split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/embed.context_vectors_refit_unscaled.js - the whole of embed/context_vectors_refit_unscaled.npy (context_vectors of the space refitted on the uncorrected input (DDL_z_unscaled, DD_z_unscaled) with the same fit set (--space-uncorrected))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/embed.context_vectors_refit_unscaled.part*.js - a part of the whole of embed/context_vectors_refit_unscaled.npy split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/embed.context_vectors_unscaled.js - the whole of embed/context_vectors_unscaled.npy (the same map on DDL_z_unscaled)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/embed.context_vectors_unscaled.part*.js - a part of the whole of embed/context_vectors_unscaled.npy split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/embed.context_vectors_with_broad.js - the whole of embed/context_vectors_with_broad.npy (cvec in the with_broad space)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/embed.context_vectors_with_broad.part*.js - a part of the whole of embed/context_vectors_with_broad.npy split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/embed.contexts.js - the whole of embed/contexts.parquet (one row per drug-dose x line context: fit rule and finite counts)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/embed.contexts.part*.js - a part of the whole of embed/contexts.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/embed.drug_similarity_parts.js - the whole of embed/drug_similarity_parts.json (row groups of the partitioned table embed/drug_similarity.parquet (common.PartWriter))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/embed.drug_similarity_parts.part*.js - a part of the whole of embed/drug_similarity_parts.json split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/embed.info.js - the whole of embed/info.json (the embed stage's sizes, fit-set counts, broad components and run facts)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/embed.info.part*.js - a part of the whole of embed/info.json split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/embed.singular_values.js - the whole of embed/singular_values.npy (S_full)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/embed.singular_values.part*.js - a part of the whole of embed/singular_values.npy split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/embed.singular_values_half1.js - the whole of embed/singular_values_half1.npy (S of the half-0 space)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/embed.singular_values_half1.part*.js - a part of the whole of embed/singular_values_half1.npy split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/embed.singular_values_half2.js - the whole of embed/singular_values_half2.npy (S of the half-1 space)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/embed.singular_values_half2.part*.js - a part of the whole of embed/singular_values_half2.npy split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/embed.singular_values_refit_unscaled.js - the whole of embed/singular_values_refit_unscaled.npy (singular_values of the space refitted on the uncorrected input (DDL_z_unscaled, DD_z_unscaled) with the same fit set (--space-uncorrected))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/embed.singular_values_refit_unscaled.part*.js - a part of the whole of embed/singular_values_refit_unscaled.npy split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/embed.singular_values_with_broad.js - the whole of embed/singular_values_with_broad.npy (S_with_broad)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/embed.singular_values_with_broad.part*.js - a part of the whole of embed/singular_values_with_broad.npy split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/graph.communities.js - the whole of graph/communities.parquet (one row per community)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/graph.communities.part*.js - a part of the whole of graph/communities.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/graph.info.js - the whole of graph/info.json (the graph stage's counts, layouts, covariate null and run facts)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/graph.info.part*.js - a part of the whole of graph/info.json split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/relations.fdr_curve.js - the whole of relations/fdr_curve.csv (the sign-concordance FDR curve over t = 0.00 .. 1.00)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/relations.fdr_curve.part*.js - a part of the whole of relations/fdr_curve.csv split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/relations.gene_relations_parts.js - the whole of relations/gene_relations_parts.json (row groups of the partitioned table relations/gene_relations.parquet (common.PartWriter))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/relations.gene_relations_parts.part*.js - a part of the whole of relations/gene_relations_parts.json split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/relations.info.js - the whole of relations/info.json (the relations stage's counts, lineage null and run facts)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/relations.info.part*.js - a part of the whole of relations/info.json split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/tables.drug_line_top_parts.js - the whole of tables/drug_line_top_parts.json (row groups of the partitioned table tables/drug_line_top.parquet (common.PartWriter))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/tables.drug_line_top_parts.part*.js - a part of the whole of tables/drug_line_top_parts.json split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/tables.gene_dd_parts.js - the whole of tables/gene_dd_parts.json (row groups of the partitioned table tables/gene_dd.parquet (common.PartWriter))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/tables.gene_dd_parts.part*.js - a part of the whole of tables/gene_dd_parts.json split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/tables.info.js - the whole of tables/info.json (the tables stage's dimensions, calibration, counts and tallies)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/tables.info.part*.js - a part of the whole of tables/info.json split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/tables.line_effects_parts.js - the whole of tables/line_effects_parts.json (row groups of the partitioned table tables/line_effects.parquet (common.PartWriter))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/tables.line_effects_parts.part*.js - a part of the whole of tables/line_effects_parts.json split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/tensor.info.js - the whole of tensor/info.json (the tensor stage's checks and counts)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/t/tensor.info.part*.js - a part of the whole of tensor/info.json split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/x/*/*.js - one token: the slices at the token of every array with a gene axis (per line, per well, per plate, per slot), the per-line tensor slices as float16
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/dr/*.js - one drug: cross-reference rows keyed by drug_rank or by the drug's drug-doses
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/g/*/*.js - a gene bucket of cross-reference rows and slices (reference, xref, validation) keyed by col
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/l.js - every line: cross-reference rows keyed by line
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/m.js - every module: cross-reference and validation rows keyed by module
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/search.js - cross-reference search terms by key (loaded when 'search cross-references' is ticked): HGNC names and aliases, Tahoe and ChEMBL drug fields, genotype records
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/suite/validation.line_controls.js - the whole of validation/line_controls.parquet (suite list: one row per (suite line control, token of its gene rule, drug-dose of a drug it names): the selectivity of the control's line group against the other lines)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/suite/validation.line_controls.part*.js - a part of the whole of validation/line_controls.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/suite/validation.listed_pairs.js - the whole of validation/listed_pairs.parquet (suite list: one row per pair listed in the suite file's opposite_pairs: the distribution statistics of the cross cosines of the two lists, shared tokens left out)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/suite/validation.listed_pairs.part*.js - a part of the whole of validation/listed_pairs.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/suite/xref.crossref.line_controls.js - the whole of xref/crossref/line_controls.parquet (suite list: one row per entry of line_controls of control_sets.json)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/suite/xref.crossref.line_controls.part*.js - a part of the whole of xref/crossref/line_controls.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/suite/xref.crossref.suite_class_index.js - the whole of xref/crossref/suite_class_index.parquet (suite list: one row per class of drug_classes.json)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/suite/xref.crossref.suite_class_index.part*.js - a part of the whole of xref/crossref/suite_class_index.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/suite/xref.crossref.suite_drug_classes.js - the whole of xref/crossref/suite_drug_classes.parquet (suite list (suite_list:drug_classes): one row per (drug, class, route) found by the rules of tahoemap/data/drug_classes.json; every membership kept)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/suite/xref.crossref.suite_drug_classes.part*.js - a part of the whole of xref/crossref/suite_drug_classes.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/suite/xref.crossref.suite_drug_pairs.js - the whole of xref/crossref/suite_drug_pairs.parquet (suite list (suite_list:name_rules): name-rule columns of every ordered pair of distinct drug-doses)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/suite/xref.crossref.suite_drug_pairs.part*.js - a part of the whole of xref/crossref/suite_drug_pairs.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/suite/xref.crossref.suite_drug_pairs_parts.js - the whole of xref/crossref/suite_drug_pairs_parts.json (row groups of the partitioned table xref/crossref/suite_drug_pairs.parquet (common.PartWriter))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/suite/xref.crossref.suite_drug_pairs_parts.part*.js - a part of the whole of xref/crossref/suite_drug_pairs_parts.json split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/suite/xref.crossref.suite_name_rule_gene_pairs.js - the whole of xref/crossref/suite_name_rule_gene_pairs.parquet (suite list (suite_list:name_rules): every token pair for which the one-digit stem rule or the read-through name rule holds)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/suite/xref.crossref.suite_name_rule_gene_pairs.part*.js - a part of the whole of xref/crossref/suite_name_rule_gene_pairs.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/u/*.js - 100 genotype units (geno_unit // 100): cross-reference rows keyed by geno_unit
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/reference.chembl_molecules.js - the whole of reference/chembl_molecules.parquet (every ChEMBL molecule record of the ChEMBL snapshot, by numeric id)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/reference.chembl_molecules.part*.js - a part of the whole of reference/chembl_molecules.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/reference.compara_pairs.js - the whole of reference/compara_pairs.parquet (every human paralogue pair of Ensembl Compara (gene_a < gene_b) with both identities)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/reference.compara_pairs.part*.js - a part of the whole of reference/compara_pairs.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/reference.gene_set_index.js - the whole of reference/gene_set_index.parquet (every gene set of the hallmark GMT, the Reactome GMT and the HGNC gene groups)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/reference.gene_set_index.part*.js - a part of the whole of reference/gene_set_index.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/reference.gene_set_members.js - the whole of reference/gene_set_members.parquet (every listed member of every gene set, with the tokens its symbol reaches)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/reference.gene_set_members.part*.js - a part of the whole of reference/gene_set_members.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/reference.gtf_genes.js - the whole of reference/gtf_genes.parquet (every gene row of the Ensembl GTF in file order, with the tokens it reaches)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/reference.gtf_genes.part*.js - a part of the whole of reference/gtf_genes.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/reference.hgnc_symbols.js - the whole of reference/hgnc_symbols.parquet (every symbol of every approved HGNC record (approved, previous, alias))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/reference.hgnc_symbols.part*.js - a part of the whole of reference/hgnc_symbols.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/reference.info.js - the whole of reference/info.json (the reference stage's records and row counts)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/reference.info.part*.js - a part of the whole of reference/info.json split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/reference.sources.js - the whole of reference/sources.json (per source: URL, status, size, sha256 and release; the HGNC record counts, rows per match step, the Tahoe metadata columns read and not read, the default-on name rules and the table counts)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/reference.sources.part*.js - a part of the whole of reference/sources.json split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/reference.string_links.js - the whole of reference/string_links.parquet (every STRING link (protein_a < protein_b) with the largest combined_score of its file lines)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/reference.string_links.part*.js - a part of the whole of reference/string_links.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/reference.string_proteins.js - the whole of reference/string_proteins.parquet (every protein of the STRING info file in file order, then the proteins of the links file that the info file lacks, with the tokens each reaches)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/reference.string_proteins.part*.js - a part of the whole of reference/string_proteins.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/validation.arm_gene_list_cos_parts.js - the whole of validation/arm_gene_list_cos_parts.json (row groups of the partitioned table arm_gene_list_cos.parquet (common.PartWriter))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/validation.arm_gene_list_cos_parts.part*.js - a part of the whole of validation/arm_gene_list_cos_parts.json split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/validation.classes.js - the whole of validation/classes.parquet (one row per drug class of every class source read)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/validation.classes.part*.js - a part of the whole of validation/classes.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/validation.drug_class_check.js - the whole of validation/drug_class_check.parquet (one row per (class, subset): cosines of the drug-dose vectors within the class against those to the other classes of the same source, pairs of one molecule left out)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/validation.drug_class_check.part*.js - a part of the whole of validation/drug_class_check.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/validation.enrichment_parts.js - the whole of validation/enrichment_parts.json (row groups of the partitioned table enrichment.parquet (common.PartWriter))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/validation.enrichment_parts.part*.js - a part of the whole of validation/enrichment_parts.json split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/validation.info.js - the whole of validation/info.json (the validate stage's record)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/validation.info.part*.js - a part of the whole of validation/info.json split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/validation.metrics.js - the whole of validation/metrics.json (counts of the run with their cuts stated in each entry ({cut, k, n}))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/validation.metrics.part*.js - a part of the whole of validation/metrics.json split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/validation.module_classes_parts.js - the whole of validation/module_classes_parts.json (row groups of the partitioned table module_classes.parquet (common.PartWriter))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/validation.module_classes_parts.part*.js - a part of the whole of validation/module_classes_parts.json split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/validation.set_pairs.js - the whole of validation/set_pairs.parquet (every pair of lists once (vlist_a < vlist_b): shared tokens and, with the shared tokens left out of both lists, the mean cross cosine, module sharing and map centroid distances)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/validation.set_pairs.part*.js - a part of the whole of validation/set_pairs.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/validation.set_pairs_parts.js - the whole of validation/set_pairs_parts.json (row groups of the partitioned table set_pairs.parquet (common.PartWriter))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/validation.set_pairs_parts.part*.js - a part of the whole of validation/set_pairs_parts.json split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/validation.sets.js - the whole of validation/sets.parquet (one row per gene list of every source read: its tokens, their cosines in the vector space against random token pairs and random token sets, its halves, its top module and its drug-doses with the largest and smallest mean z)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/validation.sets.part*.js - a part of the whole of validation/sets.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/validation.unit_list_tests_parts.js - the whole of validation/unit_list_tests_parts.json (row groups of the partitioned table unit_list_tests.parquet (common.PartWriter))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/validation.unit_list_tests_parts.part*.js - a part of the whole of validation/unit_list_tests_parts.json split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.crossref.drug_pairs_parts.js - the whole of xref/crossref/drug_pairs_parts.json (row groups of the partitioned table xref/crossref/drug_pairs.parquet (common.PartWriter))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.crossref.drug_pairs_parts.part*.js - a part of the whole of xref/crossref/drug_pairs_parts.json split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.crossref.drug_target_classes.js - the whole of xref/crossref/drug_target_classes.parquet (one row per distinct (source, action text, target symbol) of drug_target_members)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.crossref.drug_target_classes.part*.js - a part of the whole of xref/crossref/drug_target_classes.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.crossref.drug_target_comparisons_parts.js - the whole of xref/crossref/drug_target_comparisons_parts.json (row groups of the partitioned table xref/crossref/drug_target_comparisons.parquet (common.PartWriter))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.crossref.drug_target_comparisons_parts.part*.js - a part of the whole of xref/crossref/drug_target_comparisons_parts.json split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.crossref.gene_pairs_parts.js - the whole of xref/crossref/gene_pairs_parts.json (row groups of the partitioned table xref/crossref/gene_pairs.parquet (common.PartWriter))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.crossref.gene_pairs_parts.part*.js - a part of the whole of xref/crossref/gene_pairs_parts.json split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.crossref.info.js - the whole of xref/crossref/info.json (the crossref part's records)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.crossref.info.part*.js - a part of the whole of xref/crossref/info.json split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.effects.info.js - the whole of xref/effects/info.json (the effects part's records)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.effects.info.part*.js - a part of the whole of xref/effects/info.json split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.effects.list_members.js - the whole of xref/effects/list_members.parquet (one row per listed symbol of every list (published lists; with --with-suite-lists the suite sets and one row per token of a suite name pattern) with every token it reaches)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.effects.list_members.part*.js - a part of the whole of xref/effects/list_members.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.effects.module_wells.js - the whole of xref/effects/module_wells.parquet (per (xref module, well): the well arrays of the module's summed-token column (atlas_core.token_set_effects))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.effects.module_wells.part*.js - a part of the whole of xref/effects/module_wells.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.effects.modules.js - the whole of xref/effects/modules.parquet (one row per xref module (a list): its tokens)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.effects.modules.part*.js - a part of the whole of xref/effects/modules.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.effects.tahoe_pseudobulk_de.*.js - the whole of xref/effects/tahoe_pseudobulk_de/* (bin)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.effects.tahoe_pseudobulk_de_manifest.js - the whole of xref/effects/tahoe_pseudobulk_de_manifest.json (the Tahoe pseudobulk DE files copied into tahoe_pseudobulk_de/ (a file beside the folder: a pattern of the folder holds every copied file))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.effects.tahoe_pseudobulk_de_manifest.part*.js - a part of the whole of xref/effects/tahoe_pseudobulk_de_manifest.json split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.genotype.cset_records.js - the whole of xref/genotype/cset_records.parquet (one row per comparisons low-count set: its side lines with metadata and with a record of one of its genes)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.genotype.cset_records.part*.js - a part of the whole of xref/genotype/cset_records.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.genotype.definitions.js - the whole of xref/genotype/definitions.parquet (one row per (recorded gene, kind, recorded value): the lines with such a record (alt) and the recorded lines without any record of the gene (cmp))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.genotype.definitions.part*.js - a part of the whole of xref/genotype/definitions.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.genotype.flags.geno_def_gene_low_in_alt_share_ge.js - the whole of xref/genotype/flags/geno_def_gene_low_in_alt_share_ge.npy (flag geno_def_gene_low_in_alt_share_ge: mask over geno_def (true where the rule for a token of cols: x_low_alt >= {low_min} and x_kept_cmp >= {kept_min} holds))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.genotype.flags.geno_def_gene_low_in_alt_share_ge.part*.js - a part of the whole of xref/genotype/flags/geno_def_gene_low_in_alt_share_ge.npy split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.genotype.flags.geno_def_gene_low_in_alt_share_ge_record.js - the whole of xref/genotype/flags/geno_def_gene_low_in_alt_share_ge_record.parquet (flag geno_def_gene_low_in_alt_share_ge: one row per set position with its numbers)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.genotype.flags.geno_def_gene_low_in_alt_share_ge_record.part*.js - a part of the whole of xref/genotype/flags/geno_def_gene_low_in_alt_share_ge_record.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.genotype.flags.geno_def_other_gene_jaccard_ge.js - the whole of xref/genotype/flags/geno_def_other_gene_jaccard_ge.npy (flag geno_def_other_gene_jaccard_ge: mask over geno_def (true where the rule max_jaccard_other >= {jaccard_min} holds))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.genotype.flags.geno_def_other_gene_jaccard_ge.part*.js - a part of the whole of xref/genotype/flags/geno_def_other_gene_jaccard_ge.npy split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.genotype.flags.geno_def_other_gene_jaccard_ge_record.js - the whole of xref/genotype/flags/geno_def_other_gene_jaccard_ge_record.parquet (flag geno_def_other_gene_jaccard_ge: one row per set position with its numbers)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.genotype.flags.geno_def_other_gene_jaccard_ge_record.part*.js - a part of the whole of xref/genotype/flags/geno_def_other_gene_jaccard_ge_record.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.genotype.flags.geno_def_other_gene_phi_le.js - the whole of xref/genotype/flags/geno_def_other_gene_phi_le.npy (flag geno_def_other_gene_phi_le: mask over geno_def (true where the rule min_phi_other <= {phi_max} holds))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.genotype.flags.geno_def_other_gene_phi_le.part*.js - a part of the whole of xref/genotype/flags/geno_def_other_gene_phi_le.npy split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.genotype.flags.geno_def_other_gene_phi_le_record.js - the whole of xref/genotype/flags/geno_def_other_gene_phi_le_record.parquet (flag geno_def_other_gene_phi_le: one row per set position with its numbers)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.genotype.flags.geno_def_other_gene_phi_le_record.part*.js - a part of the whole of xref/genotype/flags/geno_def_other_gene_phi_le_record.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.genotype.info.js - the whole of xref/genotype/info.json (the genotype part's record)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.genotype.info.part*.js - a part of the whole of xref/genotype/info.json split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.genotype.organ_groups.js - the whole of xref/genotype/organ_groups.parquet (one row per (group kind, group, organ): side lines in the organ, hypergeometric test over the group's lines with an organ code, and the group's chi-square of side x organ)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.genotype.organ_groups.part*.js - a part of the whole of xref/genotype/organ_groups.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.genotype.organ_groups_parts.js - the whole of xref/genotype/organ_groups_parts.json (row groups of the partitioned table organ_groups.parquet (common.PartWriter))
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.genotype.organ_groups_parts.part*.js - a part of the whole of xref/genotype/organ_groups_parts.json split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.genotype.organs.js - the whole of xref/genotype/organs.parquet (one row per organ text of the joined records: its lines)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.genotype.organs.part*.js - a part of the whole of xref/genotype/organs.parquet split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.info.js - the whole of xref/info.json (the xref stage's parts: the dict each part returned, the parts skipped)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/xr/v/xref.info.part*.js - a part of the whole of xref/info.json split by rows above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/data_*/y/*/*.js - one drug-dose (--line-dd): the per-line tensor slices lfc, lfc_W0, lfc_raw, z, z_unscaled (G x L float16 each: every corrected array with its twins)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/manifest.json - every file of the explorer with its volume, bytes and sha256, the size-guard moves and the run id
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `format` | manifest format number (2) | int64 | statistic |  |
+| `run` | surfaces.run_id of the run | string | option_record |  |
+| `version` | explorer.VERSION | int64 | statistic |  |
+| `assets_sha` | sha256 of the page files copied from tahoemap/explorer_app (code, not data) | string | run_fact |  |
+| `volumes` | volume name -> its files | json | text |  |
+| `volumes.*` | the files of one volume | json | text |  |
+| `volumes.*.*` | one file: path (built from keys), bytes, sha256 | json | label |  |
+| `volumes.*.*.path` | path in the volume (built from keys; map copies and docs by name) | string | label |  |
+| `volumes.*.*.bytes` | digest of a file compared unit by unit elsewhere: its size | int64 | run_fact | bytes |
+| `volumes.*.*.sha256` | digest of a file compared unit by unit elsewhere: its sha256 | string | run_fact |  |
+| `moves` | parts the size guard moved from web to data_1 | json | text |  |
+| `moves.*` | one move | json | text |  |
+| `moves.*.*` | a field of a move | json | text |  |
+| `complete` | every step and the self-check finished, and every file was moved into place (false after an in-place update with failures) | bool | statistic |  |
+| `swap_fallback_errors` | in-place update only (R14): every file that could not be moved into place, 'explorer/<path>: <error>' | json | text |  |
+| `swap_fallback_errors.*` | one file not moved into place | string | text |  |
+
+## explorer/web/app.css - a copy of tahoemap/explorer_app/app.css
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | page style copied from tahoemap/explorer_app (code, not data) | string | run_fact |  |
+
+## explorer/web/app.js - tahoemap/explorer_app/js/*.js joined in name order
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | page script copied from tahoemap/explorer_app (code, not data; its sha256 is the stamp's assets_sha) | string | run_fact |  |
+
+## explorer/web/d/core.js - dims, run_id, stage versions, contracts and options of the stamps, parameters of every stage (info.json parameters), the per-line z cut of tables with its source, the modules of graph, the row counts of every source table
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/web/d/docs.js - column definitions of every source FileSpec and part (schema), and the docs texts
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/web/d/embed.js - embed/components, embed/contexts, embed/broad_components and embed/drugdoses rows
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/web/d/fdr.js - relations/fdr_curve.csv rows
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/web/d/files.js - every source file of the run: its OUT path, bytes, the explorer kind and part that show it, its rows; a file shown by no part with its bytes and the reason (size above data_volume_max_mb) and the option that would include it
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/web/d/files.part*.js - a part of d/files.js split above file_max_mb
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/web/d/flags.js - the registry entries of every flag id that occurs in the run (id, level, stage, rule, template, thresholds in effect) and the code table of the flag id sets of the data files
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/web/d/hosts.js - TAHOE_HOSTS({hosts: {...}}): the base URL of every volume
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | one JavaScript call holding a JSON object | json | text |  |
+
+## explorer/web/d/keys.js - labels by key: genes (label, symbol, token_id, ensembl_id), drug-doses, drugs, lines, plates, wells
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/web/d/paths.js - TAHOE_PATHS({paths: EXPLORER_PATHS}): the path scheme
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | one JavaScript call holding a JSON object | json | text |  |
+
+## explorer/web/d/search/*.js - search shard k (cols k x 4096 ..): label, symbol, token_id and ensembl_id of each token (numeric entities only)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | a TSF1 shard (base64 of zlib of the container) in one TAHOE_SHARD line; compared as its decoded parts | json | text |  |
+
+## explorer/web/d/volumes.js - TAHOE_VOLUMES([...]): per volume its name, first path, last path, files, bytes and the sha256 of its MANIFEST.tsv
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | one JavaScript call holding a JSON object | json | text |  |
+
+## explorer/web/docs/*.md - a copy of a file of docs/ (the docs the pages link to)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | documentation text copied from docs/ (code, not data) | string | run_fact |  |
+
+## explorer/web/index.html - the explorer page (a copy of tahoemap/explorer_app/index.html, or the page that says the app is missing)
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | page code copied from tahoemap/explorer_app (code, not data; its sha256 is the stamp's assets_sha) | string | run_fact |  |
+
+## explorer/web/map/gene_map.html - a copy of map/gene_map.html with its data key stamp.explorer_base set to '../'
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | page shell | string | text |  |
+
+## explorer/web/map/gene_map_data/index.json - a copy of map/gene_map_data/index.json with the bytes and sha256 of the rewritten file
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | the map's file list with bytes and sha256 (digests of files compared unit by unit elsewhere) | json | run_fact |  |
+| `**` | a key of the map's file list (any depth) | json | run_fact |  |
+
+## explorer/web/map/gene_map_data/part_*.js - a copy of a part file of map/gene_map_data (the part holding stamp with explorer_base '../')
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | one call holding part of the data | string | text |  |
+
+## explorer/web/map/gene_map_data/xref.js - a copy of map/gene_map_data/xref.js
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | one call holding the cross-reference object | json | xref |  |
+
+## explorer/web/validation/report.md - a copy of validation/report.md as written (shown as text; 70-surfaces 6.1): the first rows of each validation table (k of N, the file holding all N named), the design facts and the files
+
+| column | definition | dtype | role | unit |
+|---|---|---|---|---|
+| `*` | generated report text; the list, class and record texts it shows sit in Cross-reference lines and Xref columns (role xref: source text quoted verbatim), the suite's own words outside them are checked by test_validate_rules::report_marks | string | xref |  |
+
+## Parameters
+
+| parameter | value | unit | definition |
+|---|---|---|---|
+| `explorer_bucket` | 16 | tokens | tokens per gene bucket file (g/, xr/g/) |
+| `explorer_data_volume_max_mb` | 4500 | MiB | the most one data volume holds (a GitHub repository stays below 5 GB); a source above it is listed in d/files.js |
+| `explorer_file_max_mb` | 95 | MiB | a file above this size is split by rows into parts |
+| `explorer_file_warn_mb` | 50 | MiB | a file above this size is reported |
+| `explorer_max_entries` | 1000 | entries | entries per folder at most |
+| `explorer_max_path` | 80 | characters | characters of a path inside its volume at most |
+| `explorer_pages_max_mb` | 905 | MiB | the most the web volume holds before the size guard moves parts to data_1 |
+| `explorer_self_check_every` | 97 | files | the self-check decodes every n-th data file |
+| `explorer_zlib_level` | 6 | level | zlib level of the TSF1 shards |
+
+## Flag thresholds in effect
+
+| Flags: flag id | threshold | value | option |
+|---|---|---|---|
 <!-- /gen:files -->
