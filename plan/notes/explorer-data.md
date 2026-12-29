@@ -408,3 +408,11 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
   tables by rows x mem_row_bytes > 32 MiB, cs one file per block, shards > 32 MiB raw written alone, pending pool
   bytes <= 96 MiB, pyarrow system pool + 1 thread + glibc mmap threshold 1 MB: 309 / 509 MB. Still +53 KB/token:
   profiling per phase (W/prof.py, prof2.py anon/file RSS, prof3.py tracemalloc). G 5,000 fixture W/out5k (16 min).
+- 05:33: ED-R3 WIP commit: StreamTable (cs files' partitioned tables read part by part; rows counted from the key
+  column), write_text (zlib stream + base64 in blocks, byte-identical to shard_text), scan_rows (batches of 131,072
+  rows, key column first, row-group stats pruning) for every table not partitioned on its route key above 4 MiB in
+  memory, filtered passes in blocks of >= nb/32 files up to 0.25 GB, xref_search by batches with needed columns,
+  NpyFile for every whole npy, lazy parts <= 32 MiB raw, malloc_trim per block. Peaks (chunks min) G 1,222 / 5,000:
+  314 / 475 MB (before the fix step 472 / 909); default chunks 477 / 1,072. Per phase at 5k: cs +255 (one part),
+  copy_map +142 (map inline <= 20 MiB), g +136, xg +97, write_whole +75; ~80 MB retained after g (not per block:
+  same with 16-token blocks). NEXT: need() from these holds; R4 disk constants; tests; R9.
