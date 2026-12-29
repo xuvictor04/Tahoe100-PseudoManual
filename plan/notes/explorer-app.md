@@ -108,4 +108,7 @@ Work folder W: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-app (fixtur
 - page_texts inert random:1:options: PASS 0 DIFF, 53 SAME, 30 pages flag text changed
 - inert extreme:options first run: FAIL FileNotFoundError (W/inv/base_options/explorer/web/README.md): test_invariance's K:options was rebuilding the shared base_options at the same time (my two runs in one workdir); to be rerun after the invariance run
 - invariance chunks:7 PASS (SAME 295779)
-- TODO after invariance K:options: rerun `test_inert.py --to explorer --modes extreme --keep --reuse-base --workdir W` from the frozen worktree; page texts K:options, extreme:options; then the delivery.
+- invariance K:options PASS (SAME 320452, RULE 10439, 1195 s); all 10 variants PASS
+- page_texts K:options (base_options vs K_options): PASS 0 DIFF, 53 SAME, cross-reference blocks 3 SAME, 5 RULE; first run had 1 DIFF: the About stage options hold the --exclude-plates plate label (plate1 vs its permuted plate4), now label-mapped like the page text; D rechecked: PASS 7 OPTION
+- final run_tests_2 (frozen ba86298a): 542 PASS, 8 FAIL, 6 SKIP, 12 LEGACY, 81 RETIRED (FAILs: browser setup --4, deprecated_unused, lists_off_on explorer-data--4, compare_memory explorer-data--3, phase_memory x2, generated_current land-step (README/quick-start gen:test-commands +1 line), planted_genotype, test_export::publish_ps1 --3)
+- running: inert extreme:options rerun (log W/logs/inert_extreme_options.log); then delivery results + commit + save
