@@ -429,3 +429,10 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
   PASS), publish_ps1_end_to_end (SKIP: no PowerShell), explorer_command_line (CLI export + --pin-data data_2=SHA: PASS);
   retire entries point at them; request explorer-data--6 (harness: convert the five test_export.py blocks).
   NEXT: full rules run (bg), docs section memory/disk, delivery + review answers, invariance R/P/chunks:min + inert blank.
+- 05:53 (clock): review answers appended to plan/reviews/explorer-data.md; delivery sections 1, 2, 3, 5, 8, 9, 10
+  (deviations 13-16), 11 (review responses) written; section 7 waits for the runs. test_contract --static: PASS 23,
+  FAIL 2 -> one_definition (MEM_BYTES clashed with reference: renamed ROW_DTYPE_BYTES; now LEGACY as before) and
+  deprecated_unused (standing). test_export.py on x1f: 7 PASS, 5 FAIL (all retired), 2 SKIP (as delivered).
+  Running (frozen WT wt/explorer-data-fz1 at 26b3d610; later commits: docs, plan, no_words xref cut, rename):
+  invariance R,P,chunks:min (W/logs/invF_A.log), N,K,D,S (invF_B.log), inert blank,extreme,random:1 (inertF.log) in
+  /tmp/tahoemap_test_fix (launcher W/start_fix.sh); rules test full on W/x1f with BIG_OUT W/x5 (W/logs/rulesF.log).
