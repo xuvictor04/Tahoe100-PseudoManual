@@ -293,3 +293,5 @@ Work folder W: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-app (fixtur
 - fix step: page texts after the fixes PASS in every variant/mode (R N K K:options D P S chunks:min; inert blank
   random:1 extreme min_cells x2 and the 3 :options). Review answers + delivery section 11 committed. Final full
   test_explorer_app rerun running (W/logs/tea_fix2.log); then final save and the structured result.
+- fix step DONE: final test_explorer_app 36 PASS, 1 SKIP (browser_peak); test_docs 17 PASS, 1 FAIL (generated_current,
+  land step); delivery and review answers committed; reviewed-code worktree removed. Only the structured result left.
