@@ -382,3 +382,6 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
   core.js parameters per stage info file): x1 rebuilt (W/runx.sh out0 x1: peak 664 MB, 0.5 min); flags PASS: 80 of 80
   ids with registry thresholds have them, parameters of 12 stage info files. G 5,000 fixture building in background
   (W/make_5k.sh from frozen WT wt/explorer-data-gen; logs W/logs/pipe5k.log; out W/out5k).
+- 04:08: ED-R6 (explorer.unrouted_reason: forms text 19 / legacy 34 / run_fact 12 on the fixture; inventory checks form
+  and reason per FileSpec) and ED-R8 (links.data_repo / data_repo_suffix / data_volume_url shared with export; hosts.js
+  default <repo>-data-1; links and volumes checks compare with export.DATA_REPO) fixed; 5 checks PASS on x1.
