@@ -403,3 +403,8 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
   tsf_reader.read_path finds each part's volume. Checks: rows_complete (whole parts joined), split_large (streamed
   group array 13 parts at 1 MiB), release_assets (7 tensors join bit for bit), line_dd (5 arrays), inventory,
   units_reachable (listed 2), schema_complete, schema: PASS.
+- 04:41 (clock): ED-R3 in progress (WIP commit): peaks with TAHOEMAP_TEST_CHUNKS=min G 1,222 / 5,000: before 472 / 909
+  MB; after NpyFile (slices by file reads, no maps: the xr/g genotype arrays made whole files resident), filtered
+  tables by rows x mem_row_bytes > 32 MiB, cs one file per block, shards > 32 MiB raw written alone, pending pool
+  bytes <= 96 MiB, pyarrow system pool + 1 thread + glibc mmap threshold 1 MB: 309 / 509 MB. Still +53 KB/token:
+  profiling per phase (W/prof.py, prof2.py anon/file RSS, prof3.py tracemalloc). G 5,000 fixture W/out5k (16 min).
