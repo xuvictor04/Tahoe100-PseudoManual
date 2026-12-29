@@ -134,3 +134,9 @@ Work folder W: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-app (fixtur
   and q w/o twins. (F3 major, scale) module 'list every member' keeps [g, i] refs: up to MAX_MODULE=300 decoded
   buckets (~3.4 MB each at real D) held beyond the 300 MiB cache. Checked OK: drug cosines 95/95, line cosines
   18/18 vs numpy; module pooled z (module ids 1-based, row m-1) equal.
+- 15:15 (F4 major, scale) TM.sets.all() (dd Comparisons, line Comparisons, browse sets) and TM.units.all() (line
+  xref) load every cs / xu file and keep them in a cached promise: at REAL_DIMS S = 20,060 sets -> 201 cs files,
+  fixture decoded bytes (cs/000.js 22.97 MB for 86 sets, 84,449 response rows: 151 B/row, baseline 82 B/row,
+  arrays ~134 B per set x dd) give ~27 MB per real cs file, ~5.4 GB decoded and ~3 GB downloaded, all retained.
+  Explorer-data has no p 'cmp' part and no m 'members' part (spec 6.3); explorer-app filed no request for them.
+  Running: page texts K and inert random:1 rerun (review/pt_K.log, pt_rnd.log).
