@@ -95,3 +95,8 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
   chunks:7 PASS (SAME 294,435), chunks:min PASS (294,435), X PASS (SAME 2,066; explorer schema only), K PASS (SAME
   289,507 RULE 6,270). Rules test 38/38 (rules9 37 + paths rerun after a7d387a4). Waiting: P, inert min_cells and the
   :options modes.
+- 01:05: P final (frozen4) DIFF 3 in xr/search.js (pair-table terms followed the pair's orientation): fixed in
+  7fc4d497 (sided columns under their own side's key and one field name; distinct terms); recheck P ok (SAME 290,276).
+  min_cells: only DIFF stages/explorer.json info.run (the run id follows options by design): request explorer-data--5
+  (contract: info.run option_record). blank:options PASS (SAME 279,130). FINAL RERUN from FROZEN #5 (719d02cb) in
+  /tmp/tahoemap_test_final5 (launcher W/start_final5.sh; logs W/logs/inv5_*.log, inert5.log; cleaner W/clean_ok5.sh).
