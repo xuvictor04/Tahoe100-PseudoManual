@@ -436,3 +436,7 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
   Running (frozen WT wt/explorer-data-fz1 at 26b3d610; later commits: docs, plan, no_words xref cut, rename):
   invariance R,P,chunks:min (W/logs/invF_A.log), N,K,D,S (invF_B.log), inert blank,extreme,random:1 (inertF.log) in
   /tmp/tahoemap_test_fix (launcher W/start_fix.sh); rules test full on W/x1f with BIG_OUT W/x5 (W/logs/rulesF.log).
+- 06:12 (clock): full rules run (frozen fz1) on x1f: 42 PASS, 1 FAIL (no_words: fixed after the freeze), 2 SKIP
+  (planted: no --data; ps1: no PowerShell); memory_need had passed vacuously (ru_maxrss of the child carries the
+  parent's over fork+exec): now VmHWM of the child; rerun with the WT code and --data: planted PASS, no_words PASS,
+  memory_need PASS (fixture 0.327 / need 0.707 GB; G 5,000 0.495 / 0.757 GB).
