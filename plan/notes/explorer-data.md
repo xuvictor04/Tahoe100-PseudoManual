@@ -416,3 +416,12 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
   314 / 475 MB (before the fix step 472 / 909); default chunks 477 / 1,072. Per phase at 5k: cs +255 (one part),
   copy_map +142 (map inline <= 20 MiB), g +136, xg +97, write_whole +75; ~80 MB retained after g (not per block:
   same with 16-token blocks). NEXT: need() from these holds; R4 disk constants; tests; R9.
+- 06:10 (clock): need() rewritten (commit): memory = base 0.20 + keys G x 300 B + kept 0.075 GB + 13 KB/token + the
+  largest pass (step B block x 3 by unit_bytes_at, step C, a lazy part 32 MiB x 10, map JSON <= 20 MiB x 9, xref terms,
+  step F); disk = source_bytes (arrays: FileSpec axes at dims x array_ratio sampled from OUT's array at 6 keys in one
+  zlib stream; tables: file bytes x TABLE_RATIO per kind x _scale_of entities; arrays the run did not write skipped)
+  + HEAD_BYTES per file + web 1 MB + 80 B/token + map + report; FRESH_BYTES without OUT. Fixture G 1,222: 279.1 MB
+  written vs 278.5 estimated, G 5,000: 1,073.1 vs 1,069.0, every key within 10 % + 1 MB and its bound. Memory
+  (child, chunks min): peak 0.330 / 0.489 GB, need 0.707 / 0.757 GB (rule PASS both). need(REAL): 2.29 GB, 74-75 GB
+  disk (16 volumes; 61 GB without OUT), --with-line-dd 3.95 GB / 113 GB. Checks size_projection, memory_need
+  (TAHOEMAP_EXPLORER_BIG_OUT=W/x5 for the G 5,000 fixture). NEXT: R9 publish e2e test; full rules run; invariance.
