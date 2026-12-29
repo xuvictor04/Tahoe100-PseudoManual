@@ -43,6 +43,9 @@ Work folder W: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-app (fixtur
   (53 SAME, 6 XREF_LABEL), inert blank PASS (53 SAME, 28 pages flag text changed). Pages now mark flag-role values
   tm-flag and run facts (file sizes) tm-runfact. Invariance R PASS (SAME 288,837, DIFF 0); inert blank PASS.
 
+- 11:10 page texts by structure: R PASS (53 SAME, 6 XREF_LABEL), N PASS (53 SAME, 5 RULE xref blocks), inert blank
+  PASS, random:1 PASS. Invariance R, N PASS; inert blank, random:1 PASS.
+
 ## Design as built (pages)
 - 20_load: d/paths.js (TM.path formats EXPLORER_PATHS patterns; Python // and 0Nd with sign), d/volumes.js (binary
   search on first paths per family), d/hosts.js (local ../<volume>/ by script, then the host by fetch); split files
