@@ -90,3 +90,8 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
   rest file (file key -1, e.g. m/-1/-001.js) written in every run, holding rows whose key no key table lists (inert:
   the inventory does not follow the rows); rules check rest_files added. Rules test on x1 (W/logs/rules9.log) and
   rechecks of random:1 and extreme (W/recheck/*.log) running. Final S DIFF 2 fixed earlier (recheck PASS).
+- 00:36: rechecks with the rest files (explorer rerun with a7d387a4-era code on base and mode OUT): inert random:1 ok
+  (SAME 238,955, EXCLUDED_FLAG 52,032, DIFF 0); extreme ok (SAME 242,107, EXCLUDED_FLAG 48,944, DIFF 0). FINAL
+  chunks:7 PASS (SAME 294,435), chunks:min PASS (294,435), X PASS (SAME 2,066; explorer schema only), K PASS (SAME
+  289,507 RULE 6,270). Rules test 38/38 (rules9 37 + paths rerun after a7d387a4). Waiting: P, inert min_cells and the
+  :options modes.
