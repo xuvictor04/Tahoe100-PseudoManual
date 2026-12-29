@@ -26,6 +26,14 @@ Work folder W: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-app (fixtur
   W/inv/base/out W/inv/<v>/out --variant <v>), browser_suite on the K:options output, inert --to explorer.
 - test_contract --static: 31 checks PASS 23, FAIL 1 (deprecated_unused: standing, not this package), LEGACY 7.
 
+- 10:05 the first invariance/inert runs were stopped (inert --reuse-base rebuilt W/inv/base under the running
+  invariance because HEAD had moved). Restarted from a frozen worktree
+  /tmp/claude-0/s/755430931814/scratchpad/wt/explorer-app-frozen1 (detached at ea5a021a) by W/logs/long_runs.sh:
+  invariance --to explorer --keep, then inert --to explorer --keep --reuse-base; done-marker W/logs/long_runs.done.
+  Rule: never run --reuse-base from the moving worktree while a long run uses the same workdir.
+- test_explorer_app on W/out_seed0: 29 PASS, 2 SKIP (browser_suite: needs the K:options output; browser_peak: needs the
+  real-width explorer, deferred like explorer-data's test_scale).
+
 ## Design as built (pages)
 - 20_load: d/paths.js (TM.path formats EXPLORER_PATHS patterns; Python // and 0Nd with sign), d/volumes.js (binary
   search on first paths per family), d/hosts.js (local ../<volume>/ by script, then the host by fetch); split files
