@@ -39,3 +39,8 @@ map, lookups): deferred to round 9 (contract 8.3). Not landed owners: comparison
   run_tests --seed 0 --workdir amend-r8-work/rt1 (rt1.log). To start once inv/base exists: inv2 = --reuse-base
   --variants X,D,S --keep; inv3 = --reuse-base --variants K:options,chunks:min,chunks:7 --keep (same workdir).
   A container restart kills them: rerun the same commands from frozen-r8 (recreate it at fad7a027 if gone).
+- 17:40 compare_memory (dev OUT, standalone, load ~10): seed-0 OUT 465.2 s (bound 605.0 = 90 + 0.25 x 2,060
+  containers), peak 0.373 GB, SAME 309,564, CERTIFIED 59, EXCLUDED_RUN_FACT 281: PASS.
+- 17:54 inv base done (18.1 min); inv2 (X,D,S) and inv3 (K:options,chunks:min,chunks:7) started with --reuse-base
+  (launcher amend-r8-tools/launch_inv23.sh). Request answers committed (amend-r8 branch), request amend-r8--1 filed
+  (explorer-app: page computations of predicted z and full cosines from the new t/ files).
