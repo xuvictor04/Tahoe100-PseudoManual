@@ -290,3 +290,6 @@ Work folder W: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-app (fixtur
   source bytes of the new read buttons (fixed: tm-runfact), rerun running (log W/logs/pt_fix2.log). Reviewed-code
   reproduction: tools/repro.py on W/site_rev (worktree wt/ea-reviewed at d3d4ec29); tools/retain_probe.py (50 of 77
   buckets kept by the reviewed pattern). LEFT: review answers, delivery section 11, final save.
+- fix step: page texts after the fixes PASS in every variant/mode (R N K K:options D P S chunks:min; inert blank
+  random:1 extreme min_cells x2 and the 3 :options). Review answers + delivery section 11 committed. Final full
+  test_explorer_app rerun running (W/logs/tea_fix2.log); then final save and the structured result.
