@@ -107,3 +107,6 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
 - 02:21: final5 so far: R, N (SAME 290,655 RULE 6,431), P, D (SAME 295,688 OPTION 52), X, K:options PASS; inert
   random:1 and extreme (SAME 246,931, EXCLUDED_FLAG 49,521) PASS. Running: K, S, chunks:min, chunks:7, inert blank,
   min_cells, and in final5b the :options modes. Load 16-17.
+- 02:49: final5: S PASS (SAME 295,743), K, chunks:min done or nearly; inert blank PASS, random:1:options PASS (SAME
+  274,652). Left: one invariance variant, inert min_cells (request explorer-data--5 expected), extreme:options,
+  blank:options.
