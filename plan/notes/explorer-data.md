@@ -139,3 +139,14 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
   F3 major: disk_need not within 10 % + 1 MB on the fixture (est 475.8 MB, actual 292.2 MB; 9 of 22 keys outside);
   RATIO 0.95 never measured (test_scale deferred).
   F4 minor: console/CLI cuts without k of N: tsf_reader.py:264 and :274 (2000 characters, silent), export.py:798.
+- 03:39: more findings (review.md in progress at review/explorer-data/review.md):
+  F5 major: mem_need under-reports the xg pass: xref/crossref/drug_target_comparisons (rows n_tests x G, 62.5 M at
+  REAL_DIMS per 50-reference-xref 5.7) is read whole (partition 'test' != route key 'col', not a projection, so not
+  filtered); 35 B/row in pandas (simulated 12.5 M rows: 0.44 GB) -> ~2.2 GB held for the pass, need() counts 0.25 GB
+  for "the whole tables of one kind".
+  F6 major: twins (D1): y parts (LINE_DD lfc, z) and release tensors (DDL_lfc, DDL_z) carry no lfc_W0 / z_unscaled.
+  F7 minor: d/files.js reason "text file (README, signatures, notes)" on legacy and run-fact data files (csv, npy,
+  parquet, json); F8 minor: default hosts.js repo <repo>-data_1 vs export's <repo>-data-1; F9 minor: retire entries
+  beyond spec 10 (publish e2e blocks; no test runs publish.sh now: my manual e2e with bare repos passed);
+  F10 minor: validation/report.md not shown (6.1); swap fallback errors counted only, not per path (R14).
+  Peaks: fixture default 657 MB, chunks min 469 MB (need 0.64 GB). G=5,000 fixture pipeline at vault.
