@@ -378,3 +378,7 @@ Work folder: /tmp/claude-0/s/755430931814/scratchpad/work/explorer-data
 - 03:58 UTC 2026-12-29: fix step started from WT head 0104f045; review copied to plan/reviews/explorer-data.md in the WT.
   Order: ED-R1 (xref thresholds/parameters), R6, R8, R7, R10 (small), R5 (twins), R2 (group routing, release), R4
   (disk constants measured), R3 (memory: cs/xg blocks), R9 (publish e2e test).
+- 03:59: ED-R1 fixed (explorer.stage_infos: xref/<part>/info.json per part; flags check counts null thresholds and
+  core.js parameters per stage info file): x1 rebuilt (W/runx.sh out0 x1: peak 664 MB, 0.5 min); flags PASS: 80 of 80
+  ids with registry thresholds have them, parameters of 12 stage info files. G 5,000 fixture building in background
+  (W/make_5k.sh from frozen WT wt/explorer-data-gen; logs W/logs/pipe5k.log; out W/out5k).
